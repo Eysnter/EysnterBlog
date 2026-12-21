@@ -1,0 +1,18 @@
+---
+import ArchivePanel from "@components/organisms/ArchivePanel.svelte";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { archivePosts, unavailable } from "../utils/preview";
+export const prerender=false;
+Astro.response.headers.set("Cache-Control","no-store");
+
+const sortedPostsList = await archivePosts(Astro.request).catch(()=>null);
+if(!sortedPostsList) return unavailable(503);
+const archiveSummary = `${sortedPostsList.length} ${i18n(I18nKey.postsCount)}`;
+---
+
+<MainGridLayout title={i18n(I18nKey.archive)} description={archiveSummary} page="archive">
+    <ArchivePanel sortedPosts={sortedPostsList} client:visible></ArchivePanel>
+</MainGridLayout>
+

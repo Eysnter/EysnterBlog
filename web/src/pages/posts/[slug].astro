@@ -1,0 +1,26 @@
+---
+export const prerender = false;
+import {renderRevision} from "../../utils/preview-markdown";import "katex/dist/katex.min.css";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import {legacyPost} from "../../utils/legacy-post";
+import Markdown from "@components/content/Markdown.astro";
+import Card from "@components/atoms/display/Card.svelte";
+import {readArticles, unavailable, type Article} from "../../utils/preview";
+const match = /^article-([1-9]\d{0,9})$/.exec(Astro.params.slug || "");
+if(!match) return legacyPost(Astro.params.slug || "");
+const article:Article|null = await readArticles("/"+match[1]).catch(()=>undefined);
+if(article===undefined) return unavailable(503);
+if(!article) return unavailable(404);
+Astro.response.headers.set("Cache-Control","no-store");
+const {html,css,scripts,headings}=await renderRevision(article.revision,article.body);
+---
+<MainGridLayout headings={headings} title={article.title} description={article.description} page="post" setOGTypeArticle={true}>
+ <style slot="head" is:inline set:html={css}/>{scripts.map(js=><script type="module" is:inline set:html={js}/>)} <Card color="var(--card-bg)" radius="l" class="post-card px-6 md:px-9 py-6 w-full">
+  <article data-revision={article.revision}>
+   <h1 class="text-3xl font-bold mb-3">{article.title}</h1>
+   <p class="mb-6 text-sm">{article.published} · {article.category} {article.tags.join(" · ")}</p>
+   <Markdown class="mb-4" indexable={false}><div set:html={html}/></Markdown>
+  </article>
+ </Card>
+</MainGridLayout>
+

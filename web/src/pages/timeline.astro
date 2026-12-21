@@ -1,0 +1,36 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control","no-store");
+import { categories, section } from "@utils/sections";
+import TimelineSection from "@components/organisms/TimelineSection.svelte";
+import I18nKey from "@i18n/i18nKey";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { resolveI18nText } from "@utils/i18n-utils";
+import { timelineConfig } from "@/config/timelineConfig";
+
+if (!timelineConfig.enable) {
+	return Astro.redirect("/404/");
+}
+
+const pageTitle = resolveI18nText(timelineConfig.title, I18nKey.timeline);
+const pageDescription = resolveI18nText(
+	timelineConfig.description,
+	I18nKey.timelineBanner,
+);
+
+const items = await section("timeline");
+---
+
+<MainGridLayout
+	title={pageTitle}
+	description={pageDescription}
+	page="timeline"
+>
+	<TimelineSection
+		categories={categories(items)}
+		items={items}
+		title={pageTitle}
+		subtitle={pageDescription}
+		client:visible
+	/>
+</MainGridLayout>

@@ -1,0 +1,24 @@
+---
+export const prerender = false;
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import Card from "@components/atoms/display/Card.svelte";
+import PageHeader from "@components/molecules/PageHeader.svelte";
+import { section } from "@utils/sections";
+Astro.response.headers.set("Cache-Control","no-store");
+const title="音乐馆";
+const items=await section("music");
+---
+<MainGridLayout title={title}>
+ <Card color="var(--card-bg)" radius="l" class="p-6 lg:p-8 w-full">
+  <PageHeader title={title} />
+  {!items.length && <p class="py-6 text-50">暂无公开歌单</p>}
+  {items.map(list=><section class="py-5">
+   <h2 class="text-xl font-bold"><a href={list.url || undefined}>{list.title}</a></h2>
+   <p class="text-60">{list.description}</p>
+   {list.tracks.map(track=><div class="flex flex-wrap gap-3 items-center justify-between py-3">
+    <a href={track.url || undefined} target="_blank" rel="noopener noreferrer">{track.title} · {track.artist}</a>
+    {/^[0-9]+$/.test(track.id) && <audio controls preload="none" src={"https://music.163.com/song/media/outer/url?id="+track.id+".mp3"} />}
+   </div>)}
+  </section>)}
+ </Card>
+</MainGridLayout>

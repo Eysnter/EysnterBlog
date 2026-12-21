@@ -1,0 +1,13 @@
+FROM node:26-bookworm-slim AS build
+WORKDIR /srv
+RUN npm install -g pnpm@11.28.2
+COPY . .
+RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm exec astro build
+FROM node:26-bookworm-slim
+WORKDIR /srv
+COPY --from=build /srv/node_modules node_modules
+COPY --from=build /srv/dist dist
+COPY package.json .
+ENV HOST=0.0.0.0 PORT=3000 ASTRO_NODE_LOGGING=disabled NODE_ENV=production
+USER node
+CMD ["node","--max-old-space-size=768","dist/server/entry.mjs"]

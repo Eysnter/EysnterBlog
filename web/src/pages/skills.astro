@@ -1,0 +1,36 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control","no-store");
+import { categories, section } from "@utils/sections";
+import SkillSection from "@components/organisms/SkillSection.svelte";
+import I18nKey from "@i18n/i18nKey";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { resolveI18nText } from "@utils/i18n-utils";
+import { skillsConfig } from "@/config/skillsConfig";
+
+if (!skillsConfig.enable) {
+	return Astro.redirect("/404/");
+}
+
+const pageTitle = resolveI18nText(skillsConfig.title, I18nKey.skills);
+const pageDescription = resolveI18nText(
+	skillsConfig.description,
+	I18nKey.skillsBanner,
+);
+
+const items = await section("skills");
+---
+
+<MainGridLayout
+	title={pageTitle}
+	description={pageDescription}
+	page="skills"
+>
+	<SkillSection
+		categories={categories(items)}
+		items={items}
+		title={pageTitle}
+		subtitle={pageDescription}
+		client:visible
+	/>
+</MainGridLayout>

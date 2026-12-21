@@ -1,0 +1,36 @@
+name: eysnter-blog
+services:
+  api:
+    image: ${IMAGE_PREFIX:?}-api:${RELEASE:?}
+    restart: unless-stopped
+    env_file: ./api.env
+    environment:
+      ENVIRONMENT: production
+      TRUSTED_PROXY_HOPS: "1"
+      BLOG_LINK_MAP: /srv/links.json
+    volumes:
+      - ./links.json:/srv/links.json:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  web:
+    image: ${IMAGE_PREFIX:?}-web:${RELEASE:?}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      BLOG_API_ORIGIN: http://api:8000
+      BLOG_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+    ports:
+      - "127.0.0.1:13471:3000"
+  admin:
+    image: ${IMAGE_PREFIX:?}-admin:${RELEASE:?}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:15173:8080"

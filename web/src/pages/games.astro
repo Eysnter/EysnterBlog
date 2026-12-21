@@ -1,0 +1,37 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control","no-store");
+import { categories, section } from "@utils/sections";
+import GamesSection from "@components/organisms/GamesSection.svelte";
+import I18nKey from "@i18n/i18nKey";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+
+import { resolveI18nText } from "@utils/i18n-utils";
+import { gamesConfig } from "@/config/gamesConfig";
+
+if (!gamesConfig.enable) {
+	return Astro.redirect("/404/");
+}
+
+const pageTitle = resolveI18nText(gamesConfig.title, I18nKey.games);
+const pageDescription = resolveI18nText(
+	gamesConfig.description,
+	I18nKey.gamesBanner,
+);
+
+const items = await section("games");
+---
+
+<MainGridLayout
+	title={pageTitle}
+	description={pageDescription}
+	page="games"
+>
+	<GamesSection
+		categories={categories(items)}
+		items={items}
+		title={pageTitle}
+		subtitle={pageDescription}
+		client:visible
+	/>
+</MainGridLayout>

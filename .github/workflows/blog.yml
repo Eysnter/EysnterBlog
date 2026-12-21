@@ -1,0 +1,48 @@
+name: Blog images
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: blog-release
+  cancel-in-progress: false
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {dir: web, service: web}
+          - {dir: admin, service: admin}
+          - {dir: backend, service: api}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        env:
+          DIR: ${{ matrix.dir }}
+          SERVICE: ${{ matrix.service }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-$SERVICE:$GITHUB_SHA"
+          docker build -t "$image" -f "$DIR/Dockerfile.blog" "$DIR"
+          if [ "$SERVICE" = admin ]; then docker run --rm "$image" sh -c "sed -i 's/api:8000/127.0.0.1:8000/' /etc/nginx/conf.d/default.conf && nginx -t"; fi
+          docker push "$image"
+  deploy:
+    needs: images
+    if: github.ref == 'refs/heads/main' && vars.BLOG_DEPLOY_ENABLED == 'true'
+    permissions:
+      contents: read
+    runs-on: [self-hosted, linux, eysnter-blog]
+    environment: blog-production
+    steps:
+      - name: Deploy preconfigured stack
+        run: bash /opt/eysnter-blog/release.sh "$GITHUB_SHA"

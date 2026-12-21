@@ -1,0 +1,5 @@
+---
+import {legacyPost} from "../../../utils/legacy-post";
+export const prerender=false;
+return legacyPost(Astro.params.slug || "");
+---

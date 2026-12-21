@@ -1,0 +1,30 @@
+---
+import Pagination from "@components/molecules/Pagination.astro";
+import PostPage from "@components/organisms/PostPage.astro";
+import { requestArticles, unavailable, type Article } from "../utils/preview";
+import { postListConfig } from "@/config/postListConfig";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { normalizePageSize } from "../utils/pagination";
+
+export const prerender = false;
+Astro.response.headers.set("Cache-Control","no-store");
+const segment=Astro.params.page;
+if(segment && !/^[1-9]\d*$/.test(segment)) return unavailable(404);
+const currentPage=Number(segment || 1);
+const posts:Article[]|null=await requestArticles(Astro.request).catch(()=>null);
+if(!posts) return unavailable(503);
+const size=normalizePageSize(postListConfig.pageSize);
+const lastPage=Math.max(1,Math.ceil(posts.length/size));
+if(currentPage>lastPage) return unavailable(404);
+const start=(currentPage-1)*size;
+const link=(n:number)=>n===1?"/":"/"+n+"/";
+const data=posts.slice(start,start+size).map(p=>({id:p.slug,url:"/posts/"+p.slug+"/",data:{...p,image:"",updated:new Date(p.updated),published:new Date(p.published)}}));
+const page={data,start,end:start+data.length-1,size,total:posts.length,currentPage,lastPage,url:{current:link(currentPage),prev:currentPage>1?link(currentPage-1):undefined,next:currentPage<lastPage?link(currentPage+1):undefined,first:"/",last:link(lastPage)}};
+const len = page.data.length;
+---
+
+<MainGridLayout page="home">
+    {!len && <p>暂无公开文章</p>}
+    <PostPage page={page}></PostPage>
+    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+</MainGridLayout>

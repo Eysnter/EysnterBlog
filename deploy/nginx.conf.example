@@ -1,0 +1,32 @@
+server {
+    listen 80;
+    server_name blog.example.com admin.example.com;
+    return 308 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name blog.example.com;
+    ssl_certificate /etc/letsencrypt/live/blog.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/blog.example.com/privkey.pem;
+    gzip on;
+    gzip_types text/css application/javascript application/json application/atom+xml application/rss+xml;
+    location / {
+        proxy_pass http://127.0.0.1:13471;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
+server {
+    listen 443 ssl;
+    server_name admin.example.com;
+    ssl_certificate /etc/letsencrypt/live/admin.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
+    client_max_body_size 16m;
+    location / {
+        proxy_pass http://127.0.0.1:15173;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
