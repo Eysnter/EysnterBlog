@@ -24,6 +24,7 @@ import {
 	getDefaultHue,
 	getDefaultTextureOpacity,
 	getDefaultTexturePreset,
+	getDefaultWallpaperMode,
 	getHue,
 	getMotionPreference,
 	getStoredTextureOpacity,
@@ -36,6 +37,8 @@ import {
 	setWallpaperMode,
 } from "@utils/setting-utils";
 import {
+	getLiveDefaultSpec,
+	getLiveDefaultStyle,
 	getSpec,
 	getStyle,
 	loadSchemeEngine,
@@ -44,23 +47,28 @@ import {
 	warnSchemeEngineUnavailable,
 } from "@utils/theme-utils";
 import { onMount } from "svelte";
-import {
-	getDefaultSpec,
-	getDefaultStyle,
-	resolveDisplaySettings,
-	siteConfig,
-} from "@/config";
+import { resolveDisplaySettings } from "@/config";
 import type { WallpaperMode } from "@/types/config";
 import type { PostListMode } from "@/types/postListConfig";
 import type { TexturePreset } from "@/types/textureConfig";
 
 let { class: className = "" }: { class?: string } = $props();
 
-const displayConfig = resolveDisplaySettings();
+function readLiveDisplayConfig() {
+	const base = resolveDisplaySettings();
+	if (typeof document === "undefined") return base;
+	try {
+		const raw = document.getElementById("config-carrier")?.dataset.displayPanel;
+		if (raw) return { ...base, ...JSON.parse(raw) };
+	} catch {}
+	return base;
+}
+
+const displayConfig = readLiveDisplayConfig();
 
 const defaultHue = getDefaultHue();
-const defaultStyle = getDefaultStyle() as McStyle;
-const defaultSpec = getDefaultSpec() as McSpec;
+const defaultStyle = getLiveDefaultStyle();
+const defaultSpec = getLiveDefaultSpec();
 let hue = $state(getHue());
 let style = $state<McStyle>(getStyle());
 let spec = $state<McSpec>(getSpec());
@@ -94,7 +102,7 @@ function requestSchemeEngine() {
 const defaultLayoutMode = defaultMode();
 let postListMode = $state<PostListMode>(getStoredMode());
 let lastAppliedMode = postListMode;
-const defaultWallpaperMode = siteConfig.wallpaperMode.defaultMode;
+const defaultWallpaperMode = getDefaultWallpaperMode();
 let wallpaperMode = $state<WallpaperMode>(getStoredWallpaperMode());
 let lastAppliedWallpaperMode = wallpaperMode;
 

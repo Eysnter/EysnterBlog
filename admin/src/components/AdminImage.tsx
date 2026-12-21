@@ -26,5 +26,5 @@ export default function AdminImage({ src, ...props }: ImgHTMLAttributes<HTMLImag
     };
   }, [src, protectedImage]);
   const source = protectedImage ? (image?.source === src ? image?.url : undefined) : src;
-  return <img {...props} src={source} />;
+  return <img {...props} src={source} referrerPolicy={protectedImage ? props.referrerPolicy : 'no-referrer'} />;
 }

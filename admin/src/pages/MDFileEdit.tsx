@@ -53,6 +53,8 @@ function ArticleEditor({ id }: { id?: string }) {
     published: '',
     category: '',
     subcategory: '',
+    image: '',
+    showCover: true,
     pinned: false,
     encrypted: false,
     is_public: false,
@@ -176,6 +178,8 @@ function ArticleEditor({ id }: { id?: string }) {
     tags: formData.tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean),
     category: formData.category.trim(),
     subcategory: formData.subcategory.trim(),
+    image: formData.image.trim(),
+    showCover: formData.showCover,
     pinned: formData.pinned,
     encrypted: formData.encrypted,
   });
@@ -418,6 +422,18 @@ function ArticleEditor({ id }: { id?: string }) {
                     </div>
                   </div>
 
+                  <div className="wc-field">
+                    <label htmlFor="image" className="wc-label">封面图片 URL（可选）</label>
+                    <input
+                      id="image"
+                      type="text"
+                      className="wc-input"
+                      value={formData.image}
+                      onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                      placeholder="https://img.eysnter.cn/... 或留空"
+                    />
+                  </div>
+
                   <div className="wc-check-row">
                     <label className="wc-check">
                       <input
@@ -426,6 +442,14 @@ function ArticleEditor({ id }: { id?: string }) {
                         onChange={(e) => setFormData({ ...formData, is_public: e.target.checked })}
                       />
                       公开发布
+                    </label>
+                    <label className="wc-check">
+                      <input
+                        type="checkbox"
+                        checked={formData.showCover}
+                        onChange={(e) => setFormData({ ...formData, showCover: e.target.checked })}
+                      />
+                      显示封面
                     </label>
                     <label className="wc-check">
                       <input

@@ -16,5 +16,7 @@ from blog_api import app, engine
 @app.get("/ready")
 def ready():
     with engine.connect() as conn:
-        conn.execute(text("SELECT id FROM md_files LIMIT 1"))
+        conn.execute(text("SELECT sort_order FROM md_files LIMIT 0"))
+        conn.execute(text("SELECT appearance_settings FROM site_configs LIMIT 0"))
+        conn.execute(text("SELECT pinned, gallery_images, location FROM diaries LIMIT 0"))
     return {"ready": True}

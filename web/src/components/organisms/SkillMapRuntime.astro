@@ -1,0 +1,72 @@
+<script is:inline>
+	(() => {
+		if (window.__skillsRuntime) return;
+		window.__skillsRuntime = true;
+		// ===== WitchCat 技能脑图交互（挂在全局，Swup 无刷新切页始终生效）=====
+		const wsShowExpanded = (catKey) => {
+			const root = document.getElementById("ws-root");
+			if (!root) return;
+			const mapEl = root.querySelector("#ws-mindmap-view");
+			const expEl = root.querySelector("#ws-expanded-view");
+			const btn = root.querySelector("#ws-toggle-view");
+			if (!mapEl || !expEl) return;
+			mapEl.style.display = "none";
+			expEl.style.display = "";
+			const total = root.querySelectorAll(".ws-skill-card").length;
+			if (btn) {
+				btn.setAttribute("data-expanded", "1");
+				const lbl = btn.querySelector("[data-ws-btn-label]");
+				if (lbl) lbl.textContent = root.dataset.back;
+				const cnt = btn.querySelector(".ws-btn-cnt");
+				if (cnt) cnt.textContent = String(total);
+			}
+			let visibleCount = 0;
+			root.querySelectorAll("[data-ws-group]").forEach((grp) => {
+				const show = !catKey || grp.getAttribute("data-ws-group") === catKey;
+				grp.style.display = show ? "" : "none";
+				if (show) visibleCount += grp.querySelectorAll(".ws-skill-card").length;
+			});
+			const t = root.querySelector("#ws-exp-title");
+			const c = root.querySelector("#ws-exp-count");
+			if (t) t.textContent = catKey || root.dataset.map;
+			if (c) c.textContent = String(visibleCount);
+		};
+
+		const wsShowMindmap = () => {
+			const root = document.getElementById("ws-root");
+			if (!root) return;
+			const mapEl = root.querySelector("#ws-mindmap-view");
+			const expEl = root.querySelector("#ws-expanded-view");
+			const btn = root.querySelector("#ws-toggle-view");
+			if (!mapEl || !expEl) return;
+			mapEl.style.display = "";
+			expEl.style.display = "none";
+			if (btn) {
+				btn.setAttribute("data-expanded", "0");
+				const lbl = btn.querySelector("[data-ws-btn-label]");
+				if (lbl) lbl.textContent = root.dataset.expand;
+			}
+		};
+
+		document.addEventListener("click", (ev) => {
+			const target = ev.target;
+			if (!(target instanceof Element)) return;
+
+			// Skills interactions
+			if (target.closest("#ws-root")) {
+				if (target.closest("[data-ws-toggle-all]")) {
+					const expEl = document.querySelector("#ws-root #ws-expanded-view");
+					if (expEl && expEl.style.display === "none") wsShowExpanded(null);
+					else wsShowMindmap();
+					return;
+				}
+				const branch = target.closest("[data-ws-branch]");
+				if (branch) {
+					wsShowExpanded(branch.getAttribute("data-ws-branch"));
+					return;
+				}
+			}
+
+		});
+	})();
+</script>

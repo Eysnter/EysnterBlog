@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.storage_paths import (
     ACCESS_CONTROLLED_PREFIXES,
     ALBUMS_PREFIX,
+    DIARIES_PREFIX,
     MD_FILES_PREFIX,
 )
 from app.models.md_file import MDFile
@@ -65,5 +66,30 @@ def check_oss_object_access(
         if album is not None and album.is_public:
             return True
         return user is not None and album is not None and album.user_id == user.id
+
+    if object_name.startswith(DIARIES_PREFIX):
+        from sqlalchemy import String, cast, or_
+        from app.models.diary import Diary, DiaryImage
+
+        linked = (
+            db.query(DiaryImage)
+            .join(Diary)
+            .filter(Diary.is_public.is_(True), DiaryImage.minio_object_name == object_name)
+            .first()
+        )
+        if linked is not None:
+            return True
+        referenced = (
+            db.query(Diary)
+            .filter(
+                Diary.is_public.is_(True),
+                or_(
+                    Diary.content.contains(object_name),
+                    cast(Diary.gallery_images, String).contains(object_name),
+                ),
+            )
+            .first()
+        )
+        return referenced is not None
 
     return False

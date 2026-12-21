@@ -7,7 +7,7 @@
 ## 1. 页面与组件渲染红线
 
 1. **严禁在页面主体容器上使用 `client:only`**
-   - 任何页面级组件（如 `FriendSection`, `ProjectSection`, `SkillSection` 等）必须采用 SSR 服务端直出 HTML；
+   - 任何页面级组件（如 `FriendSection`, `ProjectSection` 等）必须采用 SSR 服务端直出 HTML；
    - 客户端交互使用 `client:visible`（推荐）或 `client:load` 水合；
    - 唯一例外：涉及客户端解密密码学状态的组件（如 `EncryptedContent`）。
 2. **纯展示组件零 JS 注入**

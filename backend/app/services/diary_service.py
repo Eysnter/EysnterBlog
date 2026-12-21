@@ -60,6 +60,9 @@ class DiaryService:
             user_id=user_id,
             weather=diary.weather,
             mood=diary.mood,
+            location=diary.location,
+            pinned=bool(diary.pinned),
+            gallery_images=diary.gallery_images,
             tags=diary.tags,
             is_public=diary.is_public,
         )
@@ -95,6 +98,12 @@ class DiaryService:
             db_diary.weather = diary.weather
         if diary.mood is not None:
             db_diary.mood = diary.mood
+        if diary.location is not None:
+            db_diary.location = diary.location
+        if diary.pinned is not None:
+            db_diary.pinned = diary.pinned
+        if diary.gallery_images is not None:
+            db_diary.gallery_images = diary.gallery_images
         if diary.tags is not None:
             db_diary.tags = diary.tags
         if diary.is_public is not None:

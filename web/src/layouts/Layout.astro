@@ -3,8 +3,15 @@ import { Font } from "astro:assets";
 import Snackbar from "@components/atoms/overlay/Snackbar.svelte";
 import ConfigCarrier from "@components/system/ConfigCarrier.astro";
 import UmamiRuntime from "@components/system/UmamiRuntime.astro";
+import {
+	buildAppearanceCss,
+	buildLiveSidebarConfig,
+	getExternalFontLinks,
+	mergeAppearance,
+} from "@utils/appearance";
 import { resolveAsset } from "@utils/asset-utils";
 import { createDefaultSchemeStyle } from "@utils/default-scheme-style";
+import { requestProfile } from "@utils/preview";
 import { getShellStylesheetHref } from "@utils/shell-stylesheets";
 import {
 	SCHEME_CACHE_KEY,
@@ -17,7 +24,6 @@ import {
 	expressiveCodeConfig,
 	profileConfig,
 	resolvedFontOptions,
-	resolveTextureOptions,
 	resolveUmamiOptions,
 	siteConfig,
 	umamiConfig,
@@ -29,7 +35,6 @@ import {
 	BANNER_HEIGHT_EXTEND,
 	BANNER_HEIGHT_HOME,
 	DARK_MODE,
-	DEFAULT_THEME,
 	LIGHT_MODE,
 	MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
 } from "../constants/constants";
@@ -88,16 +93,24 @@ function hasBannerImages(source: BannerSourceValue | undefined): boolean {
 	return source.light.length > 0 || source.dark.length > 0;
 }
 
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const liveSidebar = buildLiveSidebarConfig(appearance);
+
 const defaultSocialImage =
 	siteConfig.ogImage ||
+	appearance.banner.desktopImages[0] ||
 	getFirstBannerImage(siteConfig.banner.src.desktop) ||
+	appearance.banner.mobileImages[0] ||
 	getFirstBannerImage(siteConfig.banner.src.mobile) ||
 	"";
 const candidateOgImage = ogImage || banner || defaultSocialImage;
 const resolvedOgImage = await resolveAsset(candidateOgImage);
 const absoluteOgImage = toAbsoluteUrl(resolvedOgImage, canonicalUrl);
 
-const configHue = siteConfig.themeColor.hue;
+const configHue = appearance.theme.hue;
+const appearanceVersion = appearance.version;
+const defaultThemeMode = appearance.theme.defaultMode;
 // For the inline script below, which restores a visitor's own color scheme
 // before first paint (the keys and the cache shape live in theme-utils).
 const schemeRestore = {
@@ -105,25 +118,27 @@ const schemeRestore = {
 	version: SCHEME_CACHE_VERSION,
 	styleKey: STYLE_KEY,
 	specKey: SPEC_KEY,
-	defaultStyle: siteConfig.themeColor.style,
-	defaultSpec: siteConfig.themeColor.spec,
+	defaultStyle: appearance.theme.style,
+	defaultSpec: appearance.theme.spec,
 };
 const lightTheme =
-	expressiveCodeConfig.lightTheme ?? expressiveCodeConfig.theme;
-const darkTheme = expressiveCodeConfig.darkTheme ?? expressiveCodeConfig.theme;
-const defaultWallpaperMode = siteConfig.wallpaperMode.defaultMode;
-const textureOptions = resolveTextureOptions();
-const defaultTexturePreset = textureOptions.defaultPreset;
-const defaultTextureOpacity = textureOptions.defaultOpacity;
-const textureEnabled = textureOptions.enable;
+	appearance.article.codeLightTheme || expressiveCodeConfig.lightTheme || expressiveCodeConfig.theme;
+const darkTheme =
+	appearance.article.codeDarkTheme || expressiveCodeConfig.darkTheme || expressiveCodeConfig.theme;
+const defaultWallpaperMode = appearance.theme.wallpaperMode;
+const defaultTexturePreset = appearance.theme.texturePreset;
+const defaultTextureOpacity = appearance.theme.textureOpacity;
+const textureEnabled = appearance.theme.textureEnable;
 const textureStylesheetHref = await getShellStylesheetHref("textures");
 const umamiOptions = resolveUmamiOptions(umamiConfig);
 
-const hasDesktopBanner = hasBannerImages(siteConfig.banner.src.desktop);
-const hasMobileBanner = hasBannerImages(siteConfig.banner.src.mobile);
+const hasDesktopBanner =
+	appearance.banner.desktopImages.length > 0 ||
+	hasBannerImages(siteConfig.banner.src.desktop);
+const hasMobileBanner =
+	appearance.banner.mobileImages.length > 0 ||
+	hasBannerImages(siteConfig.banner.src.mobile);
 
-import {requestProfile} from "@utils/preview";
-const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request);
 let pageTitle: string;
 if (title) {
 	pageTitle = `${title} - ${(liveProfile?.site_name ?? siteConfig.title)}`;
@@ -139,8 +154,24 @@ if (!lang) {
 }
 const siteLang = lang.replace("_", "-");
 const fontRoleStyle = createFontRoleStyle(resolvedFontOptions);
-const configuredFontRoles = getConfiguredFontRoles(resolvedFontOptions);
-const defaultSchemeStyle = createDefaultSchemeStyle();
+const configuredFontRoles = getConfiguredFontRoles(resolvedFontOptions).filter((role) => {
+	if (role === "cjk" && appearance.fonts.cjkPreset !== "default") return false;
+	if (role === "body" && appearance.fonts.latinPreset !== "default") return false;
+	if (role === "mono" && appearance.fonts.monoPreset !== "default") return false;
+	return true;
+});
+const defaultSchemeStyle = createDefaultSchemeStyle({
+	hue: appearance.theme.hue,
+	style: appearance.theme.style,
+	spec: appearance.theme.spec,
+});
+const externalFontLinks = getExternalFontLinks(appearance.fonts);
+const liveAppearanceCss = buildAppearanceCss(appearance);
+const resolvedPageWidth = resolvePageWidth(
+	liveSidebar,
+	appearance.layout.pageWidthSingle,
+	appearance.layout.pageWidthDual,
+);
 ---
 
 <!DOCTYPE html>
@@ -183,6 +214,8 @@ const defaultSchemeStyle = createDefaultSchemeStyle();
 				preload={resolvedFontOptions.roles[role].preload}
 			/>
 		))}
+		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
+		{liveAppearanceCss && <style is:inline set:html={liveAppearanceCss}></style>}
 		{umamiOptions?.websiteId && umamiOptions.scriptUrl && (
 			<script is:inline async src={umamiOptions.scriptUrl} data-website-id={umamiOptions.websiteId} data-auto-track="true"></script>
 		)}
@@ -194,7 +227,15 @@ const defaultSchemeStyle = createDefaultSchemeStyle();
 			/>
 		))}
 
-		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, configHue, lightTheme, darkTheme, defaultWallpaperMode, defaultTexturePreset, defaultTextureOpacity, textureEnabled, schemeRestore}}>
+		<script is:inline define:vars={{DEFAULT_THEME: defaultThemeMode, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, configHue, lightTheme, darkTheme, defaultWallpaperMode, defaultTexturePreset, defaultTextureOpacity, textureEnabled, schemeRestore, appearanceVersion}}>
+			try {
+				const verKey = 'eysnter-theme-ver';
+				const storedVer = localStorage.getItem(verKey);
+				if (appearanceVersion > 1 && storedVer !== String(appearanceVersion)) {
+					['theme', 'hue', 'mc-style', 'mc-spec', 'mc-scheme-cache', 'wallpaper-mode', 'texture-preset', 'texture-opacity', 'post-list-mode'].forEach((k) => localStorage.removeItem(k));
+					localStorage.setItem(verKey, String(appearanceVersion));
+				}
+			} catch {}
 			const readPreference = (key) => {
 				try { return localStorage.getItem(key); } catch { return null; }
 			};
@@ -269,7 +310,7 @@ const defaultSchemeStyle = createDefaultSchemeStyle();
 		</script>
 		<style define:vars={{
 			configHue,
-			'page-width': resolvePageWidth(),
+			'page-width': resolvedPageWidth,
 		}}></style>
 
 		<slot name="head"></slot>
@@ -285,7 +326,7 @@ const defaultSchemeStyle = createDefaultSchemeStyle();
 		data-banner-has-desktop={String(hasDesktopBanner)}
 		data-banner-has-mobile={String(hasMobileBanner)}
 	>
-		<ConfigCarrier></ConfigCarrier>
+		<ConfigCarrier appearance={appearance}></ConfigCarrier>
 		{umamiOptions?.shareUrl && <UmamiRuntime />}
 		{textureEnabled && (
 			<div

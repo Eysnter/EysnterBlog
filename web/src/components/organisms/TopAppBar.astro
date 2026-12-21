@@ -19,7 +19,11 @@ import Search from "./Search.svelte";
 
 const className = Astro.props.class;
 import {requestProfile} from "@utils/preview";
-const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request);
+import { mergeAppearance } from "@utils/appearance";
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const topBarAlign = appearance.layout.topAppBarAlign;
+const hideDisplaySettings = appearance.theme.fixedHue;
 const links = resolveNavBarLinks(navBarConfig.links);
 const currentPageKey = resolvePageKey(Astro.url);
 
@@ -53,7 +57,7 @@ function isActive(link: (typeof links)[number]): boolean {
 			<span class="h-5 w-1 rounded-full bg-[var(--primary)] transition-all group-hover:h-7"></span>
 			<span class="text-lg font-bold group-hover:text-[var(--primary)]">{liveProfile?.site_name ?? siteConfig.title}</span>
 		</a>
-		<nav class:list={["top-app-bar__nav hidden h-full items-center gap-1 lg:flex", siteConfig.topAppBar.contentAlign === "center" ? "lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:w-max" : "ml-4"]} aria-label={i18n(I18nKey.mainNavigation)}>
+		<nav class:list={["top-app-bar__nav hidden h-full items-center gap-1 lg:flex", topBarAlign === "center" ? "lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:w-max" : "ml-4"]} aria-label={i18n(I18nKey.mainNavigation)}>
 			{links.map((link) => {
 				const href = link.external ? link.url : hrefFor(link.url);
 				const active = isActive(link);
@@ -90,7 +94,7 @@ function isActive(link: (typeof links)[number]): boolean {
 		</nav>
 		<div class="flex-1"></div>
 		<Search client:only="svelte"></Search>
-		{!siteConfig.themeColor.fixed && (
+		{!hideDisplaySettings && (
 			<IconButton id="display-settings-switch" label={i18n(I18nKey.displaySettings)} class="shrink-0">
 				<Icon icon="material-symbols:palette-outline" class="text-[1.25rem]"></Icon>
 			</IconButton>

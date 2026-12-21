@@ -30,6 +30,8 @@ services:
     image: ${IMAGE_PREFIX:?}-admin:${RELEASE:?}
     restart: unless-stopped
     depends_on:
+      web:
+        condition: service_started
       api:
         condition: service_healthy
     ports:

@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const tr: Translation = {
+	[Key.skillIntro]: "Teknik becerilerim",
+	[Key.skillHeading]: "Beceriler",
+	[Key.skillHint]: "Keşfetmek için bir dal seçin",
+	[Key.skillExpand]: "Tümünü aç",
+	[Key.skillBack]: "Haritaya dön",
+	[Key.skillMap]: "Bilgi haritası",
+	[Key.relatedProjects]: "İlgili projeler",
+	[Key.coveredSkills]: "Kapsanan beceriler",
+	[Key.musicHeading]: "Müzik",
+	[Key.musicCount]: "Çalmak için seçin · {count} parça",
+	[Key.musicExpand]: "Genişlet",
+	[Key.musicCollapse]: "Daralt",
+	[Key.siteDashboard]: "Site paneli",
 	[Key.home]: "Anasayfa",
 	[Key.about]: "Hakkında",
 	[Key.archive]: "Arşiv",

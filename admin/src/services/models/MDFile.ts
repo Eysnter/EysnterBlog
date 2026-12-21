@@ -39,6 +39,10 @@ export type MDFile = {
      */
     pinned?: (boolean | null);
     /**
+     * 手动排序权重（越大越靠前，0 表示按时间排序）
+     */
+    sort_order?: (number | null);
+    /**
      * 是否加密
      */
     encrypted?: (boolean | null);

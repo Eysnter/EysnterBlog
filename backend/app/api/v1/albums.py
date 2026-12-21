@@ -80,6 +80,7 @@ def _get_manageable_album_or_404(db: Session, album_id: int, user: User) -> Albu
 
 class ExternalPhoto(BaseModel):
     url: HttpUrl
+    title: Optional[str] = None
 
 
 @router.post("/{album_id}/external", response_model=PhotoResponse, status_code=201)
@@ -89,8 +90,10 @@ def external_photo(album_id: int, body: ExternalPhoto, db: Session = Depends(get
     url = str(body.url)
     if body.url.username or body.url.password or len(url) > 500:
         raise HTTPException(422, "图片地址不能带登录信息或超过 500 个字符")
+    raw_name = (body.url.path or "").split("/")[-1][:255] or "image"
+    clean_title = (body.title or "").strip()[:200] or None
     photo = Photo(album_id=album_id, minio_bucket="external", minio_object_name=url,
-                  original_filename=(body.url.path or "").split("/")[-1][:255] or "image",
+                  original_filename=raw_name, title=clean_title,
                   file_size=0, mime_type="image/*")
     db.add(photo)
     db.commit()

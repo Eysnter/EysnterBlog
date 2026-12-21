@@ -275,15 +275,20 @@ export default function SkillEdit() {
 
             <div className="wc-field">
               <label htmlFor="category" className="wc-label">类别<span className="wc-required">*</span></label>
-              <input
+              <select
                 id="category"
-                type="text"
-                className="wc-input"
+                className="wc-select"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 required={!isEdit}
-                placeholder="例如: 编程、设计、语言"
-              />
+              >
+                <option value="">请选择技能类别</option>
+                <option value="前端开发">前端开发</option>
+                <option value="后端开发">后端开发</option>
+                <option value="开发工具">开发工具</option>
+                <option value="数据库">数据库</option>
+                <option value="其他技能">其他技能</option>
+              </select>
             </div>
           </div>
         </div>

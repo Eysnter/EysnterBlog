@@ -12,6 +12,7 @@ import MDFiles from './pages/MDFiles';
 import MDFileEdit from './pages/MDFileEdit';
 import Diaries from './pages/Diaries';
 import DiaryEdit from './pages/DiaryEdit';
+import Moments from './pages/Moments';
 import Links from './pages/Links';
 import LinkEdit from './pages/LinkEdit';
 import ResourceLinks from './pages/ResourceLinks';
@@ -35,6 +36,7 @@ import GamesEdit from './pages/GamesEdit';
 import ScheduledTasks from './pages/ScheduledTasks';
 import AboutFiles from './pages/AboutFiles';
 import SiteConfig from './pages/SiteConfig';
+import Appearance from './pages/Appearance';
 import Admin from './pages/Admin';
 import Archives from './pages/Archives';
 import ArchiveDetail from './pages/ArchiveDetail';
@@ -73,6 +75,7 @@ function App() {
                   <Route path="/diaries" element={<Diaries />} />
                   <Route path="/diaries/new" element={<DiaryEdit />} />
                   <Route path="/diaries/:id/edit" element={<DiaryEdit />} />
+                  <Route path="/moments" element={<Moments />} />
                   <Route path="/links" element={<Links />} />
                   <Route path="/links/new" element={<LinkEdit />} />
                   <Route path="/links/:id/edit" element={<LinkEdit />} />
@@ -107,6 +110,7 @@ function App() {
                   <Route path="/archives" element={<Archives />} />
                   <Route path="/archives/:id" element={<ArchiveDetail />} />
                   <Route path="/site-config" element={<SuperAdminRoute><SiteConfig /></SuperAdminRoute>} />
+                  <Route path="/appearance" element={<SuperAdminRoute><Appearance /></SuperAdminRoute>} />
                   <Route path="/sponsors" element={<Sponsors />} />
                   <Route path="/sponsors/new" element={<SponsorEdit />} />
                   <Route path="/sponsors/:id/edit" element={<SponsorEdit />} />

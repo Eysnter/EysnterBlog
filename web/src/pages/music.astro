@@ -1,24 +1,521 @@
 ---
+import { i18n } from "@i18n/translation";
+import I18nKey from "@i18n/i18nKey";
+import PageRuntime from "@components/organisms/MusicPlayerRuntime.astro";
 export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+import WitchIcon from "@components/witch/WitchIcon.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import Card from "@components/atoms/display/Card.svelte";
-import PageHeader from "@components/molecules/PageHeader.svelte";
+import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
 import { section } from "@utils/sections";
-Astro.response.headers.set("Cache-Control","no-store");
-const title="音乐馆";
-const items=await section("music");
+
+const title = i18n(I18nKey.musicHeading);
+const items = (await section("music")) || [];
+
+const allTracks = items.flatMap((lib) =>
+	(lib.tracks || []).map((t) => ({ ...t, playlistTitle: lib.title })),
+);
+const totalTracks = allTracks.length;
+const totalPlays = allTracks.reduce((sum, t) => sum + (t.play_count || 0), 0);
+const totalFavorites = allTracks.filter((t) => t.is_favorite).length;
+
+const CATEGORY_LABELS: Record<string, string> = {
+	pop: "流行",
+	rock: "摇滚",
+	electronic: "电子",
+	classical: "古典",
+	jazz: "爵士",
+	acg: "ACG",
+	folk: "民谣",
+	other: "其他",
+};
+const catCounts = new Map<string, number>();
+for (const t of allTracks) {
+	const label = CATEGORY_LABELS[(t.category || "pop").toLowerCase()] || t.category || "流行";
+	catCounts.set(label, (catCounts.get(label) || 0) + 1);
+}
+const categoryBars = Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+function fmtDur(sec?: number) {
+	if (!sec || sec <= 0) return "--:--";
+	const m = Math.floor(sec / 60);
+	const s = Math.floor(sec % 60);
+	return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+const initialTrack = items[0]?.tracks?.[0] ?? null;
+const recentFive = allTracks.slice(0, 5);
 ---
-<MainGridLayout title={title}>
- <Card color="var(--card-bg)" radius="l" class="p-6 lg:p-8 w-full">
-  <PageHeader title={title} />
-  {!items.length && <p class="py-6 text-50">暂无公开歌单</p>}
-  {items.map(list=><section class="py-5">
-   <h2 class="text-xl font-bold"><a href={list.url || undefined}>{list.title}</a></h2>
-   <p class="text-60">{list.description}</p>
-   {list.tracks.map(track=><div class="flex flex-wrap gap-3 items-center justify-between py-3">
-    <a href={track.url || undefined} target="_blank" rel="noopener noreferrer">{track.title} · {track.artist}</a>
-    {/^[0-9]+$/.test(track.id) && <audio controls preload="none" src={"https://music.163.com/song/media/outer/url?id="+track.id+".mp3"} />}
-   </div>)}
-  </section>)}
- </Card>
+
+<MainGridLayout title={title} description="像网易云一样浏览歌单与最近播放" page="music">
+	<div class="wc3-grid wm-page" id="wm-root" data-track-label={i18n(I18nKey.musicCount)} data-active-pl="0">
+		<!-- 左栏：站长卡片 + 音乐概览 -->
+		<div class="wc3-col wc3-left">
+			<WitchProfileCard />
+			<section class="wc3-card">
+				<h3 class="wm-side-title">音乐概览</h3>
+				<div class="wm-overview-grid">
+					<div class="wm-ov-box">
+						<WitchIcon name="mdi:playlist-music-outline" class="w-4 h-4 wm-ov-icon" />
+						<span class="wm-ov-num">{items.length}</span>
+						<span class="wm-ov-lbl">歌单</span>
+					</div>
+					<div class="wm-ov-box">
+						<WitchIcon name="mdi:music-note-outline" class="w-4 h-4 wm-ov-icon" />
+						<span class="wm-ov-num">{totalTracks}</span>
+						<span class="wm-ov-lbl">歌曲</span>
+					</div>
+					<div class="wm-ov-box">
+						<WitchIcon name="mdi:play-circle-outline" class="w-4 h-4 wm-ov-icon" />
+						<span class="wm-ov-num">{totalPlays}</span>
+						<span class="wm-ov-lbl">播放</span>
+					</div>
+					<div class="wm-ov-box">
+						<WitchIcon name="mdi:star-outline" class="w-4 h-4 wm-ov-icon" />
+						<span class="wm-ov-num">{totalFavorites}</span>
+						<span class="wm-ov-lbl">收藏</span>
+					</div>
+				</div>
+			</section>
+		</div>
+
+		<!-- 中栏：音乐馆头部 + 推荐歌单 + 当前选中歌单曲目列表 -->
+		<div class="wc3-col wc3-center">
+			<section class="wc3-card wm-header-card">
+				<div class="wm-header-top">
+					<div>
+						<h1 class="wm-h1"><span class="wm-bar"></span>{i18n(I18nKey.musicHeading)}</h1>
+						<p class="wm-sub">像网易云一样浏览歌单与最近播放</p>
+					</div>
+					<div class="wm-search-wrap">
+						<WitchIcon name="mdi:magnify" class="w-4 h-4 wm-search-ico" />
+						<input
+							type="search"
+							id="wm-search"
+							class="wm-search"
+							placeholder="搜索当前歌单曲目..."
+							aria-label="搜索歌曲"
+						/>
+					</div>
+				</div>
+				<div class="wm-pills">
+					<span class="wm-pill"><WitchIcon name="mdi:playlist-music" class="w-3.5 h-3.5" /> {items.length} 个歌单</span>
+					<span class="wm-pill"><WitchIcon name="mdi:music-note" class="w-3.5 h-3.5" /> {totalTracks} 首歌曲</span>
+					<span class="wm-pill"><WitchIcon name="mdi:play-outline" class="w-3.5 h-3.5" /> {totalPlays} 次播放</span>
+				</div>
+			</section>
+
+			{items.length === 0 ? (
+				<section class="wc3-card p-8 text-center text-50">暂无公开歌单，可在后台「音乐馆」中添加。</section>
+			) : (
+				<>
+					<!-- 推荐歌单 -->
+					<section class="wc3-card">
+						<div class="wm-sec-head">
+							<div>
+								<h2 class="wm-sec-title">
+									<WitchIcon name="mdi:playlist-music" class="w-5 h-5 wm-sec-ico" />
+									推荐歌单
+								</h2>
+								<p class="wm-sec-desc">点击歌单封面切换下方曲目列表</p>
+							</div>
+						</div>
+						<div class="wm-pl-grid">
+							{items.map((lib, idx) => (
+								<button
+									type="button"
+									class={`wm-pl-card ${idx === 0 ? "is-active" : ""}`}
+									data-wm-pl={idx}
+									data-wm-pl-title={lib.title}
+								>
+									<div class="wm-pl-cover-box">
+										{lib.cover ? (
+											<img src={lib.cover} alt={lib.title} loading="lazy" class="wm-pl-cover" />
+										) : (
+											<div class="wm-pl-cover wm-pl-ph">
+												<WitchIcon name="mdi:music-note" class="w-8 h-8" />
+											</div>
+										)}
+										<span class="wm-pl-badge">{lib.tracks?.length || 0} 首</span>
+									</div>
+									<div class="wm-pl-name">{lib.title}</div>
+								</button>
+							))}
+						</div>
+					</section>
+
+					<!-- 当前歌单曲目列表（仅展示选中的那一个歌单） -->
+					<section class="wc3-card">
+						<div class="wm-sec-head">
+							<div>
+								<h2 class="wm-sec-title">
+									<WitchIcon name="mdi:history" class="w-5 h-5 wm-sec-ico" />
+									<span id="wm-list-heading">{items[0].title}</span>
+								</h2>
+								<p class="wm-sec-desc" id="wm-list-sub">{i18n(I18nKey.musicCount).replace("{count}", String(items[0].tracks?.length || 0))}</p>
+							</div>
+							<button type="button" class="wm-collapse-btn" data-wm-collapse
+								data-expand={i18n(I18nKey.musicExpand) + " ∨"} data-collapse={i18n(I18nKey.musicCollapse) + " ∧"}>{i18n(I18nKey.musicCollapse)} ∧</button>
+						</div>
+
+						<div id="wm-panels-wrap">
+							{items.map((lib, plIdx) => (
+								<div
+									class="wm-track-list"
+									data-wm-panel={plIdx}
+									style={plIdx === 0 ? "" : "display:none"}
+								>
+									{(lib.tracks || []).map((track, tIdx) => (
+										<div
+											class={`wm-track-row ${plIdx === 0 && tIdx === 0 ? "is-selected" : ""}`}
+											data-wm-track
+											data-src={track.src || ""}
+											data-title={track.title}
+											data-artist={track.artist || "未知歌手"}
+											data-album={track.album || lib.title}
+											data-cover={track.cover || lib.cover || ""}
+											data-url={track.url || ""}
+											data-search={`${track.title} ${track.artist || ""} ${track.album || ""}`.toLowerCase()}
+										>
+											{track.cover || lib.cover ? (
+												<img src={track.cover || lib.cover} alt={track.title} loading="lazy" class="wm-t-thumb" />
+											) : (
+												<div class="wm-t-thumb wm-pl-ph">
+													<WitchIcon name="mdi:music-note" class="w-4 h-4" />
+												</div>
+											)}
+											<div class="wm-t-info">
+												<div class="wm-t-name">{track.title}</div>
+												<div class="wm-t-meta">{track.artist || "未知歌手"} · {fmtDur(track.duration)}</div>
+											</div>
+											<div class="wm-t-actions">
+												<span class="wm-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+												<span class="wm-play-ico" aria-hidden="true">
+													<WitchIcon name="mdi:play-circle-outline" class="w-5 h-5" />
+												</span>
+											</div>
+										</div>
+									))}
+								</div>
+							))}
+						</div>
+					</section>
+				</>
+			)}
+		</div>
+
+		<!-- 右栏：WitchCat 精致黑胶唱片机 + 音乐分类 + 歌单速览 + 最近歌曲 -->
+		<div class="wc3-col wc3-right">
+			<section class="wc3-card wm-vinyl-card">
+				<h3 class="wm-side-title">黑胶唱片机</h3>
+				<div class="wm-turntable" id="wm-turntable">
+					<div class="wm-vinyl-disc" id="wm-vinyl-disc">
+						<div class="wm-vinyl-grooves"></div>
+						{initialTrack?.cover ? (
+							<img id="wm-now-cover" src={initialTrack.cover} alt={initialTrack.title} class="wm-vinyl-label" />
+						) : (
+							<div id="wm-now-cover-ph" class="wm-vinyl-label wm-pl-ph">
+								<WitchIcon name="mdi:music-note" class="w-5 h-5" />
+							</div>
+						)}
+						<span class="wm-vinyl-spindle"></span>
+					</div>
+					<!-- WitchCat 风格带转轴底座的金属唱臂 -->
+					<div class="wm-tonearm-assembly" aria-hidden="true">
+						<span class="wm-tonearm-pivot"></span>
+						<span class="wm-tonearm-rod"></span>
+						<span class="wm-tonearm-head"></span>
+					</div>
+					<span class="wm-led" aria-hidden="true"></span>
+				</div>
+
+				<div class="wm-now-text">
+					<div id="wm-now-title" class="wm-now-title">{initialTrack?.title || "暂无歌曲"}</div>
+					<div id="wm-now-artist" class="wm-now-artist">{initialTrack?.artist || ""}</div>
+				</div>
+
+				<!-- 自定义极简细进度条（无浏览器原生丑进度条） -->
+				<div class="wm-progress-box">
+					<div id="wm-prog-track" class="wm-prog-track" role="slider" aria-label="播放进度">
+						<div id="wm-prog-fill" class="wm-prog-fill"></div>
+					</div>
+					<div class="wm-time-row">
+						<span id="wm-time-cur">0:00</span>
+						<span id="wm-time-dur">{fmtDur(initialTrack?.duration)}</span>
+					</div>
+				</div>
+
+				<!-- WitchCat 风格矢量播放控制按钮 -->
+				<div class="wm-vinyl-btns">
+					<button type="button" class="wm-vbtn" data-wm-prev aria-label="上一首">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+					</button>
+					<button type="button" class="wm-vbtn wm-vbtn-main" data-wm-toggle id="wm-toggle-btn" aria-label="播放或暂停">
+						<svg id="wm-ico-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+						<svg id="wm-ico-pause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:none"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>
+					</button>
+					<button type="button" class="wm-vbtn" data-wm-next aria-label="下一首">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+					</button>
+				</div>
+
+				<audio id="wm-audio" preload="none" src={initialTrack?.src || ""} style="display:none" />
+			</section>
+
+			{categoryBars.length > 0 && (
+				<section class="wc3-card">
+					<h3 class="wm-side-title">音乐分类</h3>
+					<div class="wm-cat-list">
+						{categoryBars.map(([cat, count]) => (
+							<div class="wm-cat-item">
+								<div class="wm-cat-row">
+									<span>{cat}</span>
+									<span class="wm-cat-num">{count}</span>
+								</div>
+								<div class="wm-cat-track">
+									<div class="wm-cat-fill" style={`width:${Math.max(8, Math.round((count / Math.max(totalTracks, 1)) * 100))}%`}></div>
+								</div>
+							</div>
+						))}
+					</div>
+				</section>
+			)}
+
+			{items.length > 0 && (
+				<section class="wc3-card">
+					<h3 class="wm-side-title">歌单速览</h3>
+					<div class="wm-quick-list">
+						{items.map((lib, idx) => (
+							<button
+								type="button"
+								class={`wm-quick-pl ${idx === 0 ? "is-active" : ""}`}
+								data-wm-pl={idx}
+								data-wm-pl-title={lib.title}
+							>
+								{lib.cover ? (
+									<img src={lib.cover} alt={lib.title} loading="lazy" class="wm-q-thumb" />
+								) : (
+									<div class="wm-q-thumb wm-pl-ph"><WitchIcon name="mdi:music-note" class="w-4 h-4" /></div>
+								)}
+								<div class="wm-q-info">
+									<div class="wm-q-name">{lib.title}</div>
+									<div class="wm-q-sub">{lib.tracks?.length || 0} 歌曲</div>
+								</div>
+							</button>
+						))}
+					</div>
+				</section>
+			)}
+
+			{recentFive.length > 0 && (
+				<section class="wc3-card">
+					<h3 class="wm-side-title">最近歌曲</h3>
+					<div class="wm-recent-list">
+						{recentFive.map((t, idx) => (
+							<button
+								type="button"
+								class="wm-recent-item"
+								data-wm-quick-play
+								data-src={t.src || ""}
+								data-title={t.title}
+								data-artist={t.artist || "未知歌手"}
+								data-cover={t.cover || ""}
+							>
+								<span class="wm-r-num">{String(idx + 1).padStart(2, "0")}</span>
+								<div class="wm-r-info">
+									<div class="wm-r-name">{t.title}</div>
+									<div class="wm-r-artist">{t.artist || "未知歌手"}</div>
+								</div>
+							</button>
+						))}
+					</div>
+				</section>
+			)}
+		</div>
+	</div>
+	<PageRuntime />
 </MainGridLayout>
+
+<style>
+	.wm-side-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 0.85rem; }
+	.wm-overview-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; }
+	.wm-ov-box {
+		display: flex; flex-direction: column; align-items: center;
+		padding: 0.8rem 0.5rem; border-radius: 0.9rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		gap: 0.2rem;
+	}
+	.wm-ov-icon { color: var(--primary); }
+	.wm-ov-num { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+	.wm-ov-lbl { font-size: 0.72rem; opacity: 0.65; }
+	.wm-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem; }
+	.wm-h1 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.45rem; font-weight: 800; margin: 0; }
+	.wm-bar { width: 4px; height: 1.35rem; border-radius: 999px; background: var(--primary); }
+	.wm-sub { font-size: 0.82rem; opacity: 0.68; margin: 0.3rem 0 0; }
+	.wm-search-wrap { position: relative; display: flex; align-items: center; }
+	.wm-search-ico { position: absolute; left: 0.75rem; opacity: 0.5; pointer-events: none; }
+	.wm-search {
+		padding: 0.45rem 0.85rem 0.45rem 2.1rem; border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent);
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+		font-size: 0.82rem; min-width: 12.5rem; outline: none;
+	}
+	.wm-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+	.wm-pill {
+		display: inline-flex; align-items: center; gap: 0.3rem;
+		font-size: 0.75rem; font-weight: 600; color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 11%, transparent);
+		padding: 0.25rem 0.75rem; border-radius: 999px;
+	}
+	.wm-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+	.wm-sec-title { display: flex; align-items: center; gap: 0.45rem; font-size: 1.02rem; font-weight: 800; margin: 0; }
+	.wm-sec-ico { color: var(--primary); }
+	.wm-sec-desc { font-size: 0.76rem; opacity: 0.62; margin: 0.15rem 0 0; }
+	.wm-collapse-btn {
+		font-size: 0.75rem; padding: 0.28rem 0.7rem; border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+		background: color-mix(in srgb, var(--primary) 6%, transparent); cursor: pointer;
+	}
+	.wm-pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.85rem; }
+	.wm-pl-card {
+		display: flex; flex-direction: column; text-align: left; padding: 0.45rem;
+		border-radius: 0.9rem; border: 2px solid transparent;
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+		cursor: pointer; transition: all 0.18s ease;
+	}
+	.wm-pl-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+	.wm-pl-card.is-active { border-color: var(--primary); background: var(--wc3-accent-bg); }
+	.wm-pl-cover-box { position: relative; aspect-ratio: 1 / 1; border-radius: 0.65rem; overflow: hidden; margin-bottom: 0.45rem; }
+	.wm-pl-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+	.wm-pl-ph { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+	.wm-pl-badge {
+		position: absolute; right: 0.35rem; bottom: 0.35rem; font-size: 0.68rem; font-weight: 700;
+		color: #fff; background: rgba(0, 0, 0, 0.58); padding: 0.1rem 0.45rem; border-radius: 999px;
+	}
+	.wm-pl-name { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-track-list { display: flex; flex-direction: column; gap: 0.3rem; }
+	.wm-track-row {
+		display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem;
+		border-radius: 0.8rem; cursor: pointer; transition: background 0.15s ease;
+	}
+	.wm-track-row:hover { background: color-mix(in srgb, var(--primary) 7%, transparent); }
+	.wm-track-row.is-selected { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+	.wm-t-thumb { width: 2.6rem; height: 2.6rem; border-radius: 0.55rem; object-fit: cover; flex-shrink: 0; }
+	.wm-t-info { min-width: 0; flex: 1; }
+	.wm-t-name { font-size: 0.88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-track-row.is-selected .wm-t-name { color: var(--primary); }
+	.wm-t-meta { font-size: 0.74rem; opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-t-actions { flex-shrink: 0; color: var(--primary); opacity: 0.75; }
+	.wm-eq { display: none; align-items: flex-end; gap: 2px; height: 14px; }
+	.wm-eq i { width: 2.5px; height: 100%; border-radius: 2px; background: var(--primary); animation: wm-eq 0.85s ease-in-out infinite; }
+	.wm-eq i:nth-child(2) { animation-delay: 0.18s; }
+	.wm-eq i:nth-child(3) { animation-delay: 0.36s; }
+	.wm-track-row.is-playing .wm-eq { display: flex; }
+	.wm-track-row.is-playing .wm-play-ico { display: none; }
+
+	/* WitchCat 精致黑胶唱片机 */
+	.wm-vinyl-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+	.wm-vinyl-card .wm-side-title { align-self: flex-start; }
+	.wm-turntable {
+		position: relative; width: 13.5rem; height: 13.5rem; border-radius: 1.25rem;
+		background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 8%, var(--card-bg)), color-mix(in srgb, var(--primary) 3%, var(--card-bg)));
+		border: 1px solid color-mix(in srgb, var(--primary) 12%, transparent);
+		box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.04);
+		display: flex; align-items: center; justify-content: center; margin-bottom: 0.9rem;
+	}
+	.wm-vinyl-disc {
+		position: relative; width: 10.2rem; height: 10.2rem; border-radius: 50%;
+		background: radial-gradient(circle at 50% 50%, #111827 0%, #0b0f19 36%, #1f2937 37%, #0b0f19 42%, #1e293b 48%, #090d16 54%, #1f2937 60%, #090d16 66%, #1e293b 74%, #0b0f19 100%);
+		display: flex; align-items: center; justify-content: center;
+		box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.45), inset 0 0 0 2px rgba(255, 255, 255, 0.06);
+	}
+	.wm-vinyl-grooves {
+		position: absolute; inset: 0; border-radius: 50%;
+		background: conic-gradient(from 40deg, rgba(255,255,255,0.09), transparent 18%, transparent 45%, rgba(255,255,255,0.07) 55%, transparent 72%, rgba(255,255,255,0.05) 90%);
+		pointer-events: none;
+	}
+	.wm-turntable.is-playing .wm-vinyl-disc { animation: wm-spin 16s linear infinite; }
+	.wm-vinyl-label {
+		position: relative; z-index: 1; width: 3.7rem; height: 3.7rem; border-radius: 50%;
+		object-fit: cover; border: 3px solid #111827;
+	}
+	.wm-vinyl-spindle {
+		position: absolute; z-index: 2; width: 8px; height: 8px; border-radius: 50%;
+		background: #e2e8f0; border: 1.5px solid #475569;
+	}
+	.wm-tonearm-assembly {
+		position: absolute; top: 1rem; right: 1rem; width: 22px; height: 105px;
+		transform-origin: 11px 11px; transform: rotate(8deg);
+		transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none;
+	}
+	.wm-turntable.is-playing .wm-tonearm-assembly { transform: rotate(24deg); }
+	.wm-tonearm-pivot {
+		position: absolute; top: 0; left: 0; width: 22px; height: 22px; border-radius: 50%;
+		background: radial-gradient(circle at 35% 35%, #f8fafc, #94a3b8);
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+	}
+	.wm-tonearm-rod {
+		position: absolute; top: 18px; left: 9px; width: 4px; height: 72px; border-radius: 3px;
+		background: linear-gradient(90deg, #e2e8f0, #94a3b8, #cbd5e1);
+	}
+	.wm-tonearm-head {
+		position: absolute; top: 84px; left: 5px; width: 12px; height: 18px; border-radius: 3px;
+		background: #334155; transform: rotate(12deg);
+	}
+	.wm-led {
+		position: absolute; right: 0.9rem; bottom: 0.9rem; width: 8px; height: 8px;
+		border-radius: 50%; background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+	}
+	.wm-now-title { font-size: 0.96rem; font-weight: 800; max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-now-artist { font-size: 0.76rem; opacity: 0.62; margin-top: 0.15rem; }
+	.wm-progress-box { width: 100%; margin: 0.75rem 0 0.25rem; }
+	.wm-prog-track {
+		width: 100%; height: 5px; border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 15%, transparent);
+		cursor: pointer; overflow: hidden;
+	}
+	.wm-prog-fill { width: 0%; height: 100%; border-radius: 999px; background: var(--primary); transition: width 0.15s linear; }
+	.wm-time-row { display: flex; justify-content: space-between; font-size: 0.7rem; opacity: 0.58; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+	.wm-vinyl-btns { display: flex; align-items: center; justify-content: center; gap: 0.85rem; margin-top: 0.45rem; }
+	.wm-vbtn {
+		width: 2.15rem; height: 2.15rem; border-radius: 50%; border: none;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary); cursor: pointer;
+		display: inline-flex; align-items: center; justify-content: center;
+		transition: transform 0.15s ease, background 0.15s ease;
+	}
+	.wm-vbtn:hover { transform: scale(1.06); background: color-mix(in srgb, var(--primary) 20%, transparent); }
+	.wm-vbtn-main {
+		width: 2.65rem; height: 2.65rem; background: var(--primary); color: #fff;
+		box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--primary) 55%, transparent);
+	}
+	.wm-vbtn-main:hover { background: var(--primary); filter: brightness(1.06); }
+
+	.wm-cat-list, .wm-quick-list, .wm-recent-list { display: flex; flex-direction: column; gap: 0.6rem; }
+	.wm-cat-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem; }
+	.wm-cat-num { font-weight: 700; }
+	.wm-cat-track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+	.wm-cat-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+	.wm-quick-pl {
+		display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem;
+		border-radius: 0.65rem; border: 1px solid transparent; background: transparent;
+		text-align: left; cursor: pointer; width: 100%;
+	}
+	.wm-quick-pl:hover, .wm-quick-pl.is-active {
+		background: var(--wc3-accent-bg);
+		border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+	}
+	.wm-q-thumb { width: 2.2rem; height: 2.2rem; border-radius: 0.45rem; object-fit: cover; flex-shrink: 0; }
+	.wm-q-info, .wm-r-info { min-width: 0; flex: 1; }
+	.wm-q-name, .wm-r-name { font-size: 0.82rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-q-sub, .wm-r-artist { font-size: 0.72rem; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-recent-item {
+		display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem;
+		border-radius: 0.55rem; border: none; background: transparent;
+		text-align: left; cursor: pointer; width: 100%;
+	}
+	.wm-recent-item:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+	.wm-r-num { font-size: 0.72rem; font-weight: 800; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); padding: 0.15rem 0.4rem; border-radius: 0.4rem; }
+	@keyframes wm-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+	@keyframes wm-eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+</style>

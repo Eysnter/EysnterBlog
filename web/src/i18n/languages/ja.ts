@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const ja: Translation = {
+	[Key.skillIntro]: "技術スキルと専門知識",
+	[Key.skillHeading]: "スキル一覧",
+	[Key.skillHint]: "枝を選んでスキルを表示",
+	[Key.skillExpand]: "すべて展開",
+	[Key.skillBack]: "マップに戻る",
+	[Key.skillMap]: "知識マップ",
+	[Key.relatedProjects]: "関連プロジェクト数",
+	[Key.coveredSkills]: "対象スキル",
+	[Key.musicHeading]: "音楽室",
+	[Key.musicCount]: "曲を選んで再生 · 全{count}曲",
+	[Key.musicExpand]: "展開",
+	[Key.musicCollapse]: "折りたたむ",
+	[Key.siteDashboard]: "サイト統計",
 	[Key.home]: "Home",
 	[Key.about]: "About",
 	[Key.archive]: "Archive",

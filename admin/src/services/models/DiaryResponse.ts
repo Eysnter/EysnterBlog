@@ -22,6 +22,9 @@ export type DiaryResponse = {
      * 心情标签
      */
     mood?: (string | null);
+    location?: (string | null);
+    pinned?: boolean;
+    gallery_images?: (Array<{ src: string; alt?: string }> | null);
     /**
      * 标签列表
      */

@@ -21,9 +21,10 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { isWidgetVisibleOnPage, pagesToAttribute } from "@utils/sidebar-page";
 import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
-import { sidebarConfig } from "@/config/sidebarConfig";
+import { sidebarConfig as defaultSidebarConfig } from "@/config/sidebarConfig";
 import type {
 	SidebarColumn,
+	SidebarConfig,
 	SidebarPage,
 	SidebarWidget,
 } from "@/types/sidebarConfig";
@@ -31,6 +32,7 @@ import Profile from "./Profile.astro";
 
 interface Props {
 	class?: string;
+	sidebarConfig?: SidebarConfig;
 	/** 本实例渲染哪一栏的 widget（dual 编排下主/副栏各挂一个实例） */
 	column?: SidebarColumn;
 	/** 侧栏根元素 id，sticky 容器 id 由其派生（多实例必须不同，默认 "sidebar"） */
@@ -42,6 +44,7 @@ interface Props {
 
 const {
 	class: className,
+	sidebarConfig = defaultSidebarConfig,
 	column = "primary",
 	id = "sidebar",
 	currentPage,

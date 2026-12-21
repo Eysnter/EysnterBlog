@@ -45,7 +45,12 @@ for(const [path,page,extra] of [["albums","albums",{}],["diaries","moments",{con
     assert.equal((await admin(target,"GET")).photos.length,0);
    } finally {await admin(target,"PUT",{cover_photo_id:null})}
   }
-  else assert.ok(!(await read(api+page)).includes("<script>"));
+  else {
+   const moment=JSON.parse(await read(api+page)).find(item=>item.id===String(row.id));
+   assert.ok(moment.markdown.includes("<script>"));
+   assert.ok(!moment.html.includes("<script>"));
+   assert.ok(!(await read(site+page+"/")).includes("<script>alert(1)</script>"));
+  }
   await admin(target,"PUT",{is_public:false});
   assert.ok(!(await read(site+page+"/")).includes(title));
  }finally{await admin(target,"DELETE")}

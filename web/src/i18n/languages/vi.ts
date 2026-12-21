@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const vi: Translation = {
+	[Key.skillIntro]: "Kỹ năng chuyên môn của tôi",
+	[Key.skillHeading]: "Kỹ năng",
+	[Key.skillHint]: "Chọn nhánh để khám phá",
+	[Key.skillExpand]: "Mở rộng tất cả",
+	[Key.skillBack]: "Quay lại sơ đồ",
+	[Key.skillMap]: "Sơ đồ kiến thức",
+	[Key.relatedProjects]: "Dự án liên quan",
+	[Key.coveredSkills]: "Kỹ năng liên quan",
+	[Key.musicHeading]: "Phòng nhạc",
+	[Key.musicCount]: "Chọn bài để phát · {count} bài",
+	[Key.musicExpand]: "Mở rộng",
+	[Key.musicCollapse]: "Thu gọn",
+	[Key.siteDashboard]: "Bảng điều khiển trang",
 	[Key.home]: "Trang chủ",
 	[Key.about]: "Giới thiệu",
 	[Key.archive]: "Kho bài",

@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const zh_TW: Translation = {
+	[Key.skillIntro]: "我的技術技能和專業能力",
+	[Key.skillHeading]: "技能展示",
+	[Key.skillHint]: "點擊分支探索技能",
+	[Key.skillExpand]: "全部展開",
+	[Key.skillBack]: "返回心智圖",
+	[Key.skillMap]: "知識大腦",
+	[Key.relatedProjects]: "關聯專案數",
+	[Key.coveredSkills]: "涵蓋技能",
+	[Key.musicHeading]: "音樂館",
+	[Key.musicCount]: "點擊歌曲播放 · 共 {count} 首",
+	[Key.musicExpand]: "展開",
+	[Key.musicCollapse]: "收起",
+	[Key.siteDashboard]: "網站儀表板",
 	[Key.home]: "首頁",
 	[Key.about]: "關於",
 	[Key.archive]: "彙整",

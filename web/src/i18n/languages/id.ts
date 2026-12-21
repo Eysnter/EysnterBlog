@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const id: Translation = {
+	[Key.skillIntro]: "Keahlian teknis saya",
+	[Key.skillHeading]: "Keahlian",
+	[Key.skillHint]: "Pilih cabang untuk menjelajah",
+	[Key.skillExpand]: "Buka semua",
+	[Key.skillBack]: "Kembali ke peta",
+	[Key.skillMap]: "Peta pengetahuan",
+	[Key.relatedProjects]: "Proyek terkait",
+	[Key.coveredSkills]: "Keahlian tercakup",
+	[Key.musicHeading]: "Musik",
+	[Key.musicCount]: "Pilih lagu untuk diputar · {count} lagu",
+	[Key.musicExpand]: "Buka",
+	[Key.musicCollapse]: "Tutup",
+	[Key.siteDashboard]: "Dasbor situs",
 	[Key.home]: "Beranda",
 	[Key.about]: "Tentang",
 	[Key.archive]: "Arsip",

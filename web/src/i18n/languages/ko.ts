@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const ko: Translation = {
+	[Key.skillIntro]: "나의 기술과 전문 지식",
+	[Key.skillHeading]: "기술 목록",
+	[Key.skillHint]: "가지를 선택해 기술 탐색",
+	[Key.skillExpand]: "모두 펼치기",
+	[Key.skillBack]: "지도로 돌아가기",
+	[Key.skillMap]: "지식 지도",
+	[Key.relatedProjects]: "관련 프로젝트 수",
+	[Key.coveredSkills]: "포함된 기술",
+	[Key.musicHeading]: "음악실",
+	[Key.musicCount]: "곡을 선택해 재생 · 총 {count}곡",
+	[Key.musicExpand]: "펼치기",
+	[Key.musicCollapse]: "접기",
+	[Key.siteDashboard]: "사이트 대시보드",
 	[Key.home]: "홈",
 	[Key.about]: "소개",
 	[Key.archive]: "아카이브",

@@ -81,14 +81,42 @@ export function isMcSpec(v: string): v is McSpec {
 	return (MC_SPECS as readonly string[]).includes(v);
 }
 
+export function getLiveDefaultStyle(): McStyle {
+	const raw =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.defaultStyle
+			: undefined;
+	return raw && isMcStyle(raw) ? raw : (getDefaultStyle() as McStyle);
+}
+
+export function getLiveDefaultSpec(): McSpec {
+	const raw =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.defaultSpec
+			: undefined;
+	return raw && isMcSpec(raw) ? raw : (getDefaultSpec() as McSpec);
+}
+
+function getLiveDefaultHue(): number {
+	const raw =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.defaultHue
+			: undefined;
+	if (raw !== undefined) {
+		const parsed = Number.parseInt(raw, 10);
+		if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 360) return parsed;
+	}
+	return siteConfig.themeColor.hue;
+}
+
 export function getStyle(): McStyle {
 	const stored = readPreference(STYLE_KEY);
-	return stored && isMcStyle(stored) ? stored : (getDefaultStyle() as McStyle);
+	return stored && isMcStyle(stored) ? stored : getLiveDefaultStyle();
 }
 
 export function getSpec(): McSpec {
 	const stored = readPreference(SPEC_KEY);
-	return stored && isMcSpec(stored) ? stored : (getDefaultSpec() as McSpec);
+	return stored && isMcSpec(stored) ? stored : getLiveDefaultSpec();
 }
 
 export function setStyle(style: McStyle): void {
@@ -221,9 +249,9 @@ export function applyCurrentScheme(): void {
 	if (key === appliedSchemeKey) return;
 
 	const isDefault =
-		hue === siteConfig.themeColor.hue &&
-		style === getDefaultStyle() &&
-		spec === getDefaultSpec();
+		hue === getLiveDefaultHue() &&
+		style === getLiveDefaultStyle() &&
+		spec === getLiveDefaultSpec();
 	if (isDefault) {
 		writeSchemeVars(root, {});
 		appliedSchemeKey = key;

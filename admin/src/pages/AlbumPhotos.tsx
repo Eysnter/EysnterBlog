@@ -1,6 +1,7 @@
 import AdminImage from '../components/AdminImage';
+import MediaUploadModal from '../components/MediaUploadModal';
 import { requestError } from '../utils/requestError';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Images, Upload, Trash2, Star, Pencil, Loader2, X, Save, Camera } from 'lucide-react';
 import { OpenAPI } from '../services/core/OpenAPI';
@@ -28,7 +29,7 @@ export default function AlbumPhotos() {
     is_cover: false,
   });
   const [savingPhoto, setSavingPhoto] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
 
   useEffect(() => {
     if (albumId) {
@@ -37,21 +38,12 @@ export default function AlbumPhotos() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [albumId]);
 
-  const addExternal = async () => {
-    const url = window.prompt('粘贴图片外链（HTTP 或 HTTPS）')?.trim();
-    if (!url) return;
-    setUploading(true);
-    try {
-      await request(OpenAPI, {
-        method: 'POST', url: '/api/v1/albums/{album_id}/external',
-        path: { album_id: albumId }, body: { url }, mediaType: 'application/json',
-      });
-      await loadAlbum();
-    } catch (error) {
-      alert(requestError(error).message || '添加外链失败');
-    } finally {
-      setUploading(false);
-    }
+  const addExternal = async (url: string, title?: string) => {
+    await request(OpenAPI, {
+      method: 'POST', url: '/api/v1/albums/{album_id}/external',
+      path: { album_id: albumId }, body: { url, title: title || null }, mediaType: 'application/json',
+    });
+    await loadAlbum();
   };
 
   const loadAlbum = async () => {
@@ -69,10 +61,9 @@ export default function AlbumPhotos() {
     }
   };
 
-  const handleUpload = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const handleUpload = async (list: File[]) => {
+    if (!list.length) return;
     setUploading(true);
-    const list = Array.from(files);
     let okCount = 0;
     let failCount = 0;
 
@@ -92,13 +83,13 @@ export default function AlbumPhotos() {
       }
     }
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
     setUploading(false);
     setUploadProgress('');
-    alert(`上传完成：成功 ${okCount} 张${failCount > 0 ? `，失败 ${failCount} 张` : ''}`);
-    loadAlbum();
+    setUploadModalOpen(false);
+    if (failCount > 0) {
+      alert(`上传完成：成功 ${okCount} 张，失败 ${failCount} 张`);
+    }
+    await loadAlbum();
   };
 
   const handleSetCover = async (photoId: number) => {
@@ -170,28 +161,30 @@ export default function AlbumPhotos() {
           </div>
         </div>
         <div className="wc-page-actions">
-          <button type="button" className="wc-btn wc-btn-ghost" disabled={uploading} onClick={addExternal}>添加外链</button>
           <button type="button" onClick={() => navigate('/albums')} className="wc-btn wc-btn-ghost">
             <ArrowLeft size={14} /> 返回相册
           </button>
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => setUploadModalOpen(true)}
             disabled={uploading}
             className="wc-btn wc-btn-primary"
           >
             <Upload size={14} /> {uploading ? '上传中...' : '上传照片'}
           </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
-            multiple
-            style={{ display: 'none' }}
-            onChange={(e) => handleUpload(e.target.files)}
-          />
         </div>
       </div>
+
+      <MediaUploadModal
+        open={uploadModalOpen}
+        title="添加照片到相册"
+        multiple
+        uploading={uploading}
+        uploadProgress={uploadProgress}
+        onClose={() => setUploadModalOpen(false)}
+        onUploadFiles={handleUpload}
+        onAddExternalUrl={addExternal}
+      />
 
       {uploading && (
         <div className="wc-loading"><Loader2 size={18} className="wc-spinner" />{uploadProgress}</div>

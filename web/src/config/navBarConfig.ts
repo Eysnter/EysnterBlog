@@ -142,8 +142,27 @@ const defaultNavBarConfig: NavBarConfig = {
 		LinkPresets.Home,
 		LinkPresets.Archive,
 		LinkPresets.Friends,
-		LinkPresets.Moments,
-		LinkPresets.Anime,
+		{
+			name: i18n(I18nKey.moments),
+			icon: "material-symbols:auto-awesome-outline-rounded",
+			children: [
+				{
+					name: "日记",
+					url: "/moments/",
+					icon: "material-symbols:auto-stories-outline-rounded",
+					pageKey: "moments",
+				},
+				{
+					...LinkPresets.Anime,
+					name: "追番",
+				},
+				{
+					name: "音乐馆",
+					url: "/music/",
+					icon: "material-symbols:music-note-rounded",
+				},
+			],
+		},
 		LinkPresets.Compass,
 		LinkPresets.Albums,
 		{
@@ -154,8 +173,8 @@ const defaultNavBarConfig: NavBarConfig = {
 				LinkPresets.Projects,
 				LinkPresets.Devices,
 				LinkPresets.Games,
-				{name:"音乐馆",url:"/music/",icon:"material-symbols:music-note-rounded"},
-				{name:"赞助鸣谢",url:"/sponsors/",icon:"material-symbols:favorite-rounded"},
+				{ name: "仪表盘", url: "/dashboard/", icon: "material-symbols:dashboard-rounded" },
+				{ name: "赞助鸣谢", url: "/sponsors/", icon: "material-symbols:favorite-rounded" },
 				LinkPresets.Skills,
 				// 分类/标签入口不进导航菜单（避免菜单项过多），预设已登记指向独立页面，
 				// 需要时取消注释即可

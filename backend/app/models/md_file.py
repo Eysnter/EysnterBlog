@@ -35,6 +35,7 @@ class MDFile(BaseModel):
     category: Mapped[Optional[str]] = mapped_column(String(100))  # 文章分类
     subcategory: Mapped[Optional[str]] = mapped_column(String(100))  # 文章二级分类
     pinned: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)  # 是否置顶
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)  # 手动排序权重（越大越靠前，0 表示按时间排序）
     encrypted: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)  # 是否加密
     author: Mapped[Optional[str]] = mapped_column(String(100))  # 作者
     parsed_metadata: Mapped[Optional[Any]] = mapped_column(

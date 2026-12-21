@@ -1,6 +1,6 @@
 ---
 export const prerender = false;
-Astro.response.headers.set("Cache-Control","no-store");
+Astro.response.headers.set("Cache-Control", "no-store");
 import { section } from "@utils/sections";
 import { getImage } from "astro:assets";
 import MomentSection from "@components/organisms/MomentSection.svelte";
@@ -10,6 +10,8 @@ import { resolveImageAsset } from "@utils/asset-utils";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { url } from "@utils/url-utils";
 import { momentsConfig, profileConfig } from "@/config";
+import { requestProfile } from "@utils/preview";
+import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
 
 if (!momentsConfig.enable) {
 	return Astro.redirect("/404/");
@@ -21,8 +23,42 @@ const pageDescription = resolveI18nText(
 	I18nKey.momentsBanner,
 );
 
-const moments = await section("moments");
-import {requestProfile} from "@utils/preview";
+type RawMoment = Awaited<ReturnType<typeof section<"moments">>>[number] & {
+	title?: string;
+	markdown?: string;
+};
+
+const rawMoments = ((await section("moments")) || []) as RawMoment[];
+const ecCssSet = new Set<string>();
+const ecScriptsSet = new Set<string>();
+const packMap = new Map<string, string>();
+
+const moments = await Promise.all(
+	rawMoments.map(async (item) => {
+		// 对齐 Shirone 动态规范：正文直接按 Markdown 渲染，不强行拼粗体标题头
+		const mdSource = (item.markdown ?? "").trim();
+		if (!mdSource) return { ...item, html: "" };
+		try {
+			const rendered = await renderMarkdownWithBreaks(mdSource);
+			if (rendered.css) ecCssSet.add(rendered.css);
+			for (const s of rendered.scripts) ecScriptsSet.add(s);
+			for (const p of rendered.packs) {
+				if (p.css) packMap.set(p.pack, p.css);
+			}
+			return {
+				...item,
+				html: rendered.html,
+			};
+		} catch {
+			return item;
+		}
+	}),
+);
+
+const ecCss = Array.from(ecCssSet).join("\n");
+const ecScripts = Array.from(ecScriptsSet);
+const mdPacks = Array.from(packMap.entries()).map(([pack, css]) => ({ pack, css }));
+
 const live = await requestProfile(Astro.request);
 const avatarAsset = await resolveImageAsset(live.profile_image || profileConfig.avatar || "");
 let avatar = typeof avatarAsset === "string" ? avatarAsset : avatarAsset.src;
@@ -59,5 +95,14 @@ const author = {
 ---
 
 <MainGridLayout title={pageTitle} description={pageDescription} page="moments">
-    <MomentSection {moments} {author} title={pageTitle} subtitle={pageDescription} client:visible></MomentSection>
+	<Fragment slot="head">
+		{ecCss && <style is:inline set:html={ecCss}></style>}
+		{mdPacks.map((p) => (
+			<style is:inline data-md-pack={p.pack} set:html={p.css}></style>
+		))}
+		{ecScripts.map((code) => (
+			<script type="module" is:inline set:html={code}></script>
+		))}
+	</Fragment>
+	<MomentSection {moments} {author} title={pageTitle} subtitle={pageDescription} client:visible></MomentSection>
 </MainGridLayout>

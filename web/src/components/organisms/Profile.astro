@@ -25,7 +25,11 @@ const style = Astro.props.style;
 const priority = Astro.props.priority ?? false;
 
 import {requestProfile} from "@utils/preview";
+import {renderMarkdownWithBreaks} from "@utils/preview-markdown";
 const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request);
+const announcementRendered = liveProfile?.site_announcement
+	? await renderMarkdownWithBreaks(liveProfile.site_announcement).catch(() => null)
+	: null;
 const config = liveProfile ? {...profileConfig,name:liveProfile.site_name,bio:liveProfile.site_signature || "",avatar:liveProfile.profile_image || profileConfig.avatar} : profileConfig;
 const avatarAsset = await resolveImageAsset(config.avatar ?? "");
 let avatarUrl = typeof avatarAsset === "string" ? avatarAsset : avatarAsset.src;
@@ -84,7 +88,11 @@ if (typeof avatarAsset !== "string") {
         <div class="m3-profile__name">{config.name}</div>
         <div class="m3-profile__accent"></div>
         <div class="m3-profile__bio">{config.bio}</div>
-        {liveProfile?.site_announcement && <p class="text-sm mb-3">{liveProfile.site_announcement}</p>}
+        {announcementRendered ? (
+            <div class="m3-profile__announcement custom-md text-sm mb-3 text-left" set:html={announcementRendered.html} />
+        ) : liveProfile?.site_announcement && (
+            <p class="m3-profile__announcement text-sm mb-3 whitespace-pre-line text-left">{liveProfile.site_announcement}</p>
+        )}
         <div class="m3-profile__links flex flex-wrap gap-2 justify-center mb-1">
             {config.links.length > 1 && config.links.map(item =>
                 <IconButton href={item.url} target="_blank" rel="me" label={item.name} title={item.name}>

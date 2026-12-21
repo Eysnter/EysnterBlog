@@ -1,40 +1,33 @@
+import axios from 'axios';
 import { requestError } from '../utils/requestError';
+import { API_BASE_URL, getAuthToken } from '../config/api';
+import MediaUploadModal from '../components/MediaUploadModal';
+import AdminImage from '../components/AdminImage';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft, ImagePlus, Loader2, Download, Copy, Trash2, MapPin, Smile, Images } from 'lucide-react';
 import { Service } from '../services';
 import type { DiaryCreate, DiaryUpdate, DiaryResponse } from '../services';
-import { sanitizeEditorHtml } from '../utils/sanitize';
 import './DiaryEdit.css';
 
-// HTML 属性上下文转义：防止 URL/alt 中的引号逃出属性注入事件属性
-const escapeAttr = (value: string): string =>
-  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const SHIRONE_MOOD_PRESETS = [
+  { label: '无心情图标', value: '' },
+  { label: '开心 / 激动', value: 'material-symbols:sentiment-excited-outline-rounded' },
+  { label: '编码 / 开发', value: 'material-symbols:code-blocks-outline-rounded' },
+  { label: '阅读 / 笔记', value: 'material-symbols:auto-stories-outline-rounded' },
+  { label: '桌面 / 折腾', value: 'material-symbols:desktop-windows-outline-rounded' },
+  { label: '音乐 / 听歌', value: 'material-symbols:music-note-rounded' },
+  { label: '灵感 / 想法', value: 'material-symbols:lightbulb-outline-rounded' },
+  { label: '日常 / 微笑', value: 'material-symbols:mood-rounded' },
+];
 
-// 将 Markdown 转换为 HTML
-// 输出会再经 sanitizeEditorHtml 白名单净化后才写入编辑器（内容来自后端，不可信任）
-const convertMarkdownToHtml = (markdown: string): string => {
-  if (!markdown) return '';
-  return sanitizeEditorHtml(
-    markdown
-      .split('\n')
-      .map((line: string) => {
-        const imageMatch = line.match(/!\[([^\]]*)\]\(([^)]+)\)/);
-        if (imageMatch) {
-          return `<img src="${escapeAttr(imageMatch[2])}" alt="${escapeAttr(imageMatch[1])}" style="max-width: 100%; height: auto; display: block; margin: 1rem 0; border-radius: 8px; cursor: move;" draggable="true" contenteditable="false" />`;
-        }
-        return line ? `<div>${line}</div>` : '<br>';
-      })
-      .join('')
-  );
-};
+type GalleryImage = { src: string; alt?: string };
 
 export default function DiaryEdit() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   const navigate = useNavigate();
-  const imageUploadRef = useRef<HTMLInputElement>(null);
-  const contentEditableRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -42,6 +35,9 @@ export default function DiaryEdit() {
     content: '',
     weather: '',
     mood: '',
+    location: '',
+    pinned: false,
+    gallery_images: [] as GalleryImage[],
     tags: [] as string[],
     tagInput: '',
     is_public: false,
@@ -49,78 +45,35 @@ export default function DiaryEdit() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [mediaModalMode, setMediaModalMode] = useState<'gallery' | 'inline' | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState('');
   const [error, setError] = useState('');
-
-  // 初始化编辑器图片拖拽功能
-  useEffect(() => {
-    if (!contentEditableRef.current) return;
-
-    const editor = contentEditableRef.current;
-    
-    // 为所有图片添加拖拽功能
-    const setupImageDrag = () => {
-      const images = editor.querySelectorAll('img');
-      images.forEach((img) => {
-        img.draggable = true;
-        img.setAttribute('contenteditable', 'false');
-        img.style.cursor = 'move';
-        
-        img.addEventListener('dragstart', (e) => {
-          if (e.dataTransfer) {
-            e.dataTransfer.setData('text/html', img.outerHTML);
-            e.dataTransfer.effectAllowed = 'move';
-          }
-          img.style.opacity = '0.5';
-        });
-        
-        img.addEventListener('dragend', () => {
-          img.style.opacity = '1';
-          updateContentFromEditor();
-        });
-      });
-    };
-
-    setupImageDrag();
-
-    // 监听内容变化，为新插入的图片设置拖拽功能
-    const observer = new MutationObserver(() => {
-      setupImageDrag();
-    });
-
-    observer.observe(editor, {
-      childList: true,
-      subtree: true,
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [formData.content]);
 
   const loadDiary = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     try {
       const diary: DiaryResponse = await Service.getDiaryApiV1DiariesDiaryIdGet(Number(id));
-      const content = diary.content || '';
-      
+      const gal: GalleryImage[] = Array.isArray(diary.gallery_images)
+        ? diary.gallery_images
+            .filter((item): item is GalleryImage => Boolean(item && typeof item.src === 'string' && item.src.trim()))
+            .map((item) => ({ src: item.src, alt: item.alt || '' }))
+        : [];
       setFormData({
         title: diary.title || '',
-        content: content,
+        content: diary.content || '',
         weather: diary.weather || '',
         mood: diary.mood || '',
+        location: diary.location || '',
+        pinned: Boolean(diary.pinned),
+        gallery_images: gal,
         tags: diary.tags || [],
         tagInput: '',
-        is_public: diary.is_public || false,
+        is_public: Boolean(diary.is_public),
       });
-      
-      // 更新编辑器内容
-      if (contentEditableRef.current) {
-        const htmlContent = convertMarkdownToHtml(content);
-        contentEditableRef.current.innerHTML = htmlContent;
-      }
-    } catch (error) {
-      console.error('加载日记失败:', error);
+    } catch (err) {
+      console.error('加载日记失败:', err);
       setError('加载日记失败');
     } finally {
       setLoading(false);
@@ -130,9 +83,6 @@ export default function DiaryEdit() {
   useEffect(() => {
     if (isEdit && id) {
       loadDiary();
-    } else if (contentEditableRef.current) {
-      // 新建日记时，清空编辑器
-      contentEditableRef.current.innerHTML = '';
     }
   }, [loadDiary, id, isEdit]);
 
@@ -153,345 +103,187 @@ export default function DiaryEdit() {
     });
   };
 
-  const uploadImageFile = async (file: File): Promise<string | null> => {
-    if (!isEdit || !id) {
-      // 如果是新建日记，先保存
-      alert('请先保存日记，然后再上传图片');
-      return null;
+  const insertMarkdownAtCursor = (snippet: string) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setFormData((prev) => ({
+        ...prev,
+        content: prev.content ? `${prev.content}\n${snippet}` : snippet,
+      }));
+      return;
     }
+    const start = el.selectionStart ?? formData.content.length;
+    const end = el.selectionEnd ?? formData.content.length;
+    const before = formData.content.slice(0, start);
+    const after = formData.content.slice(end);
+    const prefix = before && !before.endsWith('\n') ? '\n' : '';
+    const suffix = after && !after.startsWith('\n') ? '\n' : '';
+    const nextContent = `${before}${prefix}${snippet}${suffix}${after}`;
+    setFormData((prev) => ({ ...prev, content: nextContent }));
+    requestAnimationFrame(() => {
+      const pos = start + prefix.length + snippet.length;
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  };
 
+  const uploadImageFile = async (file: File): Promise<string | null> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (isEdit && id) {
+      fd.append('diary_id', id);
+    }
+    const token = getAuthToken();
+    const res = await axios.post(`${API_BASE_URL}/api/v1/diaries/images/upload`, fd, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      withCredentials: true,
+    });
+    return res.data?.image_url || null;
+  };
+
+  const handleUploadFiles = async (files: File[]) => {
+    if (!files.length) return;
+    const targetMode = mediaModalMode || 'inline';
     setUploadingImage(true);
+    setError('');
     try {
-      // 1. 获取预签名上传URL
-      const uploadUrls = await Service.getImageUploadUrlsApiV1DiariesDiaryIdImagesUploadUrlsPost(
-        Number(id),
-        1
-      );
-      
-      if (!uploadUrls || uploadUrls.length === 0) {
-        throw new Error('获取上传URL失败');
+      const uploaded: GalleryImage[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        setUploadProgress(`上传中 ${i + 1}/${files.length}：${f.name}`);
+        const url = await uploadImageFile(f);
+        if (url) {
+          uploaded.push({ src: url, alt: f.name.replace(/\.[^.]+$/, '') });
+        }
       }
-      
-      const uploadUrlData = uploadUrls[0];
-      
-      // 2. 上传图片到MinIO
-      const uploadResponse = await fetch(uploadUrlData.upload_url, {
-        method: 'PUT',
-        body: file,
-        headers: {
-          'Content-Type': file.type,
-        },
-      });
-      
-      if (!uploadResponse.ok) {
-        throw new Error('上传图片到MinIO失败');
+      if (uploaded.length) {
+        if (targetMode === 'gallery') {
+          setFormData((prev) => ({
+            ...prev,
+            gallery_images: [...prev.gallery_images, ...uploaded],
+          }));
+        } else {
+          insertMarkdownAtCursor(uploaded.map((u) => `![${u.alt || ''}](${u.src})`).join('\n'));
+        }
       }
-      
-      // 3. 保存图片信息
-      // 根据 API 文档，需要传递以下字段：
-      // - minio_object_name: MinIO 对象名称（必需）
-      // - original_filename: 原始文件名（必需）
-      // - file_size: 文件大小（必需）
-      // - mime_type: MIME 类型（必需）
-      const imageInfo = {
-        minio_object_name: uploadUrlData.object_name,
-        original_filename: file.name,
-        file_size: file.size,
-        mime_type: file.type,
-      };
-
-      console.log('保存图片信息:', imageInfo);
-      
-      const savedImage = await Service.saveImageInfoApiV1DiariesDiaryIdImagesPost(Number(id), imageInfo);
-      
-      // 返回图片URL
-      return savedImage.image_url || null;
-    } catch (error) {
-      console.error('上传图片失败:', error);
-      const errorMsg = requestError(error).message || '上传图片失败';
-      alert(`上传图片失败: ${errorMsg}\n\n请查看控制台获取详细信息`);
-      return null;
+      setMediaModalMode(null);
+    } catch (err) {
+      console.error('上传图片失败:', err);
+      const msg = requestError(err).message || '上传图片失败';
+      setError(`上传图片失败: ${msg}`);
     } finally {
       setUploadingImage(false);
+      setUploadProgress('');
     }
   };
 
-  const insertImageAtCursor = (imageUrl: string) => {
-    if (!contentEditableRef.current) return;
-
-    const selection = window.getSelection();
-    let range: Range;
-    
-    if (selection && selection.rangeCount > 0) {
-      range = selection.getRangeAt(0);
+  const handleAddExternalUrl = async (url: string, title?: string) => {
+    const alt = (title || '').trim();
+    if (mediaModalMode === 'gallery') {
+      setFormData((prev) => ({
+        ...prev,
+        gallery_images: [...prev.gallery_images, { src: url, alt }],
+      }));
     } else {
-      range = document.createRange();
-      range.selectNodeContents(contentEditableRef.current);
-      range.collapse(false);
-    }
-    
-    // 创建图片元素
-    const img = document.createElement('img');
-    img.src = imageUrl;
-    img.alt = 'image';
-    img.style.maxWidth = '100%';
-    img.style.height = 'auto';
-    img.style.display = 'block';
-    img.style.margin = '1rem 0';
-    img.style.borderRadius = '8px';
-    img.style.cursor = 'move';
-    img.draggable = true;
-    img.setAttribute('contenteditable', 'false');
-    
-    // 设置图片拖拽事件
-    img.addEventListener('dragstart', (e) => {
-      if (e.dataTransfer) {
-        e.dataTransfer.setData('text/html', img.outerHTML);
-        e.dataTransfer.effectAllowed = 'move';
-      }
-      img.style.opacity = '0.5';
-    });
-    
-    img.addEventListener('dragend', () => {
-      img.style.opacity = '1';
-      updateContentFromEditor();
-    });
-    
-    // 插入图片
-    range.deleteContents();
-    range.insertNode(img);
-    
-    // 在图片后插入换行
-    const br = document.createElement('br');
-    range.setStartAfter(img);
-    range.insertNode(br);
-    
-    // 移动光标到图片后
-    range.setStartAfter(br);
-    range.collapse(true);
-    if (selection) {
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-    
-    // 更新内容
-    updateContentFromEditor();
-  };
-
-  const handleImageUpload = async () => {
-    if (!imageUploadRef.current?.files?.[0]) {
-      alert('请选择要上传的图片');
-      return;
-    }
-
-    const file = imageUploadRef.current.files[0];
-    const imageUrl = await uploadImageFile(file);
-    
-    if (imageUrl) {
-      insertImageAtCursor(imageUrl);
-      if (imageUploadRef.current) {
-        imageUploadRef.current.value = '';
-      }
+      insertMarkdownAtCursor(`![${alt}](${url})`);
     }
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+  const handleUpdateGalleryItem = (index: number, patch: Partial<GalleryImage>) => {
+    setFormData((prev) => ({
+      ...prev,
+      gallery_images: prev.gallery_images.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const handleRemoveGalleryItem = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      gallery_images: prev.gallery_images.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const handleCopyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(url);
+      setTimeout(() => setCopiedUrl(''), 1500);
+    } catch {
+      // ignore clipboard fallback
+    }
+  };
+
+  const handleDownloadMd = async () => {
+    if (!id) return;
+    try {
+      const token = getAuthToken();
+      const res = await axios.get(`${API_BASE_URL}/api/v1/diaries/${id}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        withCredentials: true,
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: 'text/markdown;charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `moment-${id}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(requestError(err).message || '下载动态文件失败');
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
     e.preventDefault();
     setIsDragging(false);
-
-    const files = Array.from(e.dataTransfer.files);
-    const imageFiles = files.filter(file => file.type.startsWith('image/'));
-
-    if (imageFiles.length === 0) {
-      // 处理图片元素拖拽移动
-      const html = e.dataTransfer.getData('text/html');
-      if (html && contentEditableRef.current) {
-        const selection = window.getSelection();
-        const x = e.clientX;
-        const y = e.clientY;
-        
-        // 获取拖拽位置
-        if (document.caretRangeFromPoint) {
-          const range = document.caretRangeFromPoint(x, y);
-          if (range && contentEditableRef.current.contains(range.commonAncestorContainer)) {
-            const tempDiv = document.createElement('div');
-            // 拖拽来源不可信任（可来自任意网页），先净化再解析
-            tempDiv.innerHTML = sanitizeEditorHtml(html);
-            const img = tempDiv.querySelector('img');
-            if (img) {
-              range.deleteContents();
-              range.insertNode(img);
-              const br = document.createElement('br');
-              range.setStartAfter(img);
-              range.insertNode(br);
-              range.setStartAfter(br);
-              range.collapse(true);
-              if (selection) {
-                selection.removeAllRanges();
-                selection.addRange(range);
-              }
-              updateContentFromEditor();
-            }
-          }
-        }
-      }
-      return;
-    }
-
-    // 设置插入位置
-    const selection = window.getSelection();
-    if (contentEditableRef.current) {
-      const x = e.clientX;
-      const y = e.clientY;
-      
-      if (document.caretRangeFromPoint) {
-        const range = document.caretRangeFromPoint(x, y);
-        if (range && contentEditableRef.current.contains(range.commonAncestorContainer)) {
-          if (selection) {
-            selection.removeAllRanges();
-            selection.addRange(range);
-          }
-        }
-      }
-    }
-
-    // 上传并插入图片
-    for (const file of imageFiles) {
-      const imageUrl = await uploadImageFile(file);
-      if (imageUrl) {
-        insertImageAtCursor(imageUrl);
-      }
-    }
+    setMediaModalMode('inline');
+    await handleUploadFiles(files);
   };
 
-  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-  }, []);
-
-  const updateContentFromEditor = () => {
-    if (contentEditableRef.current) {
-      const htmlContent = contentEditableRef.current.innerHTML;
-      
-      // 将 HTML 转换为 Markdown 格式
-      let markdownContent = '';
-      const tempDiv = document.createElement('div');
-      // 纵深防御：解析前净化，避免离屏解析时恶意 img 事件属性被触发
-      tempDiv.innerHTML = sanitizeEditorHtml(htmlContent);
-      
-      // 遍历所有节点
-      const processNode = (node: Node): string => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          return node.textContent || '';
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          const element = node as HTMLElement;
-          const tagName = element.tagName.toLowerCase();
-          
-          if (tagName === 'img') {
-            const img = element as HTMLImageElement;
-            return `\n![${img.alt || 'image'}](${img.src})\n`;
-          } else if (tagName === 'br') {
-            return '\n';
-          } else if (tagName === 'div' || tagName === 'p') {
-            let content = '';
-            for (let i = 0; i < element.childNodes.length; i++) {
-              content += processNode(element.childNodes[i]);
-            }
-            return content + '\n';
-          } else {
-            let content = '';
-            for (let i = 0; i < element.childNodes.length; i++) {
-              content += processNode(element.childNodes[i]);
-            }
-            return content;
-          }
-        }
-        return '';
-      };
-      
-      for (let i = 0; i < tempDiv.childNodes.length; i++) {
-        markdownContent += processNode(tempDiv.childNodes[i]);
-      }
-      
-      // 清理多余的空行
-      markdownContent = markdownContent.replace(/\n{3,}/g, '\n\n').trim();
-      
-      setFormData(prev => ({ ...prev, content: markdownContent }));
-    }
-  };
-
-  const handleContentChange = () => {
-    updateContentFromEditor();
-  };
-
-  const handlePaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const items = e.clipboardData.items;
-    
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.type.indexOf('image') !== -1) {
-        const file = item.getAsFile();
-        if (file) {
-          const imageUrl = await uploadImageFile(file);
-          if (imageUrl) {
-            insertImageAtCursor(imageUrl);
-          }
-        }
-      } else if (item.type === 'text/html') {
-        item.getAsString((html) => {
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-            const tempDiv = document.createElement('div');
-            // 粘贴的 HTML 可来自任意网页，净化后再插入编辑器
-            tempDiv.innerHTML = sanitizeEditorHtml(html);
-            const fragment = document.createDocumentFragment();
-            while (tempDiv.firstChild) {
-              fragment.appendChild(tempDiv.firstChild);
-            }
-            range.insertNode(fragment);
-            updateContentFromEditor();
-          }
-        });
-      } else if (item.type === 'text/plain') {
-        item.getAsString((text) => {
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-            const textNode = document.createTextNode(text);
-            range.insertNode(textNode);
-            range.setStartAfter(textNode);
-            range.collapse(true);
-            selection.removeAllRanges();
-            selection.addRange(range);
-            updateContentFromEditor();
-          }
-        });
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const imageFiles: File[] = [];
+    for (const item of Array.from(e.clipboardData.items)) {
+      if (item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) imageFiles.push(f);
       }
     }
+    if (!imageFiles.length) return;
+    e.preventDefault();
+    setMediaModalMode('inline');
+    await handleUploadFiles(imageFiles);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    if (!formData.title.trim() || !formData.content.trim()) {
+      setError('标题和内容不能为空');
+      return;
+    }
+
     setSaving(true);
+    setError('');
+
+    const cleanGallery = formData.gallery_images
+      .map((item) => ({ src: item.src.trim(), alt: (item.alt || '').trim() }))
+      .filter((item) => Boolean(item.src));
 
     try {
       if (isEdit && id) {
         const updateData: DiaryUpdate = {
-          title: formData.title || null,
-          content: formData.content || null,
+          title: formData.title,
+          content: formData.content,
           weather: formData.weather || null,
           mood: formData.mood || null,
-          tags: formData.tags.length > 0 ? formData.tags : null,
+          location: formData.location.trim() || null,
+          pinned: formData.pinned,
+          gallery_images: cleanGallery,
+          tags: formData.tags,
           is_public: formData.is_public,
         };
         await Service.updateDiaryApiV1DiariesDiaryIdPut(Number(id), updateData);
@@ -501,56 +293,72 @@ export default function DiaryEdit() {
           content: formData.content,
           weather: formData.weather || null,
           mood: formData.mood || null,
-          tags: formData.tags.length > 0 ? formData.tags : null,
+          location: formData.location.trim() || null,
+          pinned: formData.pinned,
+          gallery_images: cleanGallery,
+          tags: formData.tags,
           is_public: formData.is_public,
         };
         await Service.createDiaryApiV1DiariesPost(createData);
       }
-      navigate('/diaries');
-    } catch (error) {
-      console.error('保存失败:', error);
-      setError(requestError(error).message || '保存失败');
+      navigate(-1);
+    } catch (err) {
+      console.error('保存失败:', err);
+      setError(requestError(err).message || '保存失败');
     } finally {
       setSaving(false);
     }
   };
 
+  const isCustomMood =
+    Boolean(formData.mood) && !SHIRONE_MOOD_PRESETS.some((p) => p.value === formData.mood);
+
   return (
     <div className="wc-page diary-edit-page">
       <div className="wc-page-header">
         <div className="wc-page-heading">
-          <button
-            type="button"
-            className="wc-btn wc-btn-ghost"
-            onClick={() => navigate(-1)}
-          >
+          <button type="button" className="wc-btn wc-btn-ghost" onClick={() => navigate(-1)}>
             <ChevronLeft size={18} /> 返回
           </button>
           <span className="wc-accent-bar" />
           <div>
-            <h1 className="wc-page-title">{isEdit ? '编辑日记' : '新建日记'}</h1>
+            <h1 className="wc-page-title">{isEdit ? '编辑日记 / 动态' : '新建日记 / 动态'}</h1>
           </div>
         </div>
         <div className="wc-page-actions">
-          <button
-            type="button"
-            className="wc-btn wc-btn-secondary"
-            onClick={() => navigate('/diaries')}
-          >
+          {isEdit && id && (
+            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleDownloadMd}>
+              <Download size={14} /> 下载 MD
+            </button>
+          )}
+          <button type="button" className="wc-btn wc-btn-secondary" onClick={() => navigate(-1)}>
             取消
           </button>
         </div>
       </div>
 
+      <MediaUploadModal
+        open={mediaModalMode !== null}
+        title={mediaModalMode === 'gallery' ? '添加配图到画廊（Shirone 规范）' : '插入图片到 Markdown 正文'}
+        multiple
+        uploading={uploadingImage}
+        uploadProgress={uploadProgress}
+        onClose={() => setMediaModalMode(null)}
+        onUploadFiles={handleUploadFiles}
+        onAddExternalUrl={handleAddExternalUrl}
+      />
+
       {loading ? (
-        <div className="wc-loading" style={{ minHeight: '12rem' }}><Loader2 size={18} className="wc-spinner" /> 加载中...</div>
+        <div className="wc-loading" style={{ minHeight: '12rem' }}>
+          <Loader2 size={18} className="wc-spinner" /> 加载中...
+        </div>
       ) : (
         <div className="wc-card wc-card-pad">
           <form onSubmit={handleSubmit} className="wc-form">
             {error && <div className="wc-alert wc-alert-error">{error}</div>}
 
             <div className="wc-field">
-              <label className="wc-label" htmlFor="title">标题 *</label>
+              <label className="wc-label" htmlFor="title">标题 / 摘要 *</label>
               <input
                 id="title"
                 className="wc-input"
@@ -558,53 +366,179 @@ export default function DiaryEdit() {
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 required
-                placeholder="请输入日记标题"
+                placeholder="请输入标题或摘要（动态页按 Shirone 规范直接渲染正文）"
               />
             </div>
 
             <div className="wc-field">
-              <label className="wc-label">内容 *</label>
-              <div
-                ref={contentEditableRef}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={handleContentChange}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
+                <label className="wc-label" htmlFor="diary-content" style={{ margin: 0 }}>
+                  正文内容（支持标准 Markdown 与 Shirone 进阶语法）*
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setMediaModalMode('inline')}
+                  disabled={uploadingImage}
+                  className="wc-btn wc-btn-secondary wc-btn-sm"
+                >
+                  <ImagePlus size={14} /> 正文插图 / 外链
+                </button>
+              </div>
+              <textarea
+                id="diary-content"
+                ref={textareaRef}
+                className={`wc-textarea ${isDragging ? 'diary-content-editor-dragging' : ''}`}
+                rows={10}
+                value={formData.content}
+                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                 onDrop={handleDrop}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
                 onPaste={handlePaste}
-                className={`diary-content-editor ${isDragging ? 'diary-content-editor-dragging' : ''}`}
+                placeholder="支持 Markdown（图片、表格、代码块、公式）与 Shirone 增强语法（:::note、:::file-tree、:::code-tree、||剧透|| 等）"
+                style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', lineHeight: 1.65 }}
+                required
               />
-              <p className="wc-help">提示：可以直接拖拽图片到编辑区域，或粘贴剪贴板中的图片</p>
+              <p className="wc-help">提示：可直接拖拽或粘贴图片到正文，也可在下方「配图画廊」管理 Shirone 多图网格</p>
             </div>
 
-            {isEdit && id && (
-              <div className="wc-field">
-                <label className="wc-label">上传图片</label>
-                <div className="diary-edit-image-row">
-                  <input
-                    ref={imageUploadRef}
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleImageUpload}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => imageUploadRef.current?.click()}
-                    disabled={uploadingImage}
-                    className="wc-btn wc-btn-secondary"
-                  >
-                    {uploadingImage ? '上传中...' : '选择图片上传'}
-                  </button>
-                  <span className="wc-help">
-                    或直接拖拽图片到编辑区域，图片会自动插入到光标位置
-                  </span>
-                </div>
+            {/* Shirone 配图画廊编辑器：展示每张图片的缩略图、可编辑直链和说明 */}
+            <div className="wc-field">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                <label className="wc-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Images size={14} /> 配图画廊（Shirone 多图网格，共 {formData.gallery_images.length} 张）
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setMediaModalMode('gallery')}
+                  disabled={uploadingImage}
+                  className="wc-btn wc-btn-secondary wc-btn-sm"
+                >
+                  <ImagePlus size={14} /> 添加配图 / 外链
+                </button>
               </div>
-            )}
+
+              {formData.gallery_images.length === 0 ? (
+                <div
+                  style={{
+                    padding: '0.9rem 1rem',
+                    borderRadius: '12px',
+                    border: '1px dashed rgba(148,163,184,0.35)',
+                    fontSize: '0.82rem',
+                    opacity: 0.72,
+                  }}
+                >
+                  暂无画廊配图，点击右上角「添加配图 / 外链」可上传本地图片或填入图片外链。
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {formData.gallery_images.map((img, idx) => (
+                    <div
+                      key={`${idx}-${img.src}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        padding: '0.65rem',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(148,163,184,0.28)',
+                        background: 'rgba(255,255,255,0.45)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '68px',
+                          height: '68px',
+                          borderRadius: '10px',
+                          overflow: 'hidden',
+                          flexShrink: 0,
+                          background: 'rgba(15,23,42,0.06)',
+                          border: '1px solid rgba(148,163,184,0.25)',
+                        }}
+                      >
+                        <AdminImage
+                          src={img.src}
+                          alt={img.alt || `配图 ${idx + 1}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <input
+                          type="text"
+                          className="wc-input"
+                          value={img.src}
+                          onChange={(e) => handleUpdateGalleryItem(idx, { src: e.target.value })}
+                          placeholder="图片链接（支持 https:// 外链或 /images/... 本地路径）"
+                          style={{ fontSize: '0.8rem', fontFamily: 'ui-monospace, monospace' }}
+                        />
+                        <input
+                          type="text"
+                          className="wc-input"
+                          value={img.alt || ''}
+                          onChange={(e) => handleUpdateGalleryItem(idx, { alt: e.target.value })}
+                          placeholder="图片说明 / alt（可选）"
+                          style={{ fontSize: '0.8rem' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="wc-icon-btn"
+                          onClick={() => handleCopyUrl(img.src)}
+                          title={copiedUrl === img.src ? '已复制链接' : '复制图片链接'}
+                        >
+                          <Copy size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="wc-icon-btn wc-icon-btn-danger"
+                          onClick={() => handleRemoveGalleryItem(idx)}
+                          title="删除这张配图"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="wc-form-grid">
+              <div className="wc-field">
+                <label className="wc-label" htmlFor="mood">
+                  <Smile size={12} style={{ display: 'inline', marginRight: '4px' }} /> 心情图标（Shirone）
+                </label>
+                <select
+                  id="mood"
+                  className="wc-input"
+                  value={formData.mood}
+                  onChange={(e) => setFormData({ ...formData, mood: e.target.value })}
+                >
+                  {SHIRONE_MOOD_PRESETS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                  {isCustomMood && <option value={formData.mood}>自定义：{formData.mood}</option>}
+                </select>
+              </div>
+
+              <div className="wc-field">
+                <label className="wc-label" htmlFor="location">
+                  <MapPin size={12} style={{ display: 'inline', marginRight: '4px' }} /> 地点
+                </label>
+                <input
+                  id="location"
+                  className="wc-input"
+                  type="text"
+                  value={formData.location}
+                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  placeholder="例如：书桌前 / At my desk"
+                />
+              </div>
+
               <div className="wc-field">
                 <label className="wc-label" htmlFor="weather">天气</label>
                 <input
@@ -614,18 +548,6 @@ export default function DiaryEdit() {
                   value={formData.weather}
                   onChange={(e) => setFormData({ ...formData, weather: e.target.value })}
                   placeholder="例如: 晴天"
-                />
-              </div>
-
-              <div className="wc-field">
-                <label className="wc-label" htmlFor="mood">心情</label>
-                <input
-                  id="mood"
-                  className="wc-input"
-                  type="text"
-                  value={formData.mood}
-                  onChange={(e) => setFormData({ ...formData, mood: e.target.value })}
-                  placeholder="例如: 开心"
                 />
               </div>
             </div>
@@ -638,7 +560,7 @@ export default function DiaryEdit() {
                   type="text"
                   value={formData.tagInput}
                   onChange={(e) => setFormData({ ...formData, tagInput: e.target.value })}
-                  onKeyPress={(e) => {
+                  onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleAddTag();
@@ -669,25 +591,30 @@ export default function DiaryEdit() {
               )}
             </div>
 
-            <label className="wc-check">
-              <input
-                type="checkbox"
-                checked={formData.is_public}
-                onChange={(e) => setFormData({ ...formData, is_public: e.target.checked })}
-              />
-              公开
-            </label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
+              <label className="wc-check">
+                <input
+                  type="checkbox"
+                  checked={formData.is_public}
+                  onChange={(e) => setFormData({ ...formData, is_public: e.target.checked })}
+                />
+                公开（勾选后同步展示在前台「动态」页）
+              </label>
+              <label className="wc-check">
+                <input
+                  type="checkbox"
+                  checked={formData.pinned}
+                  onChange={(e) => setFormData({ ...formData, pinned: e.target.checked })}
+                />
+                置顶动态
+              </label>
+            </div>
 
             <div className="wc-form-actions">
               <button type="submit" className="wc-btn wc-btn-primary" disabled={saving}>
                 {saving ? '保存中...' : '保存'}
               </button>
-              <button
-                type="button"
-                className="wc-btn wc-btn-ghost"
-                onClick={() => navigate('/diaries')}
-                disabled={saving}
-              >
+              <button type="button" className="wc-btn wc-btn-ghost" onClick={() => navigate(-1)} disabled={saving}>
                 取消
               </button>
             </div>

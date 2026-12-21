@@ -5,7 +5,7 @@ import {
   User,
   FileText,
   Archive,
-  BookOpen,
+  MessageSquare,
   Link2,
   Library,
   Clock,
@@ -24,6 +24,13 @@ import {
   Globe2,
   Radio,
   HeartHandshake,
+  Palette,
+  Layout as LayoutIcon,
+  PanelLeft,
+  Type,
+  FileCode2,
+  Sliders,
+  FolderCog,
   type LucideIcon,
 } from 'lucide-react';
 import { Service } from '../services';
@@ -57,7 +64,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { path: '/md-files', label: '博客文章', icon: FileText },
       { path: '/archives', label: '归档管理', icon: Archive },
-      { path: '/diaries', label: '日记', icon: BookOpen },
+      { path: '/moments', label: '动态 / 日记', icon: MessageSquare },
       { path: '/links', label: '链接', icon: Link2 },
       { path: '/resource-links', label: '资源链接', icon: Library },
       { path: '/timelines', label: '时间线', icon: Clock },
@@ -73,6 +80,18 @@ const menuGroups: MenuGroup[] = [
       { path: '/music', label: '音乐馆', icon: Music2 },
       { path: '/games', label: '游戏', icon: Gamepad2 },
       { path: '/sponsors', label: '赞助鸣谢', icon: HeartHandshake },
+    ],
+  },
+  {
+    title: '博客个性化',
+    items: [
+      { path: '/appearance?tab=theme', label: '配色与背景', icon: Palette, superuserOnly: true },
+      { path: '/appearance?tab=layout', label: '页面与布局', icon: LayoutIcon, superuserOnly: true },
+      { path: '/appearance?tab=sidebar', label: '侧栏与卡片', icon: PanelLeft, superuserOnly: true },
+      { path: '/appearance?tab=fonts', label: '字体与排版', icon: Type, superuserOnly: true },
+      { path: '/appearance?tab=article', label: '文章与代码', icon: FileCode2, superuserOnly: true },
+      { path: '/appearance?tab=extras', label: '交互与页脚', icon: Sliders, superuserOnly: true },
+      { path: '/appearance?tab=manage', label: '配置管理', icon: FolderCog, superuserOnly: true },
     ],
   },
   {
@@ -109,6 +128,15 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
 
   const isActive = (path: string) => {
     if (path === '/dashboard') return location.pathname === '/dashboard';
+    if (path === '/moments') {
+      return location.pathname.startsWith('/moments') || location.pathname.startsWith('/diaries');
+    }
+    if (path.startsWith('/appearance?tab=')) {
+      if (location.pathname !== '/appearance') return false;
+      const targetTab = path.split('tab=')[1];
+      const currentTab = new URLSearchParams(location.search).get('tab') || 'theme';
+      return currentTab === targetTab;
+    }
     return location.pathname.startsWith(path);
   };
 

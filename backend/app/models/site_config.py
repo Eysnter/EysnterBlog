@@ -1,6 +1,6 @@
-from typing import Optional
+from typing import Any, Optional
 
-from sqlalchemy import Boolean, String, Text
+from sqlalchemy import JSON, Boolean, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import BaseModel
@@ -28,6 +28,11 @@ class SiteConfig(BaseModel):
     )
     profile_image: Mapped[Optional[str]] = mapped_column(
         String(500), nullable=True, comment="个人头像URL"
+    )
+
+    # 博客个性化外观配置（JSON，供 Shirone SSR 实时读取生效）
+    appearance_settings: Mapped[Optional[Any]] = mapped_column(
+        JSON, nullable=True, comment="博客个性化外观配置JSON"
     )
 
     # 状态标志

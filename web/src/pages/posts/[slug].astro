@@ -1,26 +1,167 @@
 ---
 export const prerender = false;
-import {renderRevision} from "../../utils/preview-markdown";import "katex/dist/katex.min.css";
+import { renderRevision } from "../../utils/preview-markdown";
+import "katex/dist/katex.min.css";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import {legacyPost} from "../../utils/legacy-post";
+import { legacyPost } from "../../utils/legacy-post";
 import Markdown from "@components/content/Markdown.astro";
 import Card from "@components/atoms/display/Card.svelte";
-import {readArticles, unavailable, type Article} from "../../utils/preview";
+import { mergeAppearance } from "@utils/appearance";
+import { readArticles, requestArticles, requestProfile, unavailable, type Article } from "../../utils/preview";
+import { profileConfig } from "@/config";
+
 const match = /^article-([1-9]\d{0,9})$/.exec(Astro.params.slug || "");
-if(!match) return legacyPost(Astro.params.slug || "");
-const article:Article|null = await readArticles("/"+match[1]).catch(()=>undefined);
-if(article===undefined) return unavailable(503);
-if(!article) return unavailable(404);
-Astro.response.headers.set("Cache-Control","no-store");
-const {html,css,scripts,headings}=await renderRevision(article.revision,article.body);
+if (!match) return legacyPost(Astro.params.slug || "");
+const [article, profile, allPosts] = await Promise.all([
+	readArticles("/" + match[1]).catch(() => undefined) as Promise<Article | null | undefined>,
+	requestProfile(Astro.request).catch(() => null),
+	requestArticles(Astro.request).catch(() => [] as Article[]),
+]);
+if (article === undefined) return unavailable(503);
+if (!article) return unavailable(404);
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const appearance = mergeAppearance(profile?.appearance_settings);
+const { html, css, packs, scripts, headings } = await renderRevision(article.revision, article.body, {
+	lightTheme: appearance.article.codeLightTheme,
+	darkTheme: appearance.article.codeDarkTheme,
+});
+const words = article.words || article.body.replace(/\s+/g, "").length;
+const readMinutes = Math.max(1, Math.ceil(words / 250));
+
+const coverPolicy = appearance.layout.globalCoverDisplay;
+const displayCover =
+	coverPolicy === "hide"
+		? ""
+		: coverPolicy === "show"
+			? article.raw_image || article.image || ""
+			: article.image || "";
+
+const updatedMs = Date.parse(article.updated || article.published);
+const daysSinceUpdate = Number.isFinite(updatedMs)
+	? Math.floor((Date.now() - updatedMs) / 86400000)
+	: 0;
+const showOutdatedNotice =
+	appearance.article.lastUpdatedEnable &&
+	daysSinceUpdate >= appearance.article.lastUpdatedMinDays;
+
+// 相关与随机推荐文章
+const others = allPosts.filter((p) => p.id !== article.id);
+const articleTags = new Set(article.tags);
+const relatedPosts = appearance.article.discoveryEnable && appearance.article.relatedCount > 0
+	? [...others]
+			.map((p) => ({
+				post: p,
+				score:
+					(p.category && p.category === article.category ? 3 : 0) +
+					p.tags.filter((t) => articleTags.has(t)).length * 2,
+			}))
+			.filter((x) => x.score > 0)
+			.sort((a, b) => b.score - a.score)
+			.slice(0, appearance.article.relatedCount)
+			.map((x) => x.post)
+	: [];
+const relatedIds = new Set(relatedPosts.map((p) => p.id));
+const randomPool = others.filter((p) => !relatedIds.has(p.id));
+const randomPosts = appearance.article.discoveryEnable && appearance.article.randomCount > 0
+	? randomPool
+			.map((p) => ({ p, rank: ((p.id * 2654435761 + article.id * 97) >>> 0) % 997 }))
+			.sort((a, b) => a.rank - b.rank)
+			.slice(0, appearance.article.randomCount)
+			.map((x) => x.p)
+	: [];
+const authorName = profile?.site_name || profileConfig.name;
 ---
-<MainGridLayout headings={headings} title={article.title} description={article.description} page="post" setOGTypeArticle={true}>
- <style slot="head" is:inline set:html={css}/>{scripts.map(js=><script type="module" is:inline set:html={js}/>)} <Card color="var(--card-bg)" radius="l" class="post-card px-6 md:px-9 py-6 w-full">
+<MainGridLayout headings={headings} title={article.title} description={article.description} postCategory={article.category} page="post" setOGTypeArticle={true}>
+ {css && <style slot="head" is:inline data-swup-optional="expressive-code" set:html={css} />}
+ {packs.map(({ pack, css: packCss }) => <style slot="head" is:inline data-swup-optional={pack} set:html={packCss} />)}
+ {scripts.map((js) => <script type="module" is:inline data-swup-optional="expressive-code-js" set:html={js} />)}
+ <Card color="var(--card-bg)" radius="l" class="post-card px-6 md:px-9 py-6 w-full">
   <article data-revision={article.revision}>
-   <h1 class="text-3xl font-bold mb-3">{article.title}</h1>
-   <p class="mb-6 text-sm">{article.published} · {article.category} {article.tags.join(" · ")}</p>
-   <Markdown class="mb-4" indexable={false}><div set:html={html}/></Markdown>
+   <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+    <div class="flex items-center gap-4 text-xs opacity-65">
+     <span>📝 {words} 字</span>
+     <span>⏱ {readMinutes} 分钟</span>
+    </div>
+    {appearance.article.shareEnable && (
+     <button
+      id="copy-post-link"
+      type="button"
+      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] transition cursor-pointer"
+     >
+      🔗 复制文章链接
+     </button>
+    )}
+   </div>
+   <h1 class="text-3xl font-bold mb-3 flex items-center gap-2.5">
+    <span class="inline-block w-1 h-7 rounded-full bg-[var(--primary)] shrink-0"></span>
+    <span>{article.title}</span>
+   </h1>
+   <p class="mb-6 text-sm opacity-75">
+    {article.published}
+    {article.category && ` · ${article.category}`}
+    {article.tags.length > 0 && ` · ${article.tags.join(" / ")}`}
+   </p>
+   {showOutdatedNotice && (
+    <div class="mb-6 px-4 py-3 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)] border-l-4 border-[var(--primary)] text-sm text-[var(--on-surface-variant)]">
+     提示：本文最后更新于 {daysSinceUpdate} 天前，部分技术细节或链接可能已发生变化，请结合最新文档参考阅读。
+    </div>
+   )}
+   {displayCover && (
+    <div class="mb-6 overflow-hidden rounded-[var(--shape-corner-m)] border border-black/10 dark:border-white/10">
+     <img src={displayCover} alt={article.title} loading="eager" referrerpolicy="no-referrer" class="w-full max-h-[420px] object-cover block" />
+    </div>
+   )}
+   <Markdown class="mb-6" indexable={false}><div set:html={html} /></Markdown>
+
+   {appearance.article.licenseEnable && (
+    <div class="mt-8 p-4 rounded-[var(--shape-corner-m)] bg-[var(--license-block-bg)] border border-[var(--outline-variant)]/40 text-xs text-[var(--on-surface-variant)] flex flex-col gap-1.5">
+     <div class="font-semibold text-[var(--on-surface)] text-sm">{article.title}</div>
+     <div class="flex flex-wrap gap-x-5 gap-y-1">
+      <span>作者：{authorName}</span>
+      <span>发布时间：{article.published}</span>
+      <span>
+       许可协议：
+       <a href={appearance.article.licenseUrl} target="_blank" rel="noopener noreferrer" class="text-[var(--primary)] underline">
+        {appearance.article.licenseName}
+       </a>
+      </span>
+     </div>
+    </div>
+   )}
+
+   {appearance.article.discoveryEnable && (relatedPosts.length > 0 || randomPosts.length > 0) && (
+    <div class="mt-8 pt-6 border-t border-[var(--outline-variant)]/40 grid grid-cols-1 md:grid-cols-2 gap-4">
+     {relatedPosts.length > 0 && (
+      <div class="p-4 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)]/70">
+       <div class="text-sm font-bold mb-2.5 text-[var(--on-surface)]">相关推荐</div>
+       <ul class="flex flex-col gap-2 text-sm">
+        {relatedPosts.map((p) => (
+         <li>
+          <a href={`/posts/${p.slug}/`} class="text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition line-clamp-1">
+           {p.title}
+          </a>
+         </li>
+        ))}
+       </ul>
+      </div>
+     )}
+     {randomPosts.length > 0 && (
+      <div class="p-4 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)]/70">
+       <div class="text-sm font-bold mb-2.5 text-[var(--on-surface)]">随便看看</div>
+       <ul class="flex flex-col gap-2 text-sm">
+        {randomPosts.map((p) => (
+         <li>
+          <a href={`/posts/${p.slug}/`} class="text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition line-clamp-1">
+           {p.title}
+          </a>
+         </li>
+        ))}
+       </ul>
+      </div>
+     )}
+    </div>
+   )}
   </article>
  </Card>
 </MainGridLayout>
-

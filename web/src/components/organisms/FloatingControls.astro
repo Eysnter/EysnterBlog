@@ -12,19 +12,29 @@ import type { MarkdownHeading } from "astro";
  * 右下角悬浮控制流有机体：统领全站 FAB 导航项、响应式设备适配与 Swup 生命周期。
  * 严格遵循【零额外负担】原则：评论系统未启用或当前文章禁用评论时，不输出评论按钮。
  */
+import type { AppearanceSettings } from "@utils/appearance";
 import { commentConfig, fabConfig, resolveCommentOptions } from "@/config";
 import { BANNER_HEIGHT } from "@/constants/constants";
 import type { SidebarPage } from "@/types/sidebarConfig";
 
 interface Props {
+	appearance?: AppearanceSettings;
 	headings?: MarkdownHeading[];
 	page?: SidebarPage;
 	hasComments?: boolean;
 }
 
-const { headings = [], page, hasComments } = Astro.props;
+const { appearance, headings = [], page, hasComments } = Astro.props;
 
-if (!fabConfig.enable) {
+const liveFabEnable = appearance ? appearance.extras.fabEnable : fabConfig.enable;
+const liveFabAlign = appearance ? appearance.extras.fabAlign : fabConfig.align;
+const liveFabSize: "small" | "regular" = appearance
+	? appearance.extras.fabSize === "small"
+		? "small"
+		: "regular"
+	: (fabConfig.size ?? "regular");
+
+if (!liveFabEnable) {
 	return null;
 }
 
@@ -48,7 +58,7 @@ const isHomeItemVisible = homeItem
 	aria-label={i18n(I18nKey.more)}
 	class:list={[
 		"m3-floating-controls-container",
-		{ "m3-floating-controls-container--start": fabConfig.align === "start" },
+		{ "m3-floating-controls-container--start": liveFabAlign === "start" },
 	]}
 	data-banner-height={BANNER_HEIGHT}
 	style={`--fab-bottom: ${fabConfig.offset?.bottom ?? "var(--m3e-space-8)"}; --fab-inline-offset: ${fabConfig.offset?.right ?? "var(--m3e-space-6)"}`}
@@ -74,7 +84,7 @@ const isHomeItemVisible = homeItem
 				ariaLabel={i18n(I18nKey.tableOfContents)}
 				devices={tocItem.devices}
 				pages={tocItem.pages ?? ["post"]}
-				size={fabConfig.size}
+				size={liveFabSize}
 				class={!isWidgetVisibleOnPage(tocItem.pages, page) ? "is-page-hidden" : ""}
 			>
 				<Icon icon="material-symbols:format-list-bulleted-rounded" class="text-xl" />
@@ -90,7 +100,7 @@ const isHomeItemVisible = homeItem
 			ariaLabel={i18n(I18nKey.backToComment)}
 			devices={commentItem.devices}
 			pages={commentItem.pages ?? ["post"]}
-			size={fabConfig.size}
+			size={liveFabSize}
 			targetSelector={commentItem.targetSelector}
 			class={(!isWidgetVisibleOnPage(commentItem.pages, page) || !isCommentActiveOnPage) ? "is-page-hidden" : ""}
 			onclick="window.__shironeFab?.scrollToComment()"
@@ -107,7 +117,7 @@ const isHomeItemVisible = homeItem
 			ariaLabel={i18n(I18nKey.backToHome)}
 			devices={homeItem.devices}
 			pages={homeItem.pages}
-			size={fabConfig.size}
+			size={liveFabSize}
 			onlySubPages={homeItem.onlySubPages}
 			class={!isHomeItemVisible ? "is-page-hidden" : ""}
 			onclick="window.__shironeFab?.navigateToHome()"
@@ -124,7 +134,7 @@ const isHomeItemVisible = homeItem
 			ariaLabel={i18n(I18nKey.backToTop)}
 			devices={topItem.devices}
 			pages={topItem.pages}
-			size={fabConfig.size}
+			size={liveFabSize}
 			thresholdRatio={topItem.scrollThresholdRatio}
 			class:list={["is-hidden", { "is-page-hidden": !isWidgetVisibleOnPage(topItem.pages, page) }]}
 			onclick="window.__shironeFab?.scrollToTop()"

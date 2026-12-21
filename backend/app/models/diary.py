@@ -20,7 +20,10 @@ class Diary(Base):
         Integer, ForeignKey("users.id"), nullable=True
     )
     weather: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    mood: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    mood: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    location: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    pinned: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    gallery_images: Mapped[Any] = mapped_column(JSON, nullable=True)
     tags: Mapped[Any] = mapped_column(JSON, nullable=True)
     is_public: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     created_at: Mapped[Optional[datetime]] = mapped_column(

@@ -1,0 +1,180 @@
+<script is:inline>
+	(() => {
+		if (window.__musicRuntime) return;
+		window.__musicRuntime = true;
+		// ===== WitchCat 音乐馆交互（歌单切换 + 黑胶唱片机 + 自定义进度条）=====
+		const fmtTime = (sec) => {
+			if (!Number.isFinite(sec) || sec < 0) return "0:00";
+			const m = Math.floor(sec / 60);
+			const s = Math.floor(sec % 60);
+			return `${m}:${String(s).padStart(2, "0")}`;
+		};
+
+		const wmGetAudio = () => document.getElementById("wm-audio");
+
+		const wmSetPlayingUI = (playing) => {
+			const root = document.getElementById("wm-root");
+			if (!root) return;
+			root.querySelector("#wm-turntable")?.classList.toggle("is-playing", playing);
+			const playIco = root.querySelector("#wm-ico-play");
+			const pauseIco = root.querySelector("#wm-ico-pause");
+			if (playIco) playIco.style.display = playing ? "none" : "block";
+			if (pauseIco) pauseIco.style.display = playing ? "block" : "none";
+			root.querySelectorAll(".wm-track-row.is-playing").forEach((r) => r.classList.remove("is-playing"));
+			if (playing) {
+				root.querySelector(".wm-track-row.is-selected")?.classList.add("is-playing");
+			}
+		};
+
+		const wmBindAudio = () => {
+			const audio = wmGetAudio();
+			if (!audio || audio.dataset.wmBound === "1") return;
+			audio.dataset.wmBound = "1";
+			audio.addEventListener("play", () => wmSetPlayingUI(true));
+			audio.addEventListener("pause", () => wmSetPlayingUI(false));
+			audio.addEventListener("ended", () => wmStepTrack(1));
+			audio.addEventListener("timeupdate", () => {
+				const cur = document.getElementById("wm-time-cur");
+				const dur = document.getElementById("wm-time-dur");
+				const fill = document.getElementById("wm-prog-fill");
+				if (cur) cur.textContent = fmtTime(audio.currentTime);
+				if (dur && Number.isFinite(audio.duration) && audio.duration > 0) {
+					dur.textContent = fmtTime(audio.duration);
+					if (fill) fill.style.width = `${Math.min(100, (audio.currentTime / audio.duration) * 100)}%`;
+				}
+			});
+			audio.addEventListener("loadedmetadata", () => {
+				const dur = document.getElementById("wm-time-dur");
+				if (dur && Number.isFinite(audio.duration) && audio.duration > 0) {
+					dur.textContent = fmtTime(audio.duration);
+				}
+			});
+		};
+
+		const wmActivePanelIdx = () => {
+			const root = document.getElementById("wm-root");
+			return Number(root?.getAttribute("data-active-pl") || 0);
+		};
+
+		const wmPlayData = (data, rowEl) => {
+			const root = document.getElementById("wm-root");
+			const audio = wmGetAudio();
+			wmBindAudio();
+			if (root && rowEl) {
+				root.querySelectorAll(".wm-track-row.is-selected").forEach((r) => r.classList.remove("is-selected", "is-playing"));
+				rowEl.classList.add("is-selected");
+			}
+			const titleEl = document.getElementById("wm-now-title");
+			const artistEl = document.getElementById("wm-now-artist");
+			const coverEl = document.getElementById("wm-now-cover");
+			const fill = document.getElementById("wm-prog-fill");
+			const cur = document.getElementById("wm-time-cur");
+			if (titleEl) titleEl.textContent = data.title || "";
+			if (artistEl) artistEl.textContent = data.artist || "";
+			if (coverEl && data.cover) coverEl.src = data.cover;
+			if (fill) fill.style.width = "0%";
+			if (cur) cur.textContent = "0:00";
+			if (audio && data.src) {
+				if (audio.src !== data.src) audio.src = data.src;
+				audio.play().catch(() => {});
+			}
+		};
+
+		const wmStepTrack = (delta) => {
+			const root = document.getElementById("wm-root");
+			if (!root) return;
+			const panel = root.querySelector(`[data-wm-panel="${wmActivePanelIdx()}"]`);
+			if (!panel) return;
+			const rows = Array.from(panel.querySelectorAll("[data-wm-track]")).filter((r) => r.style.display !== "none");
+			if (!rows.length) return;
+			const cur = rows.findIndex((r) => r.classList.contains("is-selected"));
+			const next = cur < 0 ? 0 : (cur + delta + rows.length) % rows.length;
+			wmPlayData(rows[next].dataset, rows[next]);
+		};
+
+		const wmSwitchPlaylist = (idx, title) => {
+			const root = document.getElementById("wm-root");
+			if (!root) return;
+			root.setAttribute("data-active-pl", String(idx));
+			root.querySelectorAll("[data-wm-pl]").forEach((el) => {
+				el.classList.toggle("is-active", Number(el.getAttribute("data-wm-pl")) === idx);
+			});
+			let count = 0;
+			root.querySelectorAll("[data-wm-panel]").forEach((panel) => {
+				const show = Number(panel.getAttribute("data-wm-panel")) === idx;
+				panel.style.display = show ? "" : "none";
+				if (show) count = panel.querySelectorAll("[data-wm-track]").length;
+			});
+			const h = root.querySelector("#wm-list-heading");
+			const sub = root.querySelector("#wm-list-sub");
+			if (h && title) h.textContent = title;
+			if (sub) sub.textContent = root.dataset.trackLabel.replace("{count}", String(count));
+			const search = root.querySelector("#wm-search");
+			if (search instanceof HTMLInputElement) search.value = "";
+			root.querySelectorAll(`[data-wm-panel="${idx}"] [data-wm-track]`).forEach((r) => (r.style.display = ""));
+		};
+
+		document.addEventListener("click", (ev) => {
+			const target = ev.target;
+			if (!(target instanceof Element)) return;
+
+			// Music interactions
+			if (target.closest("#wm-root")) {
+				const plBtn = target.closest("[data-wm-pl]");
+				if (plBtn) {
+					wmSwitchPlaylist(Number(plBtn.getAttribute("data-wm-pl") || 0), plBtn.getAttribute("data-wm-pl-title") || "");
+					return;
+				}
+				const trackRow = target.closest("[data-wm-track]");
+				if (trackRow) {
+					wmPlayData(trackRow.dataset, trackRow);
+					return;
+				}
+				const quickBtn = target.closest("[data-wm-quick-play]");
+				if (quickBtn) {
+					wmPlayData(quickBtn.dataset, null);
+					return;
+				}
+				if (target.closest("[data-wm-prev]")) { wmStepTrack(-1); return; }
+				if (target.closest("[data-wm-next]")) { wmStepTrack(1); return; }
+				if (target.closest("[data-wm-toggle]")) {
+					const audio = wmGetAudio();
+					wmBindAudio();
+					if (audio) {
+						if (audio.paused) audio.play().catch(() => {});
+						else audio.pause();
+					}
+					return;
+				}
+				const progBar = target.closest("#wm-prog-track");
+				if (progBar) {
+					const audio = wmGetAudio();
+					if (audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+						const rect = progBar.getBoundingClientRect();
+						const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+						audio.currentTime = ratio * audio.duration;
+					}
+					return;
+				}
+				const colBtn = target.closest("[data-wm-collapse]");
+				if (colBtn) {
+					const wrap = document.getElementById("wm-panels-wrap");
+					if (!wrap) return;
+					const hidden = wrap.style.display === "none";
+					wrap.style.display = hidden ? "" : "none";
+					colBtn.textContent = hidden ? colBtn.dataset.collapse : colBtn.dataset.expand;
+				}
+			}
+		});
+
+		document.addEventListener("input", (ev) => {
+			const el = ev.target;
+			if (!(el instanceof HTMLInputElement) || el.id !== "wm-search") return;
+			const q = el.value.trim().toLowerCase();
+			document.querySelectorAll(`#wm-root [data-wm-panel="${wmActivePanelIdx()}"] [data-wm-track]`).forEach((row) => {
+				const text = row.getAttribute("data-search") || "";
+				row.style.display = !q || text.includes(q) ? "" : "none";
+			});
+		});
+	})();
+</script>

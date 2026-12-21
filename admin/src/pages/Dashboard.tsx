@@ -38,7 +38,8 @@ interface ChartRow {
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 function formatDayLabel(dateStr: string, period: StatsPeriod): string {
-  const d = new Date(dateStr);
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
   if (Number.isNaN(d.getTime())) return dateStr;
   if (period === '7days') return WEEKDAYS[d.getDay()];
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -312,6 +313,7 @@ export default function Dashboard() {
                         name="访客数"
                         stroke="#818cf8"
                         strokeWidth={2.5}
+                        dot={period === '7days' ? { r: 3.5, fill: '#818cf8', stroke: '#fff', strokeWidth: 1.5 } : false}
                         fillOpacity={1}
                         fill="url(#bentoVisitors)"
                         activeDot={{ r: 5, fill: '#818cf8', stroke: '#fff', strokeWidth: 2 }}
@@ -322,6 +324,7 @@ export default function Dashboard() {
                         name="请求数"
                         stroke="#2dd4bf"
                         strokeWidth={2.5}
+                        dot={period === '7days' ? { r: 3.5, fill: '#2dd4bf', stroke: '#fff', strokeWidth: 1.5 } : false}
                         fillOpacity={1}
                         fill="url(#bentoRequests)"
                         activeDot={{ r: 5, fill: '#2dd4bf', stroke: '#fff', strokeWidth: 2 }}

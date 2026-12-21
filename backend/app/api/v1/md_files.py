@@ -1,7 +1,8 @@
-from typing import Any, Optional
+from typing import Any, List, Literal, Optional
 
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     File,
     Form,
@@ -10,6 +11,8 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from pydantic import BaseModel
+from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_superuser, get_current_active_user
@@ -323,6 +326,129 @@ def archive_md_file(
     except Exception as e:
         logger.error(f"MD文件归档失败: file_id={file_id}, error: {e}")
         raise HTTPException(status_code=500, detail="MD文件归档失败")
+
+
+class MoveArticleRequest(BaseModel):
+    action: Literal["top", "up", "down", "reset"]
+
+
+class ReorderArticlesRequest(BaseModel):
+    dragged_id: int
+    target_id: int
+
+
+def _ordered_group(db: Session, is_pinned: bool) -> List[MDFileModel]:
+    return (
+        db.query(MDFileModel)
+        .filter(MDFileModel.pinned.is_(True) if is_pinned else MDFileModel.pinned.is_not(True))
+        .order_by(
+            desc(MDFileModel.sort_order),
+            desc(MDFileModel.published),
+            desc(MDFileModel.created_at),
+            desc(MDFileModel.id),
+        )
+        .all()
+    )
+
+
+@router.post("/reorder")
+def reorder_md_files(
+    payload: ReorderArticlesRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> Any:
+    """拖拽排序：将 dragged_id 移动到 target_id 的位置（同置顶分组内）"""
+    dragged = db.query(MDFileModel).filter(MDFileModel.id == payload.dragged_id).first()
+    target = db.query(MDFileModel).filter(MDFileModel.id == payload.target_id).first()
+    if not dragged or not target:
+        raise HTTPException(status_code=404, detail="文章不存在")
+    if bool(dragged.pinned) != bool(target.pinned):
+        raise HTTPException(status_code=400, detail="置顶文章与普通文章分别排序，请先调整置顶状态")
+    if dragged.id == target.id:
+        return {"message": "顺序未变化"}
+
+    group = _ordered_group(db, bool(dragged.pinned))
+    ids = [r.id for r in group]
+    if dragged.id not in ids or target.id not in ids:
+        raise HTTPException(status_code=404, detail="文章不在排序分组中")
+
+    old_idx = ids.index(dragged.id)
+    new_idx = ids.index(target.id)
+    item = group.pop(old_idx)
+    group.insert(new_idx, item)
+
+    end_idx = max(old_idx, new_idx)
+    floor = max(((r.sort_order or 0) for r in group[end_idx + 1 :]), default=0)
+    for i in range(end_idx + 1):
+        group[i].sort_order = floor + (end_idx - i + 1) * 10
+    db.commit()
+    notify_frontend_revalidate()
+    return {"message": "排序已更新"}
+
+
+@router.post("/{file_id}/pin")
+def toggle_pin_md_file(
+    file_id: int,
+    pinned: Optional[bool] = Body(None, embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> Any:
+    """置顶或取消置顶文章（置顶文章始终显示在首页最上方）"""
+    row = db.query(MDFileModel).filter(MDFileModel.id == file_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="文章不存在")
+    next_pinned = (not bool(row.pinned)) if pinned is None else bool(pinned)
+    row.pinned = next_pinned
+    if not next_pinned and (row.sort_order or 0) > 0:
+        row.sort_order = 0
+    db.commit()
+    notify_frontend_revalidate()
+    return {"id": row.id, "pinned": bool(row.pinned), "sort_order": row.sort_order or 0}
+
+
+@router.post("/{file_id}/move")
+def move_md_file(
+    file_id: int,
+    payload: MoveArticleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> Any:
+    """移动文章排序：top(移到最前) / up(上移) / down(下移) / reset(恢复按时间排序)"""
+    row = db.query(MDFileModel).filter(MDFileModel.id == file_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="文章不存在")
+
+    group = _ordered_group(db, bool(row.pinned))
+    ids = [r.id for r in group]
+    if row.id not in ids:
+        raise HTTPException(status_code=404, detail="文章不在排序分组中")
+    idx = ids.index(row.id)
+
+    if payload.action == "top":
+        max_order = max(((r.sort_order or 0) for r in group), default=0)
+        row.sort_order = max_order + 10
+    elif payload.action == "reset":
+        row.sort_order = 0
+    elif payload.action == "up":
+        if idx == 0:
+            return {"id": row.id, "sort_order": row.sort_order or 0, "message": "已在最前"}
+        group[idx - 1], group[idx] = group[idx], group[idx - 1]
+        end_idx = idx
+        floor = max(((r.sort_order or 0) for r in group[end_idx + 1 :]), default=0)
+        for i in range(end_idx + 1):
+            group[i].sort_order = floor + (end_idx - i + 1) * 10
+    elif payload.action == "down":
+        if idx >= len(group) - 1:
+            return {"id": row.id, "sort_order": row.sort_order or 0, "message": "已在最后"}
+        group[idx], group[idx + 1] = group[idx + 1], group[idx]
+        end_idx = idx + 1
+        floor = max(((r.sort_order or 0) for r in group[end_idx + 1 :]), default=0)
+        for i in range(end_idx + 1):
+            group[i].sort_order = floor + (end_idx - i + 1) * 10
+
+    db.commit()
+    notify_frontend_revalidate()
+    return {"id": row.id, "pinned": bool(row.pinned), "sort_order": row.sort_order or 0}
 
 
 @router.delete("/{file_id}")

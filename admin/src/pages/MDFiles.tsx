@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Upload, Plus, Search, Calendar, FileText, FolderTree, Globe, Lock, Download, Archive, Trash2, Pencil, ChevronDown, Loader2, X } from 'lucide-react';
+import axios from 'axios';
+import { Upload, Plus, Search, Calendar, FileText, FolderTree, Globe, Lock, Download, Archive, Trash2, Pencil, ChevronDown, Loader2, X, Pin, ArrowUpToLine, GripVertical } from 'lucide-react';
 import { MdService } from '../services';
+import { API_BASE_URL, getAuthToken } from '../config/api';
 import type { MDFile } from '../services/models/MDFile';
 import type { MDFileList } from '../services/models/MDFileList';
 import { useToast } from '../components/useToast';
@@ -27,6 +29,9 @@ export default function MDFiles() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [batchProcessing, setBatchProcessing] = useState(false);
+  const [reorderingId, setReorderingId] = useState<number | null>(null);
+  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [dragOverId, setDragOverId] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -116,6 +121,57 @@ export default function MDFiles() {
       toast.error('归档失败');
     } finally {
       setArchiveTargetId(null);
+    }
+  };
+
+  const authHeaders = () => {
+    const token = getAuthToken();
+    return token ? { Authorization: `Bearer ${token}` } : undefined;
+  };
+
+  const handleMoveToTop = async (file: MDFile) => {
+    setReorderingId(file.id);
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/v1/md-files/${file.id}/move`,
+        { action: 'top' },
+        { headers: authHeaders(), withCredentials: true }
+      );
+      toast.success(file.pinned ? '已移至置顶首位' : '已移至最前（置顶之后）');
+      await loadFiles();
+    } catch (error) {
+      console.error('移动排序失败:', error);
+      toast.error('移动排序失败');
+    } finally {
+      setReorderingId(null);
+    }
+  };
+
+  const handleDropReorder = async (targetFile: MDFile) => {
+    const fromId = draggedId;
+    setDraggedId(null);
+    setDragOverId(null);
+    if (!fromId || fromId === targetFile.id) return;
+    const draggedFile = files.find((f) => f.id === fromId);
+    if (!draggedFile) return;
+    if (Boolean(draggedFile.pinned) !== Boolean(targetFile.pinned)) {
+      toast.warning('置顶文章与普通文章分别排序，请先调整置顶状态');
+      return;
+    }
+    setReorderingId(fromId);
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/v1/md-files/reorder`,
+        { dragged_id: fromId, target_id: targetFile.id },
+        { headers: authHeaders(), withCredentials: true }
+      );
+      toast.success('文章顺序已更新，首页刷新即生效');
+      await loadFiles();
+    } catch (error) {
+      console.error('拖拽排序失败:', error);
+      toast.error('拖拽排序失败');
+    } finally {
+      setReorderingId(null);
     }
   };
 
@@ -399,8 +455,48 @@ export default function MDFiles() {
                 <p>暂无文章</p>
               </div>
             ) : (
-              files.map((file) => (
-                <div key={file.id} className={`wc-list-row ${selectedIds.includes(file.id) ? 'row-selected' : ''}`}>
+              files.map((file) => {
+                const isPinned = Boolean(file.pinned);
+                const busy = reorderingId === file.id;
+                return (
+                <div
+                  key={file.id}
+                  draggable={!search}
+                  onDragStart={() => setDraggedId(file.id)}
+                  onDragOver={(e) => {
+                    if (!draggedId || draggedId === file.id) return;
+                    e.preventDefault();
+                    setDragOverId(file.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverId === file.id) setDragOverId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDropReorder(file);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedId(null);
+                    setDragOverId(null);
+                  }}
+                  className={`wc-list-row ${selectedIds.includes(file.id) ? 'row-selected' : ''}`}
+                  style={{
+                    outline: dragOverId === file.id ? '2px dashed var(--primary, #7c3aed)' : undefined,
+                    opacity: draggedId === file.id ? 0.55 : 1,
+                  }}
+                >
+                  <span
+                    title={search ? '清空搜索后可拖拽排序' : '拖拽调整文章顺序'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      cursor: search ? 'default' : 'grab',
+                      opacity: search ? 0.25 : 0.55,
+                      paddingRight: '0.2rem',
+                    }}
+                  >
+                    <GripVertical size={15} />
+                  </span>
                   <label className="wc-check row-check-wrap">
                     <input
                       type="checkbox"
@@ -409,10 +505,20 @@ export default function MDFiles() {
                     />
                   </label>
                   <div className="wc-list-row-main">
-                    <h3 className="wc-list-row-title">{file.title}</h3>
+                    <h3 className="wc-list-row-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      {isPinned && (
+                        <span
+                          className="wc-badge"
+                          style={{ background: 'rgba(245, 158, 11, 0.18)', color: '#b45309', fontSize: '0.7rem' }}
+                        >
+                          <Pin size={10} /> 置顶
+                        </span>
+                      )}
+                      <span>{file.title}</span>
+                    </h3>
                     <p className="wc-list-row-desc">{file.description || '无描述'}</p>
                     <div className="wc-list-row-meta">
-                      <span><Calendar size={12} /> {new Date(file.created_at).toLocaleDateString()}</span>
+                      <span><Calendar size={12} /> {file.published || new Date(file.created_at).toLocaleDateString()}</span>
                       <span><FileText size={12} /> {file.word_count} 字</span>
                       {file.category && (
                         <span title="一级分类 / 二级分类">
@@ -432,6 +538,15 @@ export default function MDFiles() {
                     )}
                   </div>
                   <div className="wc-list-row-actions">
+                    <button
+                      type="button"
+                      className="wc-icon-btn"
+                      disabled={busy}
+                      onClick={() => handleMoveToTop(file)}
+                      title={isPinned ? '移至置顶最前' : '移至最前（紧随置顶之后优先显示）'}
+                    >
+                      <ArrowUpToLine size={15} />
+                    </button>
                     <Link to={`/md-files/${file.id}/edit`} className="wc-icon-btn" title="编辑"><Pencil size={15} /></Link>
                     <button type="button" className="wc-icon-btn" onClick={() => handleDownload(file.id)} title="下载"><Download size={15} /></button>
                     <button type="button" className="wc-icon-btn" onClick={() => handleTogglePublic(file.id)} title={file.is_public ? '设为私有' : '设为公开'}>
@@ -441,7 +556,8 @@ export default function MDFiles() {
                     <button type="button" className="wc-icon-btn wc-icon-btn-danger" onClick={() => setDeleteTargetId(file.id)} title="删除"><Trash2 size={15} /></button>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 

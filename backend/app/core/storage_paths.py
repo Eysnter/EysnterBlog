@@ -17,10 +17,12 @@ AVATAR_PREFIX = "avatar/"
 ABOUT_PREFIX = "about/"
 DIARY_IMAGES_PREFIX = "diary-images/"
 DIARY_IMAGES_V2_PREFIX = "diary-imagesV2/"
+DIARIES_PREFIX = "diaries/"
 
 # OSS 代理允许读取的前缀白名单（防止任意读取桶内对象）
 PROXY_ALLOWED_PREFIXES = (
     DIARY_IMAGES_V2_PREFIX,
+    DIARIES_PREFIX,
     LINK_IMAGES_PREFIX,
     ANIME_COVERS_PREFIX,
     MD_FILES_PREFIX,
@@ -31,7 +33,7 @@ PROXY_ALLOWED_PREFIXES = (
 
 # 需要按数据库记录做访问控制的前缀（匿名仅可访问公开记录，
 # 私有对象仅 owner / 超级管理员可读）
-ACCESS_CONTROLLED_PREFIXES = (MD_FILES_PREFIX, ALBUMS_PREFIX)
+ACCESS_CONTROLLED_PREFIXES = (MD_FILES_PREFIX, ALBUMS_PREFIX, DIARIES_PREFIX)
 
 # 桶策略中允许匿名公开读的前缀。注意不含 MD_FILES_PREFIX：
 # MD 文件公开/私有由数据库 is_public 控制，经代理记录级鉴权访问

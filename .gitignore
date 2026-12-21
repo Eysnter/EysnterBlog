@@ -15,6 +15,7 @@ deploy/.active-release*
 *.pem
 *.key
 
+web/dist-phase16/
 web/dist-phase7/
 web/dist-phase7-final/
 backend/uploads/

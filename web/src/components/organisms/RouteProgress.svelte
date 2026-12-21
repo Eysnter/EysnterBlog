@@ -10,8 +10,9 @@ import ProgressIndicator from "@components/atoms/feedback/ProgressIndicator.svel
 import { onMount } from "svelte";
 import { siteConfig } from "@/config";
 
+let { style: propStyle }: { style?: "dual" | "single" } = $props();
 let visible = $state(false);
-const style = siteConfig.progressIndicator.style;
+const style = $derived(propStyle ?? siteConfig.progressIndicator.style);
 
 function show() {
 	visible = true;

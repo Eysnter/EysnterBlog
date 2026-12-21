@@ -2,14 +2,17 @@
 import type { CollectionEntry } from "astro:content";
 import { getPostUrl } from "@utils/url-utils";
 import { POST_CARD_MIN_WIDTH, postListConfig } from "@/config/postListConfig";
+import type { PostCardWidth } from "@/types/postListConfig";
 import PostCard from "./PostCard.astro";
 
-const { page } = Astro.props;
+const { page, layout } = Astro.props;
 
 let delay = 0;
 const interval = 50;
 
-const { mode, cover, cardWidth } = postListConfig.layout;
+const mode = layout?.listMode ?? postListConfig.layout.mode;
+const cover = layout?.coverPosition ?? postListConfig.layout.cover;
+const cardWidth: PostCardWidth = (layout?.cardWidth ?? postListConfig.layout.cardWidth) as PostCardWidth;
 ---
 
 <!-- 卡片间留白分隔（gap = --m3e-space-4，无容器底色 / 无虚线）。

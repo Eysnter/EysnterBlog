@@ -2,6 +2,19 @@ import Key from "../i18nKey-runtime.mjs";
 import type { Translation } from "../translation.ts";
 
 export const th: Translation = {
+	[Key.skillIntro]: "ทักษะทางเทคนิคของฉัน",
+	[Key.skillHeading]: "ทักษะ",
+	[Key.skillHint]: "เลือกสาขาเพื่อดูทักษะ",
+	[Key.skillExpand]: "ขยายทั้งหมด",
+	[Key.skillBack]: "กลับไปที่แผนผัง",
+	[Key.skillMap]: "แผนผังความรู้",
+	[Key.relatedProjects]: "โครงการที่เกี่ยวข้อง",
+	[Key.coveredSkills]: "ทักษะที่ครอบคลุม",
+	[Key.musicHeading]: "ห้องดนตรี",
+	[Key.musicCount]: "เลือกเพลงเพื่อเล่น · {count} เพลง",
+	[Key.musicExpand]: "ขยาย",
+	[Key.musicCollapse]: "ย่อ",
+	[Key.siteDashboard]: "แดชบอร์ดเว็บไซต์",
 	[Key.home]: "หน้าแรก",
 	[Key.about]: "เกี่ยวกับ",
 	[Key.archive]: "คลัง",

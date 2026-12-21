@@ -26,8 +26,13 @@ const MODE_CLASS: Record<PostListMode, string> = {
 	grid: "m3e-post-list--grid",
 };
 
-/** 站点默认模式（postListConfig） */
+/** 站点默认模式（优先读取后台实时下发的 #config-carrier，再回退 postListConfig） */
 export function defaultMode(): PostListMode {
+	const raw =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.layoutMode
+			: undefined;
+	if (raw === "list" || raw === "grid") return raw;
 	return postListConfig.layout.mode;
 }
 

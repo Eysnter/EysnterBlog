@@ -18,6 +18,16 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
         },
+        '/images/moments': {
+          target: env.VITE_WEB_PROXY_TARGET || 'http://127.0.0.1:13471',
+          changeOrigin: true,
+          secure: false,
+        },
+        '/fonts': {
+          target: env.VITE_WEB_PROXY_TARGET || 'http://127.0.0.1:13471',
+          changeOrigin: true,
+          secure: false,
+        },
       },
     },
   }

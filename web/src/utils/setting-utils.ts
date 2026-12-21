@@ -112,6 +112,14 @@ export function setWallpaperMode(mode: WallpaperMode): void {
 }
 
 export function getDefaultHue(): number {
+	const raw =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.defaultHue
+			: undefined;
+	if (raw !== undefined) {
+		const parsed = Number.parseInt(raw, 10);
+		if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 360) return parsed;
+	}
 	return siteConfig.themeColor.hue;
 }
 
@@ -150,11 +158,12 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE): void {
 	// Set the theme for Expressive Code based on current mode
 	// (light/dark code block themes)
 	const isDark = document.documentElement.classList.contains("dark");
+	const carrier = document.getElementById("config-carrier");
+	const liveDarkCode = carrier?.dataset.codeDarkTheme || expressiveCodeConfig.darkTheme || expressiveCodeConfig.theme;
+	const liveLightCode = carrier?.dataset.codeLightTheme || expressiveCodeConfig.lightTheme || expressiveCodeConfig.theme;
 	document.documentElement.setAttribute(
 		"data-theme",
-		isDark
-			? (expressiveCodeConfig.darkTheme ?? expressiveCodeConfig.theme)
-			: (expressiveCodeConfig.lightTheme ?? expressiveCodeConfig.theme),
+		isDark ? liveDarkCode : liveLightCode,
 	);
 
 	// 广播明暗状态变化，供按需加载的第三方组件（如 giscus iframe）同步主题
@@ -172,7 +181,22 @@ export function setTheme(theme: LIGHT_DARK_MODE): void {
 }
 
 export function getStoredTheme(): LIGHT_DARK_MODE {
-	return (readPreference("theme") as LIGHT_DARK_MODE) || DEFAULT_THEME;
+	const stored = readPreference("theme") as LIGHT_DARK_MODE | null;
+	if (stored === LIGHT_MODE || stored === DARK_MODE || stored === AUTO_MODE) {
+		return stored;
+	}
+	const carrierDefault =
+		typeof document !== "undefined"
+			? document.getElementById("config-carrier")?.dataset.defaultTheme
+			: undefined;
+	if (
+		carrierDefault === LIGHT_MODE ||
+		carrierDefault === DARK_MODE ||
+		carrierDefault === AUTO_MODE
+	) {
+		return carrierDefault;
+	}
+	return DEFAULT_THEME;
 }
 
 const MOTION_KEY = "mc-motion";

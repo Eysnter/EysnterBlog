@@ -1,0 +1,350 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import { section, skillDetail } from "@utils/sections";
+import { requestProfile } from "@utils/preview";
+import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
+import { resolveLocalSkillBrand } from "@utils/skill-brands";
+
+const id = Astro.params.id || "";
+const skill = await skillDetail(id);
+if (!skill) {
+	return Astro.redirect("/skills/");
+}
+
+const [liveProfile, projectsList, timelineList, musicList] = await Promise.all([
+	requestProfile(Astro.request).catch(() => ({ site_announcement: "" })),
+	section("projects").catch(() => []),
+	section("timeline").catch(() => []),
+	section("music").catch(() => []),
+]);
+
+const LEVEL_MAP: Record<string, { label: string; bg: string; color: string }> = {
+	expert: { label: "专家", bg: "rgba(239,68,68,0.14)", color: "#dc2626" },
+	advanced: { label: "高级", bg: "rgba(249,115,22,0.14)", color: "#ea580c" },
+	intermediate: { label: "中级", bg: "rgba(234,179,8,0.16)", color: "#b45309" },
+	junior: { label: "初级", bg: "rgba(34,197,94,0.14)", color: "#15803d" },
+	beginner: { label: "初级", bg: "rgba(34,197,94,0.14)", color: "#15803d" },
+};
+
+const lvl = LEVEL_MAP[skill.level] || LEVEL_MAP.beginner;
+const brand = resolveLocalSkillBrand(skill.name, "#6366f1");
+
+const totalMonths = (skill.learning_days || 0) / 30;
+const years = Math.floor(totalMonths / 12);
+const months = Math.round(totalMonths % 12);
+const expText =
+	years > 0 || months > 0
+		? `${years > 0 ? `${years} 年 ` : ""}${months > 0 ? `${months} 个月` : ""}`.trim()
+		: "不足 1 个月";
+
+function fmtDate(iso?: string | null) {
+	if (!iso) return "—";
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+	return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, "0")}月${String(d.getDate()).padStart(2, "0")}日`;
+}
+
+const latestProject = projectsList[0] || null;
+const latestTimeline = timelineList[0] || null;
+const firstTrack = musicList[0]?.tracks?.[0] || null;
+const totalTracks = musicList.reduce((sum, l) => sum + (l.tracks?.length || 0), 0);
+const rssUrl = `${Astro.url.origin}/rss.xml`;
+const announcementHtml = liveProfile.site_announcement
+	? (await renderMarkdownWithBreaks(liveProfile.site_announcement).catch(() => null))?.html || ""
+	: "";
+---
+
+<MainGridLayout title={`${skill.name} · 技能详情`} description={skill.description || skill.name} page="skills">
+	<div class="wc3-grid wsd-page">
+		<!-- 左栏：站长卡片 + 公告 + 返回技能列表 -->
+		<div class="wc3-col wc3-left">
+			<WitchProfileCard />
+
+			{liveProfile.site_announcement && (
+				<section class="wc3-card">
+					<h3 class="wsd-side-title">公告</h3>
+					{announcementHtml ? (
+						<div class="wsd-ann-text custom-md" set:html={announcementHtml} />
+					) : (
+						<p class="wsd-ann-text whitespace-pre-line">{liveProfile.site_announcement}</p>
+					)}
+					<a href="/about/" class="wsd-ann-btn">了解更多</a>
+				</section>
+			)}
+
+			<section class="wc3-card">
+				<h3 class="wsd-side-title">按类别</h3>
+				<a href="/skills/" class="wsd-back-link">
+					<span>返回技能列表</span>
+					<WitchIcon name="mdi:arrow-left" class="w-4 h-4" />
+				</a>
+			</section>
+		</div>
+
+		<!-- 中栏：技能详情主卡（100% 复刻 WitchCat SkillDetailPage） -->
+		<div class="wc3-col wc3-center">
+			<section class="wc3-card wsd-main-card">
+				<div class="wsd-header">
+					<div class="wsd-title-group">
+						<span class="wsd-brand-box" style={`color:${brand.color}`}>
+							{brand.src ? (
+								<img src={brand.src} alt={skill.name} width="32" height="32" class="wsd-brand-img" />
+							) : (
+								<span>{brand.monogram}</span>
+							)}
+						</span>
+						<div class="min-w-0">
+							<h1 class="wsd-h1">{skill.name}</h1>
+							<p class="wsd-desc">{skill.description || `${skill.name} · ${skill.category}`}</p>
+						</div>
+					</div>
+					<span class="wsd-lvl-pill" style={`background:${lvl.bg};color:${lvl.color}`}>
+						{lvl.label}
+					</span>
+				</div>
+
+				<div class="wsd-stats-3">
+					<div class="wsd-stat-box">
+						<div class="wsd-stat-lbl">分类</div>
+						<div class="wsd-stat-val">{skill.category}</div>
+					</div>
+					<div class="wsd-stat-box">
+						<div class="wsd-stat-lbl">学习天数</div>
+						<div class="wsd-stat-val">{skill.learning_days} 天</div>
+					</div>
+					<div class="wsd-stat-box">
+						<div class="wsd-stat-lbl">经验</div>
+						<div class="wsd-stat-val">{expText}</div>
+					</div>
+				</div>
+
+				{skill.periods && skill.periods.length > 0 && (
+					<div class="wsd-section">
+						<h2 class="wsd-sec-h2">学习时间段</h2>
+						<div class="wsd-period-list">
+							{skill.periods.map((p) => (
+								<div class="wsd-period-item">
+									<div class="wsd-period-date">
+										{fmtDate(p.start_date)} - {p.end_date ? fmtDate(p.end_date) : "至今"}
+									</div>
+									{p.description && <p class="wsd-period-desc">{p.description}</p>}
+								</div>
+							))}
+						</div>
+					</div>
+				)}
+
+				{skill.related_projects && skill.related_projects.length > 0 && (
+					<div class="wsd-section">
+						<h2 class="wsd-sec-h2">关联项目 ({skill.related_projects.length})</h2>
+						<div class="wsd-proj-grid">
+							{skill.related_projects.map((proj) => (
+								<a
+									href={proj.url || "/projects/"}
+									target={proj.url ? "_blank" : undefined}
+									rel={proj.url ? "noopener noreferrer" : undefined}
+									class="wsd-proj-card"
+								>
+									<div class="wsd-proj-top">
+										<strong>{proj.title}</strong>
+										{proj.tag && <span class="wsd-proj-tag">{proj.tag}</span>}
+									</div>
+									{proj.summary && <p class="wsd-proj-sum">{proj.summary}</p>}
+									{proj.technologies.length > 0 && (
+										<div class="wsd-tech-row">
+											{proj.technologies.slice(0, 4).map((t) => (
+												<span class="wsd-tech-chip">{t}</span>
+											))}
+										</div>
+									)}
+								</a>
+							))}
+						</div>
+					</div>
+				)}
+
+				<footer class="wsd-footer">
+					<span>创建时间: {fmtDate(skill.created_at)}</span>
+					<span>更新时间: {fmtDate(skill.updated_at)}</span>
+				</footer>
+			</section>
+		</div>
+
+		<!-- 右栏：最新动态 + RSS 订阅 + 音乐馆 -->
+		<div class="wc3-col wc3-right">
+			<section class="wc3-card">
+				<h3 class="wsd-side-title">最新动态</h3>
+				<div class="wsd-feed-list">
+					{latestProject && (
+						<a href="/projects/" class="wsd-feed-card">
+							<div class="wsd-feed-top">
+								<strong>{latestProject.title}</strong>
+								<span class="wsd-feed-badge">项目</span>
+							</div>
+							<p class="wsd-feed-desc">{latestProject.summary || "查看项目详情"}</p>
+						</a>
+					)}
+					{latestTimeline && (
+						<a href="/timeline/" class="wsd-feed-card">
+							<div class="wsd-feed-top">
+								<strong>{latestTimeline.title}</strong>
+								<span class="wsd-feed-date">{latestTimeline.date}</span>
+							</div>
+							<p class="wsd-feed-desc">{latestTimeline.description || latestTimeline.subtitle || "时间线动态"}</p>
+						</a>
+					)}
+					{!latestProject && !latestTimeline && (
+						<p class="text-xs opacity-60">暂无最新动态</p>
+					)}
+				</div>
+			</section>
+
+			<section class="wc3-card">
+				<h3 class="wsd-side-title">RSS 订阅</h3>
+				<p class="wsd-rss-desc">订阅 RSS 源，及时获取最新文章更新</p>
+				<div class="wsd-rss-row">
+					<span class="wsd-rss-url" title={rssUrl}>{rssUrl}</span>
+					<a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="wsd-rss-btn">订阅</a>
+				</div>
+			</section>
+
+			<section class="wc3-card">
+				<h3 class="wsd-side-title">音乐馆</h3>
+				<a href="/music/" class="wsd-music-mini">
+					<span class="wsd-music-disc">
+						<WitchIcon name="mdi:disc" class="w-6 h-6" />
+					</span>
+					<div class="min-w-0 flex-1">
+						<div class="wsd-music-title">{firstTrack?.title || "音乐馆"}</div>
+						<div class="wsd-music-sub">
+							{firstTrack?.artist || "在线试听"} · {totalTracks} 首
+						</div>
+					</div>
+				</a>
+			</section>
+		</div>
+	</div>
+</MainGridLayout>
+
+<style>
+	.wsd-side-title { font-size: 0.94rem; font-weight: 800; margin: 0 0 0.8rem; }
+	.wsd-ann-text { font-size: 0.8rem; opacity: 0.72; line-height: 1.55; margin: 0 0 0.75rem; }
+	.wsd-ann-btn {
+		display: block; text-align: center; padding: 0.5rem 0.75rem; border-radius: 0.7rem;
+		font-size: 0.78rem; font-weight: 700; text-decoration: none;
+		background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+	}
+	.wsd-back-link {
+		display: flex; align-items: center; justify-content: space-between;
+		padding: 0.65rem 0.85rem; border-radius: 0.8rem; text-decoration: none;
+		font-size: 0.82rem; font-weight: 700; color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		transition: transform 0.14s ease;
+	}
+	.wsd-back-link:hover { transform: translateX(-2px); }
+
+	.wsd-main-card { padding: 1.65rem; display: flex; flex-direction: column; gap: 1.35rem; }
+	.wsd-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+	.wsd-title-group { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
+	.wsd-brand-box {
+		width: 3.2rem; height: 3.2rem; border-radius: 0.9rem; padding: 0.5rem; flex-shrink: 0;
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		display: inline-flex; align-items: center; justify-content: center;
+		font-size: 0.95rem; font-weight: 900;
+	}
+	.wsd-brand-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+	.wsd-h1 { font-size: 1.7rem; font-weight: 900; margin: 0; line-height: 1.2; }
+	.wsd-desc { font-size: 0.9rem; opacity: 0.68; margin: 0.35rem 0 0; line-height: 1.5; }
+	.wsd-lvl-pill {
+		font-size: 0.8rem; font-weight: 800; padding: 0.38rem 0.95rem;
+		border-radius: 999px; flex-shrink: 0;
+	}
+
+	.wsd-stats-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+	@media (max-width: 640px) { .wsd-stats-3 { grid-template-columns: minmax(0, 1fr); } }
+	.wsd-stat-box {
+		padding: 0.95rem 1.05rem; border-radius: 0.95rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+	}
+	.wsd-stat-lbl { font-size: 0.74rem; opacity: 0.6; margin-bottom: 0.3rem; }
+	.wsd-stat-val { font-size: 1.08rem; font-weight: 800; }
+
+	.wsd-section { display: flex; flex-direction: column; gap: 0.7rem; }
+	.wsd-sec-h2 { font-size: 1.05rem; font-weight: 800; margin: 0; }
+	.wsd-period-list { display: flex; flex-direction: column; gap: 0.6rem; }
+	.wsd-period-item {
+		padding: 0.8rem 1rem; border-radius: 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+	}
+	.wsd-period-date { font-size: 0.86rem; font-weight: 700; }
+	.wsd-period-desc { font-size: 0.78rem; opacity: 0.7; margin: 0.3rem 0 0; }
+
+	.wsd-proj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+	@media (max-width: 640px) { .wsd-proj-grid { grid-template-columns: minmax(0, 1fr); } }
+	.wsd-proj-card {
+		padding: 0.9rem 1rem; border-radius: 0.95rem; text-decoration: none; color: inherit;
+		border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+		display: flex; flex-direction: column; gap: 0.45rem;
+		transition: transform 0.15s ease;
+	}
+	.wsd-proj-card:hover { transform: translateY(-2px); }
+	.wsd-proj-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; }
+	.wsd-proj-tag {
+		font-size: 0.68rem; font-weight: 700; padding: 0.12rem 0.5rem;
+		border-radius: 999px; background: rgba(34, 197, 94, 0.14); color: #15803d;
+	}
+	.wsd-proj-sum { font-size: 0.76rem; opacity: 0.68; margin: 0; line-height: 1.45; }
+	.wsd-tech-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
+	.wsd-tech-chip {
+		font-size: 0.68rem; padding: 0.1rem 0.45rem; border-radius: 0.4rem;
+		background: color-mix(in srgb, var(--primary) 11%, transparent); color: var(--primary);
+	}
+
+	.wsd-footer {
+		display: flex; flex-wrap: wrap; gap: 1.25rem;
+		padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+		font-size: 0.76rem; opacity: 0.58;
+	}
+
+	.wsd-feed-list { display: flex; flex-direction: column; gap: 0.65rem; }
+	.wsd-feed-card {
+		display: block; padding: 0.75rem 0.85rem; border-radius: 0.85rem; text-decoration: none; color: inherit;
+		background: color-mix(in srgb, var(--primary) 7%, transparent);
+		border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+	}
+	.wsd-feed-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.82rem; margin-bottom: 0.3rem; }
+	.wsd-feed-badge { font-size: 0.66rem; font-weight: 700; padding: 0.08rem 0.42rem; border-radius: 999px; background: color-mix(in srgb, var(--primary) 15%, transparent); color: var(--primary); }
+	.wsd-feed-date { font-size: 0.68rem; opacity: 0.58; }
+	.wsd-feed-desc { font-size: 0.74rem; opacity: 0.68; margin: 0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+	.wsd-rss-desc { font-size: 0.75rem; opacity: 0.65; margin: 0 0 0.6rem; }
+	.wsd-rss-row {
+		display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+		border-radius: 0.7rem; background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.wsd-rss-url { flex: 1; min-width: 0; font-size: 0.7rem; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wsd-rss-btn {
+		font-size: 0.72rem; font-weight: 700; padding: 0.28rem 0.6rem; border-radius: 0.5rem;
+		text-decoration: none; background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary);
+	}
+
+	.wsd-music-mini {
+		display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.75rem;
+		border-radius: 0.85rem; text-decoration: none; color: inherit;
+		background: color-mix(in srgb, var(--primary) 7%, transparent);
+	}
+	.wsd-music-disc {
+		width: 2.4rem; height: 2.4rem; border-radius: 50%; flex-shrink: 0;
+		background: #18181b; color: #f4f4f5;
+		display: inline-flex; align-items: center; justify-content: center;
+	}
+	.wsd-music-title { font-size: 0.82rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wsd-music-sub { font-size: 0.7rem; opacity: 0.62; margin-top: 0.1rem; }
+</style>

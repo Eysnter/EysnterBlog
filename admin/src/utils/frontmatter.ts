@@ -12,6 +12,8 @@ export interface FrontmatterMeta {
   tags: string[];
   category: string;
   subcategory: string;
+  image: string;
+  showCover: boolean;
   pinned: boolean;
   encrypted: boolean;
 }
@@ -23,6 +25,8 @@ export const EMPTY_FRONTMATTER: FrontmatterMeta = {
   tags: [],
   category: '',
   subcategory: '',
+  image: '',
+  showCover: true,
   pinned: false,
   encrypted: false,
 };
@@ -50,6 +54,8 @@ const aliases: Partial<Record<keyof FrontmatterMeta, string[]>> = {
   published: ['date', 'created'],
   description: ['summary'],
   subcategory: ['sub_category', 'secondary_category'],
+  image: ['cover'],
+  showCover: ['show_cover'],
 };
 
 export function parseFrontmatter(content: string) {
@@ -62,12 +68,16 @@ export function parseFrontmatter(content: string) {
   const { doc, raw } = header;
   const value = (key: keyof FrontmatterMeta) =>
     doc.get([key, ...(aliases[key] ?? [])].find((k) => doc.has(k)) ?? key);
-  for (const key of ['title', 'description', 'category', 'subcategory', 'published'] as const) {
+  for (const key of ['title', 'description', 'category', 'subcategory', 'published', 'image'] as const) {
     meta[key] = String(value(key) ?? '');
   }
   for (const key of ['pinned', 'encrypted'] as const) {
     meta[key] = String(value(key)).toLowerCase() === 'true';
   }
+  const rawShowCover = value('showCover');
+  meta.showCover = rawShowCover === undefined || rawShowCover === null
+    ? true
+    : !['false', '0', 'no', 'off'].includes(String(rawShowCover).toLowerCase());
   meta.tags = parseTags(doc.get('tags'));
   meta[source] = { content, meta: { ...meta, tags: [...meta.tags] } };
   return {

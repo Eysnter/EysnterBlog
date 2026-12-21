@@ -10,7 +10,10 @@ class DiaryBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255, description="日记标题")
     content: str = Field(..., min_length=1, description="日记内容，支持Markdown格式")
     weather: Optional[str] = Field(None, max_length=50, description="天气标签")
-    mood: Optional[str] = Field(None, max_length=50, description="心情标签")
+    mood: Optional[str] = Field(None, max_length=100, description="心情图标或标签")
+    location: Optional[str] = Field(None, max_length=120, description="地点")
+    pinned: bool = Field(False, description="是否置顶")
+    gallery_images: Optional[List[dict]] = Field(None, description="Shirone 规范配图画廊")
     tags: Optional[List[str]] = Field(None, description="标签列表")
     is_public: bool = Field(False, description="是否公开")
 
@@ -31,7 +34,10 @@ class DiaryUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=255, description="日记标题")
     content: Optional[str] = Field(None, min_length=1, description="日记内容")
     weather: Optional[str] = Field(None, max_length=50, description="天气标签")
-    mood: Optional[str] = Field(None, max_length=50, description="心情标签")
+    mood: Optional[str] = Field(None, max_length=100, description="心情图标或标签")
+    location: Optional[str] = Field(None, max_length=120, description="地点")
+    pinned: Optional[bool] = Field(None, description="是否置顶")
+    gallery_images: Optional[List[dict]] = Field(None, description="Shirone 规范配图画廊")
     tags: Optional[List[str]] = Field(None, description="标签列表")
     is_public: Optional[bool] = Field(None, description="是否公开")
 

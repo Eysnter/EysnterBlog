@@ -1,7 +1,10 @@
-from typing import List
+import io
+import os
+import uuid
+from typing import Any, Dict, List
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_superuser, get_current_active_user, get_db
@@ -67,8 +70,124 @@ def read_public_site_config(request: Request, db: Session = Depends(get_db)):
         site_announcement=config.site_announcement,
         site_icon=to_proxy_url(config.site_icon),
         profile_image=to_proxy_url(config.profile_image),
+        appearance_settings=config.appearance_settings if isinstance(config.appearance_settings, dict) else {},
         rss_url=f"{request.url.scheme}://{request.url.netloc}/rss/feed",
     )
+
+
+@router.get("/appearance", response_model=dict)
+def read_appearance_settings(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """获取博客个性化外观配置（超级管理员）"""
+    config = site_config_service.get_active_site_config(db)
+    data = config.appearance_settings if (config and isinstance(config.appearance_settings, dict)) else {}
+    return {
+        "config_id": config.id if config else None,
+        "settings": data,
+        "appearance_settings": data,
+    }
+
+
+@router.put("/appearance", response_model=dict)
+def save_appearance_settings(
+    payload: Dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """保存博客个性化外观配置（刷新前台立即生效）"""
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.models.site_config import SiteConfig as SiteConfigModel
+
+    config = site_config_service.get_active_site_config(db)
+    if not config:
+        config = SiteConfigModel(site_name="Eysnter Blog", is_active=True)
+        db.add(config)
+        db.flush()
+
+    if isinstance(payload.get("settings"), dict):
+        settings_data = payload["settings"]
+    elif isinstance(payload.get("appearance_settings"), dict):
+        settings_data = payload["appearance_settings"]
+    else:
+        settings_data = {k: v for k, v in payload.items() if k != "reset_visitor_cache"}
+    reset_visitor_cache = bool(payload.get("reset_visitor_cache", False))
+    prev = config.appearance_settings if isinstance(config.appearance_settings, dict) else {}
+    prev_ver = int(prev.get("version") or 1)
+    next_settings = dict(settings_data)
+    next_settings["version"] = (prev_ver + 1) if reset_visitor_cache else max(1, int(next_settings.get("version") or prev_ver))
+
+    config.appearance_settings = next_settings
+    flag_modified(config, "appearance_settings")
+    db.commit()
+    db.refresh(config)
+    return {
+        "config_id": config.id,
+        "settings": config.appearance_settings,
+        "appearance_settings": config.appearance_settings,
+    }
+
+
+@router.post("/appearance/upload-asset", response_model=dict)
+async def upload_appearance_asset(
+    file: UploadFile = File(...),
+    kind: str = "banner",
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """上传个性化资源（横幅图片或自定义字体 .woff2/.woff/.ttf/.otf）"""
+    from app.services.minio_service import minio_service
+
+    allowed_banner = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+        ".avif": "image/avif",
+    }
+    allowed_font = {
+        ".woff2": "font/woff2",
+        ".woff": "font/woff",
+        ".ttf": "font/ttf",
+        ".otf": "font/otf",
+    }
+    raw_name = file.filename or "asset"
+    ext = os.path.splitext(raw_name)[1].lower()
+    if kind == "font":
+        if ext not in allowed_font:
+            raise HTTPException(status_code=400, detail="仅支持上传 .woff2、.woff、.ttf 或 .otf 字体文件")
+        content_type = allowed_font[ext]
+        max_bytes = 25 * 1024 * 1024
+        sub = "fonts"
+    else:
+        if ext not in allowed_banner:
+            raise HTTPException(status_code=400, detail="仅支持上传 JPG、PNG、WebP、GIF、AVIF 图片")
+        content_type = allowed_banner[ext]
+        max_bytes = 15 * 1024 * 1024
+        sub = "banners"
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="上传文件为空")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"文件体积超过限制（最大 {max_bytes // (1024 * 1024)}MB）")
+
+    object_name = f"site_images/appearance/{sub}/{uuid.uuid4().hex}{ext}"
+    minio_service.client.put_object(
+        minio_service.bucket_name,
+        object_name,
+        io.BytesIO(data),
+        length=len(data),
+        content_type=content_type,
+    )
+    return {
+        "object_name": object_name,
+        "url": f"/api/v1/proxy/oss/{object_name}",
+        "public_url": f"/media/assets/{object_name}/",
+        "filename": raw_name,
+        "size": len(data),
+    }
 
 
 @router.post("/revalidate-frontend")

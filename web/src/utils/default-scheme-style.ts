@@ -14,26 +14,36 @@ import { siteConfig } from "@/config";
  * The layout asks for this on every page while the inputs are site-wide
  * constants, so the two scheme resolutions run once per build.
  */
-let defaultSchemeStyleCache: { key: string; css: string } | null = null;
+const defaultSchemeStyleCache = new Map<string, string>();
 
 /**
  * Serialize the site-default light and dark schemes as static CSS so the first
  * paint already carries them and visitors on the defaults never run the engine.
  */
-export function createDefaultSchemeStyle(): string {
-	const { hue, style, spec } = siteConfig.themeColor;
+export function createDefaultSchemeStyle(override?: {
+	hue?: number;
+	style?: McStyle;
+	spec?: McSpec;
+}): string {
+	const hue = override?.hue ?? siteConfig.themeColor.hue;
+	const style = (override?.style ?? siteConfig.themeColor.style) as McStyle;
+	const spec = (override?.spec ?? siteConfig.themeColor.spec) as McSpec;
 	const cacheKey = `${hue}|${style}|${spec}`;
-	if (defaultSchemeStyleCache?.key === cacheKey) {
-		return defaultSchemeStyleCache.css;
+	const cached = defaultSchemeStyleCache.get(cacheKey);
+	if (cached) {
+		return cached;
 	}
 	const block = (isDark: boolean) => {
-		const scheme = resolveScheme(hue, isDark, style as McStyle, spec as McSpec);
+		const scheme = resolveScheme(hue, isDark, style, spec);
 		return Object.entries(ROLE_TO_CSS)
 			.filter(([role]) => scheme[role])
 			.map(([role, cssVar]) => `${cssVar}:${scheme[role]}`)
 			.join(";");
 	};
 	const css = `:root{${block(false)}}:root.dark{${block(true)}}`;
-	defaultSchemeStyleCache = { key: cacheKey, css };
+	if (defaultSchemeStyleCache.size >= 32) {
+		defaultSchemeStyleCache.delete(defaultSchemeStyleCache.keys().next().value!);
+	}
+	defaultSchemeStyleCache.set(cacheKey, css);
 	return css;
 }

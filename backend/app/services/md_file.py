@@ -111,9 +111,15 @@ class MDFileService:
         # 获取总数
         total = query.count()
 
-        # 分页
+        # 分页：1.置顶最前 2.手动排序优先（sort_order 越大越靠前） 3.其余按发布时间/创建时间倒序
         files = (
-            query.order_by(desc(MDFile.created_at), desc(MDFile.id))
+            query.order_by(
+                desc(MDFile.pinned),
+                desc(MDFile.sort_order),
+                desc(MDFile.published),
+                desc(MDFile.created_at),
+                desc(MDFile.id),
+            )
             .offset(skip)
             .limit(limit)
             .all()

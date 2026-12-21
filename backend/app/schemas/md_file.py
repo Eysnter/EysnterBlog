@@ -16,6 +16,7 @@ class MDFileBase(BaseModel):
     category: Optional[str] = Field(None, description="文章一级分类")
     subcategory: Optional[str] = Field(None, description="文章二级分类")
     pinned: Optional[bool] = Field(False, description="是否置顶")
+    sort_order: Optional[int] = Field(0, description="手动排序权重（越大越靠前，0 表示按时间）")
     encrypted: Optional[bool] = Field(False, description="是否加密")
     author: Optional[str] = Field(None, description="作者")
 
@@ -40,6 +41,7 @@ class MDFileUpdate(BaseModel):
     category: Optional[str] = Field(None, description="文章一级分类")
     subcategory: Optional[str] = Field(None, description="文章二级分类")
     pinned: Optional[bool] = Field(None, description="是否置顶")
+    sort_order: Optional[int] = Field(None, description="手动排序权重（越大越靠前，0 表示按时间）")
     encrypted: Optional[bool] = Field(None, description="是否加密")
     author: Optional[str] = Field(None, description="作者")
 

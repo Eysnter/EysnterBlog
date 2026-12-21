@@ -207,6 +207,7 @@ $effect(() => {
 						alt=""
 						loading="eager"
 						decoding="async"
+						referrerpolicy="no-referrer"
 						class:moment-viewer__stage-img--loaded={loadedViewerImages.has(
 							current.src,
 						)}
@@ -246,6 +247,7 @@ $effect(() => {
 						alt=""
 						loading="lazy"
 						decoding="async"
+						referrerpolicy="no-referrer"
 					/>
 				</button>
 			{/each}
@@ -274,6 +276,7 @@ $effect(() => {
 					alt={image.alt}
 					loading="lazy"
 					decoding="async"
+					referrerpolicy="no-referrer"
 					class:moment-card__tile-img--loaded={loadedTiles.has(image.src)}
 					onloadstart={() => (startedTiles = new Set(startedTiles).add(image.src))}
 					onload={() => (loadedTiles = new Set(loadedTiles).add(image.src))}

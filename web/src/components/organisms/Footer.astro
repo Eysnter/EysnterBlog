@@ -6,9 +6,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import FooterBar from "@components/atoms/blog/FooterBar.astro";
+import { mergeAppearance, sanitizeFooterHtml } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
 import { url } from "@utils/url-utils";
 import { footerConfig, profileConfig } from "@/config";
 import packageMetadata from "../../../package.json";
+
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
 
 const currentYear = new Date().getFullYear();
 const links = [
@@ -35,8 +40,8 @@ const poweredBy = [
 		: []),
 ];
 
-let customFooterHtml = "";
-if (footerConfig.enable) {
+let customFooterHtml = sanitizeFooterHtml(appearance.extras.footerCustomHtml);
+if (!customFooterHtml && footerConfig.enable) {
 	try {
 		// Source mode keeps this next to the other config files in `src/config/`;
 		// as an npm package the user's copy lives in the content root instead.

@@ -1,0 +1,107 @@
+---
+import { profileConfig } from "@/config";
+import { requestProfile } from "@utils/preview";
+import Icon from "@iconify/svelte";
+
+const live = await requestProfile(Astro.request);
+const name = live.site_name || profileConfig.name;
+const bio = live.site_signature || profileConfig.bio || "";
+const avatar = live.profile_image || profileConfig.avatar || "";
+const links = profileConfig.links || [];
+---
+
+<section class="wc3-card wpc-card">
+	<div class="wpc-avatar-wrap">
+		{avatar ? (
+			<img src={avatar} alt={name} class="wpc-avatar" loading="eager" />
+		) : (
+			<div class="wpc-avatar wpc-avatar-fallback">{name.slice(0, 1)}</div>
+		)}
+	</div>
+	<h2 class="wpc-name">{name}</h2>
+	{bio && <p class="wpc-bio">{bio}</p>}
+	{links.length > 0 && (
+		<div class="wpc-links">
+			{links.slice(0, 5).map((item) => (
+				<a
+					href={item.url}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={item.name}
+					title={item.name}
+					class="wpc-link-btn"
+				>
+					<Icon icon={item.icon} class="w-4 h-4" />
+				</a>
+			))}
+		</div>
+	)}
+</section>
+
+<style>
+	.wpc-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 0.65rem;
+		padding: 1.5rem 1.25rem;
+	}
+	.wpc-avatar-wrap {
+		width: 6.5rem;
+		height: 6.5rem;
+		border-radius: 50%;
+		padding: 3px;
+		background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 65%, #fff), color-mix(in srgb, var(--primary) 20%, transparent));
+		box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--primary) 45%, transparent);
+	}
+	.wpc-avatar {
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
+		object-fit: cover;
+		display: block;
+		background: var(--card-bg);
+	}
+	.wpc-avatar-fallback {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 2rem;
+		font-weight: 800;
+		color: var(--primary);
+	}
+	.wpc-name {
+		font-size: 1.05rem;
+		font-weight: 800;
+		margin: 0.15rem 0 0;
+	}
+	.wpc-bio {
+		font-size: 0.8rem;
+		opacity: 0.7;
+		margin: 0;
+		line-height: 1.5;
+	}
+	.wpc-links {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.45rem;
+		margin-top: 0.25rem;
+	}
+	.wpc-link-btn {
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.55rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 11%, transparent);
+		transition: transform 0.16s ease, background 0.16s ease;
+	}
+	.wpc-link-btn:hover {
+		transform: translateY(-2px);
+		background: color-mix(in srgb, var(--primary) 20%, transparent);
+	}
+</style>

@@ -1,76 +1,263 @@
-import MarkdownIt from "markdown-it";
-import {createRenderer} from "astro-expressive-code";
-import {toHtml} from "@expressive-code/core/hast";
-import {pluginLineNumbers} from "@expressive-code/plugin-line-numbers";
-import katex from "katex";
-import {expressiveCodeShared} from "../config/integrationsConfig";
+import { createRenderer } from "astro-expressive-code";
+import { toHtml } from "@expressive-code/core/hast";
+import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
+import { expressiveCodeConfig } from "../config/expressiveCodeConfig";
+import { expressiveCodeShared } from "../config/integrationsConfig";
+import { getMarkdownStylesheetAssets } from "./markdown-assets";
+import { siteMarkdownProcessor } from "./markdown-processor.mjs";
+import { getSourceMarkdownSyntaxSnapshot } from "./markdown-source-syntaxes.mjs";
+import { mergeMarkdownSyntaxSnapshots } from "./markdown-syntaxes.mjs";
 
-const renderer = createRenderer({
- ...expressiveCodeShared,
- frames:{showCopyToClipboardButton:true},
- plugins:[pluginLineNumbers()],
+const processorPromise = siteMarkdownProcessor.createRenderer({
+	syntaxHighlight: false,
 });
 
-export async function renderArticle(source:string) {
- const md = new MarkdownIt({html:false,maxNesting:20});
- const image = md.renderer.rules.image!;
- md.renderer.rules.image = (tokens,i,opts,env,self)=>{
-  const src = String(tokens[i].attrGet("src") || "");
-  return /^https:\/\//i.test(src) ? image(tokens,i,opts,env,self) : md.utils.escapeHtml(tokens[i].content);
- };
- md.inline.ruler.before("escape","math",(state,silent)=>{
-  if (state.src[state.pos]!=="$") return false;
-  const delimiter=state.src.startsWith("$$",state.pos)?"$$":"$";
-  const start=state.pos+delimiter.length;
-  const end=state.src.indexOf(delimiter,start);
-  if(end<=start||end-start>2048) return false;
-  if(!silent){
-   const token=state.push("math","",0);
-   token.content=state.src.slice(start,end);
-   token.markup=delimiter;
-  }
-  state.pos=end+delimiter.length;
-  return true;
- });
- md.renderer.rules.math=(tokens,i)=>katex.renderToString(tokens[i].content,{
-  displayMode:tokens[i].markup==="$$",trust:false,throwOnError:false,maxExpand:100,maxSize:10,
- });
- const tokens=md.parse(source,{});
- const {ec,baseStyles,themeStyles,jsModules}=await renderer;
- const styles=new Set<string>();
- const blocks=new Map<number,string>();
- const fallback=md.renderer.rules.fence!;
- md.renderer.rules.fence=(ts,i,o,e,s)=>blocks.get(i)??fallback(ts,i,o,e,s);
- const headings: {slug:string;depth:number;text:string}[]=[];
- for(const [i,t] of tokens.entries()){
-  if(t.type==="heading_open"){
-   const slug="section-"+(headings.length+1);
-   t.attrSet("id",slug);
-   headings.push({slug,depth:Number(t.tag.slice(1)),text:tokens[i+1].content});
-  }
-  if(t.type!=="fence"||t.content.length>32000||blocks.size>=40) continue;
-  const lang=t.info.trim().split(/\s/)[0].toLowerCase();
-  if(!/^(java|mysql|sql|js|ts|python|json|bash|css|html|ansi|text)$/.test(lang)) continue;
-  const result=await ec.render({code:t.content,language:lang==="mysql"?"sql":lang});
-  for(const style of result.styles) styles.add(style);
-  blocks.set(i,toHtml(result.renderedGroupAst));
- }
- return {html:md.renderer.render(tokens,md.options,{}),headings,
-  css:blocks.size?[baseStyles,themeStyles,...styles].join("\n"):"",
-  scripts:blocks.size?jsModules:[]};
+const ecRendererCache = new Map<string, ReturnType<typeof createRenderer>>();
+
+function getEcRenderer(lightTheme?: string, darkTheme?: string) {
+	const dark = darkTheme || expressiveCodeConfig.darkTheme || "github-dark";
+	const light = lightTheme || expressiveCodeConfig.lightTheme || "github-light";
+	const key = `${dark}|${light}`;
+	let promise = ecRendererCache.get(key);
+	if (!promise) {
+		if (ecRendererCache.size >= 8) {
+			ecRendererCache.delete(ecRendererCache.keys().next().value!);
+		}
+		promise = createRenderer({
+			...expressiveCodeShared,
+			themes: [dark, light] as never,
+			frames: { showCopyToClipboardButton: true },
+			plugins: [pluginLineNumbers()],
+		});
+		ecRendererCache.set(key, promise);
+	}
+	return promise;
 }
 
+const TRUSTED_IFRAME_HOSTS =
+	/^(?:https?:)?\/\/(?:player\.bilibili\.com|www\.youtube\.com|www\.youtube-nocookie\.com|www\.acfun\.cn|music\.163\.com)\//i;
 
-const fragments = new Map<string, Awaited<ReturnType<typeof renderArticle>>>();
+const LANG_ALIAS: Record<string, string> = {
+	mysql: "sql",
+	ps1: "powershell",
+	sh: "bash",
+	shell: "bash",
+	yml: "yaml",
+	md: "markdown",
+	js: "javascript",
+	ts: "typescript",
+	py: "python",
+};
+
+function decodeEntities(s: string): string {
+	return s
+		.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+		.replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, '"')
+		.replace(/&#39;/g, "'")
+		.replace(/&amp;/g, "&");
+}
+
+function sanitizeInputSource(source: string): string {
+	// Prevent DB markdown from triggering local filesystem include directives outside fenced code blocks
+	return source.replace(/^(\s*)@\[(include|code-tree)\]\([^)]*\)/gim, "$1`@$2(blocked)`");
+}
+
+function sanitizeRenderedHtml(html: string): string {
+	// Strip dangerous raw <script> tags (never allow inline script execution from DB content)
+	let out = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (m) =>
+		m.replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+	);
+	// Strip raw <object>, <embed>, <applet>, <base> tags
+	out = out.replace(/<\/?(?:object|embed|applet|base)\b[^>]*>/gi, "");
+	// Restrict <iframe> strictly to trusted media embed hosts
+	out = out.replace(/<iframe\b([^>]*)>([\s\S]*?)<\/iframe>/gi, (full, attrs) => {
+		const srcMatch = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+		const src = srcMatch?.[1] || srcMatch?.[2] || "";
+		return TRUSTED_IFRAME_HOSTS.test(src) ? full : "";
+	});
+	// Strip inline event handlers (onclick=, onerror=, onload=, etc.)
+	out = out.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+	// Neutralize javascript: URLs in href/src
+	out = out.replace(
+		/(\b(?:href|src)\s*=\s*["'])\s*javascript:[^"']*(["'])/gi,
+		"$1#$2",
+	);
+	// Add referrerpolicy="no-referrer" to external images so external image hosts with Referer checks display cleanly
+	out = out.replace(
+		/<img\b((?:(?!referrerpolicy=)[^>])*\bsrc\s*=\s*["']https?:\/\/[^"']+["'][^>]*)>/gi,
+		'<img$1 referrerpolicy="no-referrer">',
+	);
+	return out;
+}
+
+/**
+ * 保留普通段落中的单行换行（不破坏代码块、指令块 :::、表格、列表和标题），
+ * 让动态/公告里按回车即可直观换行，同时完整支持标准与 Shirone 进阶 Markdown 语法。
+ */
+export function preserveParagraphBreaks(source: string): string {
+	const lines = (source || "").replace(/\r\n?/g, "\n").split("\n");
+	let inFence = false;
+	const out: string[] = [];
+	const isSpecialLine = (line: string) => {
+		const t = line.trim();
+		if (!t) return true;
+		if (/^(`{3,}|~{3,})/.test(t)) return true;
+		if (/^:{3,}/.test(t)) return true;
+		if (/^(#{1,6}\s|>\s?|[-*+]\s|\d+\.\s|\||\$\$)/.test(t)) return true;
+		return false;
+	};
+	for (let i = 0; i < lines.length; i++) {
+		const cur = lines[i];
+		if (/^\s*(`{3,}|~{3,})/.test(cur)) {
+			inFence = !inFence;
+			out.push(cur);
+			continue;
+		}
+		if (inFence) {
+			out.push(cur);
+			continue;
+		}
+		const next = i + 1 < lines.length ? lines[i + 1] : "";
+		if (!isSpecialLine(cur) && next && !isSpecialLine(next)) {
+			out.push(cur.endsWith("  ") ? cur : `${cur}  `);
+		} else {
+			out.push(cur);
+		}
+	}
+	return out.join("\n");
+}
+
+export async function renderMarkdownWithBreaks(source: string): Promise<RenderedArticle> {
+	return renderArticle(preserveParagraphBreaks(source));
+}
+
+async function highlightCodeBlocksWithEC(
+	html: string,
+	themeOpts?: { lightTheme?: string; darkTheme?: string },
+): Promise<{
+	html: string;
+	css: string;
+	scripts: string[];
+}> {
+	const preRe = /<pre\b([^>]*)><code(?:\s+class="([^"]*)")?[^>]*>([\s\S]*?)<\/code><\/pre>/gi;
+	const matches: Array<{ full: string; index: number; preAttrs: string; lang: string; code: string }> = [];
+	let m: RegExpExecArray | null;
+	while ((m = preRe.exec(html)) !== null) {
+		const preAttrs = m[1] || "";
+		// Skip mermaid pre blocks so Shirone's mermaid runtime renders them as diagrams
+		if (preAttrs.includes("mermaid") || (m[2] || "").includes("language-mermaid")) continue;
+		const langMatch = /language-([a-zA-Z0-9_+-]+)/.exec(m[2] || "");
+		const rawLang = (langMatch?.[1] || "text").toLowerCase();
+		const code = decodeEntities(m[3] || "").replace(/\n$/, "");
+		if (code.length > 48000 || matches.length >= 80) continue;
+		matches.push({ full: m[0], index: m.index, preAttrs, lang: LANG_ALIAS[rawLang] || rawLang, code });
+	}
+	if (!matches.length) return { html, css: "", scripts: [] };
+
+	const { ec, baseStyles, themeStyles, jsModules } = await getEcRenderer(
+		themeOpts?.lightTheme,
+		themeOpts?.darkTheme,
+	);
+	const styles = new Set<string>();
+	let out = "";
+	let lastIdx = 0;
+
+	for (const item of matches) {
+		out += html.slice(lastIdx, item.index);
+		lastIdx = item.index + item.full.length;
+		try {
+			const res = await ec.render({ code: item.code, language: item.lang });
+			for (const s of res.styles) styles.add(s);
+			out += toHtml(res.renderedGroupAst);
+		} catch {
+			try {
+				const res = await ec.render({ code: item.code, language: "text" });
+				for (const s of res.styles) styles.add(s);
+				out += toHtml(res.renderedGroupAst);
+			} catch {
+				out += item.full;
+			}
+		}
+	}
+	out += html.slice(lastIdx);
+
+	return {
+		html: out,
+		css: [baseStyles, themeStyles, ...styles].join("\n"),
+		scripts: jsModules,
+	};
+}
+
+export interface RenderedArticle {
+	html: string;
+	headings: { slug: string; depth: number; text: string }[];
+	css: string;
+	packs: Array<{ pack: string; css: string }>;
+	scripts: string[];
+}
+
+export async function renderArticle(
+	source: string,
+	themeOpts?: { lightTheme?: string; darkTheme?: string },
+): Promise<RenderedArticle> {
+	const safeSource = sanitizeInputSource(source);
+	const renderer = await processorPromise;
+	const rendered = await renderer.render(safeSource, {});
+	const rawHtml = rendered.code || "";
+	const sanitized = sanitizeRenderedHtml(rawHtml);
+	const { html, css, scripts } = await highlightCodeBlocksWithEC(sanitized, themeOpts);
+
+	const headings = Array.isArray(rendered.metadata?.headings)
+		? rendered.metadata.headings.map(
+				(h: { slug: string; depth: number; text: string }) => ({
+					slug: String(h.slug || ""),
+					depth: Number(h.depth || 2),
+					text: String(h.text || ""),
+				}),
+			)
+		: [];
+
+	const renderedSyntaxes = (
+		rendered.metadata?.frontmatter as Record<string, unknown> | undefined
+	)?.markdownSyntaxes as { schema: 1; syntaxes: readonly string[] } | undefined;
+	const sourceSyntaxes = getSourceMarkdownSyntaxSnapshot(safeSource);
+	const mergedSyntaxes = mergeMarkdownSyntaxSnapshots(
+		renderedSyntaxes,
+		sourceSyntaxes,
+	);
+	const packs = await getMarkdownStylesheetAssets(mergedSyntaxes);
+
+	return {
+		html,
+		headings,
+		css,
+		packs,
+		scripts,
+	};
+}
+
+const fragments = new Map<string, RenderedArticle>();
 
 // The route rechecks publication and retrieves the current revision before every lookup.
-export async function renderRevision(revision: string, source: string) {
- const hit = fragments.get(revision);
- if (hit) return hit;
- const result = await renderArticle(source);
- if (result.html.length + result.css.length <= 1_000_000) {
-  if (fragments.size >= 16) fragments.delete(fragments.keys().next().value!);
-  fragments.set(revision, result);
- }
- return result;
+export async function renderRevision(
+	revision: string,
+	source: string,
+	themeOpts?: { lightTheme?: string; darkTheme?: string },
+) {
+	const cacheKey = `${revision}|${themeOpts?.lightTheme || ""}|${themeOpts?.darkTheme || ""}`;
+	const hit = fragments.get(cacheKey);
+	if (hit) return hit;
+	const result = await renderArticle(source, themeOpts);
+	const totalSize =
+		result.html.length +
+		result.css.length +
+		result.packs.reduce((sum, p) => sum + p.css.length, 0);
+	if (totalSize <= 1_800_000) {
+		if (fragments.size >= 16) fragments.delete(fragments.keys().next().value!);
+		fragments.set(cacheKey, result);
+	}
+	return result;
 }

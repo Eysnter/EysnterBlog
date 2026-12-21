@@ -1,6 +1,9 @@
 ---
 import {requestProfile} from "@utils/preview";
-const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request);
+import { buildLiveSidebarConfig, mergeAppearance } from "@utils/appearance";
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const liveSidebar = buildLiveSidebarConfig(appearance);
 import BannerStage from "@components/organisms/BannerStage.astro";
 import CategoryBar from "@components/organisms/CategoryBar.astro";
 import ContextMenu from "@components/organisms/ContextMenu.svelte";
@@ -19,7 +22,7 @@ import {
 	isDualColumn,
 } from "@utils/responsive-utils";
 import type { MarkdownHeading } from "astro";
-import { contextMenuConfig, sidebarConfig } from "@/config";
+import { contextMenuConfig } from "@/config";
 import type { SidebarPage } from "@/types/sidebarConfig";
 import Layout from "./Layout.astro";
 
@@ -58,31 +61,19 @@ const {
 	canonical,
 } = Astro.props;
 
-// 响应式侧栏配置（数据驱动布局）
-const sidebarResponsive = getResponsiveSidebarConfig();
+// 响应式侧栏配置（后台个性化实时驱动布局）
+const sidebarResponsive = getResponsiveSidebarConfig(liveSidebar);
 const gridClasses = generateGridClasses(sidebarResponsive);
 const sidebarClasses = generatePrimarySidebarClasses(sidebarResponsive);
 const secondarySidebarClasses =
 	generateSecondarySidebarClasses(sidebarResponsive);
 const mainContentClasses = generateMainContentClasses(sidebarResponsive);
 
-// Swup container fallback: `containers` declares ["main", "#toc"], but `#toc`
-// is emitted only by the TOC sidebar widget (enabled by default; its `pages`
-// filter merely hides wrappers per page — they still carry `#toc` in the
-// DOM). When it is missing, Swup reports a container mismatch and every
-// in-site navigation falls back to a full page load.
-//
-// Whether the widget can provide `#toc` mirrors SideBar's own render path:
-// the sidebar master switch must be on, and the widget must reach a rendered
-// column — the primary instance always renders it, while a secondary-column
-// widget needs the dual arrangement (the primary instance filters it out,
-// and the secondary instance is not rendered at all under "single").
-// Otherwise render one inert fallback container here.
-const tocWidget = sidebarConfig.components.find(
+const tocWidget = liveSidebar.components.find(
 	(widget) => widget.type === "toc" && widget.enable,
 );
 const hasTocWidget =
-	sidebarConfig.enable &&
+	liveSidebar.enable &&
 	tocWidget !== undefined &&
 	((tocWidget.column ?? "primary") === "primary" ||
 		isDualColumn(sidebarResponsive));
@@ -106,9 +97,11 @@ const hasTocWidget =
     <!-- The pointer-events-none here prevent blocking the click event of the TOC -->
     <div class="relative max-w-[var(--page-width)] mx-auto pointer-events-auto">
 		<div id="main-grid" class:list={["transition duration-[var(--m3e-duration-long)] w-full left-0 right-0 grid grid-rows-[auto_1fr_auto] lg:grid-rows-[auto] mx-auto gap-4 px-2 md:px-4", gridClasses]}>
-			<SideBar class={sidebarClasses} currentPage={page} headings={headings}></SideBar>
+			{sidebarResponsive.hasPrimary && (
+				<SideBar sidebarConfig={liveSidebar} class={sidebarClasses} currentPage={page} headings={headings}></SideBar>
+			)}
 			{isDualColumn(sidebarResponsive) && (
-				<SideBar id="sidebar-secondary" column="secondary" class={secondarySidebarClasses} currentPage={page} headings={headings}></SideBar>
+				<SideBar sidebarConfig={liveSidebar} id="sidebar-secondary" column="secondary" class={secondarySidebarClasses} currentPage={page} headings={headings}></SideBar>
 			)}
 
             <!-- 主内容列：分类导航栏静态渲染（位于 Swup 容器外），
@@ -145,18 +138,88 @@ const hasTocWidget =
             </div>
         </div>
 
-        <FloatingControls page={page} headings={headings} hasComments={hasComments} />
-        <RouteProgress client:load />
+        <FloatingControls appearance={appearance} page={page} headings={headings} hasComments={hasComments} />
+        {appearance.layout.progressStyle !== "none" && (
+            <RouteProgress style={appearance.layout.progressStyle} client:load />
+        )}
     </div>
 </div>
 
 <SiteNavigationDrawer title={liveProfile?.site_name} client:load />
-{contextMenuConfig.enable && (
+{contextMenuConfig.enable && appearance.extras.contextMenuEnable && (
 	<ContextMenu
 		actions={contextMenuConfig.actions}
 		pages={contextMenuConfig.pages}
 		client:load
 	/>
 )}
+
+<style is:global>
+	/* WitchCat 独立三栏布局页面（音乐馆 / 技能展示 / 站点仪表盘）：隐藏 Shirone 外层侧栏与分类条，由页面自身承载左-中-右三栏 */
+	#main-grid:has(#swup-container[data-current-page="music"]),
+	#main-grid:has(#swup-container[data-current-page="skills"]),
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) {
+		grid-template-columns: minmax(0, 1fr) !important;
+	}
+	#main-grid:has(#swup-container[data-current-page="music"]) > aside,
+	#main-grid:has(#swup-container[data-current-page="music"]) > #sidebar,
+	#main-grid:has(#swup-container[data-current-page="music"]) > #sidebar-secondary,
+	#main-grid:has(#swup-container[data-current-page="skills"]) > aside,
+	#main-grid:has(#swup-container[data-current-page="skills"]) > #sidebar,
+	#main-grid:has(#swup-container[data-current-page="skills"]) > #sidebar-secondary,
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) > aside,
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) > #sidebar,
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) > #sidebar-secondary {
+		display: none !important;
+	}
+	#main-grid:has(#swup-container[data-current-page="music"]) #main-content-column,
+	#main-grid:has(#swup-container[data-current-page="skills"]) #main-content-column,
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) #main-content-column {
+		grid-column: 1 / -1 !important;
+		max-width: 100% !important;
+	}
+	#main-grid:has(#swup-container[data-current-page="music"]) #main-content-column > :not(#swup-container),
+	#main-grid:has(#swup-container[data-current-page="skills"]) #main-content-column > :not(#swup-container),
+	#main-grid:has(#swup-container[data-current-page="dashboard"]) #main-content-column > :not(#swup-container) {
+		display: none !important;
+	}
+	.wc3-grid {
+		--wc3-radius: 0.85rem;
+		--wc3-accent-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+		display: grid;
+		grid-template-columns: 16.5rem minmax(0, 1fr) 17.5rem;
+		gap: 1.25rem;
+		align-items: start;
+		width: 100%;
+	}
+	.wc3-col {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+	.wc3-card {
+		background: var(--card-bg);
+		border-radius: 1.15rem;
+		padding: 1.25rem;
+		box-shadow: 0 8px 26px -14px rgba(15, 23, 42, 0.14);
+		border: 1px solid var(--wc3-accent-bg);
+	}
+	@media (max-width: 1120px) {
+		.wc3-grid {
+			grid-template-columns: 15.5rem minmax(0, 1fr);
+		}
+		.wc3-right {
+			grid-column: 1 / -1;
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		}
+	}
+	@media (max-width: 768px) {
+		.wc3-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
 
 </Layout>

@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * 设备卡片（分子）：统一卡片壳 + 单一骨架，无断点分叉。
- * - 卡片壳对齐站点卡片语言（ProjectCard/FriendCard/SkillCard）：
+ * - 卡片壳对齐站点卡片语言（ProjectCard/FriendCard）：
  *   --card-bg + outline-variant 描边 + corner-l，hover 升级描边与 elevation-2；
  * - 主力推荐（featured）：高亮边框渐变 + 角标；
  * - 媒体区：有 image 时展示设备图（object-contain 锁高，任意宽度不拉伸），

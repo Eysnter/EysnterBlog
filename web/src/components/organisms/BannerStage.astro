@@ -16,8 +16,11 @@ interface Props {
 
 const { page, title = "", description = "", date = "" } = Astro.props;
 import {requestProfile} from "@utils/preview";
-const profile=Astro.isPrerendered?null:await requestProfile(Astro.request);
-const homeTitle=profile?.site_name || siteConfig.banner.homeText.title;
+import { mergeAppearance } from "@utils/appearance";
+const profile=Astro.isPrerendered?null:await requestProfile(Astro.request).catch(()=>null);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const liveBanner = appearance.banner;
+const homeTitle = liveBanner.homeTitle || profile?.site_name || siteConfig.banner.homeText.title;
 const normalizedTitle = title.trim();
 const normalizedDescription = description.trim();
 const initialSupportingText =
@@ -111,14 +114,12 @@ function normalizeBannerSource(
 	return { light: [], dark: [] };
 }
 
-const desktopSource = normalizeBannerSource(
-	siteConfig.banner.src.desktop,
-	"desktop",
-);
-const mobileSource = normalizeBannerSource(
-	siteConfig.banner.src.mobile,
-	"mobile",
-);
+const desktopSource = liveBanner.desktopImages.length > 0
+	? { light: liveBanner.desktopImages, dark: liveBanner.desktopImages }
+	: normalizeBannerSource(siteConfig.banner.src.desktop, "desktop");
+const mobileSource = liveBanner.mobileImages.length > 0
+	? { light: liveBanner.mobileImages, dark: liveBanner.mobileImages }
+	: normalizeBannerSource(siteConfig.banner.src.mobile, "mobile");
 
 // 对图片按路径去重进行优化缓存
 const optimizationCache = new Map<string, Promise<ResponsiveBannerImage>>();
@@ -154,18 +155,24 @@ const mobileImages = {
 	dark: mobileDarkResponsive.map(({ fallback }) => fallback),
 };
 
-const dimOpacity = Math.min(Math.max(siteConfig.banner.dim.opacity, 0), 1);
-const rawSubtitles = profile?.site_signature || siteConfig.banner.homeText.subtitle;
+const dimOpacity = Math.min(Math.max(liveBanner.dimOpacity, 0), 1);
+const rawSubtitles = liveBanner.homeSubtitles.length > 0
+	? liveBanner.homeSubtitles
+	: (profile?.site_signature || siteConfig.banner.homeText.subtitle);
 const subtitleArray = Array.isArray(rawSubtitles)
 	? rawSubtitles
 	: [rawSubtitles];
 const defaultInitialSubtitle = subtitleArray[0] ?? "";
-const typewriter = siteConfig.banner.homeText.typewriter;
+const typewriter = {
+	...siteConfig.banner.homeText.typewriter,
+	enable: liveBanner.typewriterEnable,
+	speed: liveBanner.typewriterSpeed,
+};
 const carouselFadeDuration = Math.min(
 	Math.max(siteConfig.banner.carousel?.fadeDuration ?? 1200, 300),
 	3000,
 );
-const carouselAnimation = siteConfig.banner.carousel?.animation ?? "ken-burns";
+const carouselAnimation = liveBanner.carouselAnimation || siteConfig.banner.carousel?.animation || "ken-burns";
 const initialDesktopSrc = desktopImages.light[0] ?? "";
 const initialMobileSrc = mobileImages.light[0] ?? "";
 const initialSrc = initialDesktopSrc || initialMobileSrc;
@@ -183,12 +190,12 @@ const initialMobileBanner = page === "home";
 	data-context-motion="idle"
 	data-desktop-images={JSON.stringify(desktopImages)}
 	data-mobile-images={JSON.stringify(mobileImages)}
-	data-carousel-enabled={String(siteConfig.banner.carousel.enable)}
-	data-carousel-interval={String(Math.max(siteConfig.banner.carousel.interval, 3000))}
+	data-carousel-enabled={String(liveBanner.carouselEnable)}
+	data-carousel-interval={String(Math.max(liveBanner.carouselInterval, 3000))}
 	data-carousel-fade-duration={String(carouselFadeDuration)}
 	data-carousel-animation={carouselAnimation}
 	style={`--banner-fade-duration: ${carouselFadeDuration}ms;`}
-	data-position={siteConfig.banner.position ?? "center"}
+	data-position={liveBanner.position ?? "center"}
 	data-home-title={homeTitle}
 	data-home-subtitles={JSON.stringify(subtitleArray)}
 	data-subtitle-typewriter-enabled={String(typewriter.enable)}
@@ -226,15 +233,15 @@ const initialMobileBanner = page === "home";
 				loading="eager"
 				decoding="async"
 				alt=""
-				style={`object-position: ${siteConfig.banner.position ?? "center"};`}
+				style={`object-position: ${liveBanner.position ?? "center"};`}
 			/>
 		</picture>
 		<img class="banner-stage__image banner-stage__image--back" alt="" />
 	</div>
-	{siteConfig.banner.dim.enable && (
+	{liveBanner.dimEnable && (
 		<div class="banner-stage__scrim" style={`--banner-dim-opacity: ${dimOpacity}`}></div>
 	)}
-	{siteConfig.banner.homeText.enable && (
+	{liveBanner.homeTextEnable && (
 		<div class="banner-stage__copy banner-stage__copy--home" data-banner-home-copy>
 			<h1>{homeTitle}</h1>
 			<p
@@ -264,7 +271,7 @@ const initialMobileBanner = page === "home";
 			</div>
 		</div>
 	</div>
-	{siteConfig.banner.waves.enable && <BannerWaves />}
+	{liveBanner.wavesEnable && <BannerWaves />}
 </section>
 
 <script>

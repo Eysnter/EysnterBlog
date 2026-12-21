@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,7 @@ class SiteConfigBase(BaseModel):
     site_announcement: Optional[str] = Field(None, description="站点公告")
     site_icon: Optional[str] = Field(None, description="站点图标URL", max_length=500)
     profile_image: Optional[str] = Field(None, description="个人头像URL", max_length=500)
+    appearance_settings: Optional[Dict[str, Any]] = Field(None, description="博客个性化外观配置")
     is_active: Optional[bool] = Field(True, description="是否启用")
 
 
@@ -48,6 +49,7 @@ class SiteConfigPublic(BaseModel):
     site_announcement: Optional[str] = None
     site_icon: Optional[str] = None
     profile_image: Optional[str] = None
+    appearance_settings: Optional[Dict[str, Any]] = None
     rss_url: str = Field(..., description="RSS订阅链接")
 
     class Config:

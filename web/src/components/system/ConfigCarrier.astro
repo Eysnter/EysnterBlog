@@ -1,16 +1,49 @@
 ---
+import type { AppearanceSettings } from "@utils/appearance";
 import { resolveTextureOptions, siteConfig } from "@/config";
 
-const textureOptions = resolveTextureOptions();
+interface Props {
+	appearance?: AppearanceSettings;
+}
+
+const { appearance } = Astro.props;
+const fallbackTexture = resolveTextureOptions();
+const wallpaperMode = appearance?.theme.wallpaperMode ?? siteConfig.wallpaperMode.defaultMode;
+const textureEnable = appearance ? appearance.theme.textureEnable : fallbackTexture.enable;
+const texturePreset = appearance?.theme.texturePreset ?? fallbackTexture.defaultPreset;
+const textureOpacity = appearance?.theme.textureOpacity ?? fallbackTexture.defaultOpacity;
+const defaultHue = appearance?.theme.hue ?? siteConfig.themeColor.hue;
+const defaultStyle = appearance?.theme.style ?? siteConfig.themeColor.style;
+const defaultSpec = appearance?.theme.spec ?? siteConfig.themeColor.spec;
+const defaultTheme = appearance?.theme.defaultMode ?? "auto";
+const layoutMode = appearance?.layout.listMode ?? "list";
+const codeLightTheme = appearance?.article.codeLightTheme ?? "github-light";
+const codeDarkTheme = appearance?.article.codeDarkTheme ?? "github-dark";
+const visitorPanel = appearance?.extras.visitorPanel ?? {
+	colorStyle: true,
+	colorSpec: true,
+	wallpaperMode: true,
+	layoutMode: true,
+	reduceMotion: true,
+	texture: true,
+};
 ---
 
 <div
 	id="config-carrier"
-	data-wallpaper-mode={siteConfig.wallpaperMode.defaultMode}
-	{...(textureOptions.enable
+	data-default-hue={String(defaultHue)}
+	data-default-style={defaultStyle}
+	data-default-spec={defaultSpec}
+	data-default-theme={defaultTheme}
+	data-layout-mode={layoutMode}
+	data-wallpaper-mode={wallpaperMode}
+	data-code-light-theme={codeLightTheme}
+	data-code-dark-theme={codeDarkTheme}
+	data-display-panel={JSON.stringify({ ...visitorPanel, texture: textureEnable && visitorPanel.texture })}
+	{...(textureEnable
 		? {
-				"data-texture-preset": textureOptions.defaultPreset,
-				"data-texture-opacity": textureOptions.defaultOpacity,
+				"data-texture-preset": texturePreset,
+				"data-texture-opacity": String(textureOpacity),
 			}
 		: {})}
 >

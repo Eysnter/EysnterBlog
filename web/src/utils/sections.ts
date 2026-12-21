@@ -10,10 +10,11 @@ import type { PublicMomentItem } from "./content-utils";
 
 type Sections = {
  about: {title:string;body:string}[],
- skills: SkillItem[], timeline: TimelineItem[], projects: ProjectItem[], games: GameItem[],
+ skills: (Omit<SkillItem, 'level'> & {id:number; level:string; learning_days:number; project_ids:number[]})[], timeline: TimelineItem[], projects: ProjectItem[], games: GameItem[],
  anime: AnimeItem[], friends: FriendItem[], compass: CompassShelf[], moments: PublicMomentItem[],
  albums: AlbumIndexItem[], sponsors: {name:string;message:string}[],
- music: {title:string;description:string;url:string;tracks:{id:string;title:string;artist:string;url:string}[]}[],
+ music: {id?:string;title:string;description:string;cover?:string;url:string;track_count?:number;tracks:{id:string;title:string;artist:string;album?:string;cover?:string;duration?:number;category?:string;play_count?:number;is_favorite?:boolean;url:string;src?:string}[]}[],
+ dashboard: {uptime_days:number;uptime_hours:number;total_requests:number;today_requests:number;total_visitors:number;today_visitors:number;average_requests_per_day:number;album_count:number;photo_count:number;diary_count:number;article_count:number;top_pages:{path:string;count:number}[]},
 };
 
 export const publicOrigin = (process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001")+"/public/";
@@ -27,6 +28,25 @@ export async function album(id:string): Promise<AlbumGroup|null> {
  const response=await fetch(publicOrigin+"albums/"+id,{cache:"no-store",signal:AbortSignal.timeout(5000)});
  if(response.status===404) return null;
  if(!response.ok) throw new Error("Album unavailable");
+ return response.json();
+}
+export type SkillDetailItem = {
+ id: number;
+ name: string;
+ category: string;
+ description: string;
+ level: string;
+ learning_days: number;
+ created_at: string;
+ updated_at: string;
+ periods: { id: number; start_date: string; end_date: string | null; description: string }[];
+ related_projects: { id: number; title: string; summary: string; platform: string; tag: string; url: string; technologies: string[] }[];
+};
+export async function skillDetail(id: string): Promise<SkillDetailItem | null> {
+ if (!/^\d+$/.test(id)) return null;
+ const response = await fetch(publicOrigin + "skills/" + id, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+ if (response.status === 404) return null;
+ if (!response.ok) throw new Error("Skill unavailable");
  return response.json();
 }
 export function categories(items:{category?:string}[]) {

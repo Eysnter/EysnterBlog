@@ -2,7 +2,7 @@ const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
 import {getCategoryUrl} from "./url-utils";
 export interface Article {
  updated:string; id:number; slug:string; title:string; published:string; tags:string[]; category:string;
- description:string; pinned:boolean; image:string; words:number; revision:string; body:string;
+ description:string; pinned:boolean; image:string; raw_image?:string; show_cover?:boolean; words:number; revision:string; body:string;
 }
 
 export async function readArticles(id = "") {
@@ -18,7 +18,14 @@ export function unavailable(status:number) {
  return new Response(status===404?"文章不存在":"文章服务暂不可用",{status,headers:{"Cache-Control":"no-store","Content-Type":"text/plain;charset=utf-8"}});
 }
 
-export async function readProfile(request?:Request):Promise<{site_name:string;site_icon?:string;site_announcement?:string;site_signature?:string;profile_image?:string}> {
+export async function readProfile(request?:Request):Promise<{
+ site_name:string;
+ site_icon?:string;
+ site_announcement?:string;
+ site_signature?:string;
+ profile_image?:string;
+ appearance_settings?:Record<string, unknown>;
+}> {
  const headers=new Headers();
  if(request){
   headers.set("x-blog-page",encodeURI(new URL(request.url).pathname).slice(0,500));
@@ -29,6 +36,12 @@ export async function readProfile(request?:Request):Promise<{site_name:string;si
  const res=await fetch(apiOrigin+"/api/v1/site-config/public",{headers,cache:"no-store",signal:AbortSignal.timeout(3000)});
  if(!res.ok) throw new Error("Site config unavailable");
  const profile=await res.json();
+ if (profile.site_announcement) {
+  profile.site_announcement = profile.site_announcement
+   .replace(/<\/?br\s*\/?>/gi, "\n")
+   .replace(/\r\n?/g, "\n")
+   .trim();
+ }
  for(const key of ["profile_image","site_icon"]){
   const src=profile[key]||"";
   const asset=src.split("/api/v1/proxy/oss/")[1];
@@ -64,7 +77,7 @@ export function requestArticles(request: Request):Promise<Article[]> {
 }
 
 export async function articleIndex(request:Request) {
- const posts=await requestArticles(request);
+ const [posts, profile]=await Promise.all([requestArticles(request), requestProfile(request).catch(()=>null)]);
  const tags=new Map<string,number>(), categories=new Map<string,number>();
  let words=0, earliest=Infinity, latest=0, totalPosts=0;
  for(const p of posts){
@@ -76,10 +89,12 @@ export async function articleIndex(request:Request) {
   earliest=Math.min(earliest,Date.parse(p.published));
   latest=Math.max(latest,Date.parse(p.updated),Date.parse(p.published));
  }
+ const rawStart = (profile?.appearance_settings as { extras?: { siteStartDate?: string } } | undefined)?.extras?.siteStartDate;
+ const startMs = rawStart && /^\d{4}-\d{2}-\d{2}$/.test(rawStart) ? Date.parse(`${rawStart}T00:00:00Z`) : Date.UTC(2025,2,20);
  return {
   tags:Array.from(tags,([name,count])=>({name,count})),totalPosts,
   categories:Array.from(categories,([name,count])=>({name:name||"未分类",count,url:getCategoryUrl(name)})),
   stats:{posts:posts.length,words,tags:tags.size,categories:categories.size,
-   days:Math.max(0,Math.floor((Date.now()-earliest)/86400000)),lastActivity:latest?new Date(latest).toISOString():null}
+   days:Math.max(1,Math.floor((Date.now()-(Number.isFinite(startMs)?startMs:Date.UTC(2025,2,20)))/86400000)),lastActivity:latest?new Date(latest).toISOString():null}
  };
 }

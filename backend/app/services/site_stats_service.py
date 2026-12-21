@@ -3,6 +3,7 @@
 数据访问与多维度聚合集中在本模块，路由层（app/api/v1/site_stats.py）
 只负责 HTTP 参数与权限；请求中间件通过 record_request 上报计数。
 """
+import os
 import re
 import threading
 from datetime import datetime, timedelta
@@ -42,8 +43,16 @@ from app.services.ip_location import (
 
 logger = get_logger(__name__)
 
-# 全局变量，记录启动时间
-START_TIME = datetime.now()
+# 建站起始运行时间（默认 2025-03-20，可通过环境变量 SITE_START_DATE=YYYY-MM-DD 覆盖）
+def _resolve_site_start_time() -> datetime:
+    raw = os.getenv("SITE_START_DATE", "2025-03-20").strip()
+    try:
+        return datetime.strptime(raw, "%Y-%m-%d")
+    except ValueError:
+        return datetime(2025, 3, 20, 0, 0, 0)
+
+
+START_TIME = _resolve_site_start_time()
 # 请求统计用锁保护，避免 += 的读-改-写竞态
 _STATS_LOCK = threading.Lock()
 TOTAL_REQUESTS = 0
@@ -69,25 +78,43 @@ _PERIOD_DEFAULT = "7days"
 
 
 def get_excluded_visitor_ips() -> Set[str]:
-    """访客统计的排除 IP：本机回环 + BACKEND_BASE_URL 的主机名（服务器自身流量）+ 配置补充。
+    """访客统计的排除 IP：生产环境排除本机回环 + BACKEND_BASE_URL 的主机名（服务器自身流量）+ 配置补充。
 
-    博客前台 SSR 调后端会产生大量服务器自身 IP 的请求，不排除会淹没真实游客分布。
+    本地开发环境（ENVIRONMENT=development）所有浏览器访问均来自回环地址，不再默认排除 127.0.0.1 / ::1，
+    仅按 VISITOR_EXCLUDED_IPS 显式排除，确保本地预览可见访客分析与访问请求日志。
     """
-    excluded = {"127.0.0.1", "::1"}
-    if settings.BACKEND_BASE_URL:
-        host = urlparse(settings.BACKEND_BASE_URL).hostname
-        if host:
-            excluded.add(host)
+    excluded: Set[str] = set()
+    if (settings.ENVIRONMENT or "").lower() != "development":
+        excluded.update({"127.0.0.1", "::1"})
+        if settings.BACKEND_BASE_URL:
+            host = urlparse(settings.BACKEND_BASE_URL).hostname
+            if host:
+                excluded.add(host)
     extra = settings.VISITOR_EXCLUDED_IPS
     excluded.update(ip.strip() for ip in extra.split(",") if ip.strip())
     return excluded
 
 
+def _get_live_start_time(db: Session) -> datetime:
+    """优先读取 site_configs.appearance_settings.extras.siteStartDate，回退 START_TIME (2025-03-20)"""
+    try:
+        from app.models.site_config import SiteConfig
+
+        cfg = db.query(SiteConfig).filter(SiteConfig.is_active.is_(True)).first()
+        raw = ((cfg.appearance_settings or {}).get("extras") or {}).get("siteStartDate") if cfg and isinstance(cfg.appearance_settings, dict) else None
+        if isinstance(raw, str) and raw.strip():
+            return datetime.strptime(raw.strip()[:10], "%Y-%m-%d")
+    except Exception:
+        pass
+    return START_TIME
+
+
 def get_site_stats(db: Session) -> SiteStatsResponse:
     """组装站点基本统计（公开仪表盘数据源）"""
-    # 计算运行时间
+    # 计算运行时间（自建站日期起，默认 2025-03-20，可在后台个性化设置中修改）
     now = datetime.now()
-    uptime = now - START_TIME
+    launch_time = _get_live_start_time(db)
+    uptime = max(timedelta(0), now - launch_time)
     uptime_days = uptime.days
     uptime_hours = uptime.seconds // 3600
 
@@ -124,18 +151,32 @@ def get_site_stats(db: Session) -> SiteStatsResponse:
 
 
 def get_detailed_stats(db: Session, period: str) -> DetailedStatsResponse:
-    """组装详细统计（按周期）"""
+    """组装详细统计（按周期，按自然日零填充确保趋势图始终为完整连续折线）"""
     days, period_desc = _PERIOD_PRESETS.get(period, _PERIOD_PRESETS[_PERIOD_DEFAULT])
 
     now = datetime.now()
-    start_date = now - timedelta(days=days)
+    start_date = (now - timedelta(days=days - 1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    raw_requests = _get_requests_by_day(db, start_date, now)
+    raw_visitors = _get_visitors_by_day(db, start_date, now)
+    req_map = {str(r["date"])[:10]: int(r["requests"] or 0) for r in raw_requests}
+    vis_map = {str(v["date"])[:10]: int(v["visits"] or 0) for v in raw_visitors}
+
+    requests_by_day = []
+    visitors_by_day = []
+    for offset in range(days):
+        day_str = (start_date + timedelta(days=offset)).strftime("%Y-%m-%d")
+        requests_by_day.append({"date": day_str, "requests": req_map.get(day_str, 0)})
+        visitors_by_day.append({"date": day_str, "visits": vis_map.get(day_str, 0)})
 
     return DetailedStatsResponse(
         period=period_desc,
         start_date=start_date,
         end_date=now,
-        requests_by_day=_get_requests_by_day(db, start_date, now),
-        visitors_by_day=_get_visitors_by_day(db, start_date, now),
+        requests_by_day=requests_by_day,
+        visitors_by_day=visitors_by_day,
         popular_pages=_get_top_pages(db, limit=10),
         referrers=_get_referrers(db, start_date, now),
     )
