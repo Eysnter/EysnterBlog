@@ -40,12 +40,14 @@ class LinkBase(BaseModel):
     category: str = DEFAULT_LINK_CATEGORY
     is_active: bool = True
     sort_order: int = 0
+    rss_url: Optional[str] = None
+    is_recommended: bool = False
+    is_mutual: bool = False
 
     @validator("tags")
     def validate_tags(cls, v):
         if v is None:
             return None
-        # 处理标签格式，去除多余空格
         if isinstance(v, str):
             tags = [tag.strip() for tag in v.split(",") if tag.strip()]
             return ",".join(tags) if tags else None
@@ -60,6 +62,13 @@ class LinkBase(BaseModel):
         if v and v not in ["external", "minio"]:
             raise ValueError("image_type must be one of: external, minio")
         return v
+
+    @validator("rss_url")
+    def validate_rss_url(cls, v):
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
 
 
 class LinkCreate(LinkBase):
@@ -78,6 +87,9 @@ class LinkUpdate(BaseModel):
     category: Optional[str] = None
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
+    rss_url: Optional[str] = None
+    is_recommended: Optional[bool] = None
+    is_mutual: Optional[bool] = None
 
     @validator("tags")
     def validate_tags(cls, v):
@@ -90,14 +102,25 @@ class LinkUpdate(BaseModel):
 
     @validator("category")
     def validate_category(cls, v):
-        # 显式清空恢复默认分类；省略字段不影响原值。
         return normalize_category(v, default=DEFAULT_LINK_CATEGORY)
+
+    @validator("rss_url")
+    def validate_rss_url(cls, v):
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
 
 
 class Link(LinkBase):
     """链接响应模型"""
 
     id: int
+    rss_status: Optional[str] = None
+    rss_error: Optional[str] = None
+    rss_feed_url: Optional[str] = None
+    last_article_at: Optional[datetime] = None
+    last_rss_sync_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -128,3 +151,88 @@ class LinkImageUploadResponse(BaseModel):
     object_name: str
     image_url: str
     message: str = "图片上传成功"
+
+
+# ==================== 友链申请相关 ====================
+
+
+class FriendApplicationCreate(BaseModel):
+    """访客提交友链申请"""
+
+    apply_type: Literal["new", "edit"] = "new"
+    name: str
+    url: str
+    description: Optional[str] = None
+    avatar_url: Optional[str] = None
+    rss_url: Optional[str] = None
+    email: Optional[str] = None
+    category: Optional[str] = DEFAULT_LINK_CATEGORY
+    tags: Optional[str] = None
+    original_url: Optional[str] = None
+    note: Optional[str] = None
+    website_hp: Optional[str] = None  # 蜜罐防刷字段，正常用户留空
+
+    @validator("name")
+    def validate_name(cls, v):
+        s = (v or "").strip()
+        if not s:
+            raise ValueError("站点名称不能为空")
+        if len(s) > 100:
+            raise ValueError("站点名称不能超过 100 个字符")
+        return s
+
+    @validator("tags")
+    def validate_tags(cls, v):
+        if not v:
+            return None
+        parts = [t.strip() for t in v.split(",") if t.strip()]
+        return ",".join(parts[:8]) if parts else None
+
+    @validator("category")
+    def validate_category(cls, v):
+        return normalize_category(v, default=DEFAULT_LINK_CATEGORY)
+
+
+class FriendApplicationOut(BaseModel):
+    id: int
+    apply_type: str
+    name: str
+    url: str
+    description: Optional[str] = None
+    avatar_url: Optional[str] = None
+    rss_url: Optional[str] = None
+    email: Optional[str] = None
+    category: str
+    tags: Optional[str] = None
+    original_url: Optional[str] = None
+    note: Optional[str] = None
+    status: str
+    review_note: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    approved_link_id: Optional[int] = None
+    ip_address: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class FriendApplicationList(BaseModel):
+    items: List[FriendApplicationOut]
+    total: int
+    pending_count: int
+
+
+class FriendApplicationApprove(BaseModel):
+    category: Optional[str] = None
+    tags: Optional[str] = None
+    rss_url: Optional[str] = None
+    is_recommended: bool = False
+    is_mutual: bool = True
+    sort_order: int = 0
+    review_note: Optional[str] = None
+
+
+class FriendApplicationReject(BaseModel):
+    review_note: Optional[str] = None

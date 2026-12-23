@@ -1,12 +1,20 @@
 import logging
+from datetime import datetime
 from typing import BinaryIO, List, Optional, Tuple
 
 from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.storage_paths import LINK_IMAGES_PREFIX
-from app.models.link import Link as LinkModel
-from app.schemas.link import LinkCategoryStats, LinkCreate, LinkUpdate
+from app.models.link import FriendApplication, Link as LinkModel
+from app.schemas.link import (
+    FriendApplicationApprove,
+    FriendApplicationCreate,
+    LinkCategoryStats,
+    LinkCreate,
+    LinkUpdate,
+)
+from app.services.friend_circle import is_safe_public_url, normalize_url_key
 from app.services.minio_service import OSS_PROXY_PATH
 from app.services.minio_service import minio_service as _minio_singleton
 from app.services.minio_service import to_proxy_url
@@ -22,14 +30,13 @@ def _rewrite_link_image_url(link: Optional[LinkModel]) -> Optional[LinkModel]:
     """
     if link is None:
         return None
-    # 仅当标记为 minio 图片或属于 OSS 直链时改写；外部链接保持原样
     if link.image_url and getattr(link, "image_type", None) != "external":
         link.image_url = to_proxy_url(link.image_url)
     return link
 
 
 class LinkService:
-    """链接服务类"""
+    """链接与友链申请服务类"""
 
     def __init__(self, db: Session):
         self.db = db
@@ -51,7 +58,6 @@ class LinkService:
         """获取链接列表"""
         query = self.db.query(LinkModel)
 
-        # 添加过滤条件
         if is_active is not None:
             query = query.filter(LinkModel.is_active == is_active)
 
@@ -59,12 +65,10 @@ class LinkService:
             query = query.filter(LinkModel.category == category)
 
         if tags:
-            # 支持多个标签搜索
             tag_list = [tag.strip() for tag in tags.split(",")]
             conditions = [LinkModel.tags.like(f"%{tag}%") for tag in tag_list]
             query = query.filter(or_(*conditions))
 
-        # 排序
         if sort_by == "sort_order":
             query = query.order_by(desc(LinkModel.sort_order), LinkModel.id)
         elif sort_by == "created_at":
@@ -83,7 +87,6 @@ class LinkService:
         """统计链接数量"""
         query = self.db.query(LinkModel)
 
-        # 添加过滤条件
         if is_active is not None:
             query = query.filter(LinkModel.is_active == is_active)
 
@@ -135,6 +138,9 @@ class LinkService:
             category=link.category,
             is_active=link.is_active,
             sort_order=link.sort_order,
+            rss_url=link.rss_url,
+            is_recommended=link.is_recommended,
+            is_mutual=link.is_mutual,
         )
         self.db.add(db_link)
         self.db.commit()
@@ -191,17 +197,7 @@ class LinkService:
     def upload_link_image(
         self, file_data: BinaryIO, file_name: str, content_type: str
     ) -> Tuple[str, str]:
-        """
-        上传链接图片到MinIO
-
-        Args:
-            file_data: 文件数据
-            file_name: 原始文件名
-            content_type: 文件MIME类型
-
-        Returns:
-            Tuple[object_name, public_url]: 对象名称和公开访问URL
-        """
+        """上传链接图片到MinIO"""
         try:
             return self.minio_service.upload_link_image(
                 file_data, file_name, content_type
@@ -211,16 +207,7 @@ class LinkService:
             raise
 
     def delete_link_image(self, image_url: str, image_type: str) -> bool:
-        """
-        删除链接图片
-
-        Args:
-            image_url: 图片URL或对象名称
-            image_type: 图片类型（external或minio）
-
-        Returns:
-            bool: 删除是否成功
-        """
+        """删除链接图片"""
         if image_type != "minio" or not image_url:
             return False
         proxy = to_proxy_url(image_url) or ""
@@ -237,20 +224,7 @@ class LinkService:
         content_type: str,
         link_update: LinkUpdate,
     ) -> Optional[LinkModel]:
-        """
-        更新链接并上传新图片
-
-        Args:
-            link_id: 链接ID
-            image_data: 图片文件数据
-            image_name: 图片文件名
-            content_type: 文件MIME类型
-            link_update: 链接更新数据
-
-        Returns:
-            更新后的链接模型
-        """
-        # 获取现有链接
+        """更新链接并上传新图片"""
         db_link = self.get_link(link_id)
         if not db_link:
             return None
@@ -277,3 +251,199 @@ class LinkService:
                 logger.exception("链接 %s 的旧图清理失败", link_id)
         self.db.refresh(db_link)
         return db_link
+
+    # ==================== 友链申请审批 ====================
+
+    def create_application(
+        self, payload: FriendApplicationCreate, ip_address: Optional[str] = None
+    ) -> FriendApplication:
+        """创建访客友链申请（带 URL 安全校验与重复待审拦截）。"""
+        if payload.website_hp and payload.website_hp.strip():
+            raise ValueError("请勿使用自动化脚本提交")
+
+        url = (payload.url or "").strip()
+        if not is_safe_public_url(url):
+            raise ValueError("请输入有效的公开站点地址（以 http:// 或 https:// 开头）")
+
+        avatar_url = (payload.avatar_url or "").strip() or None
+        if avatar_url and not is_safe_public_url(avatar_url):
+            raise ValueError("头像链接必须为有效的 http(s) 图片地址")
+
+        rss_url = (payload.rss_url or "").strip() or None
+        if rss_url and not is_safe_public_url(rss_url):
+            raise ValueError("RSS 订阅地址必须为有效的 http(s) 地址")
+
+        original_url = (payload.original_url or "").strip() or None
+        if payload.apply_type == "edit" and original_url and not is_safe_public_url(original_url):
+            raise ValueError("原站点地址格式无效")
+
+        email = (payload.email or "").strip() or None
+        if email and ("@" not in email or len(email) > 254):
+            raise ValueError("联系邮箱格式无效")
+
+        target_key = normalize_url_key(url)
+        pending_rows = (
+            self.db.query(FriendApplication)
+            .filter(FriendApplication.status == "pending")
+            .all()
+        )
+        for row in pending_rows:
+            if normalize_url_key(row.url) == target_key:
+                raise ValueError("该站点已有待审核的申请，请耐心等待站长审核")
+
+        app_row = FriendApplication(
+            apply_type=payload.apply_type,
+            name=payload.name.strip()[:100],
+            url=url[:500],
+            description=(payload.description or "").strip()[:500] or None,
+            avatar_url=avatar_url[:500] if avatar_url else None,
+            rss_url=rss_url[:500] if rss_url else None,
+            email=email,
+            category=payload.category or "friend",
+            tags=payload.tags,
+            original_url=original_url[:500] if original_url else None,
+            note=(payload.note or "").strip()[:500] or None,
+            status="pending",
+            ip_address=(ip_address or "")[:64] or None,
+        )
+        self.db.add(app_row)
+        self.db.commit()
+        self.db.refresh(app_row)
+        return app_row
+
+    def list_applications(
+        self, status: Optional[str] = None, skip: int = 0, limit: int = 100
+    ) -> Tuple[List[FriendApplication], int, int]:
+        query = self.db.query(FriendApplication)
+        if status and status in ("pending", "approved", "rejected"):
+            query = query.filter(FriendApplication.status == status)
+        total = query.count()
+        pending_count = (
+            self.db.query(FriendApplication)
+            .filter(FriendApplication.status == "pending")
+            .count()
+        )
+        items = (
+            query.order_by(desc(FriendApplication.created_at), desc(FriendApplication.id))
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
+        return items, total, pending_count
+
+    def find_application_status(self, url: str) -> Optional[FriendApplication]:
+        key = normalize_url_key(url)
+        if not key:
+            return None
+        rows = (
+            self.db.query(FriendApplication)
+            .order_by(desc(FriendApplication.created_at), desc(FriendApplication.id))
+            .all()
+        )
+        for row in rows:
+            if normalize_url_key(row.url) == key or (
+                row.original_url and normalize_url_key(row.original_url) == key
+            ):
+                return row
+        return None
+
+    def approve_application(
+        self, app_id: int, options: Optional[FriendApplicationApprove] = None
+    ) -> Optional[Tuple[FriendApplication, LinkModel]]:
+        app_row = (
+            self.db.query(FriendApplication)
+            .filter(FriendApplication.id == app_id)
+            .first()
+        )
+        if not app_row:
+            return None
+
+        opts = options or FriendApplicationApprove()
+        final_category = (opts.category or app_row.category or "friend").strip() or "friend"
+        final_tags = opts.tags if opts.tags is not None else app_row.tags
+        final_rss = opts.rss_url if opts.rss_url is not None else app_row.rss_url
+
+        existing_link: Optional[LinkModel] = None
+        lookup_keys = {normalize_url_key(app_row.url)}
+        if app_row.original_url:
+            lookup_keys.add(normalize_url_key(app_row.original_url))
+        for candidate in self.db.query(LinkModel).all():
+            if normalize_url_key(candidate.url) in lookup_keys:
+                existing_link = candidate
+                break
+
+        if existing_link:
+            existing_link.name = app_row.name
+            existing_link.url = app_row.url
+            if app_row.description is not None:
+                existing_link.description = app_row.description
+            if app_row.avatar_url:
+                existing_link.image_url = app_row.avatar_url
+                existing_link.image_type = "external"
+            existing_link.category = final_category
+            if final_tags is not None:
+                existing_link.tags = final_tags
+            if final_rss is not None:
+                existing_link.rss_url = final_rss or None
+            existing_link.is_active = True
+            existing_link.is_recommended = bool(opts.is_recommended)
+            existing_link.is_mutual = bool(opts.is_mutual)
+            if opts.sort_order:
+                existing_link.sort_order = opts.sort_order
+            target_link = existing_link
+        else:
+            target_link = LinkModel(
+                name=app_row.name,
+                url=app_row.url,
+                description=app_row.description,
+                image_url=app_row.avatar_url,
+                image_type="external",
+                tags=final_tags,
+                category=final_category,
+                is_active=True,
+                sort_order=opts.sort_order or 0,
+                rss_url=final_rss or None,
+                is_recommended=bool(opts.is_recommended),
+                is_mutual=bool(opts.is_mutual),
+            )
+            self.db.add(target_link)
+            self.db.flush()
+
+        app_row.status = "approved"
+        app_row.review_note = (opts.review_note or "").strip()[:500] or "已通过审核并加入友人账"
+        app_row.reviewed_at = datetime.utcnow()
+        app_row.approved_link_id = target_link.id
+
+        self.db.commit()
+        self.db.refresh(app_row)
+        self.db.refresh(target_link)
+        return app_row, target_link
+
+    def reject_application(
+        self, app_id: int, review_note: Optional[str] = None
+    ) -> Optional[FriendApplication]:
+        app_row = (
+            self.db.query(FriendApplication)
+            .filter(FriendApplication.id == app_id)
+            .first()
+        )
+        if not app_row:
+            return None
+        app_row.status = "rejected"
+        app_row.review_note = (review_note or "").strip()[:500] or "暂未通过审核"
+        app_row.reviewed_at = datetime.utcnow()
+        self.db.commit()
+        self.db.refresh(app_row)
+        return app_row
+
+    def delete_application(self, app_id: int) -> bool:
+        app_row = (
+            self.db.query(FriendApplication)
+            .filter(FriendApplication.id == app_id)
+            .first()
+        )
+        if not app_row:
+            return False
+        self.db.delete(app_row)
+        self.db.commit()
+        return True

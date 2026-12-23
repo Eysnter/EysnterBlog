@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import LoginForm from '../components/login-form';
-import { Service } from '../services';
+import { applySiteBranding, DEFAULT_ADMIN_BRANDING, type AdminBranding } from '../utils/branding';
 import './Login.css';
 
 export default function Login() {
-  const [siteIcon, setSiteIcon] = useState<string | null>(null);
+  const [branding, setBranding] = useState<AdminBranding>(DEFAULT_ADMIN_BRANDING);
 
-  // 读取后端站点图标（公开接口，免登录）：有则用站点配置的图标，无则回退品牌默认图标
+  // 读取后端站点图标与后台品牌名（公开接口，免登录）
   useEffect(() => {
-    Service.readPublicSiteConfigApiV1SiteConfigPublicGet()
-      .then((res) => {
-        if (res?.site_icon) setSiteIcon(res.site_icon);
-      })
+    applySiteBranding()
+      .then((resolved) => setBranding(resolved))
       .catch(() => {});
   }, []);
 
@@ -41,19 +39,19 @@ export default function Login() {
       <div className="login-content">
         {/* 品牌标识 */}
         <div className="login-brand">
-          {siteIcon && (
+          {branding.siteIcon && (
             <div className="login-brand-logo">
-              <img src={siteIcon} alt="Site Icon" className="login-brand-site-icon" />
+              <img src={branding.siteIcon} alt="Site Icon" className="login-brand-site-icon" />
             </div>
           )}
-          <span className="login-brand-name">WitchCat</span>
+          <span className="login-brand-name">{branding.brandName}</span>
           <span className="login-brand-sub">博客管理后台</span>
         </div>
 
         {/* 登录表单 */}
         <LoginForm />
 
-        <p className="login-footer">WitchCat Blog · 管理你的内容与世界</p>
+        <p className="login-footer">{branding.loginSubtitle}</p>
       </div>
     </div>
   );

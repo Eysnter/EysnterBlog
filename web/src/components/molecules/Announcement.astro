@@ -1,5 +1,8 @@
 ---
 import Icon from "@iconify/svelte";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
 import { announcementConfig } from "@/config/announcementConfig";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
@@ -13,9 +16,16 @@ interface Props {
 }
 const className = Astro.props.class;
 const style = Astro.props.style;
-const contentText = config.content || config.text || "";
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const isClosable = appearance.sidebar.announcementClosable;
+const liveAnnouncement = liveProfile?.site_announcement?.trim() || "";
+const contentText = liveAnnouncement || config.content || config.text || "";
+const rendered = contentText
+	? await renderMarkdownWithBreaks(contentText).catch(() => null)
+	: null;
 const link = config.link;
-const hasLink = link && link.enable !== false && link.text && link.url;
+const hasLink = !liveAnnouncement && link && link.enable !== false && link.text && link.url;
 const isExternal =
 	hasLink &&
 	(link.external === true ||
@@ -31,14 +41,18 @@ const closeDuration = Number(config.closeDuration ?? 86400);
 		class={className}
 		style={style}
 	>
-		<div class="announcement-wrapper flex flex-col" data-close-duration={String(closeDuration)}>
-			<!-- 公告栏内容 -->
-			<div class="announcement-content">
-				{contentText}
-			</div>
+		<div class="announcement-wrapper flex flex-col" data-close-duration={String(closeDuration)} data-closable={String(isClosable)}>
+			<!-- 公告栏内容（支持标准与进阶 Markdown 及自动换行） -->
+			{rendered ? (
+				<div class="announcement-content announcement-content--md custom-md" set:html={rendered.html} />
+			) : (
+				<div class="announcement-content announcement-content--plain">
+					{contentText}
+				</div>
+			)}
 
-			<!-- 可选链接和关闭按钮 -->
-			{(hasLink || config.closable) && (
+			<!-- 可选链接和关闭按钮（默认不展示关闭按钮，避免误点消失） -->
+			{(hasLink || isClosable) && (
 				<div class="announcement-actions">
 					<div>
 						{hasLink && (
@@ -58,7 +72,7 @@ const closeDuration = Number(config.closeDuration ?? 86400);
 						)}
 					</div>
 
-					{config.closable && (
+					{isClosable && (
 						<button
 							type="button"
 							class="announcement-close-btn m3-state-layer"
@@ -79,10 +93,25 @@ const closeDuration = Number(config.closeDuration ?? 86400);
 .announcement-content
 	font: var(--m3e-type-body-medium)
 	color: var(--on-surface-variant)
-	line-height: 1.6
+	line-height: 1.65
 	margin-bottom: var(--m3e-space-3)
 	word-break: break-word
-	white-space: pre-line
+	&:last-child
+		margin-bottom: 0
+	&--plain
+		white-space: pre-line
+	&--md
+		white-space: normal
+		:global(p)
+			margin: 0 0 0.5rem
+		:global(p:last-child)
+			margin-bottom: 0
+		:global(ul),
+		:global(ol)
+			margin: 0.25rem 0 0.5rem
+			padding-left: 1.2rem
+		:global(li)
+			margin: 0.15rem 0
 
 .announcement-actions
 	display: flex
@@ -173,6 +202,17 @@ const closeDuration = Number(config.closeDuration ?? 86400);
 		if (widgetLayouts.length === 0) return;
 
 		const wrapper = document.querySelector<HTMLElement>(".announcement-wrapper");
+		const closable = wrapper?.getAttribute("data-closable") === "true";
+		if (!closable) {
+			clearPreference(STORAGE_KEY_CLOSED);
+			clearPreference(STORAGE_KEY_TIME);
+			widgetLayouts.forEach((widget) => {
+				const container = widget.closest<HTMLElement>(".sidebar-widget") || widget;
+				container.style.display = "";
+				widget.style.display = "";
+			});
+			return;
+		}
 		const durationAttr = wrapper?.getAttribute("data-close-duration");
 		const durationSeconds = durationAttr ? Number.parseFloat(durationAttr) : 86400;
 

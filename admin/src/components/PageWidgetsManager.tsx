@@ -1,0 +1,644 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Activity,
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Award,
+  BarChart3,
+  BookOpen,
+  Brain,
+  Calendar,
+  Check,
+  Clock,
+  CloudSun,
+  Compass,
+  Copy,
+  Database,
+  Disc3,
+  Flame,
+  FolderOpen,
+  GitBranch,
+  GripVertical,
+  IdCard,
+  Layers,
+  ListTree,
+  Megaphone,
+  MessageSquareText,
+  Music2,
+  PieChart,
+  PlayCircle,
+  Plus,
+  Radio,
+  RotateCcw,
+  Rss,
+  Search,
+  Settings2,
+  Sparkles,
+  Tag,
+  TrendingUp,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  DEFAULT_PAGE_WIDGETS,
+  PAGE_SCOPE_LIST,
+  WIDGET_CATALOG_MAP,
+  getAvailableWidgetsForScope,
+  type PageWidgetId,
+  type PageWidgetItem,
+  type PageWidgetScope,
+  type PageWidgetsConfig,
+} from '../utils/pageWidgetsCatalog';
+import './PageWidgetsManager.css';
+
+interface PageWidgetsManagerProps {
+  value: PageWidgetsConfig;
+  onConfigure: (id: PageWidgetId, scope: PageWidgetScope, col: "left" | "right") => void;
+  onChange: (next: PageWidgetsConfig) => void;
+  onNotify?: (msg: string) => void;
+}
+
+function renderWidgetIcon(key: string, size = 16) {
+  switch (key) {
+    case 'user': return <User size={size} />;
+    case 'megaphone': return <Megaphone size={size} />;
+    case 'music': return <Music2 size={size} />;
+    case 'folder': return <FolderOpen size={size} />;
+    case 'book':
+    case 'book-open': return <BookOpen size={size} />;
+    case 'tag':
+    case 'tags': return <Tag size={size} />;
+    case 'bar-chart': return <BarChart3 size={size} />;
+    case 'calendar': return <Calendar size={size} />;
+    case 'list': return <ListTree size={size} />;
+    case 'id-card': return <IdCard size={size} />;
+    case 'compass': return <Compass size={size} />;
+    case 'rss': return <Rss size={size} />;
+    case 'search': return <Search size={size} />;
+    case 'pie-chart': return <PieChart size={size} />;
+    case 'users': return <Users size={size} />;
+    case 'flame': return <Flame size={size} />;
+    case 'radio': return <Radio size={size} />;
+    case 'disc': return <Disc3 size={size} />;
+    case 'play-circle': return <PlayCircle size={size} />;
+    case 'list-music': return <Music2 size={size} />;
+    case 'clock': return <Clock size={size} />;
+    case 'brain': return <Brain size={size} />;
+    case 'award': return <Award size={size} />;
+    case 'layers': return <Layers size={size} />;
+    case 'git-branch': return <GitBranch size={size} />;
+    case 'activity': return <Activity size={size} />;
+    case 'database': return <Database size={size} />;
+    case 'trending-up': return <TrendingUp size={size} />;
+    case 'moments': return <MessageSquareText size={size} />;
+    case 'weather': return <CloudSun size={size} />;
+    case 'quote': return <Sparkles size={size} />;
+    default: return <Layers size={size} />;
+  }
+}
+
+export default function PageWidgetsManager({
+  value,
+  onConfigure,
+  onChange,
+  onNotify,
+}: PageWidgetsManagerProps) {
+  const [activeScope, setActiveScope] = useState<PageWidgetScope>('home');
+  const [pickerCol, setPickerCol] = useState<'left' | 'right' | null>(null);
+  const [pickerFilter, setPickerFilter] = useState<'all' | 'dedicated' | 'global'>('all');
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [dragState, setDragState] = useState<{ id: PageWidgetId; fromCol: 'left' | 'right' } | null>(null);
+  const [dropCol, setDropCol] = useState<'left' | 'right' | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ col: 'left' | 'right'; index: number } | null>(null);
+
+  const scopeMeta = useMemo(
+    () => PAGE_SCOPE_LIST.find((s) => s.key === activeScope) || PAGE_SCOPE_LIST[0],
+    [activeScope],
+  );
+  const currentLayout = value[activeScope] || DEFAULT_PAGE_WIDGETS[activeScope];
+
+  useEffect(() => {
+    if (!pickerCol) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickerCol(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pickerCol]);
+
+  const updateCurrentLayout = (updater: (prev: { left: PageWidgetItem[]; right: PageWidgetItem[] }) => { left: PageWidgetItem[]; right: PageWidgetItem[] }) => {
+    const nextScopeLayout = updater({
+      left: currentLayout.left.map((x) => ({ ...x })),
+      right: currentLayout.right.map((x) => ({ ...x })),
+    });
+    onChange({
+      ...value,
+      [activeScope]: nextScopeLayout,
+    });
+  };
+
+  const openPicker = (col: 'left' | 'right') => {
+    setPickerCol(col);
+    setPickerQuery('');
+    setPickerFilter(scopeMeta.hasDedicated ? 'dedicated' : 'all');
+  };
+
+  const handleAddOrToggleFromPicker = (widgetId: PageWidgetId) => {
+    if (!pickerCol) return;
+    const otherCol = pickerCol === 'left' ? 'right' : 'left';
+    const meta = WIDGET_CATALOG_MAP[widgetId];
+    const inTarget = currentLayout[pickerCol].some((w) => w.id === widgetId);
+    const inOther = currentLayout[otherCol].some((w) => w.id === widgetId);
+
+    updateCurrentLayout((prev) => {
+      if (inTarget) {
+        prev[pickerCol] = prev[pickerCol].filter((w) => w.id !== widgetId);
+        return prev;
+      }
+      if (inOther) {
+        const moved = prev[otherCol].find((w) => w.id === widgetId);
+        prev[otherCol] = prev[otherCol].filter((w) => w.id !== widgetId);
+        if (moved) prev[pickerCol].push(moved);
+        return prev;
+      }
+      const nextItem: PageWidgetItem = {
+        id: widgetId,
+        slot: widgetId === 'toc' ? 'sticky' : 'top',
+        ...(meta?.collapsible && meta.defaultCollapseAfter
+          ? { collapseAfter: meta.defaultCollapseAfter }
+          : {}),
+      };
+      prev[pickerCol].push(nextItem);
+      return prev;
+    });
+  };
+
+  const handleRemove = (col: 'left' | 'right', id: PageWidgetId) => {
+    updateCurrentLayout((prev) => {
+      prev[col] = prev[col].filter((w) => w.id !== id);
+      return prev;
+    });
+  };
+
+  const handleSwapCol = (fromCol: 'left' | 'right', id: PageWidgetId) => {
+    const toCol = fromCol === 'left' ? 'right' : 'left';
+    updateCurrentLayout((prev) => {
+      const item = prev[fromCol].find((w) => w.id === id);
+      if (!item) return prev;
+      prev[fromCol] = prev[fromCol].filter((w) => w.id !== id);
+      prev[toCol].push(item);
+      return prev;
+    });
+  };
+
+  const handleMoveInCol = (col: 'left' | 'right', index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    updateCurrentLayout((prev) => {
+      const arr = prev[col];
+      if (target < 0 || target >= arr.length) return prev;
+      const [moved] = arr.splice(index, 1);
+      arr.splice(target, 0, moved);
+      return prev;
+    });
+  };
+
+  const handleSetSlot = (col: 'left' | 'right', id: PageWidgetId, nextSlot: 'top' | 'sticky') => {
+    updateCurrentLayout((prev) => {
+      prev[col] = prev[col].map((w) => (w.id === id ? { ...w, slot: nextSlot } : w));
+      return prev;
+    });
+  };
+
+
+  const handleResetScope = () => {
+    onChange({
+      ...value,
+      [activeScope]: {
+        left: DEFAULT_PAGE_WIDGETS[activeScope].left.map((x) => ({ ...x })),
+        right: DEFAULT_PAGE_WIDGETS[activeScope].right.map((x) => ({ ...x })),
+      },
+    });
+    onNotify?.(`已恢复「${scopeMeta.label}」默认布局`);
+  };
+
+  const handleCopyFromScope = (sourceScope: PageWidgetScope) => {
+    if (!sourceScope || sourceScope === activeScope) return;
+    const allowed = new Set(getAvailableWidgetsForScope(activeScope).map((w) => w.id));
+    const src = value[sourceScope] || DEFAULT_PAGE_WIDGETS[sourceScope];
+    const seen = new Set<string>();
+    const copyList = (arr: PageWidgetItem[]) =>
+      arr
+        .filter((w) => allowed.has(w.id) && !seen.has(w.id) && (seen.add(w.id), true))
+        .map((w) => ({ ...w }));
+    onChange({
+      ...value,
+      [activeScope]: {
+        left: copyList(src.left),
+        right: copyList(src.right),
+      },
+    });
+    const srcLabel = PAGE_SCOPE_LIST.find((s) => s.key === sourceScope)?.label || sourceScope;
+    onNotify?.(`已复制「${srcLabel}」的兼容组件`);
+  };
+
+  const handleDropToPosition = (toCol: 'left' | 'right', toIndex: number) => {
+    if (!dragState) return;
+    const { id, fromCol } = dragState;
+    updateCurrentLayout((prev) => {
+      const fromIdx = prev[fromCol].findIndex((w) => w.id === id);
+      if (fromIdx === -1) return prev;
+      const [item] = prev[fromCol].splice(fromIdx, 1);
+      let insertAt = toIndex;
+      if (fromCol === toCol && fromIdx < insertAt) {
+        insertAt = Math.max(0, insertAt - 1);
+      }
+      insertAt = Math.max(0, Math.min(prev[toCol].length, insertAt));
+      prev[toCol].splice(insertAt, 0, item);
+      return prev;
+    });
+    setDragState(null);
+    setDropCol(null);
+    setDropTarget(null);
+  };
+
+  const availableForPicker = useMemo(() => {
+    const list = getAvailableWidgetsForScope(activeScope);
+    const kw = pickerQuery.trim().toLowerCase();
+    return list
+      .filter((entry) => {
+        if (pickerFilter === 'dedicated' && entry.category === 'global') return false;
+        if (pickerFilter === 'global' && entry.category !== 'global') return false;
+        if (kw) {
+          const hay = `${entry.name} ${entry.desc} ${entry.categoryLabel} ${entry.id}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aDed = a.category === 'global' ? 1 : 0;
+        const bDed = b.category === 'global' ? 1 : 0;
+        return aDed - bDed;
+      });
+  }, [activeScope, pickerFilter, pickerQuery]);
+
+  return (
+    <div className="pwm-root">
+      {/* 1. 顶部页面作用域切换 */}
+      <div className="pwm-scope-bar" role="tablist" aria-label="页面组件作用域">
+        {PAGE_SCOPE_LIST.map((scope) => {
+          const layout = value[scope.key] || DEFAULT_PAGE_WIDGETS[scope.key];
+          const active = activeScope === scope.key;
+          return (
+            <button
+              key={scope.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`pwm-scope-tab ${active ? 'active' : ''}`}
+              onClick={() => setActiveScope(scope.key)}
+            >
+              <span className="pwm-scope-label">{scope.label}</span>
+              <span className="pwm-scope-counts">
+                左{layout.left.length} · 右{layout.right.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2. 当前页面信息 + 快捷操作 */}
+      <div className="pwm-scope-header">
+        <div className="pwm-scope-info">
+          <div className="pwm-scope-title-row">
+            <h3>{scopeMeta.label}</h3>
+            <span className="pwm-route-chip">{scopeMeta.routeHint}</span>
+            {scopeMeta.hasDedicated && <span className="pwm-ded-chip">含专属组件</span>}
+          </div>
+          <p>按住卡片可上下或跨栏拖拽，清空侧栏后前端自动隐藏</p>
+        </div>
+        <div className="pwm-scope-actions">
+          <label className="pwm-copy-wrap">
+            <Copy size={13} />
+            <select
+              className="pwm-copy-select"
+              value=""
+              onChange={(e) => {
+                if (e.target.value) handleCopyFromScope(e.target.value as PageWidgetScope);
+              }}
+              aria-label="复制其他页面布局"
+            >
+              <option value="">复制其他页面...</option>
+              {PAGE_SCOPE_LIST.filter((s) => s.key !== activeScope).map((s) => (
+                <option key={s.key} value={s.key}>
+                  复制「{s.label}」
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn" onClick={handleResetScope}>
+            <RotateCcw size={13} /> 恢复默认
+          </button>
+        </div>
+      </div>
+
+      {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
+      <div className="pwm-board">
+        {(['left', 'right'] as const).map((colKey) => {
+          const items = currentLayout[colKey] || [];
+          const isLeft = colKey === 'left';
+          return (
+            <div key={colKey} className={`pwm-col-shell ${isLeft ? 'pwm-col-left' : 'pwm-col-right'}`}>
+              <div
+                className={`pwm-column ${dropCol === colKey ? 'is-drop-col' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDropCol(colKey);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDropCol((prev) => (prev === colKey ? null : prev));
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dropTarget && dropTarget.col === colKey) {
+                    handleDropToPosition(colKey, dropTarget.index);
+                  } else {
+                    handleDropToPosition(colKey, items.length);
+                  }
+                }}
+              >
+                <div className="pwm-col-head">
+                  <strong>{isLeft ? '左栏' : '右栏'}</strong>
+                  <span className="pwm-col-badge">{items.length} 个</span>
+                </div>
+
+                <div className="pwm-col-list">
+                  {items.length === 0 ? (
+                    <div className="pwm-col-empty">暂无组件（清空后自动隐藏）</div>
+                  ) : (
+                    items.map((item, idx) => {
+                      const meta = WIDGET_CATALOG_MAP[item.id];
+                      const isDedicated = meta && meta.category !== 'global';
+                      const isDragging = dragState?.id === item.id;
+                      const isDropBefore =
+                        dropTarget?.col === colKey && dropTarget.index === idx;
+                      return (
+                        <div
+                          key={item.id}
+                          draggable
+                          title={meta?.desc || undefined}
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', item.id);
+                            setDragState({ id: item.id, fromCol: colKey });
+                          }}
+                          onDragEnd={() => {
+                            setDragState(null);
+                            setDropCol(null);
+                            setDropTarget(null);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const after = e.clientY > rect.top + rect.height / 2;
+                            setDropCol(colKey);
+                            setDropTarget({ col: colKey, index: after ? idx + 1 : idx });
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const after = e.clientY > rect.top + rect.height / 2;
+                            handleDropToPosition(colKey, after ? idx + 1 : idx);
+                          }}
+                          className={`pwm-card pwm-card-compact ${isDragging ? 'is-dragging' : ''} ${isDropBefore ? 'drop-before' : ''}`}
+                        >
+                          <div className="pwm-compact-left">
+                            <span className="pwm-grip" title="按住拖拽排序">
+                              <GripVertical size={14} />
+                            </span>
+                            <span className={`pwm-icon-box ${isDedicated ? 'is-ded' : ''}`}>
+                              {renderWidgetIcon(meta?.iconKey || 'layers', 14)}
+                            </span>
+                            <strong className="pwm-compact-name">{meta?.name || item.id}</strong>
+                            {isDedicated && <span className="pwm-tag pwm-tag-ded">专属</span>}
+                          </div>
+
+                          <div className="pwm-compact-right">
+                            {(meta?.collapsible || ['profile','tags','announcement','toc'].includes(item.id)) && (
+                              <button type="button" className="pwm-mini-btn pwm-widget-settings" title={`设置：${meta.name}`} aria-label={`设置：${meta.name}`} onClick={()=>onConfigure(item.id,activeScope,colKey)}>
+                                <Settings2 size={14}/><span>设置</span>
+                              </button>
+                            )}
+                            <div className="pwm-slot-seg" role="group" aria-label="停靠方式">
+                              <button
+                                type="button"
+                                className={`pwm-slot-seg-btn ${item.slot !== 'sticky' ? 'is-active' : ''}`}
+                                onClick={() => handleSetSlot(colKey, item.id, 'top')}
+                                title="固定在页面顶部区域，不随屏幕滚动"
+                              >
+                                吸顶
+                              </button>
+                              <button
+                                type="button"
+                                className={`pwm-slot-seg-btn ${item.slot === 'sticky' ? 'is-active is-follow' : ''}`}
+                                onClick={() => handleSetSlot(colKey, item.id, 'sticky')}
+                                title="向下滚动时吸附在顶栏下方一直跟随"
+                              >
+                                跟随
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              className="pwm-mini-btn"
+                              title={isLeft ? '移至右栏' : '移至左栏'}
+                              onClick={() => handleSwapCol(colKey, item.id)}
+                            >
+                              <ArrowLeftRight size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="pwm-mini-btn"
+                              title="上移"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveInCol(colKey, idx, -1)}
+                            >
+                              <ArrowUp size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="pwm-mini-btn"
+                              title="下移"
+                              disabled={idx === items.length - 1}
+                              onClick={() => handleMoveInCol(colKey, idx, 1)}
+                            >
+                              <ArrowDown size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="pwm-remove-btn"
+                              title="移除"
+                              onClick={() => handleRemove(colKey, item.id)}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="pwm-add-btn"
+                  data-pwm-add={colKey}
+                  onClick={() => openPicker(colKey)}
+                >
+                  <Plus size={15} />
+                  <span>添加{isLeft ? '左栏' : '右栏'}组件</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 4. 二级对话框：全站/本页组件库（通过 Portal 挂载到 body，避免被毛玻璃容器裁切溢出） */}
+      {pickerCol &&
+        createPortal(
+          <div
+            className="pwm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="添加页面组件"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPickerCol(null);
+            }}
+          >
+            <div className="pwm-modal">
+              <div className="pwm-modal-head">
+                <div>
+                  <h3>
+                    添加组件 · {scopeMeta.label}{pickerCol === 'left' ? '左栏' : '右栏'}
+                  </h3>
+                  <p>点击组件即可加入或移入当前栏，支持连续多选</p>
+                </div>
+                <button
+                  type="button"
+                  className="pwm-modal-close"
+                  onClick={() => setPickerCol(null)}
+                  aria-label="关闭组件库"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="pwm-modal-toolbar">
+                <div className="pwm-modal-search">
+                  <Search size={15} className="pwm-modal-search-ico" />
+                  <input
+                    type="search"
+                    value={pickerQuery}
+                    onChange={(e) => setPickerQuery(e.target.value)}
+                    placeholder="搜索组件名称或功能介绍..."
+                    autoFocus
+                  />
+                </div>
+                <div className="pwm-modal-filters">
+                  {scopeMeta.hasDedicated && (
+                    <button
+                      type="button"
+                      className={`pwm-filter-pill ${pickerFilter === 'dedicated' ? 'active' : ''}`}
+                      onClick={() => setPickerFilter('dedicated')}
+                    >
+                      本页专属
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`pwm-filter-pill ${pickerFilter === 'global' ? 'active' : ''}`}
+                    onClick={() => setPickerFilter('global')}
+                  >
+                    全站通用
+                  </button>
+                  <button
+                    type="button"
+                    className={`pwm-filter-pill ${pickerFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setPickerFilter('all')}
+                  >
+                    全部组件
+                  </button>
+                </div>
+              </div>
+
+              <div className="pwm-modal-grid">
+                {availableForPicker.length === 0 ? (
+                  <div className="pwm-modal-empty">没有找到匹配的组件，换个关键词或切换分类试试</div>
+                ) : (
+                  availableForPicker.map((entry) => {
+                    const otherCol = pickerCol === 'left' ? 'right' : 'left';
+                    const inTarget = currentLayout[pickerCol].some((w) => w.id === entry.id);
+                    const inOther = currentLayout[otherCol].some((w) => w.id === entry.id);
+                    const isDedicated = entry.category !== 'global';
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        data-picker-widget={entry.id}
+                        className={`pwm-pick-card ${inTarget ? 'is-added' : inOther ? 'is-other' : ''}`}
+                        onClick={() => handleAddOrToggleFromPicker(entry.id)}
+                      >
+                        <div className="pwm-pick-top">
+                          <span className={`pwm-pick-ico ${isDedicated ? 'is-ded' : ''}`}>
+                            {renderWidgetIcon(entry.iconKey, 18)}
+                          </span>
+                          <div className="pwm-pick-title-wrap">
+                            <div className="pwm-pick-title-row">
+                              <strong>{entry.name}</strong>
+                              <span className={`pwm-tag ${isDedicated ? 'pwm-tag-ded' : 'pwm-tag-global'}`}>
+                                {entry.categoryLabel}
+                              </span>
+                            </div>
+                            <span className={`pwm-pick-status ${inTarget ? 'added' : inOther ? 'other' : ''}`}>
+                              {inTarget ? (
+                                <>
+                                  <Check size={12} /> 已在{pickerCol === 'left' ? '左栏' : '右栏'}（点击移除）
+                                </>
+                              ) : inOther ? (
+                                <>已在{otherCol === 'left' ? '左栏' : '右栏'} · 点击移至此处</>
+                              ) : (
+                                <>
+                                  <Plus size={12} /> 点击添加
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="pwm-pick-desc">{entry.desc}</p>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="pwm-modal-foot">
+                <span className="pwm-modal-summary">
+                  当前「{scopeMeta.label}」：左栏 {currentLayout.left.length} 个 · 右栏 {currentLayout.right.length} 个
+                </span>
+                <button type="button" className="wc-btn wc-btn-primary" onClick={() => setPickerCol(null)}>
+                  完成添加
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}

@@ -16,10 +16,11 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         start_time = time.time()
         client_ip = request.client.host if request.client else "unknown"
 
-        # 记录请求信息
-        logger.info(
-            f"Request: {request.method} {request.url} - " f"Client: {client_ip}"
-        )
+        is_log_poll = request.url.path.startswith("/api/v1/system-logs/tail")
+        if not is_log_poll:
+            logger.info(
+                f"Request: {request.method} {request.url} - Client: {client_ip}"
+            )
 
         # 处理请求，捕获客户端断开等异常
         try:
@@ -36,12 +37,18 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         # 计算处理时间
         process_time = time.time() - start_time
 
-        # 记录响应信息
-        logger.info(
+        # 按 HTTP 状态码分级记录，使实时日志中的 WARNING+ / ERROR 过滤可准确捕获异常响应
+        msg = (
             f"Response: {response.status_code} - "
             f"Time: {process_time:.4f}s - "
             f"URL: {request.url}"
         )
+        if response.status_code >= 500:
+            logger.error(msg)
+        elif response.status_code >= 400:
+            logger.warning(msg)
+        elif not is_log_poll:
+            logger.info(msg)
 
         # 添加处理时间到响应头
         response.headers["X-Process-Time"] = str(process_time)

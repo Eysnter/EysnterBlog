@@ -21,7 +21,10 @@ if (engine.url.host, engine.url.port, engine.url.database, settings.MINIO_ENDPOI
         settings.MINIO_BUCKET_NAME) != ('127.0.0.1', 15316, 'phase3', '127.0.0.1:19001', 'phase3-files'):
     raise RuntimeError('Requires isolated preview services')
 
+from app.services.friend_circle import ensure_friend_schema
+
 Base.metadata.create_all(engine)
+ensure_friend_schema(engine)
 with Session(engine) as db:
     if not db.query(SiteConfig).first():
         db.add(SiteConfig(site_name='Eysnter Blog'))

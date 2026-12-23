@@ -1,0 +1,166 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+
+const { class: className, style } = Astro.props;
+
+const QUOTES: Array<{ text: string; author: string }> = [
+	{ text: "生活不是等待暴风雨过去，而是学会在雨中跳舞。", author: "塞维涅夫人" },
+	{ text: "世界上只有一种英雄主义，就是在认清生活真相之后依然热爱生活。", author: "罗曼·罗兰" },
+	{ text: "人生如逆旅，我亦是行人。", author: "苏轼" },
+	{ text: "成功的秘诀在于对目标的执着追求。", author: "本杰明·迪斯雷利" },
+	{ text: "每一天都是一个新的开始，深呼吸，重新开始。", author: "佚名" },
+	{ text: "不要等待机会，而要创造机会。", author: "林肯" },
+	{ text: "人生最大的幸福，是发现自己爱的人正好也爱着自己。", author: "张爱玲" },
+	{ text: "山重水复疑无路，柳暗花明又一村。", author: "陆游" },
+	{ text: "世界上最重要的事，就是知道自己在做什么。", author: "海德格尔" },
+	{ text: "路漫漫其修远兮，吾将上下而求索。", author: "屈原" },
+	{ text: "人生如骑自行车，要保持平衡就必须不断前进。", author: "爱因斯坦" },
+	{ text: "做你自己，别人已经有人做了。", author: "奥斯卡·王尔德" },
+	{ text: "未经过审视的人生是不值得过的。", author: "苏格拉底" },
+	{ text: "人生就像一杯茶，不会苦一辈子，但总会苦一阵子。", author: "中国谚语" },
+	{ text: "只有不断找寻机会的人，才能把握机会。", author: "屠格涅夫" },
+	{ text: "人生没有白走的路，每一步都算数。", author: "李宗盛" },
+	{ text: "所有的伟大，都源于一个勇敢的开始。", author: "佚名" },
+	{ text: "心若向阳，无畏悲伤。", author: "中国古语" },
+	{ text: "人生最重要的不是所处的位置，而是所朝的方向。", author: "塞缪尔·约翰逊" },
+	{ text: "每一个不曾起舞的日子，都是对生命的辜负。", author: "尼采" },
+	{ text: "黑夜无论怎样悠长，白昼总会到来。", author: "莎士比亚" },
+	{ text: "人生如逆水行舟，不进则退。", author: "荀子" },
+	{ text: "生命不止眼前的苟且，还有诗和远方的田野。", author: "高晓松" },
+	{ text: "既然选择了远方，便只顾风雨兼程。", author: "汪国真" },
+	{ text: "世界上最宽阔的是海洋，比海洋更宽阔的是天空，比天空更宽阔的是人的心灵。", author: "雨果" },
+	{ text: "人生若只如初见，何事秋风悲画扇。", author: "纳兰性德" },
+	{ text: "志存高远，脚踏实地。", author: "中国古语" },
+	{ text: "千里之行，始于足下。", author: "老子" },
+	{ text: "人生如茶，静心以对。", author: "中国禅语" },
+	{ text: "所有的相遇都是久别重逢。", author: "佚名" },
+	{ text: "人生没有彩排，每一天都是现场直播。", author: "佚名" },
+	{ text: "你羡慕的生活，就是你奋斗的目标。", author: "佚名" },
+	{ text: "人生最重要的两天，一是你来到世界的那天，二是你明白为什么来到这个世界的那天。", author: "马克·吐温" },
+];
+
+const today = new Date();
+const dateStr = today.toISOString().split("T")[0];
+const seed = dateStr.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+const initialIdx = seed % QUOTES.length;
+const initialQuote = QUOTES[initialIdx];
+---
+
+<WidgetLayout name="今日一言" id="quote-of-the-day" class={className} style={style}>
+	<div class="quote-content" data-quote-root data-quote-idx={String(initialIdx)}>
+		<blockquote class="quote-text">
+			<span class="quote-mark">“</span>
+			<span data-quote-body>{initialQuote.text}</span>
+			<span class="quote-mark">”</span>
+		</blockquote>
+		<div class="quote-footer">
+			<button type="button" class="quote-shuffle-btn" data-quote-next title="换一句">
+				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+					<path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+				</svg>
+				<span>换一句</span>
+			</button>
+			<cite class="quote-author" data-quote-author>—— {initialQuote.author}</cite>
+		</div>
+	</div>
+</WidgetLayout>
+
+<style>
+	.quote-content {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		padding: 0.25rem 0.1rem 0;
+	}
+	.quote-text {
+		position: relative;
+		font-style: italic;
+		font-size: 0.9rem;
+		line-height: 1.65;
+		color: var(--on-surface);
+		padding: 0 0.25rem;
+		margin: 0;
+		transition: color 0.2s ease;
+	}
+	.quote-content:hover .quote-text {
+		color: var(--primary);
+	}
+	.quote-mark {
+		font-size: 1.35rem;
+		line-height: 0;
+		vertical-align: -0.15rem;
+		color: var(--primary);
+		opacity: 0.65;
+		font-family: Georgia, serif;
+		margin: 0 0.08rem;
+	}
+	.quote-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-top: 0.1rem;
+	}
+	.quote-shuffle-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.22rem;
+		padding: 0.18rem 0.5rem;
+		border-radius: 999px;
+		border: none;
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		color: var(--primary);
+		font-size: 0.72rem;
+		font-weight: 600;
+		cursor: pointer;
+		opacity: 0.78;
+		transition: opacity 0.16s ease, background-color 0.16s ease;
+	}
+	.quote-shuffle-btn:hover {
+		opacity: 1;
+		background: color-mix(in srgb, var(--primary) 18%, transparent);
+	}
+	.quote-shuffle-btn svg {
+		width: 0.82rem;
+		height: 0.82rem;
+	}
+	.quote-author {
+		font-size: 0.76rem;
+		color: var(--on-surface-variant);
+		font-style: normal;
+		text-align: right;
+	}
+</style>
+
+<script is:inline define:vars={{ QUOTES }}>
+	(function () {
+		function bindQuoteWidgets() {
+			document.querySelectorAll("[data-quote-root]").forEach(function (root) {
+				if (root.dataset.quoteBound === "true") return;
+				root.dataset.quoteBound = "true";
+				const btn = root.querySelector("[data-quote-next]");
+				const bodyEl = root.querySelector("[data-quote-body]");
+				const authorEl = root.querySelector("[data-quote-author]");
+				if (!btn || !bodyEl || !authorEl) return;
+				btn.addEventListener("click", function () {
+					const cur = Number(root.dataset.quoteIdx || "0") || 0;
+					let next = (cur + 1 + Math.floor(Math.random() * Math.max(1, QUOTES.length - 1))) % QUOTES.length;
+					if (next === cur) next = (cur + 1) % QUOTES.length;
+					root.dataset.quoteIdx = String(next);
+					const q = QUOTES[next];
+					if (q) {
+						bodyEl.textContent = q.text;
+						authorEl.textContent = "—— " + q.author;
+					}
+				});
+			});
+		}
+		bindQuoteWidgets();
+		document.addEventListener("swup:contentReplaced", bindQuoteWidgets);
+	})();
+</script>

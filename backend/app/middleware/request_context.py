@@ -52,18 +52,19 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         if user_id:
             set_user_id(user_id)
 
-        # 记录请求开始
-        self.logger.info(
-            f"请求开始: {request.method} {request.url.path}",
-            extra={
-                "method": request.method,
-                "path": request.url.path,
-                "query_params": str(request.query_params),
-                "client_ip": self._get_client_ip(request),
-                "user_agent": request.headers.get("user-agent", ""),
-                "content_length": request.headers.get("content-length", "0"),
-            },
-        )
+        is_log_poll = request.url.path.startswith("/api/v1/system-logs/tail")
+        if not is_log_poll:
+            self.logger.info(
+                f"请求开始: {request.method} {request.url.path}",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "query_params": str(request.query_params),
+                    "client_ip": self._get_client_ip(request),
+                    "user_agent": request.headers.get("user-agent", ""),
+                    "content_length": request.headers.get("content-length", "0"),
+                },
+            )
 
         try:
             # 处理请求
@@ -72,17 +73,21 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             # 计算处理时间
             processing_time = (time.time() - request.state.start_time) * 1000
 
-            # 记录请求完成
-            self.logger.info(
-                f"请求完成: {request.method} {request.url.path} - {response.status_code}",
-                extra={
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status_code": response.status_code,
-                    "processing_time_ms": processing_time,
-                    "response_size": response.headers.get("content-length", "0"),
-                },
-            )
+            # 按 HTTP 状态码分级记录请求完成日志
+            finish_msg = f"请求完成: {request.method} {request.url.path} - {response.status_code}"
+            finish_extra = {
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "processing_time_ms": processing_time,
+                "response_size": response.headers.get("content-length", "0"),
+            }
+            if response.status_code >= 500:
+                self.logger.error(finish_msg, extra=finish_extra)
+            elif response.status_code >= 400:
+                self.logger.warning(finish_msg, extra=finish_extra)
+            elif not is_log_poll:
+                self.logger.info(finish_msg, extra=finish_extra)
 
             # 添加响应头
             response.headers["X-Request-ID"] = request_id

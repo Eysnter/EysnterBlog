@@ -37,14 +37,14 @@
 
 .content-wrapper {
   width: 100%;
-  max-width: 1900px;
+  max-width: var(--admin-content-max-width, 1640px);
   flex: 1;
   min-height: 0;
   margin: 0 auto 1.5rem;
-  padding: 1.75rem 2rem 2.25rem;
+  padding: 1.5rem 1.85rem 2.25rem;
   overflow-y: auto;
   
-  /* 巨大透明玻璃平板底座 (Unified Frosted Glass Substrate) */
+  /* 玻璃平板底座（支持在「后台样式」中实时调节不透明度与模糊） */
   background: var(--bg-card-glass);
   backdrop-filter: var(--card-blur);
   -webkit-backdrop-filter: var(--card-blur);
@@ -52,6 +52,11 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xl);
   transition: background var(--transition-smooth), border-color var(--transition-smooth), box-shadow var(--transition-smooth);
+}
+
+[data-admin-density='compact'] .content-wrapper {
+  padding: 1.05rem 1.35rem 1.5rem;
+  margin-bottom: 1rem;
 }
 
 /* ============ 响应式 ============ */

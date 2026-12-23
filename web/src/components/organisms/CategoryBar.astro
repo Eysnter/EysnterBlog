@@ -85,6 +85,9 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 </nav>
 
 <style lang="stylus">
+	.category-bar-list
+		overscroll-behavior-x: contain
+
 	.category-bar__count
 		font-size: 0.7rem
 		font-weight: 600
@@ -162,14 +165,43 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 		});
 	}
 
+	function bindCategoryBarWheel() {
+		const bar = document.getElementById("category-bar");
+		const list = bar?.querySelector<HTMLElement>(".category-bar-list");
+		if (!bar || !list || bar.dataset.wheelBound === "true") return;
+		bar.dataset.wheelBound = "true";
+		bar.addEventListener(
+			"wheel",
+			(event: WheelEvent) => {
+				if (list.scrollWidth <= list.clientWidth + 1) return;
+				const delta =
+					Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+						? event.deltaY
+						: event.deltaX;
+				if (delta === 0) return;
+				event.preventDefault();
+				event.stopPropagation();
+				list.scrollLeft += delta;
+			},
+			{ passive: false },
+		);
+	}
+
 	syncCategoryBar();
+	bindCategoryBarWheel();
 
 	// Swup 导航后 URL 变化，重新同步（首页/归档/分类筛选互跳）
 	if (window.swup?.hooks) {
-		window.swup.hooks.on("content:replace", syncCategoryBar);
+		window.swup.hooks.on("content:replace", () => {
+			syncCategoryBar();
+			bindCategoryBarWheel();
+		});
 	} else {
 		document.addEventListener("swup:enable", () => {
-			window.swup?.hooks.on("content:replace", syncCategoryBar);
+			window.swup?.hooks.on("content:replace", () => {
+				syncCategoryBar();
+				bindCategoryBarWheel();
+			});
 		}, { once: true });
 	}
 </script>

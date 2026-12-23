@@ -1,0 +1,94 @@
+---
+import type {
+	TocBadgeStyle,
+	TocDefaultExpand,
+	TocTreeNode,
+} from "@utils/toc-tree";
+import { shouldNodeExpandInitially } from "@utils/toc-tree";
+
+interface Props {
+	nodes: TocTreeNode[];
+	badgeStyle: TocBadgeStyle;
+	defaultExpand: TocDefaultExpand;
+}
+
+const { nodes, badgeStyle, defaultExpand } = Astro.props;
+---
+
+{nodes.map((node) => {
+	const hasSub = node.children.length > 0;
+	const expanded = shouldNodeExpandInitially(node, defaultExpand);
+	const rel = node.relDepth;
+	return (
+		<li
+			class:list={[
+				"eysnter-toc-item",
+				{ "has-sub": hasSub, expanded },
+			]}
+			data-heading-id={node.id}
+			data-toc-depth={node.depth}
+		>
+			<div
+				class:list={["eysnter-toc-row", `eysnter-toc-row--lvl-${rel}`]}
+				data-target={node.id}
+			>
+				<a
+					href={`#${node.id}`}
+					class="eysnter-toc-link"
+					title={node.text}
+					aria-label={node.text}
+				>
+					{badgeStyle === "layered" && (
+						<span class:list={["eysnter-toc-badge", `eysnter-toc-badge--lvl-${rel}`]} aria-hidden="true">
+							{rel === 0 ? node.topIndex : rel === 3 ? "−" : rel === 4 ? "•" : rel === 5 ? "✦" : ""}
+						</span>
+					)}
+					{badgeStyle === "number" && (
+						<span class:list={["eysnter-toc-num", { "eysnter-toc-num--top": rel === 0 }]} aria-hidden="true">
+							{node.numberPath}
+						</span>
+					)}
+					{badgeStyle === "dot" && (
+						<span class:list={["eysnter-toc-dot-only", { "eysnter-toc-dot-only--top": rel === 0 }]} aria-hidden="true" />
+					)}
+					<span class="eysnter-toc-text">{node.text}</span>
+				</a>
+				{hasSub && (
+					<button
+						type="button"
+						class="eysnter-toc-arrow"
+						data-collapse-id={node.id}
+						aria-label={`折叠或展开 ${node.text}`}
+						aria-expanded={expanded}
+					>
+						<svg
+							class="eysnter-toc-arrow-icon"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.4"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<polyline points="9 18 15 12 9 6" />
+						</svg>
+					</button>
+				)}
+			</div>
+			{hasSub && (
+				<div class="eysnter-toc-sub-wrapper">
+					<div class="eysnter-toc-sub-content">
+						<ul class="eysnter-toc-sub-list">
+							<Astro.self
+								nodes={node.children}
+								badgeStyle={badgeStyle}
+								defaultExpand={defaultExpand}
+							/>
+						</ul>
+					</div>
+				</div>
+			)}
+		</li>
+	);
+})}

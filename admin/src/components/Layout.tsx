@@ -3,6 +3,11 @@ import CommandPalette from './CommandPalette';
 import { getCurrentUser } from '../utils/auth';
 import { getTheme, setTheme, type Theme } from '../utils/theme';
 import { getHue, setHue } from '../utils/hue';
+import {
+  ADMIN_UI_STYLE_EVENT,
+  getCachedAdminUiStyle,
+  type AdminUiStyle,
+} from '../utils/adminUiStyle';
 import type { User as UserModel } from '../services/models/User';
 import Sidebar from './Sidebar';
 import TopIsland from './TopIsland';
@@ -10,7 +15,9 @@ import './Layout.css';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [sidebarExpanded, setSidebarExpanded] = useState(
+    () => getCachedAdminUiStyle().sidebarDefaultExpanded,
+  );
   
   const [user, setUser] = useState<UserModel | null>(null);
   const [theme, setThemeState] = useState<Theme>(() => getTheme());
@@ -18,6 +25,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     getCurrentUser().then(setUser).catch(() => setUser(null));
+  }, []);
+
+  useEffect(() => {
+    let lastDefault = getCachedAdminUiStyle().sidebarDefaultExpanded;
+    const onStyleChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<AdminUiStyle>).detail;
+      if (!detail) return;
+      if (detail.sidebarDefaultExpanded !== lastDefault) {
+        lastDefault = detail.sidebarDefaultExpanded;
+        setSidebarExpanded(detail.sidebarDefaultExpanded);
+      }
+      setThemeState(getTheme());
+      setHueState(getHue());
+    };
+    window.addEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
+    return () => window.removeEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
   }, []);
 
   useEffect(() => {

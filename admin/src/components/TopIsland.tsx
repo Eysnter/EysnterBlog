@@ -14,6 +14,12 @@ import { logout } from '../utils/auth';
 import type { User as UserModel } from '../services/models/User';
 import type { Theme } from '../utils/theme';
 import { HUE_PRESETS } from '../utils/hue';
+import {
+  ADMIN_UI_STYLE_EVENT,
+  getCachedAdminUiStyle,
+  type AdminIslandPosition,
+  type AdminUiStyle,
+} from '../utils/adminUiStyle';
 import './TopIsland.css';
 
 interface TopIslandProps {
@@ -34,7 +40,7 @@ interface BallPos {
 }
 
 const BALL_SIZE = 48;
-const BALL_POS_KEY = 'island-ball-pos';
+const BALL_POS_KEY = 'island-ball-pos-v2';
 /** 拖拽视为移动（而非点击）的位移阈值 */
 const DRAG_THRESHOLD = 4;
 
@@ -47,22 +53,28 @@ function clampBall(pos: BallPos): BallPos {
   };
 }
 
-function defaultBallPos(): BallPos {
-  // 默认停在屏幕顶部居中（灵动岛位置），展开时面板向下弹出
-  return {
-    x: (window.innerWidth - BALL_SIZE) / 2,
-    y: 16,
-  };
+function defaultBallPos(posMode: AdminIslandPosition = 'top-right'): BallPos {
+  if (posMode === 'top-center') {
+    return clampBall({
+      x: (window.innerWidth - BALL_SIZE) / 2,
+      y: 16,
+    });
+  }
+  // 默认停靠右上角避让区，避免遮挡页面标题与副标题
+  return clampBall({
+    x: window.innerWidth - BALL_SIZE - 26,
+    y: 26,
+  });
 }
 
-function loadBallPos(): BallPos {
+function loadBallPos(posMode: AdminIslandPosition): BallPos {
   try {
     const raw = localStorage.getItem(BALL_POS_KEY);
     if (raw) return clampBall(JSON.parse(raw) as BallPos);
   } catch {
     // 本地存储不可用时使用默认位置
   }
-  return defaultBallPos();
+  return defaultBallPos(posMode);
 }
 
 /** 悬浮球展开为面板时的位置：面板以球为水平中心向下弹出，整体钳制在视口内 */
@@ -83,8 +95,15 @@ export default function TopIsland({
 }: TopIslandProps) {
   const [islandState, setIslandState] = useState<IslandState>('idle');
   const [mode, setMode] = useState<IslandMode>('ball');
-  const [ballPos, setBallPos] = useState<BallPos>(loadBallPos);
-  const [panelPos, setPanelPos] = useState<BallPos>(defaultBallPos);
+  const [islandPosMode, setIslandPosMode] = useState<AdminIslandPosition>(
+    () => getCachedAdminUiStyle().islandPosition,
+  );
+  const [ballPos, setBallPos] = useState<BallPos>(() =>
+    loadBallPos(getCachedAdminUiStyle().islandPosition),
+  );
+  const [panelPos, setPanelPos] = useState<BallPos>(() =>
+    defaultBallPos(getCachedAdminUiStyle().islandPosition),
+  );
   const [dragging, setDragging] = useState(false);
   const islandRef = useRef<HTMLDivElement>(null);
   const dragState = useRef({
@@ -95,6 +114,42 @@ export default function TopIsland({
     origX: 0,
     origY: 0,
   });
+
+  // 监听「后台样式」中悬浮球位置变更，实时响应避让/居中/隐藏
+  useEffect(() => {
+    const onStyleChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<AdminUiStyle>).detail;
+      if (!detail) return;
+      setIslandPosMode((prev) => {
+        if (prev !== detail.islandPosition) {
+          try {
+            localStorage.removeItem(BALL_POS_KEY);
+          } catch {
+            // ignore
+          }
+          setBallPos(defaultBallPos(detail.islandPosition));
+          setMode('ball');
+        }
+        return detail.islandPosition;
+      });
+    };
+    const onResize = () => {
+      setBallPos((prev) => {
+        try {
+          if (localStorage.getItem(BALL_POS_KEY)) return clampBall(prev);
+        } catch {
+          // ignore
+        }
+        return defaultBallPos(islandPosMode);
+      });
+    };
+    window.addEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [islandPosMode]);
 
   // 点击外部关闭展开的岛屿
   useEffect(() => {
@@ -160,6 +215,10 @@ export default function TopIsland({
       setMode('panel');
     }
   };
+
+  if (islandPosMode === 'hidden') {
+    return null;
+  }
 
   if (mode === 'ball') {
     return (

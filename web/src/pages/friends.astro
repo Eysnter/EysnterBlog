@@ -1,30 +1,1932 @@
 ---
 export const prerender = false;
-Astro.response.headers.set("Cache-Control","no-store");
-import { section } from "@utils/sections";
-import FriendSection from "@components/organisms/FriendSection.svelte";
-import I18nKey from "@i18n/i18nKey";
+Astro.response.headers.set("Cache-Control", "no-store");
+
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { resolveI18nText } from "@utils/i18n-utils";
+import FriendAvatarMarquee from "@components/friends/FriendAvatarMarquee.astro";
+import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import { profileConfig, siteConfig } from "@/config";
 import { friendsConfig } from "@/config/friendsConfig";
+import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
+import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { requestProfile } from "@utils/preview";
+import {
+	section,
+	type FriendCirclePayload,
+	type RichFriendItem,
+} from "@utils/sections";
 
 if (!friendsConfig.enable) {
 	return Astro.redirect("/404/");
 }
 
-const pageTitle = resolveI18nText(friendsConfig.title, I18nKey.friends);
-const pageDescription = resolveI18nText(
-	friendsConfig.description,
-	I18nKey.friendsBanner,
+const [friendsRaw, circleRaw, liveProfile] = await Promise.all([
+	section("friends").catch(() => [] as RichFriendItem[]),
+	section("circle").catch(
+		() =>
+			({
+				stats: {
+					total_friends: 0,
+					subscribed_friends: 0,
+					total_articles: 0,
+					recent_week_articles: 0,
+					last_sync_at: null,
+				},
+				sources: [],
+				unsubscribed: [],
+				articles: [],
+			}) as FriendCirclePayload,
+	),
+	requestProfile(Astro.request),
+]);
+
+const friends = Array.isArray(friendsRaw) ? friendsRaw : [];
+const circleArticles = Array.isArray(circleRaw?.articles)
+	? circleRaw.articles.slice(0, 8)
+	: [];
+
+const siteName = liveProfile.site_name || siteConfig.title || profileConfig.name;
+const siteDesc =
+	liveProfile.site_signature || siteConfig.subtitle || profileConfig.bio || "";
+const siteOrigin = (siteConfig.site || Astro.url.origin).replace(/\/+$/, "");
+const siteUrl = `${siteOrigin}/`;
+const siteRss = `${siteOrigin}/rss.xml`;
+const rawAvatar = liveProfile.profile_image || profileConfig.avatar || "";
+const siteAvatar = rawAvatar.startsWith("http")
+	? rawAvatar
+	: rawAvatar
+		? `${siteOrigin}${rawAvatar.startsWith("/") ? "" : "/"}${rawAvatar}`
+		: `${siteOrigin}/favicon.ico`;
+
+const allTags = Array.from(
+	new Set(friends.flatMap((f) => (Array.isArray(f.tags) ? f.tags : [])).filter(Boolean)),
 );
+const subscribedCount = friends.filter(
+	(f) => f.rss_status === "ok" || Boolean(f.rss_url),
+).length;
+const recommendedCount = friends.filter((f) => Boolean(f.is_recommended)).length;
+
+function formatShortDate(iso?: string | null): string {
+	if (!iso) return "";
+	return String(iso).slice(0, 10);
+}
+
+function getWatermark(f: RichFriendItem): string {
+	if (f.last_article_at) return String(f.last_article_at).slice(0, 10);
+	if (f.created_at) return String(f.created_at).slice(0, 4);
+	return "LINK";
+}
+
+const pageTitle = "友人账";
+const pageDescription = "遇见志同道合的伙伴，欢迎交换友链，提交后由站长审核加入。";
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const friendWidgets = resolvePageWidgets(appearance, "friends");
+const gridMod = wc3GridModifier(friendWidgets);
+
+const siteCardPayload = {
+	name: siteName,
+	url: siteUrl,
+	avatar: siteAvatar,
+	desc: siteDesc,
+	rss: siteRss,
+};
 ---
 
 <MainGridLayout title={pageTitle} description={pageDescription} page="friends">
-	<FriendSection
-		friends={await section("friends")}
-		title={pageTitle}
-		subtitle={pageDescription}
-		pageSize={friendsConfig.pageSize}
-		client:visible
-	/>
+	<div class={`wc3-grid fr-page ${gridMod}`.trim()} data-friends-root>
+		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
+		{friendWidgets.left.length > 0 && (
+			<aside class="wc3-col wc3-left">
+				{[
+					{ cls: "wc3-top-group", list: friendWidgets.left.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: friendWidgets.left.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "friend-site-card" && (
+							<section class="wc3-card fr-site-card">
+								<div class="fr-widget-head fr-site-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:card-account-details-outline" class="w-4 h-4 fr-ico" />
+										本站友链名片
+									</span>
+									<div class="fr-fmt-tabs" role="tablist" aria-label="复制格式">
+										<button type="button" class="fr-fmt-btn active" data-fmt="text">文本</button>
+										<button type="button" class="fr-fmt-btn" data-fmt="yaml">YAML</button>
+										<button type="button" class="fr-fmt-btn" data-fmt="json">JSON</button>
+									</div>
+								</div>
+								<div class="fr-my-mini">
+									{rawAvatar ? (
+										<img src={rawAvatar} alt={siteName} class="fr-my-avatar" referrerpolicy="no-referrer" />
+									) : (
+										<div class="fr-my-avatar fr-avatar-fb">{siteName.slice(0, 1)}</div>
+									)}
+									<div class="fr-my-meta">
+										<div class="fr-my-name">{siteName}</div>
+										<div class="fr-my-desc">{siteDesc || "记录技术、生活与灵感的小站"}</div>
+									</div>
+								</div>
+								<div class="fr-info-list">
+									<button type="button" class="fr-info-row" data-copy-val={siteName} title="点击复制名称">
+										<span class="fr-info-k">名称</span>
+										<span class="fr-info-v">{siteName}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteUrl} title="点击复制链接">
+										<span class="fr-info-k">链接</span>
+										<span class="fr-info-v fr-mono">{siteUrl}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteAvatar} title="点击复制头像">
+										<span class="fr-info-k">头像</span>
+										<span class="fr-info-v fr-mono">{siteAvatar}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteRss} title="点击复制 RSS">
+										<span class="fr-info-k">RSS</span>
+										<span class="fr-info-v fr-mono">{siteRss}</span>
+									</button>
+								</div>
+								<button type="button" class="fr-btn fr-btn-primary fr-btn-block" id="fr-copy-all-btn">
+									<WitchIcon name="mdi:content-copy" class="w-4 h-4" />
+									<span id="fr-copy-all-text">一键复制本站信息</span>
+								</button>
+							</section>
+						)}
+						{w.id === "friend-rules" && (
+							<section class="wc3-card fr-rules-card">
+								<details class="fr-folding" open>
+									<summary class="fr-folding-sum">
+										<span class="fr-widget-title">
+											<WitchIcon name="mdi:book-open-variant" class="w-4 h-4 fr-ico" />
+											友链申请须知
+										</span>
+										<WitchIcon name="mdi:chevron-down" class="w-4 h-4 fr-fold-arrow" />
+									</summary>
+									<ul class="fr-rule-list">
+										<li>请先在贵站添加本站友链，再于右侧提交申请。</li>
+										<li>站点需可正常公开访问，优先支持 HTTPS 与原创内容。</li>
+										<li>选填 RSS/Atom 地址后，审核通过将自动收录至「朋友圈」。</li>
+										<li>如需更新头像、域名或简介，可切换至「修改信息」提交。</li>
+									</ul>
+								</details>
+							</section>
+						)}
+						{w.id === "friend-stats" && (
+							<section class="wc3-card fr-stats-card">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:compass-outline" class="w-4 h-4 fr-ico" />
+										友人账概览
+									</span>
+								</div>
+								<div class="fr-mini-stats">
+									<div class="fr-mini-stat">
+										<strong>{friends.length}</strong>
+										<span>位好友</span>
+									</div>
+									<div class="fr-mini-stat">
+										<strong>{subscribedCount}</strong>
+										<span>已连 RSS</span>
+									</div>
+									<div class="fr-mini-stat">
+										<strong>{circleRaw?.stats?.total_articles || 0}</strong>
+										<span>友圈文章</span>
+									</div>
+								</div>
+								<div class="fr-side-actions">
+									<button type="button" class="fr-btn fr-btn-soft fr-btn-block" id="fr-random-visit-side">
+										<WitchIcon name="mdi:shuffle-variant" class="w-4 h-4" />
+										随机漫游友站
+									</button>
+									<a href="/circle/" class="fr-btn fr-btn-outline fr-btn-block">
+										<WitchIcon name="mdi:rss" class="w-4 h-4" />
+										前往朋友圈
+									</a>
+								</div>
+							</section>
+						)}
+						{w.id === "friend-rss-mini" && (
+							<section class="wc3-card fr-rss-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:rss-box" class="w-4 h-4 fr-ico" />
+										友圈最新动态
+									</span>
+									<a href="/circle/" class="fr-widget-more">全部 →</a>
+								</div>
+								{circleArticles.length === 0 ? (
+									<p class="fr-empty-sm">暂无友圈文章，快去后台同步 RSS 吧～</p>
+								) : (
+									<div class="fr-rss-list">
+										{circleArticles.map((art) => (
+											<a
+												href={art.article_url}
+												target={art.is_own_site ? undefined : "_blank"}
+												rel={art.is_own_site ? undefined : "noopener noreferrer"}
+												class="fr-rss-item"
+											>
+												<div class="fr-rss-top">
+													{art.friend_avatar ? (
+														<img src={art.friend_avatar} alt={art.friend_name} class="fr-rss-avatar" loading="lazy" referrerpolicy="no-referrer" />
+													) : (
+														<span class="fr-rss-avatar fr-avatar-fb">{art.friend_name.slice(0, 1)}</span>
+													)}
+													<span class="fr-rss-author">{art.friend_name}</span>
+													<span class="fr-rss-date">{formatShortDate(art.published_at)}</span>
+												</div>
+												<div class="fr-rss-title">{art.title}</div>
+											</a>
+										))}
+									</div>
+								)}
+								<a href="/circle/" class="fr-btn fr-btn-soft fr-btn-block" style="margin-top: 0.75rem;">
+									进入完整朋友圈 →
+								</a>
+							</section>
+						)}
+						{w.id === "friend-status" && (
+							<section class="wc3-card fr-status-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:clipboard-text-search-outline" class="w-4 h-4 fr-ico" />
+										申请进度查询
+									</span>
+								</div>
+								<p class="fr-status-tip">输入提交过的站点地址，实时查询审批结果。</p>
+								<form id="fr-status-form" class="fr-status-form">
+									<input type="url" id="fr-status-url" class="fr-input" placeholder="https://your-blog.com" required />
+									<button type="submit" class="fr-btn fr-btn-primary fr-btn-sm">查询</button>
+								</form>
+								<div id="fr-status-result" class="fr-status-result" style="display: none;"></div>
+							</section>
+						)}
+						{w.id === "friend-tags" && allTags.length > 0 && (
+							<section class="wc3-card fr-tags-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:tag-multiple-outline" class="w-4 h-4 fr-ico" />
+										友链标签云
+									</span>
+								</div>
+								<div class="fr-tag-cloud">
+									{allTags.map((tag) => (
+										<button type="button" class="fr-cloud-tag" data-side-tag={tag}>#{tag}</button>
+									))}
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+							</div>
+						))}
+					</div>
+				))}
+			</aside>
+		)}
+
+		<!-- ==================== 中栏：Hero + 头像跑马灯 + 筛选 + 友链网格 + 自助申请 ==================== -->
+		<div class="wc3-col wc3-center">
+			<section class="wc3-card fr-hero-card">
+				<div class="fr-hero-top">
+					<div class="fr-hero-heading">
+						<span class="fr-pinwheel" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+								<path d="M12 2a4.5 4.5 0 0 1 4.5 4.5c0 1.47-.7 2.78-1.79 3.6h4.79A2.5 2.5 0 0 1 22 12.6a4.5 4.5 0 0 1-4.5 4.5c-1.47 0-2.78-.7-3.6-1.79v4.79A2.5 2.5 0 0 1 11.4 22a4.5 4.5 0 0 1-4.5-4.5c0-1.47.7-2.78 1.79-3.6H3.9A2.5 2.5 0 0 1 2 11.4a4.5 4.5 0 0 1 4.5-4.5c1.47 0 2.78.7 3.6 1.79V3.9A2.5 2.5 0 0 1 12 2m0 8.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 0 0 0-3.6Z" />
+							</svg>
+						</span>
+						<div>
+							<div class="fr-title-row">
+								<h1 class="fr-h1">友人账</h1>
+								<span class="fr-count-pill">{friends.length} 位伙伴</span>
+							</div>
+							<p class="fr-sub">海内存知己，天涯若比邻 · 欢迎志同道合的博主互换友链</p>
+						</div>
+					</div>
+					<div class="fr-hero-btns">
+						<button type="button" class="fr-btn fr-btn-soft" id="fr-random-visit-top">
+							<WitchIcon name="mdi:dice-multiple-outline" class="w-4 h-4" />
+							随机访问
+						</button>
+						<a href="/circle/" class="fr-btn fr-btn-soft">
+							<WitchIcon name="mdi:rss" class="w-4 h-4" />
+							朋友圈
+						</a>
+						<a href="#apply" class="fr-btn fr-btn-primary">
+							<WitchIcon name="mdi:account-plus-outline" class="w-4 h-4" />
+							申请友链
+						</a>
+					</div>
+				</div>
+
+				<FriendAvatarMarquee friends={friends} />
+			</section>
+
+			<!-- 搜索与筛选条 -->
+			<section class="wc3-card fr-filter-card">
+				<div class="fr-search-row">
+					<div class="fr-search-box">
+						<span class="fr-search-ico" aria-hidden="true"><WitchIcon name="mdi:magnify" class="w-4 h-4" /></span>
+						<input
+							type="search"
+							id="fr-search-input"
+							class="fr-search-input"
+							placeholder="搜索友链名称、简介、域名或标签..."
+							autocomplete="off"
+						/>
+					</div>
+					<span class="fr-match-info" id="fr-match-info">共 {friends.length} 位好友</span>
+				</div>
+				<div class="fr-chip-row" id="fr-filter-chips">
+					<button type="button" class="fr-chip active" data-filter-type="all" data-filter-val="">全部</button>
+					{recommendedCount > 0 && (
+						<button type="button" class="fr-chip" data-filter-type="recommended" data-filter-val="1">推荐友链</button>
+					)}
+					{subscribedCount > 0 && (
+						<button type="button" class="fr-chip" data-filter-type="rss" data-filter-val="1">已连 RSS</button>
+					)}
+					{allTags.map((tag) => (
+						<button type="button" class="fr-chip" data-filter-type="tag" data-filter-val={tag}>#{tag}</button>
+					))}
+				</div>
+			</section>
+
+			<!-- 友链卡片网格 -->
+			<section class="fr-grid" id="fr-card-grid">
+				{friends.length === 0 ? (
+					<div class="wc3-card fr-empty">
+						<p>暂时还没有收录友链，成为第一个来串门的朋友吧！</p>
+					</div>
+				) : (
+					friends.map((friend) => {
+						const tagList = Array.isArray(friend.tags) ? friend.tags : [];
+						const hasRss = friend.rss_status === "ok" || Boolean(friend.rss_url);
+						const watermark = getWatermark(friend);
+						return (
+							<a
+								href={friend.siteurl}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="fr-card"
+								data-friend-card
+								data-name={friend.title.toLowerCase()}
+								data-desc={(friend.desc || "").toLowerCase()}
+								data-url={friend.siteurl.toLowerCase()}
+								data-tags={tagList.join(",").toLowerCase()}
+								data-recommended={friend.is_recommended ? "1" : "0"}
+								data-rss={hasRss ? "1" : "0"}
+							>
+								{friend.imgurl && (
+									<div
+										class="fr-card-backdrop"
+										style={`background-image: url("${friend.imgurl.replace(/"/g, "")}")`}
+										aria-hidden="true"
+									></div>
+								)}
+
+								{friend.is_recommended ? (
+									<span class="fr-corner fr-corner-rec" title="推荐友链">荐</span>
+								) : friend.is_mutual ? (
+									<span class="fr-corner fr-corner-mut" title="已互链好友">友</span>
+								) : null}
+
+								{hasRss && (
+									<span class="fr-rss-badge" title={friend.last_article_at ? `RSS 已收录 · 最近更新 ${formatShortDate(friend.last_article_at)}` : "支持 RSS 订阅"}>
+										<WitchIcon name="mdi:rss" class="w-3.5 h-3.5" />
+									</span>
+								)}
+
+								<div class="fr-card-inner">
+									<div class="fr-avatar-box">
+										{friend.imgurl ? (
+											<img
+												src={friend.imgurl}
+												alt={friend.title}
+												class="fr-avatar"
+												loading="lazy"
+												referrerpolicy="no-referrer"
+											/>
+										) : (
+											<span class="fr-avatar fr-avatar-fb">{friend.title.slice(0, 1)}</span>
+										)}
+										<span class="fr-avatar-veil" aria-hidden="true">
+											<WitchIcon name="mdi:open-in-new" class="w-4 h-4" />
+										</span>
+									</div>
+
+									<div class="fr-card-body">
+										<div class="fr-card-name">{friend.title}</div>
+										<p class="fr-card-desc">{friend.desc || "欢迎来访这个精彩的小站～"}</p>
+										{tagList.length > 0 && (
+											<div class="fr-card-tags">
+												{tagList.slice(0, 3).map((t) => (
+													<span class="fr-mini-tag">#{t}</span>
+												))}
+											</div>
+										)}
+									</div>
+								</div>
+
+								<span class="fr-watermark" aria-hidden="true">{watermark}</span>
+							</a>
+						);
+					})
+				)}
+			</section>
+
+			<div class="wc3-card fr-empty" id="fr-no-match" style="display: none;">
+				<p>没有找到符合条件的友链，换个关键词或标签试试吧～</p>
+			</div>
+
+			<!-- ==================== 自助申请友链卡片 ==================== -->
+			<section class="wc3-card fr-apply-card" id="apply">
+				<div class="fr-apply-head">
+					<div>
+						<h2 class="fr-h2">
+							<span class="fr-accent-bar"></span>
+							自助申请友链
+						</h2>
+						<p class="fr-sub">填写贵站信息后提交，申请会直接推送至站长后台，批准后自动展示在友人账中</p>
+					</div>
+					<div class="fr-mode-switch" role="tablist" aria-label="申请类型">
+						<button type="button" class="fr-mode-btn active" data-apply-mode="new">申请加入</button>
+						<button type="button" class="fr-mode-btn" data-apply-mode="edit">修改信息</button>
+					</div>
+				</div>
+
+				<!-- 实时名片预览 -->
+				<div class="fr-preview-wrap">
+					<span class="fr-preview-label">名片实时预览</span>
+					<div class="fr-card fr-preview-card">
+						<div class="fr-card-inner">
+							<div class="fr-avatar-box">
+								<img
+									id="fr-prev-avatar"
+									src={rawAvatar || "/favicon.ico"}
+									alt="预览头像"
+									class="fr-avatar"
+									referrerpolicy="no-referrer"
+								/>
+							</div>
+							<div class="fr-card-body">
+								<div class="fr-card-name" id="fr-prev-name">你的站点名称</div>
+								<p class="fr-card-desc" id="fr-prev-desc">用一句话介绍你的博客，让大家更了解你～</p>
+								<div class="fr-card-tags" id="fr-prev-tags">
+									<span class="fr-mini-tag">#Blog</span>
+								</div>
+							</div>
+						</div>
+						<span class="fr-watermark" aria-hidden="true">NEW</span>
+					</div>
+				</div>
+
+				<form id="fr-apply-form" class="fr-form" novalidate>
+					<input type="hidden" name="apply_type" id="fr-apply-type" value="new" />
+					<!-- 蜜罐防刷字段 -->
+					<input type="text" name="website_hp" id="fr-hp" tabindex="-1" autocomplete="off" class="fr-hp" />
+
+					<div class="fr-form-grid">
+						<div class="fr-field" id="fr-oriurl-field" style="display: none;">
+							<label for="fr-oriurl">原站点地址 <em>*</em></label>
+							<input id="fr-oriurl" name="original_url" type="url" class="fr-input" placeholder="https://old-domain.com" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-name">站点名称 <em>*</em></label>
+							<input id="fr-name" name="name" type="text" required maxlength="100" class="fr-input" placeholder="例如：雨雪的小屋" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-url">站点地址 <em>*</em></label>
+							<input id="fr-url" name="url" type="url" required maxlength="500" class="fr-input" placeholder="https://your-blog.com" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-avatar">站点头像链接（选填）</label>
+							<input id="fr-avatar" name="avatar_url" type="url" maxlength="500" class="fr-input" placeholder="https://your-blog.com/avatar.png" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-rss">RSS / Atom 订阅地址（选填，用于朋友圈）</label>
+							<input id="fr-rss" name="rss_url" type="url" maxlength="500" class="fr-input" placeholder="https://your-blog.com/rss.xml" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-email">联系邮箱（选填）</label>
+							<input id="fr-email" name="email" type="email" maxlength="254" class="fr-input" placeholder="hello@your-blog.com" />
+						</div>
+
+						<div class="fr-field">
+							<label for="fr-tags">站点标签（选填，英文逗号分隔）</label>
+							<input id="fr-tags" name="tags" type="text" maxlength="200" class="fr-input" placeholder="技术, 生活, 二次元" />
+						</div>
+
+						<div class="fr-field fr-span-2">
+							<label for="fr-desc">站点简介 <em>*</em></label>
+							<textarea id="fr-desc" name="description" required rows="2" maxlength="300" class="fr-textarea" placeholder="一句话描述你的网站定位或个性签名"></textarea>
+						</div>
+
+						<div class="fr-field fr-span-2">
+							<label for="fr-note">补充留言 / 互链页面链接（选填）</label>
+							<input id="fr-note" name="note" type="text" maxlength="400" class="fr-input" placeholder="例如：已将本站添加至贵站友链页 https://..." />
+						</div>
+					</div>
+
+					<div class="fr-form-footer">
+						<button type="submit" class="fr-btn fr-btn-primary fr-submit-btn" id="fr-submit-btn">
+							<WitchIcon name="mdi:send-outline" class="w-4 h-4" />
+							<span id="fr-submit-text">提交友链申请</span>
+						</button>
+						<span class="fr-form-hint">提交后进入后台待审核队列，审核通过即刻展示</span>
+					</div>
+
+					<div id="fr-apply-result" class="fr-result" style="display: none;" role="status"></div>
+				</form>
+			</section>
+		</div>
+
+		<!-- ==================== 右栏（由后台「页面组件」动态驱动） ==================== -->
+		{friendWidgets.right.length > 0 && (
+			<aside class="wc3-col wc3-right">
+				{[
+					{ cls: "wc3-top-group", list: friendWidgets.right.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: friendWidgets.right.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "friend-site-card" && (
+							<section class="wc3-card fr-site-card">
+								<div class="fr-widget-head fr-site-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:card-account-details-outline" class="w-4 h-4 fr-ico" />
+										本站友链名片
+									</span>
+									<div class="fr-fmt-tabs" role="tablist" aria-label="复制格式">
+										<button type="button" class="fr-fmt-btn active" data-fmt="text">文本</button>
+										<button type="button" class="fr-fmt-btn" data-fmt="yaml">YAML</button>
+										<button type="button" class="fr-fmt-btn" data-fmt="json">JSON</button>
+									</div>
+								</div>
+								<div class="fr-my-mini">
+									{rawAvatar ? (
+										<img src={rawAvatar} alt={siteName} class="fr-my-avatar" referrerpolicy="no-referrer" />
+									) : (
+										<div class="fr-my-avatar fr-avatar-fb">{siteName.slice(0, 1)}</div>
+									)}
+									<div class="fr-my-meta">
+										<div class="fr-my-name">{siteName}</div>
+										<div class="fr-my-desc">{siteDesc || "记录技术、生活与灵感的小站"}</div>
+									</div>
+								</div>
+								<div class="fr-info-list">
+									<button type="button" class="fr-info-row" data-copy-val={siteName} title="点击复制名称">
+										<span class="fr-info-k">名称</span>
+										<span class="fr-info-v">{siteName}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteUrl} title="点击复制链接">
+										<span class="fr-info-k">链接</span>
+										<span class="fr-info-v fr-mono">{siteUrl}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteAvatar} title="点击复制头像">
+										<span class="fr-info-k">头像</span>
+										<span class="fr-info-v fr-mono">{siteAvatar}</span>
+									</button>
+									<button type="button" class="fr-info-row" data-copy-val={siteRss} title="点击复制 RSS">
+										<span class="fr-info-k">RSS</span>
+										<span class="fr-info-v fr-mono">{siteRss}</span>
+									</button>
+								</div>
+								<button type="button" class="fr-btn fr-btn-primary fr-btn-block" id="fr-copy-all-btn">
+									<WitchIcon name="mdi:content-copy" class="w-4 h-4" />
+									<span id="fr-copy-all-text">一键复制本站信息</span>
+								</button>
+							</section>
+						)}
+						{w.id === "friend-rules" && (
+							<section class="wc3-card fr-rules-card">
+								<details class="fr-folding" open>
+									<summary class="fr-folding-sum">
+										<span class="fr-widget-title">
+											<WitchIcon name="mdi:book-open-variant" class="w-4 h-4 fr-ico" />
+											友链申请须知
+										</span>
+										<WitchIcon name="mdi:chevron-down" class="w-4 h-4 fr-fold-arrow" />
+									</summary>
+									<ul class="fr-rule-list">
+										<li>请先在贵站添加本站友链，再于右侧提交申请。</li>
+										<li>站点需可正常公开访问，优先支持 HTTPS 与原创内容。</li>
+										<li>选填 RSS/Atom 地址后，审核通过将自动收录至「朋友圈」。</li>
+										<li>如需更新头像、域名或简介，可切换至「修改信息」提交。</li>
+									</ul>
+								</details>
+							</section>
+						)}
+						{w.id === "friend-stats" && (
+							<section class="wc3-card fr-stats-card">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:compass-outline" class="w-4 h-4 fr-ico" />
+										友人账概览
+									</span>
+								</div>
+								<div class="fr-mini-stats">
+									<div class="fr-mini-stat">
+										<strong>{friends.length}</strong>
+										<span>位好友</span>
+									</div>
+									<div class="fr-mini-stat">
+										<strong>{subscribedCount}</strong>
+										<span>已连 RSS</span>
+									</div>
+									<div class="fr-mini-stat">
+										<strong>{circleRaw?.stats?.total_articles || 0}</strong>
+										<span>友圈文章</span>
+									</div>
+								</div>
+								<div class="fr-side-actions">
+									<button type="button" class="fr-btn fr-btn-soft fr-btn-block" id="fr-random-visit-side">
+										<WitchIcon name="mdi:shuffle-variant" class="w-4 h-4" />
+										随机漫游友站
+									</button>
+									<a href="/circle/" class="fr-btn fr-btn-outline fr-btn-block">
+										<WitchIcon name="mdi:rss" class="w-4 h-4" />
+										前往朋友圈
+									</a>
+								</div>
+							</section>
+						)}
+						{w.id === "friend-rss-mini" && (
+							<section class="wc3-card fr-rss-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:rss-box" class="w-4 h-4 fr-ico" />
+										友圈最新动态
+									</span>
+									<a href="/circle/" class="fr-widget-more">全部 →</a>
+								</div>
+								{circleArticles.length === 0 ? (
+									<p class="fr-empty-sm">暂无友圈文章，快去后台同步 RSS 吧～</p>
+								) : (
+									<div class="fr-rss-list">
+										{circleArticles.map((art) => (
+											<a
+												href={art.article_url}
+												target={art.is_own_site ? undefined : "_blank"}
+												rel={art.is_own_site ? undefined : "noopener noreferrer"}
+												class="fr-rss-item"
+											>
+												<div class="fr-rss-top">
+													{art.friend_avatar ? (
+														<img src={art.friend_avatar} alt={art.friend_name} class="fr-rss-avatar" loading="lazy" referrerpolicy="no-referrer" />
+													) : (
+														<span class="fr-rss-avatar fr-avatar-fb">{art.friend_name.slice(0, 1)}</span>
+													)}
+													<span class="fr-rss-author">{art.friend_name}</span>
+													<span class="fr-rss-date">{formatShortDate(art.published_at)}</span>
+												</div>
+												<div class="fr-rss-title">{art.title}</div>
+											</a>
+										))}
+									</div>
+								)}
+								<a href="/circle/" class="fr-btn fr-btn-soft fr-btn-block" style="margin-top: 0.75rem;">
+									进入完整朋友圈 →
+								</a>
+							</section>
+						)}
+						{w.id === "friend-status" && (
+							<section class="wc3-card fr-status-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:clipboard-text-search-outline" class="w-4 h-4 fr-ico" />
+										申请进度查询
+									</span>
+								</div>
+								<p class="fr-status-tip">输入提交过的站点地址，实时查询审批结果。</p>
+								<form id="fr-status-form" class="fr-status-form">
+									<input type="url" id="fr-status-url" class="fr-input" placeholder="https://your-blog.com" required />
+									<button type="submit" class="fr-btn fr-btn-primary fr-btn-sm">查询</button>
+								</form>
+								<div id="fr-status-result" class="fr-status-result" style="display: none;"></div>
+							</section>
+						)}
+						{w.id === "friend-tags" && allTags.length > 0 && (
+							<section class="wc3-card fr-tags-widget">
+								<div class="fr-widget-head">
+									<span class="fr-widget-title">
+										<WitchIcon name="mdi:tag-multiple-outline" class="w-4 h-4 fr-ico" />
+										友链标签云
+									</span>
+								</div>
+								<div class="fr-tag-cloud">
+									{allTags.map((tag) => (
+										<button type="button" class="fr-cloud-tag" data-side-tag={tag}>#{tag}</button>
+									))}
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+							</div>
+						))}
+					</div>
+				))}
+			</aside>
+		)}
+	</div>
+
+	<script is:inline define:vars={{ siteCardPayload }}>
+		(function () {
+			function initFriendsPage() {
+				const root = document.querySelector("[data-friends-root]");
+				if (!root || root.dataset.frBound === "1") return;
+				root.dataset.frBound = "1";
+
+				// 1. 本站信息一键复制 & 格式切换
+				let copyFormat = "text";
+				const fmtBtns = root.querySelectorAll(".fr-fmt-btn");
+				fmtBtns.forEach((btn) => {
+					btn.addEventListener("click", () => {
+						copyFormat = btn.dataset.fmt || "text";
+						fmtBtns.forEach((b) => b.classList.toggle("active", b === btn));
+					});
+				});
+
+				function buildCopyBundle() {
+					if (copyFormat === "yaml") {
+						return [
+							`name: "${siteCardPayload.name}"`,
+							`url: "${siteCardPayload.url}"`,
+							`avatar: "${siteCardPayload.avatar}"`,
+							`description: "${siteCardPayload.desc}"`,
+							`rss: "${siteCardPayload.rss}"`,
+						].join("\n");
+					}
+					if (copyFormat === "json") {
+						return JSON.stringify(siteCardPayload, null, 2);
+					}
+					return [
+						`名称：${siteCardPayload.name}`,
+						`地址：${siteCardPayload.url}`,
+						`头像：${siteCardPayload.avatar}`,
+						`简介：${siteCardPayload.desc}`,
+						`RSS：${siteCardPayload.rss}`,
+					].join("\n");
+				}
+
+				async function copyText(str) {
+					try {
+						await navigator.clipboard.writeText(str);
+						return true;
+					} catch {
+						const ta = document.createElement("textarea");
+						ta.value = str;
+						ta.style.position = "fixed";
+						ta.style.opacity = "0";
+						document.body.appendChild(ta);
+						ta.select();
+						const ok = document.execCommand("copy");
+						ta.remove();
+						return ok;
+					}
+				}
+
+				const copyAllBtn = root.querySelector("#fr-copy-all-btn");
+				const copyAllText = root.querySelector("#fr-copy-all-text");
+				copyAllBtn?.addEventListener("click", async () => {
+					await copyText(buildCopyBundle());
+					if (copyAllText) {
+						copyAllText.textContent = "已复制到剪贴板 ✓";
+						setTimeout(() => {
+							copyAllText.textContent = "一键复制本站信息";
+						}, 1800);
+					}
+				});
+
+				root.querySelectorAll("[data-copy-val]").forEach((row) => {
+					row.addEventListener("click", async () => {
+						const val = row.getAttribute("data-copy-val") || "";
+						if (!val) return;
+						await copyText(val);
+						row.classList.add("copied");
+						setTimeout(() => row.classList.remove("copied"), 1200);
+					});
+				});
+
+				// 2. 随机漫游友站
+				const friendCards = Array.from(root.querySelectorAll("[data-friend-card]"));
+				function randomVisit() {
+					const visible = friendCards.filter((el) => el.style.display !== "none");
+					const pool = visible.length > 0 ? visible : friendCards;
+					if (pool.length === 0) return;
+					const pick = pool[Math.floor(Math.random() * pool.length)];
+					const href = pick.getAttribute("href");
+					if (href) window.open(href, "_blank", "noopener,noreferrer");
+				}
+				root.querySelector("#fr-random-visit-top")?.addEventListener("click", randomVisit);
+				root.querySelector("#fr-random-visit-side")?.addEventListener("click", randomVisit);
+
+				// 3. 搜索 + 筛选
+				const searchInput = root.querySelector("#fr-search-input");
+				const filterChips = Array.from(root.querySelectorAll("#fr-filter-chips .fr-chip"));
+				const sideTags = Array.from(root.querySelectorAll("[data-side-tag]"));
+				const matchInfo = root.querySelector("#fr-match-info");
+				const noMatch = root.querySelector("#fr-no-match");
+				let activeFilterType = "all";
+				let activeFilterVal = "";
+
+				function applyFilters() {
+					const kw = (searchInput?.value || "").trim().toLowerCase();
+					let visibleCount = 0;
+					friendCards.forEach((card) => {
+						const name = card.dataset.name || "";
+						const desc = card.dataset.desc || "";
+						const url = card.dataset.url || "";
+						const tags = (card.dataset.tags || "").split(",").filter(Boolean);
+						let ok = true;
+						if (kw) {
+							ok = name.includes(kw) || desc.includes(kw) || url.includes(kw) || tags.some((t) => t.includes(kw));
+						}
+						if (ok && activeFilterType === "recommended") {
+							ok = card.dataset.recommended === "1";
+						} else if (ok && activeFilterType === "rss") {
+							ok = card.dataset.rss === "1";
+						} else if (ok && activeFilterType === "tag" && activeFilterVal) {
+							ok = tags.includes(activeFilterVal.toLowerCase());
+						}
+						card.style.display = ok ? "" : "none";
+						if (ok) visibleCount++;
+					});
+					if (matchInfo) {
+						matchInfo.textContent = kw || activeFilterType !== "all"
+							? `匹配 ${visibleCount} / ${friendCards.length} 位好友`
+							: `共 ${friendCards.length} 位好友`;
+					}
+					if (noMatch) {
+						noMatch.style.display = visibleCount === 0 && friendCards.length > 0 ? "" : "none";
+					}
+				}
+
+				function setFilter(type, val) {
+					activeFilterType = type;
+					activeFilterVal = val;
+					filterChips.forEach((c) => {
+						const matched = c.dataset.filterType === type && (c.dataset.filterVal || "") === val;
+						c.classList.toggle("active", matched);
+					});
+					sideTags.forEach((b) => {
+						b.classList.toggle("active", type === "tag" && b.dataset.sideTag === val);
+					});
+					applyFilters();
+				}
+
+				filterChips.forEach((chip) => {
+					chip.addEventListener("click", () => {
+						setFilter(chip.dataset.filterType || "all", chip.dataset.filterVal || "");
+					});
+				});
+				sideTags.forEach((btn) => {
+					btn.addEventListener("click", () => {
+						const tag = btn.dataset.sideTag || "";
+						if (activeFilterType === "tag" && activeFilterVal === tag) {
+							setFilter("all", "");
+						} else {
+							setFilter("tag", tag);
+						}
+					});
+				});
+				searchInput?.addEventListener("input", applyFilters);
+
+				// 4. 友链申请模式切换 & 实时名片预览
+				const modeBtns = root.querySelectorAll("[data-apply-mode]");
+				const applyTypeInput = root.querySelector("#fr-apply-type");
+				const oriUrlField = root.querySelector("#fr-oriurl-field");
+				const submitText = root.querySelector("#fr-submit-text");
+				modeBtns.forEach((btn) => {
+					btn.addEventListener("click", () => {
+						const mode = btn.dataset.applyMode || "new";
+						modeBtns.forEach((b) => b.classList.toggle("active", b === btn));
+						if (applyTypeInput) applyTypeInput.value = mode;
+						if (oriUrlField) oriUrlField.style.display = mode === "edit" ? "" : "none";
+						if (submitText) submitText.textContent = mode === "edit" ? "提交信息修改申请" : "提交友链申请";
+					});
+				});
+
+				const nameInput = root.querySelector("#fr-name");
+				const descInput = root.querySelector("#fr-desc");
+				const avatarInput = root.querySelector("#fr-avatar");
+				const tagsInput = root.querySelector("#fr-tags");
+				const prevName = root.querySelector("#fr-prev-name");
+				const prevDesc = root.querySelector("#fr-prev-desc");
+				const prevAvatar = root.querySelector("#fr-prev-avatar");
+				const prevTags = root.querySelector("#fr-prev-tags");
+
+				function syncPreview() {
+					if (prevName) prevName.textContent = (nameInput?.value || "").trim() || "你的站点名称";
+					if (prevDesc) prevDesc.textContent = (descInput?.value || "").trim() || "用一句话介绍你的博客，让大家更了解你～";
+					const av = (avatarInput?.value || "").trim();
+					if (prevAvatar && /^https?:\/\//i.test(av)) {
+						prevAvatar.src = av;
+					}
+					if (prevTags) {
+						const list = (tagsInput?.value || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3);
+						prevTags.innerHTML = "";
+						(list.length ? list : ["Blog"]).forEach((t) => {
+							const span = document.createElement("span");
+							span.className = "fr-mini-tag";
+							span.textContent = `#${t}`;
+							prevTags.appendChild(span);
+						});
+					}
+				}
+				[nameInput, descInput, avatarInput, tagsInput].forEach((el) => {
+					el?.addEventListener("input", syncPreview);
+				});
+
+				// 5. 审核进度查询
+				const statusForm = root.querySelector("#fr-status-form");
+				const statusUrlInput = root.querySelector("#fr-status-url");
+				const statusResult = root.querySelector("#fr-status-result");
+
+				async function queryApplyStatus(urlStr) {
+					if (!statusResult) return;
+					statusResult.style.display = "";
+					statusResult.className = "fr-status-result loading";
+					statusResult.textContent = "正在查询审核进度...";
+					try {
+						const resp = await fetch(`/api/friends/apply-status/?url=${encodeURIComponent(urlStr)}`);
+						const data = await resp.json();
+						if (!data.found) {
+							statusResult.className = "fr-status-result muted";
+							statusResult.textContent = data.message || "未查询到该站点的申请记录";
+							return;
+						}
+						const statusMap = {
+							pending: { cls: "pending", label: "审核中（已推送至站长后台）" },
+							approved: { cls: "approved", label: "已批准并展示在友人账" },
+							rejected: { cls: "rejected", label: "暂未通过审核" },
+						};
+						const meta = statusMap[data.status] || { cls: "muted", label: data.status };
+						statusResult.className = `fr-status-result ${meta.cls}`;
+						statusResult.innerHTML = "";
+						const strong = document.createElement("strong");
+						strong.textContent = `${data.name} · ${meta.label}`;
+						statusResult.appendChild(strong);
+						if (data.review_note) {
+							const p = document.createElement("p");
+							p.textContent = `站长备注：${data.review_note}`;
+							statusResult.appendChild(p);
+						}
+					} catch {
+						statusResult.className = "fr-status-result rejected";
+						statusResult.textContent = "查询失败，请稍后重试";
+					}
+				}
+
+				statusForm?.addEventListener("submit", (e) => {
+					e.preventDefault();
+					const val = (statusUrlInput?.value || "").trim();
+					if (val) queryApplyStatus(val);
+				});
+
+				// 6. 提交友链申请
+				const applyForm = root.querySelector("#fr-apply-form");
+				const submitBtn = root.querySelector("#fr-submit-btn");
+				const resultBox = root.querySelector("#fr-apply-result");
+
+				applyForm?.addEventListener("submit", async (e) => {
+					e.preventDefault();
+					if (!resultBox || !submitBtn) return;
+					const fd = new FormData(applyForm);
+					const payload = {
+						apply_type: String(fd.get("apply_type") || "new"),
+						name: String(fd.get("name") || "").trim(),
+						url: String(fd.get("url") || "").trim(),
+						avatar_url: String(fd.get("avatar_url") || "").trim() || null,
+						rss_url: String(fd.get("rss_url") || "").trim() || null,
+						email: String(fd.get("email") || "").trim() || null,
+						tags: String(fd.get("tags") || "").trim() || null,
+						description: String(fd.get("description") || "").trim(),
+						original_url: String(fd.get("original_url") || "").trim() || null,
+						note: String(fd.get("note") || "").trim() || null,
+						website_hp: String(fd.get("website_hp") || "").trim() || null,
+					};
+
+					if (!payload.name || !payload.url || !payload.description) {
+						resultBox.style.display = "";
+						resultBox.className = "fr-result error";
+						resultBox.textContent = "请完整填写带 * 的必填项（站点名称、地址与简介）。";
+						return;
+					}
+
+					submitBtn.disabled = true;
+					if (submitText) submitText.textContent = "正在提交...";
+					resultBox.style.display = "none";
+
+					try {
+						const resp = await fetch("/api/friends/apply/", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify(payload),
+						});
+						const data = await resp.json().catch(() => ({}));
+						if (!resp.ok) {
+							throw new Error(data.detail || data.message || "提交失败，请检查表单内容");
+						}
+						resultBox.style.display = "";
+						resultBox.className = "fr-result success";
+						resultBox.textContent = `提交成功（申请编号 #${data.id}）：${data.message || "站长审核通过后将展示在友人账！"}`;
+						if (statusUrlInput) {
+							statusUrlInput.value = payload.url;
+							queryApplyStatus(payload.url);
+						}
+						applyForm.reset();
+						syncPreview();
+					} catch (err) {
+						resultBox.style.display = "";
+						resultBox.className = "fr-result error";
+						resultBox.textContent = `提交失败：${err instanceof Error ? err.message : "请稍后再试"}`;
+					} finally {
+						submitBtn.disabled = false;
+						if (submitText) {
+							submitText.textContent = (applyTypeInput?.value === "edit") ? "提交信息修改申请" : "提交友链申请";
+						}
+					}
+				});
+			}
+
+			initFriendsPage();
+			document.addEventListener("astro:page-load", initFriendsPage);
+			if (window.swup && window.swup.hooks) {
+				window.swup.hooks.on("page:view", () => setTimeout(initFriendsPage, 20));
+			}
+		})();
+	</script>
 </MainGridLayout>
+
+<style>
+	.fr-page {
+		color: var(--on-surface, inherit);
+	}
+	.fr-widget-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.85rem;
+	}
+	.fr-widget-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.92rem;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+	.fr-ico {
+		color: var(--primary);
+	}
+	.fr-widget-more {
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: var(--primary);
+		text-decoration: none;
+	}
+	.fr-widget-more:hover {
+		text-decoration: underline;
+	}
+
+	/* 左栏：本站友链名片（格式切换独立成行，彻底消除窄栏溢出） */
+	.fr-site-head {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.55rem;
+	}
+	.fr-fmt-tabs {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.22rem;
+		padding: 0.2rem;
+		border-radius: 0.6rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		width: 100%;
+		box-sizing: border-box;
+	}
+	.fr-fmt-btn {
+		border: 0;
+		background: transparent;
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.24rem 0.3rem;
+		border-radius: 0.45rem;
+		color: inherit;
+		opacity: 0.72;
+		cursor: pointer;
+		white-space: nowrap;
+		text-align: center;
+		transition: all 0.15s ease;
+	}
+	.fr-fmt-btn.active {
+		background: var(--primary);
+		color: var(--on-primary, #fff);
+		opacity: 1;
+	}
+	.fr-my-mini {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.65rem;
+		border-radius: 0.85rem;
+		background: color-mix(in srgb, var(--primary) 6%, transparent);
+		margin-bottom: 0.75rem;
+	}
+	.fr-my-avatar {
+		width: 2.85rem;
+		height: 2.85rem;
+		border-radius: 999px;
+		object-fit: cover;
+		flex-shrink: 0;
+		border: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+	}
+	.fr-my-meta {
+		min-width: 0;
+	}
+	.fr-my-name {
+		font-weight: 800;
+		font-size: 0.92rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fr-my-desc {
+		font-size: 0.75rem;
+		opacity: 0.72;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.fr-info-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-bottom: 0.8rem;
+	}
+	.fr-info-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		width: 100%;
+		padding: 0.42rem 0.6rem;
+		border-radius: 0.6rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 12%, transparent);
+		background: transparent;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+	.fr-info-row:hover {
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+	}
+	.fr-info-row.copied {
+		border-color: #10b981;
+		background: rgba(16, 185, 129, 0.1);
+	}
+	.fr-info-k {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--primary);
+		flex-shrink: 0;
+		width: 2.1rem;
+	}
+	.fr-info-v {
+		font-size: 0.76rem;
+		opacity: 0.85;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fr-mono {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	}
+
+	/* 折叠须知卡 */
+	.fr-folding summary {
+		list-style: none;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		cursor: pointer;
+	}
+	.fr-folding summary::-webkit-details-marker {
+		display: none;
+	}
+	.fr-fold-arrow {
+		transition: transform 0.2s ease;
+		opacity: 0.65;
+	}
+	.fr-folding[open] .fr-fold-arrow {
+		transform: rotate(180deg);
+	}
+	.fr-rule-list {
+		margin: 0.75rem 0 0;
+		padding-left: 1.1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		font-size: 0.79rem;
+		line-height: 1.55;
+		opacity: 0.8;
+	}
+
+	/* 左侧概览 */
+	.fr-mini-stats {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.45rem;
+		margin-bottom: 0.85rem;
+	}
+	.fr-mini-stat {
+		padding: 0.55rem 0.35rem;
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--primary) 7%, transparent);
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+	}
+	.fr-mini-stat strong {
+		font-size: 1.15rem;
+		font-weight: 800;
+		color: var(--primary);
+		font-variant-numeric: tabular-nums;
+	}
+	.fr-mini-stat span {
+		font-size: 0.7rem;
+		opacity: 0.72;
+	}
+	.fr-side-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	/* 通用按钮 */
+	.fr-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.38rem;
+		padding: 0.5rem 0.9rem;
+		border-radius: 0.72rem;
+		font-size: 0.82rem;
+		font-weight: 700;
+		text-decoration: none;
+		border: 1px solid transparent;
+		cursor: pointer;
+		transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+	}
+	.fr-btn:hover {
+		transform: translateY(-1px);
+	}
+	.fr-btn-block {
+		width: 100%;
+	}
+	.fr-btn-sm {
+		padding: 0.44rem 0.78rem;
+		font-size: 0.78rem;
+		flex-shrink: 0;
+	}
+	.fr-btn-primary {
+		background: var(--primary);
+		color: var(--on-primary, #fff);
+		box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--primary) 75%, transparent);
+	}
+	.fr-btn-primary:hover {
+		filter: brightness(1.06);
+	}
+	.fr-btn-soft {
+		background: color-mix(in srgb, var(--primary) 11%, transparent);
+		color: var(--primary);
+	}
+	.fr-btn-soft:hover {
+		background: color-mix(in srgb, var(--primary) 18%, transparent);
+	}
+	.fr-btn-outline {
+		background: transparent;
+		color: inherit;
+		border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+	}
+	.fr-btn-outline:hover {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+
+	/* 中栏 Hero */
+	.fr-hero-card {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.fr-hero-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.9rem;
+		flex-wrap: wrap;
+	}
+	.fr-hero-heading {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.fr-pinwheel {
+		width: 2.65rem;
+		height: 2.65rem;
+		border-radius: 0.85rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		flex-shrink: 0;
+	}
+	.fr-pinwheel svg {
+		animation: fr-spin 9s linear infinite;
+	}
+	@keyframes fr-spin {
+		from { transform: rotate(0deg); }
+		to { transform: rotate(360deg); }
+	}
+	.fr-title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		flex-wrap: wrap;
+	}
+	.fr-h1 {
+		font-size: 1.45rem;
+		font-weight: 800;
+		margin: 0;
+		line-height: 1.2;
+	}
+	.fr-h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 1.12rem;
+		font-weight: 800;
+		margin: 0 0 0.25rem;
+	}
+	.fr-accent-bar {
+		width: 0.28rem;
+		height: 1.15rem;
+		border-radius: 999px;
+		background: var(--primary);
+	}
+	.fr-count-pill {
+		font-size: 0.74rem;
+		font-weight: 700;
+		padding: 0.16rem 0.6rem;
+		border-radius: 999px;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fr-sub {
+		margin: 0.2rem 0 0;
+		font-size: 0.82rem;
+		opacity: 0.72;
+	}
+	.fr-hero-btns {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	/* 搜索与筛选 */
+	.fr-filter-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: 1rem 1.15rem;
+	}
+	.fr-search-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+	.fr-search-box {
+		position: relative;
+		flex: 1;
+		min-width: 13rem;
+	}
+	.fr-search-ico {
+		position: absolute;
+		left: 0.78rem;
+		top: 50%;
+		transform: translateY(-50%);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		opacity: 0.55;
+		pointer-events: none;
+	}
+	.fr-search-input {
+		width: 100%;
+		padding: 0.52rem 0.85rem 0.52rem 2.25rem;
+		border-radius: 0.75rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent);
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+		color: inherit;
+		font-size: 0.84rem;
+		outline: none;
+		transition: border-color 0.16s ease, box-shadow 0.16s ease;
+	}
+	.fr-search-input:focus {
+		border-color: var(--primary);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+	}
+	.fr-match-info {
+		font-size: 0.78rem;
+		opacity: 0.68;
+		white-space: nowrap;
+	}
+	.fr-chip-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.42rem;
+	}
+	.fr-chip {
+		padding: 0.28rem 0.72rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+		background: transparent;
+		color: inherit;
+		font-size: 0.77rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.fr-chip:hover {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+	.fr-chip.active {
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--on-primary, #fff);
+	}
+
+	/* 友链 2 列卡片网格 */
+	.fr-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem;
+	}
+	@media (max-width: 680px) {
+		.fr-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.fr-card {
+		position: relative;
+		overflow: hidden;
+		display: block;
+		padding: 1.05rem 1.1rem;
+		border-radius: 1.05rem;
+		background: var(--card-bg);
+		border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+		box-shadow: 0 8px 22px -16px rgba(15, 23, 42, 0.22);
+		text-decoration: none;
+		color: inherit;
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+	}
+	.fr-card:hover {
+		transform: translateY(-3px);
+		border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+		box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--primary) 45%, transparent);
+	}
+	.fr-card-backdrop {
+		position: absolute;
+		inset: 0;
+		background-size: cover;
+		background-position: center;
+		opacity: 0;
+		filter: blur(26px) saturate(1.4);
+		transform: scale(1.18);
+		transition: opacity 0.32s ease;
+		pointer-events: none;
+	}
+	.fr-card:hover .fr-card-backdrop {
+		opacity: 0.08;
+	}
+	.fr-corner {
+		position: absolute;
+		top: 0;
+		left: 0;
+		padding: 0.1rem 0.55rem 0.14rem 0.45rem;
+		border-bottom-right-radius: 0.65rem;
+		font-size: 0.68rem;
+		font-weight: 800;
+		color: #fff;
+		z-index: 2;
+	}
+	.fr-corner-rec {
+		background: linear-gradient(135deg, #f59e0b, #d97706);
+	}
+	.fr-corner-mut {
+		background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+	}
+	.fr-rss-badge {
+		position: absolute;
+		top: 0.68rem;
+		right: 0.72rem;
+		width: 1.55rem;
+		height: 1.55rem;
+		border-radius: 999px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: #10b981;
+		background: rgba(16, 185, 129, 0.13);
+		z-index: 2;
+	}
+	.fr-card-inner {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+	}
+	.fr-avatar-box {
+		position: relative;
+		width: 3.6rem;
+		height: 3.6rem;
+		border-radius: 999px;
+		overflow: hidden;
+		flex-shrink: 0;
+		border: 2px solid color-mix(in srgb, var(--primary) 24%, transparent);
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.fr-avatar {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+		transition: transform 0.35s ease;
+	}
+	.fr-card:hover .fr-avatar {
+		transform: scale(1.08);
+	}
+	.fr-avatar-fb {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 800;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fr-avatar-veil {
+		position: absolute;
+		inset: 0;
+		background: rgba(15, 23, 42, 0.45);
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+	.fr-card:hover .fr-avatar-veil {
+		opacity: 1;
+	}
+	.fr-card-body {
+		min-width: 0;
+		flex: 1;
+		padding-right: 1.1rem;
+	}
+	.fr-card-name {
+		font-size: 0.98rem;
+		font-weight: 800;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		transition: color 0.16s ease;
+	}
+	.fr-card:hover .fr-card-name {
+		color: var(--primary);
+	}
+	.fr-card-desc {
+		margin: 0.26rem 0 0;
+		font-size: 0.79rem;
+		line-height: 1.48;
+		opacity: 0.74;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		min-height: 2.3rem;
+	}
+	.fr-card-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.32rem;
+		margin-top: 0.42rem;
+	}
+	.fr-mini-tag {
+		font-size: 0.69rem;
+		font-weight: 600;
+		padding: 0.08rem 0.44rem;
+		border-radius: 999px;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+	}
+	.fr-watermark {
+		position: absolute;
+		right: 0.7rem;
+		bottom: 0.15rem;
+		font-size: 1.55rem;
+		font-weight: 900;
+		font-style: italic;
+		letter-spacing: -0.04em;
+		opacity: 0.06;
+		pointer-events: none;
+		user-select: none;
+	}
+	.fr-empty {
+		text-align: center;
+		padding: 2rem 1rem;
+		opacity: 0.72;
+		font-size: 0.88rem;
+	}
+
+	/* 自助申请友链表单 */
+	.fr-apply-card {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.fr-apply-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.85rem;
+		flex-wrap: wrap;
+	}
+	.fr-mode-switch {
+		display: inline-flex;
+		padding: 0.22rem;
+		border-radius: 0.7rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		gap: 0.22rem;
+	}
+	.fr-mode-btn {
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font-size: 0.78rem;
+		font-weight: 700;
+		padding: 0.36rem 0.78rem;
+		border-radius: 0.55rem;
+		cursor: pointer;
+		opacity: 0.72;
+		transition: all 0.15s ease;
+	}
+	.fr-mode-btn.active {
+		background: var(--primary);
+		color: var(--on-primary, #fff);
+		opacity: 1;
+	}
+	.fr-preview-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 0.42rem;
+	}
+	.fr-preview-label {
+		font-size: 0.74rem;
+		font-weight: 700;
+		opacity: 0.65;
+	}
+	.fr-preview-card {
+		max-width: 24rem;
+		pointer-events: none;
+		border-style: dashed;
+	}
+	.fr-hp {
+		position: absolute;
+		left: -9999px;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+	.fr-form-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.85rem;
+	}
+	@media (max-width: 680px) {
+		.fr-form-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.fr-span-2 {
+		grid-column: 1 / -1;
+	}
+	.fr-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.34rem;
+	}
+	.fr-field label {
+		font-size: 0.79rem;
+		font-weight: 700;
+		opacity: 0.85;
+	}
+	.fr-field label em {
+		color: #ef4444;
+		font-style: normal;
+	}
+	.fr-input,
+	.fr-textarea {
+		width: 100%;
+		padding: 0.54rem 0.78rem;
+		border-radius: 0.72rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent);
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+		color: inherit;
+		font-size: 0.84rem;
+		outline: none;
+		transition: border-color 0.16s ease, box-shadow 0.16s ease;
+	}
+	.fr-input:focus,
+	.fr-textarea:focus {
+		border-color: var(--primary);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+	}
+	.fr-textarea {
+		resize: vertical;
+		min-height: 4.2rem;
+	}
+	.fr-form-footer {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		flex-wrap: wrap;
+		margin-top: 0.95rem;
+	}
+	.fr-form-hint {
+		font-size: 0.77rem;
+		opacity: 0.65;
+	}
+	.fr-result {
+		margin-top: 0.85rem;
+		padding: 0.72rem 0.9rem;
+		border-radius: 0.75rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+	}
+	.fr-result.success {
+		background: rgba(16, 185, 129, 0.12);
+		border: 1px solid rgba(16, 185, 129, 0.32);
+		color: #059669;
+	}
+	.fr-result.error {
+		background: rgba(239, 68, 68, 0.12);
+		border: 1px solid rgba(239, 68, 68, 0.32);
+		color: #dc2626;
+	}
+
+	/* 右栏：友圈速览 + 进度查询 + 标签云 */
+	.fr-rss-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		max-height: 23rem;
+		overflow-y: auto;
+		padding-right: 0.15rem;
+	}
+	.fr-rss-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 0.58rem 0.68rem;
+		border-radius: 0.72rem;
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+		border: 1px solid transparent;
+		text-decoration: none;
+		color: inherit;
+		transition: border-color 0.15s ease, transform 0.15s ease;
+	}
+	.fr-rss-item:hover {
+		border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+		transform: translateX(2px);
+	}
+	.fr-rss-top {
+		display: flex;
+		align-items: center;
+		gap: 0.42rem;
+	}
+	.fr-rss-avatar {
+		width: 1.35rem;
+		height: 1.35rem;
+		border-radius: 999px;
+		object-fit: cover;
+		flex-shrink: 0;
+		font-size: 0.68rem;
+	}
+	.fr-rss-author {
+		font-size: 0.74rem;
+		font-weight: 700;
+		opacity: 0.85;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		flex: 1;
+	}
+	.fr-rss-date {
+		font-size: 0.68rem;
+		opacity: 0.55;
+		flex-shrink: 0;
+	}
+	.fr-rss-title {
+		font-size: 0.81rem;
+		font-weight: 600;
+		line-height: 1.4;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.fr-rss-item:hover .fr-rss-title {
+		color: var(--primary);
+	}
+	.fr-empty-sm {
+		font-size: 0.8rem;
+		opacity: 0.68;
+		margin: 0.3rem 0;
+	}
+
+	.fr-status-tip {
+		font-size: 0.77rem;
+		opacity: 0.72;
+		margin: 0 0 0.65rem;
+	}
+	.fr-status-form {
+		display: flex;
+		gap: 0.42rem;
+	}
+	.fr-status-result {
+		margin-top: 0.68rem;
+		padding: 0.6rem 0.72rem;
+		border-radius: 0.7rem;
+		font-size: 0.78rem;
+		line-height: 1.5;
+	}
+	.fr-status-result p {
+		margin: 0.25rem 0 0;
+		opacity: 0.85;
+	}
+	.fr-status-result.pending {
+		background: rgba(245, 158, 11, 0.12);
+		color: #d97706;
+	}
+	.fr-status-result.approved {
+		background: rgba(16, 185, 129, 0.12);
+		color: #059669;
+	}
+	.fr-status-result.rejected {
+		background: rgba(239, 68, 68, 0.12);
+		color: #dc2626;
+	}
+	.fr-status-result.muted,
+	.fr-status-result.loading {
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		opacity: 0.82;
+	}
+
+	.fr-tag-cloud {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.fr-cloud-tag {
+		padding: 0.26rem 0.64rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+		background: color-mix(in srgb, var(--primary) 6%, transparent);
+		color: inherit;
+		font-size: 0.76rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.fr-cloud-tag:hover,
+	.fr-cloud-tag.active {
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--on-primary, #fff);
+	}
+</style>

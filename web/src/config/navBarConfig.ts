@@ -50,6 +50,12 @@ export const LinkPresets: Record<string, NavBarLink> = {
 		icon: "material-symbols:handshake-outline-rounded",
 		pageKey: "friends",
 	},
+	Circle: {
+		name: "朋友圈",
+		url: "/circle/",
+		icon: "material-symbols:rss-feed-rounded",
+		pageKey: "circle",
+	},
 	Moments: {
 		name: i18n(I18nKey.moments),
 		url: "/moments/",
@@ -141,7 +147,24 @@ const defaultNavBarConfig: NavBarConfig = {
 	links: [
 		LinkPresets.Home,
 		LinkPresets.Archive,
-		LinkPresets.Friends,
+		{
+			name: i18n(I18nKey.friends),
+			icon: "material-symbols:handshake-outline-rounded",
+			children: [
+				{
+					name: "友人账",
+					url: "/friends/",
+					icon: "material-symbols:handshake-outline-rounded",
+					pageKey: "friends",
+				},
+				{
+					name: "朋友圈",
+					url: "/circle/",
+					icon: "material-symbols:rss-feed-rounded",
+					pageKey: "circle",
+				},
+			],
+		},
 		{
 			name: i18n(I18nKey.moments),
 			icon: "material-symbols:auto-awesome-outline-rounded",

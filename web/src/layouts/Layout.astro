@@ -166,12 +166,12 @@ const defaultSchemeStyle = createDefaultSchemeStyle({
 	spec: appearance.theme.spec,
 });
 const externalFontLinks = getExternalFontLinks(appearance.fonts);
-const liveAppearanceCss = buildAppearanceCss(appearance);
 const resolvedPageWidth = resolvePageWidth(
 	liveSidebar,
 	appearance.layout.pageWidthSingle,
 	appearance.layout.pageWidthDual,
 );
+const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 ---
 
 <!DOCTYPE html>
@@ -308,7 +308,7 @@ const resolvedPageWidth = resolvePageWidth(
 			offset = offset - offset % 4;
 			document.documentElement.style.setProperty('--banner-height-extend', `${offset}px`);
 		</script>
-		<style define:vars={{
+		<style is:global define:vars={{
 			configHue,
 			'page-width': resolvedPageWidth,
 		}}></style>
@@ -320,6 +320,10 @@ const resolvedPageWidth = resolvePageWidth(
 	<body
 		class="min-h-screen transition"
 		data-current-page={initialPage}
+		data-right-click-mode={appearance.extras.rightClickMode}
+		data-cursor-preset={appearance.extras.cursorPreset}
+		data-cursor-size={appearance.extras.cursorSize}
+		data-cursor-custom-url={appearance.extras.cursorCustomUrl}
 		data-banner-visible="false"
 		data-banner-layout="compact"
 		data-banner-top-app-bar="false"
@@ -327,6 +331,7 @@ const resolvedPageWidth = resolvePageWidth(
 		data-banner-has-mobile={String(hasMobileBanner)}
 	>
 		<ConfigCarrier appearance={appearance}></ConfigCarrier>
+		{appearance.extras.cursorPreset !== "default" && <script is:inline type="module" src="/cursors/chunyun/runtime.mjs?v=3"></script>}
 		{umamiOptions?.shareUrl && <UmamiRuntime />}
 		{textureEnabled && (
 			<div
@@ -416,6 +421,50 @@ document.addEventListener("click", async (event) => {
 	if (!(target instanceof Element) || !target.closest("#copy-post-link")) return;
 
 	void copyPageLink();
+});
+
+// 默认禁止浏览器原生右键菜单（可在后台「高级与配置」切换：博客自定义菜单 / 完全禁用 / 允许浏览器原生右键）
+document.addEventListener("contextmenu", (event) => {
+	const mode = document.body?.dataset.rightClickMode || "custom";
+	if (mode === "native") return;
+	const target = event.target;
+	if (
+		target instanceof Element &&
+		target.closest("input, textarea, select, [contenteditable='true']")
+	) {
+		return;
+	}
+	event.preventDefault();
+});
+
+import { cancelArticleEntrance, playArticleEntrance } from "@utils/article-entrance";
+
+// Keep the current list readable while the destination is loading. On a real
+// article-card click, skip the outgoing animation rather than revealing a blank page.
+document.addEventListener("swup:visit:start", () => {
+	cancelArticleEntrance();
+	const visit = window.swup?.visit;
+	if (!visit) return;
+	const link = visit.trigger.el;
+	const title = link?.closest("#post-list .m3-blog-postcard")?.querySelector<HTMLAnchorElement>("a.m3-blog-postcard__title");
+	if (link instanceof HTMLAnchorElement && title?.href === link.href) {
+		visit.animation.animate = false;
+	}
+});
+
+document.addEventListener("swup:content:replace", () => {
+	document.documentElement.dataset.clientNavigation = "";
+	const visit = window.swup?.visit;
+	const main = document.getElementById("swup-container");
+	// A fresh article starts at the document top. Commit the new page and its
+	// viewport together, instead of letting the scroll plugin tween from the
+	// old list offset. Never take over fragments or browser back/forward here.
+	if (main?.dataset.currentPage === "post" && visit && !visit.history.popstate && !visit.to.hash &&
+		!visit.scroll.target && visit.scroll.reset) {
+		visit.scroll.reset = false;
+		window.scrollTo({ top: 0, behavior: "instant" });
+		playArticleEntrance(main);
+	}
 });
 
 const setup = () => {

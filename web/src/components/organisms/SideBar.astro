@@ -13,12 +13,16 @@
 import Announcement from "@components/molecules/Announcement.astro";
 import Calendar from "@components/molecules/Calendar.astro";
 import Categories from "@components/molecules/Categories.astro";
+import LatestMoments from "@components/molecules/LatestMoments.astro";
+import QuoteOfTheDay from "@components/molecules/QuoteOfTheDay.astro";
 import Series from "@components/molecules/Series.astro";
 import SidebarTOC from "@components/molecules/SidebarTOC.astro";
 import SiteStats from "@components/molecules/SiteStats.astro";
 import Tags from "@components/molecules/Tags.astro";
+import WeatherWidget from "@components/molecules/WeatherWidget.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import type { AppearanceSettings } from "@utils/appearance";
 import { isWidgetVisibleOnPage, pagesToAttribute } from "@utils/sidebar-page";
 import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
 import { sidebarConfig as defaultSidebarConfig } from "@/config/sidebarConfig";
@@ -33,6 +37,7 @@ import Profile from "./Profile.astro";
 interface Props {
 	class?: string;
 	sidebarConfig?: SidebarConfig;
+	appearance?: AppearanceSettings;
 	/** 本实例渲染哪一栏的 widget（dual 编排下主/副栏各挂一个实例） */
 	column?: SidebarColumn;
 	/** 侧栏根元素 id，sticky 容器 id 由其派生（多实例必须不同，默认 "sidebar"） */
@@ -45,6 +50,7 @@ interface Props {
 const {
 	class: className,
 	sidebarConfig = defaultSidebarConfig,
+	appearance,
 	column = "primary",
 	id = "sidebar",
 	currentPage,
@@ -80,6 +86,9 @@ const componentMap = {
 	calendar: Calendar,
 	toc: SidebarTOC,
 	music: MusicSidebar,
+	"latest-moments": LatestMoments,
+	weather: WeatherWidget,
+	quote: QuoteOfTheDay,
 } satisfies Record<SidebarWidget["type"], unknown>;
 
 type WidgetRenderer = (props: Record<string, unknown>) => unknown;
@@ -125,6 +134,7 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 					>
 						<Component
 							widget={widget}
+							appearance={widget.type === "toc" ? appearance : undefined}
 							headings={widget.type === "toc" ? headings : undefined}
 							priority={widget.type === "profile" && currentPage === "about"}
 						/>
@@ -138,9 +148,8 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 			id={`${id}-sticky`}
 			data-sidebar-group
 			class:list={[
-				"flex flex-col w-full gap-4 lg:sticky lg:top-20",
+				"sidebar-sticky-group flex flex-col w-full gap-4 lg:sticky lg:top-20",
 				{ hidden: !hasVisibleSticky },
-				{ "lg:min-h-0 lg:flex-1": column === "secondary" },
 			]}
 		>
 			{stickyWidgets.map((widget, index) => {
@@ -152,6 +161,7 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 					>
 						<Component
 							widget={widget}
+							appearance={widget.type === "toc" ? appearance : undefined}
 							headings={widget.type === "toc" ? headings : undefined}
 							priority={widget.type === "profile" && currentPage === "about"}
 							class="onload-animation"
@@ -172,6 +182,18 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 		display: block
 		width: 100%
 
+	/* 吸顶分组：多卡吸顶且超出视口高度时支持独立微滚，同时预留 4px 避免悬停外发光被裁切 */
+	@media (min-width: 1024px)
+		.sidebar-sticky-group
+			max-height: calc(100vh - 5.5rem)
+			overflow-y: auto
+			overscroll-behavior: contain
+			scrollbar-width: none
+			padding: 4px
+			margin: -4px
+			&::-webkit-scrollbar
+				display: none
+
 	/* 无内容组件（例如没有任何系列时的系列卡）不参与侧栏排版：
 	   空包装层若留下来，仍会吃掉 flex gap，把上下两张卡片撑开一道空白 */
 	.sidebar-widget:not(:has(*))
@@ -180,186 +202,24 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 
 <script>
 	import type { SidebarPage } from "@/types/sidebarConfig";
-	import {
-		fadeOutThenHide,
-		prefersReducedMotion,
-		revealIn,
-	} from "@utils/motion";
 	import { attributeToPages, isWidgetVisibleOnPage } from "@utils/sidebar-page";
 
-	// 页面过滤同步：侧栏静态渲染在 Swup 容器外，导航后不重渲染。
-	// 当前页面标识由 MainGridLayout 输出到 #swup-container 的
-	// data-current-page（Swup 替换容器时同步属性），据此切换各 widget
-	// 与空组的 hidden 状态。判定与 SSR 共用 utils/sidebar-page。
-	//
-	// 动效（motion.ts 集合变更原语，reduced-motion 瞬切）：
-	// 退场组件先原地淡出（150ms，让出布局后再隐藏）→ 留存组件从旧位置
-	// FLIP 平移到位 → 入场组件淡入上移。快速连续导航用代际计数丢弃过期回调。
-
-	function readCurrentPage(): SidebarPage | undefined {
-		const container = document.getElementById("swup-container");
-		return (container?.dataset.currentPage || undefined) as
-			| SidebarPage
-			| undefined;
-	}
-
-	function collectWrappers(): HTMLElement[] {
-		return Array.from(
-			document.querySelectorAll<HTMLElement>("[data-sidebar-pages]"),
-		);
-	}
-
-	/** 空组收起：组内 widget 全部隐藏时隐藏容器，避免残留底部间距 */
-	function collapseEmptyGroups(): void {
-		document
-			.querySelectorAll<HTMLElement>("[data-sidebar-group]")
-			.forEach((group) => {
-				const hasVisible =
-					group.querySelectorAll("[data-sidebar-pages]:not(.hidden)")
-						.length > 0;
-				group.classList.toggle("hidden", !hasVisible);
-			});
-	}
-
-	// 代际计数：退场淡出 await 期间若又发生导航（sync 再次被调用），
-	// 旧回调在恢复点作废，由最新一次接管终态
-	let generation = 0;
-
-	async function syncSidebarPages(): Promise<void> {
-		const my = ++generation;
-		const currentPage = readCurrentPage();
-		const willShow = (widget: HTMLElement) =>
-			isWidgetVisibleOnPage(
-				attributeToPages(widget.dataset.sidebarPages),
-				currentPage,
-			);
-
-		const wrappers = collectWrappers();
-		const visibleBefore = wrappers.filter(
-			(widget) => !widget.classList.contains("hidden"),
-		);
-		const exiters = visibleBefore.filter((widget) => !willShow(widget));
-		const enterers = wrappers.filter(
-			(widget) => widget.classList.contains("hidden") && willShow(widget),
-		);
-
-		if (exiters.length === 0 && enterers.length === 0) {
-			collapseEmptyGroups();
-			return;
-		}
-
-		if (prefersReducedMotion()) {
-			exiters.forEach((widget) => widget.classList.add("hidden"));
-			enterers.forEach((widget) => widget.classList.remove("hidden"));
-			collapseEmptyGroups();
-			return;
-		}
-
-		// 变更前记录位置（淡出期间布局未变，随后一次性切换）
-		await Promise.all(exiters.map((widget) => fadeOutThenHide(widget)));
-		if (my !== generation) return;
-
-		enterers.forEach((widget) => widget.classList.remove("hidden"));
-		collapseEmptyGroups();
-
-		// 留存组件：从旧位置 FLIP 到新位置（退场让出的位移被平滑吸收）
-		// 入场组件：淡入上移，多个时 50ms 阶梯
-		enterers.forEach((widget, index) => revealIn(widget, { delay: index * 50 }));
-	}
-
-	void syncSidebarPages();
-
-	let navigationGeneration = 0;
-	let navigationActive = false;
-	let scrollStarted = false;
-	let sidebarSyncPending = false;
-
-	function resetPersistentSidebars(): void {
-		document.querySelectorAll<HTMLElement>("[data-sidebar-pages]").forEach((widget) => {
-			widget.getAnimations().forEach((animation) => animation.cancel());
-		});
-		document
-			.querySelectorAll<HTMLElement>("#sidebar-sticky, #sidebar-secondary-sticky")
-			.forEach((group) => {
-				group.scrollTop = 0;
-			});
-	}
-
-	function onVisitStart(): void {
-		navigationGeneration += 1;
-		generation += 1;
-		navigationActive = true;
-		scrollStarted = false;
-		sidebarSyncPending = false;
-		resetPersistentSidebars();
-	}
-
-	function onSwupReplace(): void {
-		// Swup does not always reach `visit:start` — its visit routine bails
-		// early when a navigation is already in flight — but `content:replace`
-		// means the containers were swapped either way. That is the signal
-		// this sidebar needs, so mark the navigation active here too; otherwise
-		// `finishNavigation` bails and the widgets keep their SSR visibility
-		// until the next full page load.
-		navigationActive = true;
-		sidebarSyncPending = true;
-	}
-
-	async function finishNavigation(): Promise<void> {
-		if (!navigationActive || !sidebarSyncPending) return;
-		const currentGeneration = navigationGeneration;
-		navigationActive = false;
-		if (currentGeneration !== navigationGeneration) return;
-		sidebarSyncPending = false;
-		await syncSidebarPages();
-	}
-
-	function onVisitAbort(): void {
-		navigationGeneration += 1;
-		navigationActive = false;
-		sidebarSyncPending = false;
-	}
-
-	function bindSwupHooks(): void {
-		const swup = window.swup;
-		if (!swup || window.__shironeSidebarBound) return;
-		window.__shironeSidebarBound = true;
-		swup.hooks.on("visit:start", onVisitStart);
-		swup.hooks.on("content:replace", onSwupReplace);
-		swup.hooks.on("visit:end", () => {
-			if (!scrollStarted) void finishNavigation();
-		});
-		swup.hooks.on("visit:abort", onVisitAbort);
-		if (swup.hooks.exists("scroll:end")) {
-			swup.hooks.on("scroll:start", () => {
-				if (navigationActive) scrollStarted = true;
-			});
-			swup.hooks.on("scroll:end", () => void finishNavigation());
-		}
-	}
-
-	// `bindSwupHooks` returns early while `window.swup` is still undefined, and
-	// this script runs before the Swup client is guaranteed to exist. The
-	// `swup:enable` listener alone does not close that window — measured on
-	// plain page loads, roughly half of them never bound, leaving the sidebar
-	// at its SSR visibility for every client-side navigation.
-	bindSwupHooks();
-	document.addEventListener("swup:enable", bindSwupHooks, { once: true });
-
-	// Bounded poll: Swup is present within a few frames on any page that has
-	// it, and a page without it never gains one. Retrying forever would burn a
-	// timer every 50ms until the tab closes.
-	if (typeof window !== "undefined" && !window.__shironeSidebarBound) {
-		const INTERVAL = 50;
-		const MAX_ATTEMPTS = 40; // 2s, far beyond Swup's own startup
-		let attempts = 0;
-		const retry = (): void => {
-			attempts += 1;
-			bindSwupHooks();
-			if (!window.__shironeSidebarBound && attempts < MAX_ATTEMPTS) {
-				window.setTimeout(retry, INTERVAL);
+	// Preserve widget instances (including the player); only swap their visibility.
+	// The new <main> is authoritative, even on back/forward or an interrupted visit.
+	function syncSidebarPages(): void {
+		const page = document.querySelector<HTMLElement>("#swup-container")?.dataset.currentPage as SidebarPage | undefined;
+		for (const group of document.querySelectorAll<HTMLElement>("[data-sidebar-group]")) {
+			let hasVisible = false;
+			for (const widget of group.querySelectorAll<HTMLElement>("[data-sidebar-pages]")) {
+				const visible = isWidgetVisibleOnPage(attributeToPages(widget.dataset.sidebarPages), page);
+				widget.classList.toggle("hidden", !visible);
+				hasVisible ||= visible;
 			}
-		};
-		window.setTimeout(retry, INTERVAL);
+			group.classList.toggle("hidden", !hasVisible);
+			group.scrollTop = 0;
+		}
 	}
+
+	syncSidebarPages();
+	document.addEventListener("swup:content:replace", syncSidebarPages);
 </script>

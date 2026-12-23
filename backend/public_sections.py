@@ -3,7 +3,7 @@ import json
 from html import escape
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
@@ -14,8 +14,11 @@ from app.models.album import Album, Photo
 from app.models.anime_watchlist import AnimeWatchlist
 from app.models.diary import Diary, DiaryImage
 from app.models.game_showcase import GameShowcase
-from app.models.link import Link
+from app.models.link import FriendApplication, Link
 from app.models.music import MusicLibrary
+from app.schemas.link import FriendApplicationCreate
+from app.services.friend_circle import get_friend_circle_data
+from app.services.link import LinkService
 from app.services.public_dashboard import public_dashboard
 from app.models.project_info import ProjectInfo
 from app.models.resource_link import ResourceLink
@@ -56,7 +59,11 @@ def project_technologies(stats):
 
 
 def tags(values):
-    return [v for v in values if isinstance(v, str)] if isinstance(values, list) else []
+    if isinstance(values, list):
+        return [v for v in values if isinstance(v, str)]
+    if isinstance(values, str):
+        return [t.strip() for t in values.split(",") if t.strip()]
+    return []
 
 
 def picture(value):
@@ -219,6 +226,59 @@ def skill_detail(skill_id: int, db: Session = Depends(get_db)):
     )
 
 
+@router.post("/friends/apply")
+def apply_friend_link(
+    payload: FriendApplicationCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """公开接口：访客提交友链申请，进入后台待站长审批。"""
+    service = LinkService(db)
+    client_ip = (
+        (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        or (request.client.host if request.client else None)
+    )
+    try:
+        row = service.create_application(payload, ip_address=client_ip)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    pending_count = (
+        db.query(FriendApplication)
+        .filter(FriendApplication.status == "pending")
+        .count()
+    )
+    return {
+        "id": row.id,
+        "status": row.status,
+        "apply_type": row.apply_type,
+        "pending_count": pending_count,
+        "message": "申请已提交！站长审核通过后将自动加入友人账与朋友圈。",
+    }
+
+
+@router.get("/friends/apply-status")
+def check_friend_apply_status(
+    url: str = Query(..., min_length=3, max_length=500),
+    db: Session = Depends(get_db),
+):
+    """公开接口：访客输入站点 URL 查询友链审核进度。"""
+    service = LinkService(db)
+    row = service.find_application_status(url)
+    if not row:
+        return {"found": False, "message": "未找到该站点的申请记录"}
+    return {
+        "found": True,
+        "id": row.id,
+        "name": row.name,
+        "url": row.url,
+        "apply_type": row.apply_type,
+        "status": row.status,
+        "review_note": row.review_note or "",
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+    }
+
+
 @router.get("/{page}")
 def section(page: str, db: Session = Depends(get_db)):
     def active(model):
@@ -313,8 +373,29 @@ def section(page: str, db: Session = Depends(get_db)):
             ))
         return out_moments
     if page == "friends":
-        return [dict(id=r.id, title=r.name, desc=r.description or "", siteurl=link(r.url),
-                     imgurl=picture(r.image_url), tags=tags(r.tags)) for r in active(Link) if link(r.url)]
+        return [
+            dict(
+                id=r.id,
+                title=r.name,
+                desc=r.description or "",
+                siteurl=link(r.url),
+                imgurl=picture(r.image_url),
+                tags=tags(r.tags),
+                category=(r.category or "friend").strip(),
+                rss_url=link(r.rss_url or r.rss_feed_url),
+                rss_status=r.rss_status or "",
+                is_recommended=bool(getattr(r, "is_recommended", False)),
+                is_mutual=bool(getattr(r, "is_mutual", False)),
+                last_article_at=r.last_article_at.isoformat() if getattr(r, "last_article_at", None) else None,
+                created_at=r.created_at.isoformat() if r.created_at else "",
+            )
+            for r in db.query(Link)
+            .filter(Link.is_active.is_(True))
+            .order_by(Link.is_recommended.desc(), Link.sort_order.desc(), Link.id.asc())
+            if link(r.url)
+        ]
+    if page == "circle":
+        return get_friend_circle_data(db, include_own=True)
     if page == "compass":
         shelves = {}
         for r in active(ResourceLink):

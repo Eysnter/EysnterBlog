@@ -9,6 +9,7 @@ import ArchiveList, {
 	type ArchiveGroup,
 	type ArchiveItem,
 } from "@components/atoms/blog/ArchiveList.svelte";
+import TaxonomyIndexPanel from "@components/organisms/TaxonomyIndexPanel.svelte";
 import Card from "@components/atoms/display/Card.svelte";
 import SegmentedButton from "@components/atoms/selection/SegmentedButton.svelte";
 import I18nKey from "@i18n/i18nKey";
@@ -215,7 +216,9 @@ $effect(() => {
 			</ol>
 		</nav>
 	{/if}
-	{#if groups.length > 0}
+	{#if !filterCrumb && (groupBy === "category" || groupBy === "tag")}
+		<TaxonomyIndexPanel mode={groupBy === "category" ? "category" : "tag"} posts={sortedPosts} />
+	{:else if groups.length > 0}
 		<ArchiveList
 			{groups}
 			{countLabel}

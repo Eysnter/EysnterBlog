@@ -33,6 +33,8 @@ interface Props {
 	tags?: BlogMetaLink[];
 	/** 字数展示文本（如 "1426 words"，渲染在分类右侧） */
 	wordCount?: string;
+	coverCategoryBadgeMode?: "off" | "cover-only" | "all";
+	cardMetaStyle?: "shirone" | "bottom-text" | "top-text";
 	class?: string;
 	style?: string;
 }
@@ -55,11 +57,18 @@ const {
 	category = null,
 	tags = [],
 	wordCount,
+	coverCategoryBadgeMode = "off",
+	cardMetaStyle = "shirone",
 	class: className,
 	style,
 } = Astro.props;
 
 const hasCover = !!image;
+const showCatBadge =
+	Boolean(category) &&
+	(coverCategoryBadgeMode === "all" || (coverCategoryBadgeMode === "cover-only" && hasCover));
+const showPlainMetaDate = updated || published;
+const showPlainMetaDateSuffix = updated && updated !== published ? "更新" : "发布";
 const pinnedLabel = i18n(I18nKey.pinned);
 const encryptedLabel = i18n(I18nKey.postEncryptedBadge);
 /* 置顶 + 加密并存时合入可访问名称，避免屏幕阅读器丢失任一状态 */
@@ -72,7 +81,14 @@ const titleLabel =
 ---
 
 <article
-	class:list={["m3-blog-postcard", { "m3-blog-postcard--cover": hasCover }, className]}
+	class:list={[
+		"m3-blog-postcard",
+		{
+			"m3-blog-postcard--cover": hasCover,
+			"m3-blog-postcard--badge-all": showCatBadge && !hasCover,
+		},
+		className,
+	]}
 	style={style}
 >
 	<div class="m3-blog-postcard__body">
@@ -107,7 +123,7 @@ const titleLabel =
 			{title}
 			<Icon class="m3-blog-postcard__arrow" icon="material-symbols:chevron-right-rounded" />
 		</a>
-		{published && (
+		{published && cardMetaStyle === "shirone" && (
 			<PostMeta
 				class="m3-blog-postcard__meta"
 				{published}
@@ -119,12 +135,34 @@ const titleLabel =
 				hideTags
 			/>
 		)}
-		{description && <p class="m3-blog-postcard__desc">{description}</p>}
+		{showPlainMetaDate && cardMetaStyle === "top-text" && (
+			<div class="m3-blog-postcard__plain-meta m3-blog-postcard__plain-meta--top">
+				<span>{showPlainMetaDate} {showPlainMetaDateSuffix}</span>
+				{!showCatBadge && category && (
+					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
+				)}
+				{wordCount && <span>{wordCount}</span>}
+			</div>
+		)}
+		{description && (
+			<a class="m3-blog-postcard__desc" href={href}>
+				{description}
+			</a>
+		)}
 		{tags.length > 0 && (
 			<div class="m3-blog-postcard__tags">
 				{tags.map((t) => (
 					<TagBadge name={t.name} href={t.href} />
 				))}
+			</div>
+		)}
+		{showPlainMetaDate && cardMetaStyle === "bottom-text" && (
+			<div class="m3-blog-postcard__plain-meta m3-blog-postcard__plain-meta--bottom">
+				<span>{showPlainMetaDate} {showPlainMetaDateSuffix}</span>
+				{!showCatBadge && category && (
+					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
+				)}
+				{wordCount && <span>{wordCount}</span>}
 			</div>
 		)}
 	</div>
@@ -154,6 +192,15 @@ const titleLabel =
 	) : (
 		<a class="m3-blog-postcard__enter" href={href} aria-label={title}>
 			<Icon icon="material-symbols:chevron-right-rounded" />
+		</a>
+	)}
+	{showCatBadge && category && (
+		<a
+			href={category.href}
+			aria-label={category.name}
+			class="m3-blog-postcard__cat-badge"
+		>
+			{category.name}
 		</a>
 	)}
 </article>
@@ -259,11 +306,13 @@ const titleLabel =
 		margin: var(--m3e-space-3) 0 0
 		font: var(--m3e-type-body-medium)
 		color: var(--on-surface-variant)
+		text-decoration: none
 		line-height: 1.6
 		display: -webkit-box
 		-webkit-line-clamp: 2
 		-webkit-box-orient: vertical
 		overflow: hidden
+		transition: color var(--m3e-duration-short) var(--m3e-easing-standard)
 
 	/* 底部标签行：描述之后的独立一层（TagBadge 文字型小标签） */
 	&__tags
@@ -271,6 +320,28 @@ const titleLabel =
 		flex-wrap: wrap
 		gap: var(--m3e-space-2)
 		margin-top: var(--m3e-space-4)
+
+	/* 参考站同款纯文字元信息行（无图标方框，可放标题下或沉底于标签下方） */
+	&__plain-meta
+		display: flex
+		flex-wrap: wrap
+		align-items: center
+		gap: 0.35rem 1rem
+		font: var(--m3e-type-body-small)
+		font-size: 0.84rem
+		font-weight: 500
+		color: unquote("color-mix(in srgb, var(--on-surface-variant) 78%, transparent)")
+		&--top
+			margin-top: var(--m3e-space-2)
+		&--bottom
+			margin-top: var(--m3e-space-3)
+
+	&__plain-meta-link
+		color: inherit
+		text-decoration: none
+		transition: color var(--m3e-duration-short) var(--m3e-easing-standard)
+		&:hover
+			color: var(--primary)
 
 	&__cover
 		position: relative
@@ -348,6 +419,29 @@ const titleLabel =
 			opacity: 1
 			transform: scale(1)
 
+	&__cat-badge
+		position: absolute
+		top: 0.75rem
+		right: 0.9rem
+		z-index: 15
+		display: inline-flex
+		align-items: center
+		padding: 0.22rem 0.62rem
+		border-radius: var(--shape-corner-s)
+		background: unquote("color-mix(in srgb, var(--card-bg) 88%, transparent)")
+		backdrop-filter: blur(8px)
+		-webkit-backdrop-filter: blur(8px)
+		color: var(--on-surface-variant)
+		font: var(--m3e-type-label-medium)
+		font-weight: 600
+		text-decoration: none
+		box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.22)
+		transition: color var(--m3e-duration-short), background-color var(--m3e-duration-short), transform var(--m3e-duration-short)
+		&:hover
+			color: var(--primary)
+			background: var(--card-bg)
+			transform: translateY(-1px)
+
 	&__enter
 		position: absolute
 		top: 0.75rem
@@ -362,6 +456,9 @@ const titleLabel =
 		color: var(--primary)
 		text-decoration: none
 		transition: background-color var(--m3e-duration-short) var(--m3e-easing-standard)
+		.m3-blog-postcard--badge-all &
+			top: 3.1rem
+			bottom: 1.1rem
 		&:focus-visible
 			outline: 2px solid var(--primary)
 			outline-offset: 2px

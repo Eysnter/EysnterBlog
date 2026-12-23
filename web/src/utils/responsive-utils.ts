@@ -119,7 +119,7 @@ export function generateMainContentClasses(
 		"transition-swup-fade",
 		"col-span-2",
 		"lg:col-span-1",
-		"overflow-hidden",
+		"overflow-x-clip",
 		"min-w-0",
 	];
 	if (isDualColumn(config)) {

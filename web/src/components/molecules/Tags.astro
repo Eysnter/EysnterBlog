@@ -1,13 +1,12 @@
 ---
-import {articleIndex} from "@utils/preview";
+import { articleIndex, requestProfile } from "@utils/preview";
+import { mergeAppearance } from "@utils/appearance";
 import TagList from "@components/atoms/blog/TagList.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 /**
  * 标签侧栏组件（消费 blog/TagList 原子）。
- * 只负责取数转 props：标签名 + 标签 URL。
- * 超过侧栏展示上限（collapseAfter）时，只展示前 N 项，并在卡片底部提供
- * 唯一的「查看全部标签」入口，指向标签索引页（/tags/）。
+ * 支持按行宽贪心短词补位排版，避免右侧留下大片空白。
  */
 import Icon from "@iconify/svelte";
 import { getTagList } from "@utils/content-utils";
@@ -16,6 +15,8 @@ import type { TagsWidget } from "@/types/sidebarConfig";
 import WidgetLayout from "./WidgetLayout.astro";
 
 const tags = Astro.isPrerendered ? await getTagList() : (await articleIndex(Astro.request)).tags;
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
 
 interface Props {
 	class?: string;
@@ -26,15 +27,121 @@ const className = Astro.props.class;
 const style = Astro.props.style;
 
 const DISPLAY_LIMIT = Math.max(1, Astro.props.widget?.collapseAfter ?? 20);
-const hasOverflow = tags.length > DISPLAY_LIMIT;
 
-const tagItems = tags.slice(0, DISPLAY_LIMIT).map((t) => ({
+// 贴近真实渲染宽度的标签估算（匹配 Chip 0 12px 内边距与不同字宽）
+function estimateTagWidth(name: string, compact: boolean): number {
+	const cjkW = compact ? 13.0 : 14.0;
+	const narrowAsciiW = compact ? 4.4 : 4.8;
+	const wideAsciiW = compact ? 8.6 : 9.4;
+	const normAsciiW = compact ? 7.0 : 7.6;
+	let textPx = 0;
+	for (const ch of name) {
+		if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) {
+			textPx += cjkW;
+		} else if (/[ilIjtfr1|.,:;!']/.test(ch)) {
+			textPx += narrowAsciiW;
+		} else if (/[MWGOQBDHKNU]/.test(ch)) {
+			textPx += wideAsciiW;
+		} else {
+			textPx += normAsciiW;
+		}
+	}
+	return Math.ceil(textPx + (compact ? 23 : 24));
+}
+
+function packTagsForRows<T extends { name: string }>(
+	allItems: T[],
+	limit: number,
+	rowCapacityPx: number,
+	compact: boolean,
+): T[] {
+	const pool = allItems.map((item) => ({
+		item,
+		width: estimateTagWidth(item.name, compact),
+		used: false,
+	}));
+	const gapPx = compact ? 7 : 8;
+	const scanLimit = Math.min(pool.length, Math.max(limit * 3, 36));
+	const packed: T[] = [];
+
+	while (packed.length < limit) {
+		const firstIdx = pool.findIndex((entry) => !entry.used);
+		if (firstIdx < 0) break;
+		pool[firstIdx].used = true;
+		packed.push(pool[firstIdx].item);
+		let remaining = rowCapacityPx - pool[firstIdx].width;
+
+		// 在当前行剩余空间内不断挑选最能填满右缘的短/中标签补位
+		// 注意：即使达到 limit，只要当前行右侧还有足够放下短标签的空位，也继续补满这一行（不新增行数，彻底消灭最后一行右侧大空缺）
+		while (remaining >= 54) {
+			let bestIdx = -1;
+			let bestScore = -1;
+			const searchPool = (start: number, end: number) => {
+				for (let i = start; i < end; i++) {
+					if (pool[i].used) continue;
+					const needed = pool[i].width + gapPx;
+					if (needed > remaining) continue;
+					const after = remaining - needed;
+					// 真正能再放第 3 个短词需要 >= 66px；或者刚好把这一行填到剩余 <= 24px 最优先！
+					const fillsTightly = after <= 24 ? 320 - after : 0;
+					const leavesRoomForMore = after >= 66 ? 140 : 0;
+					const score = fillsTightly + leavesRoomForMore + pool[i].width * 0.45;
+					if (score > bestScore) {
+						bestScore = score;
+						bestIdx = i;
+					}
+				}
+			};
+			searchPool(0, scanLimit);
+			if (bestIdx < 0 && scanLimit < pool.length) {
+				searchPool(scanLimit, pool.length);
+			}
+			if (bestIdx < 0) break;
+			pool[bestIdx].used = true;
+			packed.push(pool[bestIdx].item);
+			remaining -= pool[bestIdx].width + gapPx;
+		}
+	}
+	return packed;
+}
+
+const isCompactStyle = appearance.sidebar.tagChipStyle !== "shirone";
+const tagSortMode = appearance.sidebar.tagSortMode;
+// 预留 8px 安全裕量，防止 SSR 略低估字体宽度导致最后 1 个标签溢出成孤行
+const rowCapacityPx = Math.max(176, Math.round(appearance.layout.sidebarWidth * 16 - 44));
+const allTagItems = tags.map((t) => ({
 	name: t.name.trim(),
 	href: getTagUrl(t.name),
 }));
+
+function sortTagsAlpha<T extends { name: string }>(items: T[]): T[] {
+	const isAsciiStart = (s: string) => /^[A-Za-z0-9]/.test(s);
+	return [...items].sort((a, b) => {
+		const aAscii = isAsciiStart(a.name);
+		const bAscii = isAsciiStart(b.name);
+		if (aAscii !== bAscii) return aAscii ? -1 : 1;
+		return a.name.localeCompare(b.name, "zh-Hans-CN", { sensitivity: "base", numeric: true });
+	});
+}
+
+function sortTagsShirone<T extends { name: string }>(items: T[]): T[] {
+	return [...items].sort((a, b) =>
+		a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+	);
+}
+
+const tagItems =
+	tagSortMode === "shirone"
+		? sortTagsShirone(allTagItems).slice(0, DISPLAY_LIMIT)
+		: tagSortMode === "alpha"
+			? sortTagsAlpha(allTagItems).slice(0, DISPLAY_LIMIT)
+			: tagSortMode === "count"
+				? allTagItems.slice(0, DISPLAY_LIMIT)
+				: packTagsForRows(allTagItems, DISPLAY_LIMIT, rowCapacityPx, isCompactStyle);
+const hasOverflow = tags.length > tagItems.length;
 ---
 <WidgetLayout name={i18n(I18nKey.tags)} id="tags" class={className} style={style}>
-	<TagList tags={tagItems} />
+	<TagList tags={tagItems} smartPack={tagSortMode === "smart-pack"} />
 	{hasOverflow && (
 		<div slot="footer" class="widget-index-link">
 			<a href={url("/tags/")} class="m3-state-layer">

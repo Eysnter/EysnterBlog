@@ -241,7 +241,7 @@ export default function Moments() {
     <div className="wc-page">
       <div className="wc-page-header">
         <div>
-          <h1 className="wc-page-title">动态 / 日记管理</h1>
+          <h1 className="wc-page-title">日记管理</h1>
           <p className="wc-page-subtitle">
             统一管理前台「动态 · 日记」（/moments/）与私密日记：共 {items.length} 条（公开动态 {publicCount} 条 · 私密日记 {privateCount} 条）
           </p>

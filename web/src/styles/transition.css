@@ -21,6 +21,14 @@ html.is-animating .transition-swup-fade {
     }
 }
 
+/* First-load staggers are for a cold page only. On client navigation the
+   article/list and its newly visible sidebar cards must share one first paint. */
+html[data-client-navigation] #swup-container:is([data-current-page="home"], [data-current-page="post"]) .onload-animation,
+html[data-client-navigation] [data-sidebar-group] .onload-animation {
+    animation: none;
+    opacity: 1;
+}
+
 /* Main components */
 .onload-animation {
     opacity: 0;

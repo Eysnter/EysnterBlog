@@ -4,8 +4,11 @@ import PageRuntime from "@components/organisms/SkillMapRuntime.astro";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
+import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
+import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
+import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 import { resolveLocalSkillBrand } from "@utils/skill-brands";
 import I18nKey from "@i18n/i18nKey";
@@ -29,7 +32,14 @@ type SkillRow = {
 	project_ids: number[];
 };
 
-const rawItems = ((await section("skills")) || []) as SkillRow[];
+const [rawItemsFetched, liveProfile] = await Promise.all([
+	section("skills").catch(() => []),
+	requestProfile(Astro.request),
+]);
+const rawItems = (rawItemsFetched || []) as SkillRow[];
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const skillWidgets = resolvePageWidgets(appearance, "skills");
+const gridMod = wc3GridModifier(skillWidgets);
 const totalSkills = rawItems.length;
 const totalLearningDays = rawItems.reduce((sum, s) => sum + (s.learning_days || 0), 0);
 const avgYears = totalSkills > 0 ? (totalLearningDays / totalSkills / 365).toFixed(1) : "0.0";
@@ -122,52 +132,127 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 ---
 
 <MainGridLayout title={pageTitle} description={pageDescription} page="skills">
-	<div class="wc3-grid witch-skills" id="ws-root"
+	<div class={`wc3-grid witch-skills ${gridMod}`.trim()} id="ws-root"
 		data-expand={i18n(I18nKey.skillExpand)} data-back={i18n(I18nKey.skillBack)} data-map={i18n(I18nKey.skillMap)}>
-		<!-- 左栏：站长卡片 + 总技能数/平均经验 + 按等级 -->
-		<div class="wc3-col wc3-left">
-			<WitchProfileCard />
-
-			<section class="wc3-card ws-dual-card">
-				<div class="ws-mini-stat">
-					<WitchIcon name="mdi:brain" class="w-4 h-4 ws-mini-ico" />
-					<span class="ws-mini-num">{totalSkills}</span>
-					<span class="ws-mini-lbl">总技能数</span>
-				</div>
-				<div class="ws-mini-stat">
-					<WitchIcon name="mdi:chart-timeline-variant" class="w-4 h-4 ws-mini-ico" />
-					<span class="ws-mini-num">{avgYears}</span>
-					<span class="ws-mini-lbl">平均经验（年）</span>
-				</div>
-			</section>
-
-			<section class="wc3-card">
-				<h3 class="ws-side-title">按等级</h3>
-				<div class="ws-lvl-bars">
-					{LEVEL_BARS.map((lv) => {
-						const count = levelCounts.get(lv.group) || 0;
-						const pct = totalSkills ? Math.round((count / totalSkills) * 100) : 0;
-						return (
-							<div class="ws-lvl-item">
-								<div class="ws-lvl-row">
-									<span class="ws-lvl-name">
-										<i class="ws-dot" style={`background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></i>
-										{lv.group}
-									</span>
-									<strong>{count}</strong>
+		<!-- 左栏（由后台「页面组件」动态驱动） -->
+		{skillWidgets.left.length > 0 && (
+			<div class="wc3-col wc3-left">
+				{[
+					{ cls: "wc3-top-group", list: skillWidgets.left.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: skillWidgets.left.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "skill-summary" && (
+							<section class="wc3-card ws-dual-card">
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:brain" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{totalSkills}</span>
+									<span class="ws-mini-lbl">总技能数</span>
 								</div>
-								<div class="ws-bar-bg">
-									<div
-										class="ws-bar-fill"
-										style={`width:${pct}%;background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}
-									></div>
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:chart-timeline-variant" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{avgYears}</span>
+									<span class="ws-mini-lbl">平均经验（年）</span>
 								</div>
+							</section>
+						)}
+						{w.id === "skill-levels" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按等级</h3>
+								<div class="ws-lvl-bars">
+									{LEVEL_BARS.map((lv) => {
+										const count = levelCounts.get(lv.group) || 0;
+										const pct = totalSkills ? Math.round((count / totalSkills) * 100) : 0;
+										return (
+											<div class="ws-lvl-item">
+												<div class="ws-lvl-row">
+													<span class="ws-lvl-name">
+														<i class="ws-dot" style={`background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></i>
+														{lv.group}
+													</span>
+													<strong>{count}</strong>
+												</div>
+												<div class="ws-bar-bg">
+													<div class="ws-bar-fill" style={`width:${pct}%;background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></div>
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							</section>
+						)}
+						{w.id === "skill-learning" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">学习概览</h3>
+								<div class="ws-side-rows">
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:calendar-check-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">累计学习天数</div>
+											<div class="ws-sb-val">{totalLearningDays.toLocaleString()}</div>
+										</div>
+									</div>
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:medal-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">最长经验</div>
+											<div class="ws-sb-val-row">
+												<span class="ws-sb-val">{longestSkill?.name || rawItems[0]?.name || "—"}</span>
+												{longestExpText && <span class="ws-sb-detail">{longestExpText}</span>}
+											</div>
+										</div>
+									</div>
+								</div>
+							</section>
+						)}
+						{w.id === "skill-categories" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按类别</h3>
+								<div class="ws-cat-nav">
+									{catGroups.map((g) => (
+										<button type="button" class="ws-cat-btn" data-ws-branch={g.key} style={`background:color-mix(in srgb, ${g.color} 8%, var(--card-bg));border-color:color-mix(in srgb, ${g.color} 26%, transparent)`}>
+											<span class="ws-cb-left">
+												<span class="ws-cb-ico" style={`background:color-mix(in srgb, ${g.color} 15%, transparent);color:${g.color}`}><WitchIcon name={g.icon} class="w-4 h-4" /></span>
+												<span>{g.short}</span>
+											</span>
+											<strong style={`color:${g.color}`}>{g.count}</strong>
+										</button>
+									))}
+								</div>
+							</section>
+						)}
+						{w.id === "skill-projects" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">项目关联</h3>
+								<div class="ws-proj-rel">
+									<div class="ws-ring" style={`--pct:${linkedPct}`}>
+										<div class="ws-ring-inner">
+											<span class="ws-ring-pct">{linkedPct}%</span>
+											<span class="ws-ring-sub">{coveredSkills}/{totalSkills}</span>
+										</div>
+									</div>
+									<div class="ws-proj-col">
+										<div class="ws-side-box ws-side-box-compact">
+											<span class="ws-sb-ico"><WitchIcon name="mdi:source-repository-multiple" class="w-3.5 h-3.5" /></span>
+											<div class="ws-sb-body">
+												<div class="ws-sb-lbl">{i18n(I18nKey.relatedProjects)}</div>
+												<div class="ws-sb-val">{projectCount}</div>
+											</div>
+										</div>
+										<div class="ws-proj-foot">{i18n(I18nKey.coveredSkills)}</div>
+									</div>
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
-						);
-					})}
-				</div>
-			</section>
-		</div>
+						))}
+					</div>
+				))}
+			</div>
+		)}
 
 		<!-- 中栏：WitchCat 技能展示（脑图模式 <-> 全部展开 / 单分类展开） -->
 		<div class="wc3-col wc3-center">
@@ -339,78 +424,125 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 			</section>
 		</div>
 
-		<!-- 右栏：学习概览 + 按类别 + 项目关联 -->
-		<div class="wc3-col wc3-right">
-			<section class="wc3-card">
-				<h3 class="ws-side-title">学习概览</h3>
-				<div class="ws-side-rows">
-					<div class="ws-side-box">
-						<span class="ws-sb-ico"><WitchIcon name="mdi:calendar-check-outline" class="w-4 h-4" /></span>
-						<div class="ws-sb-body">
-							<div class="ws-sb-lbl">累计学习天数</div>
-							<div class="ws-sb-val">{totalLearningDays.toLocaleString()}</div>
-						</div>
-					</div>
-					<div class="ws-side-box">
-						<span class="ws-sb-ico"><WitchIcon name="mdi:medal-outline" class="w-4 h-4" /></span>
-						<div class="ws-sb-body">
-							<div class="ws-sb-lbl">最长经验</div>
-							<div class="ws-sb-val-row">
-								<span class="ws-sb-val">{longestSkill?.name || rawItems[0]?.name || "—"}</span>
-								{longestExpText && <span class="ws-sb-detail">{longestExpText}</span>}
+		<!-- 右栏（由后台「页面组件」动态驱动） -->
+		{skillWidgets.right.length > 0 && (
+			<div class="wc3-col wc3-right">
+				{[
+					{ cls: "wc3-top-group", list: skillWidgets.right.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: skillWidgets.right.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "skill-summary" && (
+							<section class="wc3-card ws-dual-card">
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:brain" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{totalSkills}</span>
+									<span class="ws-mini-lbl">总技能数</span>
+								</div>
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:chart-timeline-variant" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{avgYears}</span>
+									<span class="ws-mini-lbl">平均经验（年）</span>
+								</div>
+							</section>
+						)}
+						{w.id === "skill-levels" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按等级</h3>
+								<div class="ws-lvl-bars">
+									{LEVEL_BARS.map((lv) => {
+										const count = levelCounts.get(lv.group) || 0;
+										const pct = totalSkills ? Math.round((count / totalSkills) * 100) : 0;
+										return (
+											<div class="ws-lvl-item">
+												<div class="ws-lvl-row">
+													<span class="ws-lvl-name">
+														<i class="ws-dot" style={`background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></i>
+														{lv.group}
+													</span>
+													<strong>{count}</strong>
+												</div>
+												<div class="ws-bar-bg">
+													<div class="ws-bar-fill" style={`width:${pct}%;background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></div>
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							</section>
+						)}
+						{w.id === "skill-learning" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">学习概览</h3>
+								<div class="ws-side-rows">
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:calendar-check-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">累计学习天数</div>
+											<div class="ws-sb-val">{totalLearningDays.toLocaleString()}</div>
+										</div>
+									</div>
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:medal-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">最长经验</div>
+											<div class="ws-sb-val-row">
+												<span class="ws-sb-val">{longestSkill?.name || rawItems[0]?.name || "—"}</span>
+												{longestExpText && <span class="ws-sb-detail">{longestExpText}</span>}
+											</div>
+										</div>
+									</div>
+								</div>
+							</section>
+						)}
+						{w.id === "skill-categories" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按类别</h3>
+								<div class="ws-cat-nav">
+									{catGroups.map((g) => (
+										<button type="button" class="ws-cat-btn" data-ws-branch={g.key} style={`background:color-mix(in srgb, ${g.color} 8%, var(--card-bg));border-color:color-mix(in srgb, ${g.color} 26%, transparent)`}>
+											<span class="ws-cb-left">
+												<span class="ws-cb-ico" style={`background:color-mix(in srgb, ${g.color} 15%, transparent);color:${g.color}`}><WitchIcon name={g.icon} class="w-4 h-4" /></span>
+												<span>{g.short}</span>
+											</span>
+											<strong style={`color:${g.color}`}>{g.count}</strong>
+										</button>
+									))}
+								</div>
+							</section>
+						)}
+						{w.id === "skill-projects" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">项目关联</h3>
+								<div class="ws-proj-rel">
+									<div class="ws-ring" style={`--pct:${linkedPct}`}>
+										<div class="ws-ring-inner">
+											<span class="ws-ring-pct">{linkedPct}%</span>
+											<span class="ws-ring-sub">{coveredSkills}/{totalSkills}</span>
+										</div>
+									</div>
+									<div class="ws-proj-col">
+										<div class="ws-side-box ws-side-box-compact">
+											<span class="ws-sb-ico"><WitchIcon name="mdi:source-repository-multiple" class="w-3.5 h-3.5" /></span>
+											<div class="ws-sb-body">
+												<div class="ws-sb-lbl">{i18n(I18nKey.relatedProjects)}</div>
+												<div class="ws-sb-val">{projectCount}</div>
+											</div>
+										</div>
+										<div class="ws-proj-foot">{i18n(I18nKey.coveredSkills)}</div>
+									</div>
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
-						</div>
+						))}
 					</div>
-				</div>
-			</section>
-
-			<section class="wc3-card">
-				<h3 class="ws-side-title">按类别</h3>
-				<div class="ws-cat-nav">
-					{catGroups.map((g) => (
-						<button
-							type="button"
-							class="ws-cat-btn"
-							data-ws-branch={g.key}
-							style={`background:color-mix(in srgb, ${g.color} 8%, var(--card-bg));border-color:color-mix(in srgb, ${g.color} 26%, transparent)`}
-						>
-							<span class="ws-cb-left">
-								<span
-									class="ws-cb-ico"
-									style={`background:color-mix(in srgb, ${g.color} 15%, transparent);color:${g.color}`}
-								>
-									<WitchIcon name={g.icon} class="w-4 h-4" />
-								</span>
-								<span>{g.short}</span>
-							</span>
-							<strong style={`color:${g.color}`}>{g.count}</strong>
-						</button>
-					))}
-				</div>
-			</section>
-
-			<section class="wc3-card">
-				<h3 class="ws-side-title">项目关联</h3>
-				<div class="ws-proj-rel">
-					<div class="ws-ring" style={`--pct:${linkedPct}`}>
-						<div class="ws-ring-inner">
-							<span class="ws-ring-pct">{linkedPct}%</span>
-							<span class="ws-ring-sub">{coveredSkills}/{totalSkills}</span>
-						</div>
-					</div>
-					<div class="ws-proj-col">
-						<div class="ws-side-box ws-side-box-compact">
-							<span class="ws-sb-ico"><WitchIcon name="mdi:source-repository-multiple" class="w-3.5 h-3.5" /></span>
-							<div class="ws-sb-body">
-								<div class="ws-sb-lbl">{i18n(I18nKey.relatedProjects)}</div>
-								<div class="ws-sb-val">{projectCount}</div>
-							</div>
-						</div>
-						<div class="ws-proj-foot">{i18n(I18nKey.coveredSkills)}</div>
-					</div>
-				</div>
-			</section>
-		</div>
+				))}
+			</div>
+		)}
 	</div>
 	<PageRuntime />
 </MainGridLayout>

@@ -11,21 +11,24 @@ export const profileConfig: ProfileConfig = withUserConfig("profile", {
 	bio: "The rain remembers what the sky forgot to say.",
 	links: [
 		{
-			name: "X",
-			icon: "fa7-brands:x-twitter", // Visit https://icones.js.org/ for icon codes
-			// You will need to install the corresponding icon set if it's not already included
-			// `pnpm add @iconify-json/<icon-set-name>`
-			url: "https://x.com",
+			name: "Bilibili",
+			icon: "fa7-brands:bilibili",
+			url: "https://space.bilibili.com",
 		},
 		{
-			name: "Steam",
-			icon: "fa7-brands:steam",
-			url: "https://store.steampowered.com",
+			name: "Pixiv",
+			icon: "fa7-brands:pixiv",
+			url: "https://www.pixiv.net",
 		},
 		{
 			name: "GitHub",
 			icon: "fa7-brands:github",
 			url: "https://github.com/Eysnter",
+		},
+		{
+			name: "Twitter",
+			icon: "fa7-brands:twitter",
+			url: "https://x.com",
 		},
 	],
 });

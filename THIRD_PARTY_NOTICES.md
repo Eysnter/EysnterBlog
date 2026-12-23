@@ -12,3 +12,11 @@
 | 纯真 IP 数据库 | `backend/data/qqwry.dat`（不随仓库分发） | 自行获取并遵循数据来源许可。 |
 
 再次分发或部署前，请核对所使用素材的授权；不具备权限的资源应换成自有或已获授权的素材。请勿删除第三方文件中的作者与许可声明。
+
+## 本地新增看板娘与光标
+
+| 内容 | 位置 | 说明 |
+| --- | --- | --- |
+| 语核酱 LangCore 角色、rig.json 和 PNG 拆件 | `web/public/pio/langcore/model/` | Misakago，CC BY-NC-ND 4.0，只限非商业；原作者署名、来源及许可见 `NOTICE.txt`。 |
+| 独立 Banana WebGL 播放器与适配器 | `web/public/pio/langcore/` | AGPL-3.0-only，原版 0.18.0，独立 iframe；精确版本对应源码、许可及构建说明位于 `source/`，适配器源码为 `player.mjs`、`frame.html`。 |
+| 小椿芸动态光标 | `web/public/cursors/chunyun/` 与 `admin/public/cursors/chunyun.png` | 项目维护者提供并确认允许随本项目公开分发；其他用途以原权利人许可为准。见前后台资源目录的 NOTICE.txt。 |

@@ -1,0 +1,101 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import {
+	buildTocTree,
+	type TocBadgeStyle,
+	type TocDefaultExpand,
+	type TocHeadingInput,
+	type TocIndicatorMode,
+} from "@utils/toc-tree";
+import TocTreeNodes from "./TocTreeNodes.astro";
+
+interface Props {
+	headings: TocHeadingInput[];
+	maxDepth?: number;
+	badgeStyle?: TocBadgeStyle;
+	defaultExpand?: TocDefaultExpand;
+	indicatorMode?: TocIndicatorMode;
+	autoExpand?: boolean;
+	showToolbar?: boolean;
+	class?: string;
+}
+
+const {
+	headings = [],
+	maxDepth = 4,
+	badgeStyle = "layered",
+	defaultExpand = "all",
+	indicatorMode = "merged",
+	autoExpand = true,
+	showToolbar = true,
+	class: className,
+} = Astro.props;
+
+const { nodes, hasGroups } = buildTocTree(headings, maxDepth);
+---
+
+<nav
+	class:list={["eysnter-toc", className]}
+	aria-label={i18n(I18nKey.tableOfContents)}
+	data-toc-source="tree"
+	data-toc-indicator-mode={indicatorMode}
+	data-toc-auto-expand={String(autoExpand)}
+>
+	{showToolbar && nodes.length > 0 && (
+		<div class="eysnter-toc-toolbar">
+			<div class="eysnter-toc-progress">
+				<span class="eysnter-toc-progress__label">阅读进度</span>
+				<span class="eysnter-toc-progress__val" data-toc-progress-text>0%</span>
+				<div class="eysnter-toc-progress__track" aria-hidden="true">
+					<div class="eysnter-toc-progress__bar" data-toc-progress-bar style="width: 0%;"></div>
+				</div>
+			</div>
+			{hasGroups && (
+				<div class="eysnter-toc-toolbar__actions">
+					<button
+						type="button"
+						class="eysnter-toc-tool-btn"
+						data-toc-action="expand-all"
+						title="全部展开"
+						aria-label="全部展开目录"
+					>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="7 13 12 18 17 13" />
+							<polyline points="7 6 12 11 17 6" />
+						</svg>
+					</button>
+					<button
+						type="button"
+						class="eysnter-toc-tool-btn"
+						data-toc-action="collapse-all"
+						title="全部折叠"
+						aria-label="全部折叠目录"
+					>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="17 11 12 6 7 11" />
+							<polyline points="17 18 12 13 7 18" />
+						</svg>
+					</button>
+				</div>
+			)}
+		</div>
+	)}
+
+	{nodes.length > 0 ? (
+		<div class="eysnter-toc-stage">
+			<div class="eysnter-toc-indicator" style="opacity: 0;" aria-hidden="true"></div>
+			<ul class="eysnter-toc-list">
+				<TocTreeNodes
+					nodes={nodes}
+					badgeStyle={badgeStyle}
+					defaultExpand={defaultExpand}
+				/>
+			</ul>
+		</div>
+	) : (
+		<div class="eysnter-toc-empty">
+			{i18n(I18nKey.noData)}
+		</div>
+	)}
+</nav>

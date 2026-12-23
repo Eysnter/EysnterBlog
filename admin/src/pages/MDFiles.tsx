@@ -32,6 +32,9 @@ export default function MDFiles() {
   const [reorderingId, setReorderingId] = useState<number | null>(null);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; title: string } | null>(null);
+  const filesRef = useRef<MDFile[]>(files);
+  filesRef.current = files;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -147,12 +150,12 @@ export default function MDFiles() {
     }
   };
 
-  const handleDropReorder = async (targetFile: MDFile) => {
-    const fromId = draggedId;
+  const handleDropReorder = async (fromId: number, targetFile: MDFile) => {
     setDraggedId(null);
     setDragOverId(null);
+    setDragGhost(null);
     if (!fromId || fromId === targetFile.id) return;
-    const draggedFile = files.find((f) => f.id === fromId);
+    const draggedFile = filesRef.current.find((f) => f.id === fromId);
     if (!draggedFile) return;
     if (Boolean(draggedFile.pinned) !== Boolean(targetFile.pinned)) {
       toast.warning('置顶文章与普通文章分别排序，请先调整置顶状态');
@@ -173,6 +176,106 @@ export default function MDFiles() {
     } finally {
       setReorderingId(null);
     }
+  };
+
+  /**
+   * 基于 Pointer 事件的拖拽排序（替代原生 HTML5 draggable）：
+   * 1. 拖拽按住鼠标期间完全放行原生滚轮（wheel），可直接用滚轮上下滚动文章列表；
+   * 2. 光标靠近列表顶部/底部边缘时同样平滑自动滚屏；
+   * 3. 滚动过程中实时命中更新目标文章高亮框。
+   */
+  const handleRowPointerDown = (e: React.PointerEvent<HTMLDivElement>, file: MDFile) => {
+    if (search || e.button !== 0 || reorderingId !== null) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('a, button, input, label, select, textarea')) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+    let lastX = startX;
+    let lastY = startY;
+    let currentOverId: number | null = null;
+    let rafId = 0;
+
+    const scrollContainer = document.querySelector<HTMLElement>('.content-wrapper');
+
+    const updateHitTarget = (x: number, y: number) => {
+      const els = document.elementsFromPoint(x, y);
+      const rowEl = els.find(
+        (el) => el instanceof HTMLElement && el.dataset.fileRowId,
+      ) as HTMLElement | undefined;
+      const hitId = rowEl ? Number(rowEl.dataset.fileRowId) : null;
+      const nextOver = hitId && hitId !== file.id ? hitId : null;
+      if (nextOver !== currentOverId) {
+        currentOverId = nextOver;
+        setDragOverId(nextOver);
+      }
+    };
+
+    const tickAutoScroll = () => {
+      if (!active) return;
+      if (scrollContainer) {
+        const rect = scrollContainer.getBoundingClientRect();
+        const edge = 96;
+        if (lastY < rect.top + edge) {
+          const ratio = Math.min(1, (rect.top + edge - lastY) / edge);
+          scrollContainer.scrollTop -= Math.ceil(5 + ratio * 14);
+          updateHitTarget(lastX, lastY);
+        } else if (lastY > rect.bottom - edge) {
+          const ratio = Math.min(1, (lastY - (rect.bottom - edge)) / edge);
+          scrollContainer.scrollTop += Math.ceil(5 + ratio * 14);
+          updateHitTarget(lastX, lastY);
+        }
+      }
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (!active) {
+        if (Math.hypot(lastX - startX, lastY - startY) < 6) return;
+        active = true;
+        document.body.style.userSelect = 'none';
+        setDraggedId(file.id);
+        rafId = window.requestAnimationFrame(tickAutoScroll);
+      }
+      setDragGhost({ x: lastX, y: lastY, title: file.title });
+      updateHitTarget(lastX, lastY);
+    };
+
+    const onScroll = () => {
+      if (active) updateHitTarget(lastX, lastY);
+    };
+
+    const cleanup = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      scrollContainer?.removeEventListener('scroll', onScroll);
+      setDraggedId(null);
+      setDragOverId(null);
+      setDragGhost(null);
+    };
+
+    const onUp = () => {
+      const targetId = currentOverId;
+      const wasActive = active;
+      cleanup();
+      if (wasActive && targetId && targetId !== file.id) {
+        const targetFile = filesRef.current.find((f) => f.id === targetId);
+        if (targetFile) void handleDropReorder(file.id, targetFile);
+      }
+    };
+
+    const onCancel = () => cleanup();
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    scrollContainer?.addEventListener('scroll', onScroll, { passive: true });
   };
 
   const handleDownload = async (id: number) => {
@@ -461,28 +564,14 @@ export default function MDFiles() {
                 return (
                 <div
                   key={file.id}
-                  draggable={!search}
-                  onDragStart={() => setDraggedId(file.id)}
-                  onDragOver={(e) => {
-                    if (!draggedId || draggedId === file.id) return;
-                    e.preventDefault();
-                    setDragOverId(file.id);
-                  }}
-                  onDragLeave={() => {
-                    if (dragOverId === file.id) setDragOverId(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    handleDropReorder(file);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedId(null);
-                    setDragOverId(null);
-                  }}
+                  data-file-row-id={file.id}
+                  onPointerDown={(e) => handleRowPointerDown(e, file)}
                   className={`wc-list-row ${selectedIds.includes(file.id) ? 'row-selected' : ''}`}
                   style={{
-                    outline: dragOverId === file.id ? '2px dashed var(--primary, #7c3aed)' : undefined,
-                    opacity: draggedId === file.id ? 0.55 : 1,
+                    outline: dragOverId === file.id ? '2px dashed var(--primary-500, #ec4899)' : undefined,
+                    outlineOffset: dragOverId === file.id ? '-2px' : undefined,
+                    opacity: draggedId === file.id ? 0.45 : 1,
+                    cursor: search ? undefined : draggedId === file.id ? 'grabbing' : 'grab',
                   }}
                 >
                   <span
@@ -560,6 +649,37 @@ export default function MDFiles() {
               })
             )}
           </div>
+
+          {dragGhost && (
+            <div
+              style={{
+                position: 'fixed',
+                left: dragGhost.x + 14,
+                top: dragGhost.y - 16,
+                zIndex: 9999,
+                pointerEvents: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                maxWidth: 320,
+                padding: '0.48rem 0.9rem',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.95)',
+                border: '1.5px solid var(--primary-500, #ec4899)',
+                color: '#1f2937',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                boxShadow: '0 12px 28px -8px rgba(15, 23, 42, 0.28)',
+                backdropFilter: 'blur(8px)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              <GripVertical size={14} style={{ flexShrink: 0, color: 'var(--primary-500, #ec4899)' }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{dragGhost.title}</span>
+            </div>
+          )}
 
           {total > 0 && (
             <div className="wc-pagination-wrap">

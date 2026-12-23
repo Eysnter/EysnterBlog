@@ -1,4 +1,4 @@
-/* generated using openapi-typescript-codegen -- do not edit */
+/* generated using openapi-typescript-codegen -- extended for friend circle */
 /* istanbul ignore file */
 /* tslint:disable */
 /**
@@ -14,5 +14,7 @@ export type LinkCreate = {
     category?: string;
     is_active?: boolean;
     sort_order?: number;
+    rss_url?: (string | null);
+    is_recommended?: boolean;
+    is_mutual?: boolean;
 };
-

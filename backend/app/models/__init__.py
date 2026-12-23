@@ -5,7 +5,7 @@ from .anime_watchlist import AnimeWatchlist
 from .base import Base
 from .diary import Diary, DiaryImage
 from .game_showcase import GameShowcase
-from .link import Link
+from .link import FriendApplication, FriendCircleArticle, Link
 from .md_file import MDFile
 from .md_file_archive import MDFileArchive
 from .music import MusicLibrary, MusicTrack
@@ -30,6 +30,8 @@ __all__ = [
     "MDFileArchive",
     "SiteConfig",
     "Link",
+    "FriendApplication",
+    "FriendCircleArticle",
     "Diary",
     "DiaryImage",
     "Timeline",

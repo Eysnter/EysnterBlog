@@ -1,0 +1,1591 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
+import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { requestProfile } from "@utils/preview";
+import { section, type FriendCirclePayload } from "@utils/sections";
+
+const [circleRaw, liveProfile] = await Promise.all([
+	section("circle").catch(
+		() =>
+			({
+				stats: {
+					total_friends: 0,
+					subscribed_friends: 0,
+					total_articles: 0,
+					own_articles: 0,
+					recent_week_articles: 0,
+					last_sync_at: null,
+				},
+				sources: [],
+				unsubscribed: [],
+				articles: [],
+			}) as FriendCirclePayload,
+	),
+	requestProfile(Astro.request),
+]);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const circleWidgets = resolvePageWidgets(appearance, "circle");
+const gridMod = wc3GridModifier(circleWidgets);
+
+const stats = circleRaw?.stats || {
+	total_friends: 0,
+	subscribed_friends: 0,
+	total_articles: 0,
+	own_articles: 0,
+	recent_week_articles: 0,
+	last_sync_at: null,
+};
+const sources = Array.isArray(circleRaw?.sources) ? circleRaw.sources : [];
+const unsubscribed = Array.isArray(circleRaw?.unsubscribed)
+	? circleRaw.unsubscribed
+	: [];
+const articles = Array.isArray(circleRaw?.articles) ? circleRaw.articles : [];
+
+function formatShortDate(iso?: string | null): string {
+	if (!iso) return "暂无";
+	return String(iso).slice(0, 10);
+}
+
+function formatSyncTime(iso?: string | null): string {
+	if (!iso) return "尚未同步";
+	return String(iso).replace("T", " ").slice(0, 16);
+}
+
+const ownCount = articles.filter((a) => a.is_own_site).length;
+const pageTitle = "朋友圈";
+const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋友们的精神角落。";
+---
+
+<MainGridLayout title={pageTitle} description={pageDescription} page="circle">
+	<div class={`wc3-grid fc-page ${gridMod}`.trim()} data-circle-root>
+		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
+		{circleWidgets.left.length > 0 && (
+			<aside class="wc3-col wc3-left">
+				{[
+					{ cls: "wc3-top-group", list: circleWidgets.left.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: circleWidgets.left.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "circle-stats" && (
+							<section class="wc3-card fc-stat-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:chart-donut" class="w-4 h-4 fc-ico" />
+										友圈数据概览
+									</span>
+									<span class="fc-live-dot" title="每 2 小时自动同步一次 RSS">LIVE</span>
+								</div>
+								<div class="fc-kpi-grid">
+									<div class="fc-kpi"><strong>{stats.total_articles}</strong><span>收录文章</span></div>
+									<div class="fc-kpi"><strong>{stats.subscribed_friends}</strong><span>订阅友链</span></div>
+									<div class="fc-kpi"><strong>{stats.recent_week_articles}</strong><span>近 7 日更新</span></div>
+									<div class="fc-kpi"><strong>{stats.total_friends}</strong><span>友人总数</span></div>
+								</div>
+								<div class="fc-sync-bar">
+									<WitchIcon name="mdi:clock-check-outline" class="w-3.5 h-3.5" />
+									<span>最近抓取：{formatSyncTime(stats.last_sync_at)}</span>
+								</div>
+							</section>
+						)}
+						{w.id === "circle-sources" && (
+							<section class="wc3-card fc-source-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:account-filter-outline" class="w-4 h-4 fc-ico" />
+										按好友筛选
+									</span>
+								</div>
+								<div class="fc-source-list" id="fc-source-list">
+									<button type="button" class="fc-source-btn active" data-source-filter="all">
+										<span class="fc-source-left">
+											<span class="fc-source-icon-pill"><WitchIcon name="mdi:view-grid-outline" class="w-3.5 h-3.5" /></span>
+											<span class="fc-source-name">全部动态</span>
+										</span>
+										<span class="fc-source-cnt">{articles.length}</span>
+									</button>
+									{ownCount > 0 && (
+										<button type="button" class="fc-source-btn" data-source-filter="own">
+											<span class="fc-source-left">
+												<span class="fc-source-icon-pill fc-pill-own"><WitchIcon name="mdi:home-heart" class="w-3.5 h-3.5" /></span>
+												<span class="fc-source-name">本站主理人</span>
+											</span>
+											<span class="fc-source-cnt">{ownCount}</span>
+										</button>
+									)}
+									{sources.map((src) => (
+										<button type="button" class="fc-source-btn" data-source-filter={String(src.id)}>
+											<span class="fc-source-left">
+												{src.avatar ? (
+													<img src={src.avatar} alt={src.name} class="fc-source-avatar" loading="lazy" referrerpolicy="no-referrer" />
+												) : (
+													<span class="fc-source-avatar fc-avatar-fb">{src.name.slice(0, 1)}</span>
+												)}
+												<span class="fc-source-name">{src.name}</span>
+											</span>
+											<span class="fc-source-cnt">{src.article_count || 0}</span>
+										</button>
+									))}
+								</div>
+							</section>
+						)}
+						{w.id === "circle-rank" && (
+							<section class="wc3-card fc-rank-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:fire" class="w-4 h-4 fc-ico" />
+										近期活跃博主
+									</span>
+								</div>
+								{sources.length === 0 ? (
+									<p class="fc-empty-sm">完成首次 RSS 抓取后，将展示近期最活跃的友链博主。</p>
+								) : (
+									<div class="fc-rank-list">
+										{sources.slice(0, 8).map((src, idx) => (
+											<button type="button" class="fc-rank-item" data-rank-filter={String(src.id)}>
+												<span class={`fc-rank-num rank-${idx + 1}`}>{idx + 1}</span>
+												{src.avatar ? (
+													<img src={src.avatar} alt={src.name} class="fc-rank-avatar" loading="lazy" referrerpolicy="no-referrer" />
+												) : (
+													<span class="fc-rank-avatar fc-avatar-fb">{src.name.slice(0, 1)}</span>
+												)}
+												<div class="fc-rank-meta">
+													<div class="fc-rank-name">{src.name}</div>
+													<div class="fc-rank-sub">最近更新 {formatShortDate(src.last_article_at)}</div>
+												</div>
+												<span class="fc-rank-cnt">{src.article_count || 0} 篇</span>
+											</button>
+										))}
+									</div>
+								)}
+							</section>
+						)}
+						{w.id === "circle-unsub" && (
+							<section class="wc3-card fc-unsub-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:rss" class="w-4 h-4 fc-ico" />
+										RSS 收录说明
+									</span>
+								</div>
+								<p class="fc-note-text">
+									朋友圈会自动探测已启用友链的 <code>rss.xml</code> / <code>atom.xml</code> / <code>feed.xml</code>，也支持站长在后台手动配置订阅源。
+								</p>
+								{unsubscribed.length > 0 && (
+									<div class="fc-unsub-box">
+										<div class="fc-unsub-label">暂未抓取到文章的友链（{unsubscribed.length}）：</div>
+										<div class="fc-unsub-chips">
+											{unsubscribed.slice(0, 10).map((u) => (
+												<a href={u.url} target="_blank" rel="noopener noreferrer" class="fc-unsub-chip" title={u.rss_error || "尚未配置 RSS"}>
+													{u.name}
+												</a>
+											))}
+										</div>
+									</div>
+								)}
+								<a href="/friends/#apply" class="fc-btn fc-btn-primary fc-btn-block" style="margin-top: 0.8rem;">
+									提交博客与 RSS 加入友圈
+								</a>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+							</div>
+						))}
+					</div>
+				))}
+			</aside>
+		)}
+
+		<!-- ==================== 中栏：Hero + 3D 随机一篇文章 + 搜索排序 + 2列楼层文章网格 + 分页 ==================== -->
+		<div class="wc3-col wc3-center">
+			<section class="wc3-card fc-hero-card">
+				<div class="fc-hero-top">
+					<div class="fc-hero-heading">
+						<span class="fc-hero-icon">
+							<WitchIcon name="mdi:rss" class="w-6 h-6" />
+						</span>
+						<div>
+							<div class="fc-title-row">
+								<h1 class="fc-h1">朋友圈</h1>
+								<span class="fc-badge-pill">{stats.total_articles} 篇友圈动态</span>
+							</div>
+							<p class="fc-sub">汇聚各位友链博主的最新文字，不定期自动聚合更新</p>
+						</div>
+					</div>
+					<div class="fc-hero-actions">
+						<a href="/friends/" class="fc-btn fc-btn-soft">
+							<WitchIcon name="mdi:account-group-outline" class="w-4 h-4" />
+							友人账
+						</a>
+						<a href="/friends/#apply" class="fc-btn fc-btn-primary">
+							<WitchIcon name="mdi:plus-circle-outline" class="w-4 h-4" />
+							加入友圈
+						</a>
+					</div>
+				</div>
+			</section>
+
+			<!-- 3D 倾斜「随机一篇文章」卡片 (Firefly-hyde 灵感) -->
+			{articles.length > 0 && (
+				<section class="fc-random-wrap" id="fc-random-card">
+					<div class="fc-random-card" id="fc-random-tilt">
+						<div class="fc-random-sheen" aria-hidden="true"></div>
+						<div class="fc-random-top">
+							<span class="fc-random-tag">
+								<WitchIcon name="mdi:sparkles" class="w-3.5 h-3.5" />
+								随机一篇文章
+							</span>
+							<div class="fc-random-controls">
+								<button type="button" class="fc-mini-ctrl" id="fc-auto-toggle" title="切换 5 秒自动轮换">
+									<span class="fc-auto-dot active" id="fc-auto-dot"></span>
+									<span id="fc-auto-label">自动轮换中</span>
+								</button>
+								<button type="button" class="fc-mini-ctrl fc-ctrl-accent" id="fc-random-next">
+									<WitchIcon name="mdi:refresh" class="w-3.5 h-3.5" />
+									换一篇
+								</button>
+							</div>
+						</div>
+
+						<a href={articles[0].article_url} target={articles[0].is_own_site ? undefined : "_blank"} rel={articles[0].is_own_site ? undefined : "noopener noreferrer"} class="fc-random-body" id="fc-random-link">
+							<div class="fc-random-author-row">
+								<img
+									id="fc-random-avatar"
+									src={articles[0].friend_avatar || "/favicon.ico"}
+									alt={articles[0].friend_name}
+									class="fc-random-avatar"
+									referrerpolicy="no-referrer"
+								/>
+								<span class="fc-random-author" id="fc-random-author">{articles[0].friend_name}</span>
+								<span class="fc-random-date" id="fc-random-date">{formatShortDate(articles[0].published_at)}</span>
+							</div>
+							<h2 class="fc-random-title" id="fc-random-title">{articles[0].title}</h2>
+							<p class="fc-random-summary" id="fc-random-summary">{articles[0].summary || "点击前往原文阅读完整内容 →"}</p>
+						</a>
+
+						<div class="fc-progress-track" aria-hidden="true">
+							<div class="fc-progress-bar" id="fc-progress-bar"></div>
+						</div>
+					</div>
+				</section>
+			)}
+
+			<!-- 搜索与排序栏 -->
+			<section class="wc3-card fc-toolbar">
+				<div class="fc-search-box">
+					<span class="fc-search-ico" aria-hidden="true"><WitchIcon name="mdi:magnify" class="w-4 h-4" /></span>
+					<input
+						type="search"
+						id="fc-search-input"
+						class="fc-search-input"
+						placeholder="搜索文章标题、摘要或博主名称..."
+						autocomplete="off"
+					/>
+				</div>
+				<div class="fc-sort-group">
+					<button type="button" class="fc-sort-btn active" data-sort="latest">最新发布</button>
+					<button type="button" class="fc-sort-btn" data-sort="shuffle">随机探索</button>
+				</div>
+				<span class="fc-filter-indicator" id="fc-filter-indicator">全部动态 · 共 {articles.length} 篇</span>
+			</section>
+
+			<!-- 2 列朋友圈文章楼层卡片网格 -->
+			<section class="fc-article-grid" id="fc-article-grid">
+				{articles.length === 0 ? (
+					<div class="wc3-card fc-empty">
+						<p>暂时还没有聚合到友链文章，请先在后台「链接管理 → 朋友圈 RSS 聚合」点击立即抓取～</p>
+					</div>
+				) : (
+					articles.slice(0, 12).map((art, idx) => (
+						<article class={`fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`}>
+							<span class="fc-floor" aria-hidden="true">#{String(idx + 1).padStart(2, "0")}</span>
+							{art.friend_avatar && (
+								<img
+									src={art.friend_avatar}
+									alt=""
+									class="fc-bg-avatar"
+									loading="lazy"
+									referrerpolicy="no-referrer"
+									aria-hidden="true"
+								/>
+							)}
+							<div class="fc-art-badges">
+								{art.is_own_site && <span class="fc-art-badge fc-art-badge-own">本站主理人</span>}
+								{!art.is_own_site && art.is_recommended && <span class="fc-art-badge fc-art-badge-rec">推荐友链</span>}
+							</div>
+							<a
+								href={art.article_url}
+								target={art.is_own_site ? undefined : "_blank"}
+								rel={art.is_own_site ? undefined : "noopener noreferrer"}
+								class="fc-art-title"
+							>
+								{art.title}
+							</a>
+							<p class="fc-art-desc">{art.summary || "前往原站阅读这篇文章的完整内容..."}</p>
+							<div class="fc-art-footer">
+								<a
+									href={art.friend_url}
+									target={art.is_own_site ? undefined : "_blank"}
+									rel={art.is_own_site ? undefined : "noopener noreferrer"}
+									class="fc-art-author"
+								>
+									{art.friend_avatar ? (
+										<img src={art.friend_avatar} alt={art.friend_name} class="fc-art-avatar" loading="lazy" referrerpolicy="no-referrer" />
+									) : (
+										<span class="fc-art-avatar fc-avatar-fb">{art.friend_name.slice(0, 1)}</span>
+									)}
+									<span>{art.friend_name}</span>
+								</a>
+								<span class="fc-art-time">
+									<WitchIcon name="mdi:calendar-outline" class="w-3.5 h-3.5" />
+									{formatShortDate(art.published_at)}
+								</span>
+							</div>
+						</article>
+					))
+				)}
+			</section>
+
+			<!-- 分页控制栏 -->
+			<nav class="wc3-card fc-pagination" id="fc-pagination" aria-label="朋友圈分页" style={articles.length <= 12 ? "display: none;" : ""}>
+				<button type="button" class="fc-btn fc-btn-soft" id="fc-prev-page" disabled>上一页</button>
+				<span class="fc-page-info" id="fc-page-info">第 1 / {Math.max(1, Math.ceil(articles.length / 12))} 页</span>
+				<button type="button" class="fc-btn fc-btn-soft" id="fc-next-page">下一页</button>
+			</nav>
+		</div>
+
+		<!-- ==================== 右栏（由后台「页面组件」动态驱动） ==================== -->
+		{circleWidgets.right.length > 0 && (
+			<aside class="wc3-col wc3-right">
+				{[
+					{ cls: "wc3-top-group", list: circleWidgets.right.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: circleWidgets.right.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "circle-stats" && (
+							<section class="wc3-card fc-stat-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:chart-donut" class="w-4 h-4 fc-ico" />
+										友圈数据概览
+									</span>
+									<span class="fc-live-dot" title="每 2 小时自动同步一次 RSS">LIVE</span>
+								</div>
+								<div class="fc-kpi-grid">
+									<div class="fc-kpi"><strong>{stats.total_articles}</strong><span>收录文章</span></div>
+									<div class="fc-kpi"><strong>{stats.subscribed_friends}</strong><span>订阅友链</span></div>
+									<div class="fc-kpi"><strong>{stats.recent_week_articles}</strong><span>近 7 日更新</span></div>
+									<div class="fc-kpi"><strong>{stats.total_friends}</strong><span>友人总数</span></div>
+								</div>
+								<div class="fc-sync-bar">
+									<WitchIcon name="mdi:clock-check-outline" class="w-3.5 h-3.5" />
+									<span>最近抓取：{formatSyncTime(stats.last_sync_at)}</span>
+								</div>
+							</section>
+						)}
+						{w.id === "circle-sources" && (
+							<section class="wc3-card fc-source-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:account-filter-outline" class="w-4 h-4 fc-ico" />
+										按好友筛选
+									</span>
+								</div>
+								<div class="fc-source-list" id="fc-source-list">
+									<button type="button" class="fc-source-btn active" data-source-filter="all">
+										<span class="fc-source-left">
+											<span class="fc-source-icon-pill"><WitchIcon name="mdi:view-grid-outline" class="w-3.5 h-3.5" /></span>
+											<span class="fc-source-name">全部动态</span>
+										</span>
+										<span class="fc-source-cnt">{articles.length}</span>
+									</button>
+									{ownCount > 0 && (
+										<button type="button" class="fc-source-btn" data-source-filter="own">
+											<span class="fc-source-left">
+												<span class="fc-source-icon-pill fc-pill-own"><WitchIcon name="mdi:home-heart" class="w-3.5 h-3.5" /></span>
+												<span class="fc-source-name">本站主理人</span>
+											</span>
+											<span class="fc-source-cnt">{ownCount}</span>
+										</button>
+									)}
+									{sources.map((src) => (
+										<button type="button" class="fc-source-btn" data-source-filter={String(src.id)}>
+											<span class="fc-source-left">
+												{src.avatar ? (
+													<img src={src.avatar} alt={src.name} class="fc-source-avatar" loading="lazy" referrerpolicy="no-referrer" />
+												) : (
+													<span class="fc-source-avatar fc-avatar-fb">{src.name.slice(0, 1)}</span>
+												)}
+												<span class="fc-source-name">{src.name}</span>
+											</span>
+											<span class="fc-source-cnt">{src.article_count || 0}</span>
+										</button>
+									))}
+								</div>
+							</section>
+						)}
+						{w.id === "circle-rank" && (
+							<section class="wc3-card fc-rank-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:fire" class="w-4 h-4 fc-ico" />
+										近期活跃博主
+									</span>
+								</div>
+								{sources.length === 0 ? (
+									<p class="fc-empty-sm">完成首次 RSS 抓取后，将展示近期最活跃的友链博主。</p>
+								) : (
+									<div class="fc-rank-list">
+										{sources.slice(0, 8).map((src, idx) => (
+											<button type="button" class="fc-rank-item" data-rank-filter={String(src.id)}>
+												<span class={`fc-rank-num rank-${idx + 1}`}>{idx + 1}</span>
+												{src.avatar ? (
+													<img src={src.avatar} alt={src.name} class="fc-rank-avatar" loading="lazy" referrerpolicy="no-referrer" />
+												) : (
+													<span class="fc-rank-avatar fc-avatar-fb">{src.name.slice(0, 1)}</span>
+												)}
+												<div class="fc-rank-meta">
+													<div class="fc-rank-name">{src.name}</div>
+													<div class="fc-rank-sub">最近更新 {formatShortDate(src.last_article_at)}</div>
+												</div>
+												<span class="fc-rank-cnt">{src.article_count || 0} 篇</span>
+											</button>
+										))}
+									</div>
+								)}
+							</section>
+						)}
+						{w.id === "circle-unsub" && (
+							<section class="wc3-card fc-unsub-widget">
+								<div class="fc-widget-head">
+									<span class="fc-widget-title">
+										<WitchIcon name="mdi:rss" class="w-4 h-4 fc-ico" />
+										RSS 收录说明
+									</span>
+								</div>
+								<p class="fc-note-text">
+									朋友圈会自动探测已启用友链的 <code>rss.xml</code> / <code>atom.xml</code> / <code>feed.xml</code>，也支持站长在后台手动配置订阅源。
+								</p>
+								{unsubscribed.length > 0 && (
+									<div class="fc-unsub-box">
+										<div class="fc-unsub-label">暂未抓取到文章的友链（{unsubscribed.length}）：</div>
+										<div class="fc-unsub-chips">
+											{unsubscribed.slice(0, 10).map((u) => (
+												<a href={u.url} target="_blank" rel="noopener noreferrer" class="fc-unsub-chip" title={u.rss_error || "尚未配置 RSS"}>
+													{u.name}
+												</a>
+											))}
+										</div>
+									</div>
+								)}
+								<a href="/friends/#apply" class="fc-btn fc-btn-primary fc-btn-block" style="margin-top: 0.8rem;">
+									提交博客与 RSS 加入友圈
+								</a>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+							</div>
+						))}
+					</div>
+				))}
+			</aside>
+		)}
+	</div>
+
+	<script is:inline define:vars={{ initialArticles: articles }}>
+		(function () {
+			function initCirclePage() {
+				const root = document.querySelector("[data-circle-root]");
+				if (!root || root.dataset.fcBound === "1") return;
+				root.dataset.fcBound = "1";
+
+				const allArticles = Array.isArray(initialArticles) ? initialArticles : [];
+				const PAGE_SIZE = 12;
+				let activeSource = "all";
+				let activeSort = "latest";
+				let searchQuery = "";
+				let currentPage = 1;
+				let filteredList = [...allArticles];
+
+				const grid = root.querySelector("#fc-article-grid");
+				const pagination = root.querySelector("#fc-pagination");
+				const prevBtn = root.querySelector("#fc-prev-page");
+				const nextBtn = root.querySelector("#fc-next-page");
+				const pageInfo = root.querySelector("#fc-page-info");
+				const indicator = root.querySelector("#fc-filter-indicator");
+				const searchInput = root.querySelector("#fc-search-input");
+				const sourceBtns = Array.from(root.querySelectorAll("[data-source-filter]"));
+				const rankBtns = Array.from(root.querySelectorAll("[data-rank-filter]"));
+				const sortBtns = Array.from(root.querySelectorAll("[data-sort]"));
+
+				function fmtDate(iso) {
+					return iso ? String(iso).slice(0, 10) : "暂无";
+				}
+
+				function createArticleCard(art, floorNum) {
+					const card = document.createElement("article");
+					card.className = `fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`;
+
+					const floor = document.createElement("span");
+					floor.className = "fc-floor";
+					floor.setAttribute("aria-hidden", "true");
+					floor.textContent = `#${String(floorNum).padStart(2, "0")}`;
+					card.appendChild(floor);
+
+					if (art.friend_avatar) {
+						const bg = document.createElement("img");
+						bg.src = art.friend_avatar;
+						bg.alt = "";
+						bg.className = "fc-bg-avatar";
+						bg.loading = "lazy";
+						bg.referrerPolicy = "no-referrer";
+						bg.setAttribute("aria-hidden", "true");
+						card.appendChild(bg);
+					}
+
+					const badges = document.createElement("div");
+					badges.className = "fc-art-badges";
+					if (art.is_own_site) {
+						const b = document.createElement("span");
+						b.className = "fc-art-badge fc-art-badge-own";
+						b.textContent = "本站主理人";
+						badges.appendChild(b);
+					} else if (art.is_recommended) {
+						const b = document.createElement("span");
+						b.className = "fc-art-badge fc-art-badge-rec";
+						b.textContent = "推荐友链";
+						badges.appendChild(b);
+					}
+					card.appendChild(badges);
+
+					const titleLink = document.createElement("a");
+					titleLink.className = "fc-art-title";
+					titleLink.href = art.article_url;
+					if (!art.is_own_site) {
+						titleLink.target = "_blank";
+						titleLink.rel = "noopener noreferrer";
+					}
+					titleLink.textContent = art.title;
+					card.appendChild(titleLink);
+
+					const desc = document.createElement("p");
+					desc.className = "fc-art-desc";
+					desc.textContent = art.summary || "前往原站阅读这篇文章的完整内容...";
+					card.appendChild(desc);
+
+					const footer = document.createElement("div");
+					footer.className = "fc-art-footer";
+
+					const authorLink = document.createElement("a");
+					authorLink.className = "fc-art-author";
+					authorLink.href = art.friend_url || "/";
+					if (!art.is_own_site) {
+						authorLink.target = "_blank";
+						authorLink.rel = "noopener noreferrer";
+					}
+					if (art.friend_avatar) {
+						const av = document.createElement("img");
+						av.src = art.friend_avatar;
+						av.alt = art.friend_name;
+						av.className = "fc-art-avatar";
+						av.loading = "lazy";
+						av.referrerPolicy = "no-referrer";
+						authorLink.appendChild(av);
+					} else {
+						const fb = document.createElement("span");
+						fb.className = "fc-art-avatar fc-avatar-fb";
+						fb.textContent = (art.friend_name || "?").slice(0, 1);
+						authorLink.appendChild(fb);
+					}
+					const authorSpan = document.createElement("span");
+					authorSpan.textContent = art.friend_name;
+					authorLink.appendChild(authorSpan);
+					footer.appendChild(authorLink);
+
+					const timeSpan = document.createElement("span");
+					timeSpan.className = "fc-art-time";
+					timeSpan.textContent = fmtDate(art.published_at);
+					footer.appendChild(timeSpan);
+
+					card.appendChild(footer);
+					return card;
+				}
+
+				function recompute(resetPage = true) {
+					const kw = searchQuery.trim().toLowerCase();
+					let list = allArticles.filter((art) => {
+						if (activeSource === "own" && !art.is_own_site) return false;
+						if (activeSource !== "all" && activeSource !== "own") {
+							if (String(art.link_id) !== activeSource) return false;
+						}
+						if (kw) {
+							const hay = `${art.title} ${art.summary || ""} ${art.friend_name}`.toLowerCase();
+							if (!hay.includes(kw)) return false;
+						}
+						return true;
+					});
+					if (activeSort === "shuffle") {
+						list = [...list];
+						for (let i = list.length - 1; i > 0; i--) {
+							const j = Math.floor(Math.random() * (i + 1));
+							[list[i], list[j]] = [list[j], list[i]];
+						}
+					}
+					filteredList = list;
+					if (resetPage) currentPage = 1;
+					renderGrid();
+				}
+
+				function renderGrid() {
+					if (!grid) return;
+					const totalPages = Math.max(1, Math.ceil(filteredList.length / PAGE_SIZE));
+					if (currentPage > totalPages) currentPage = totalPages;
+					const start = (currentPage - 1) * PAGE_SIZE;
+					const pageItems = filteredList.slice(start, start + PAGE_SIZE);
+
+					grid.innerHTML = "";
+					if (pageItems.length === 0) {
+						const empty = document.createElement("div");
+						empty.className = "wc3-card fc-empty";
+						empty.textContent = "当前筛选条件下暂无文章，切换好友或清空搜索词试试～";
+						grid.appendChild(empty);
+					} else {
+						pageItems.forEach((art, idx) => {
+							grid.appendChild(createArticleCard(art, start + idx + 1));
+						});
+					}
+
+					if (indicator) {
+						const activeBtn = sourceBtns.find((b) => b.dataset.sourceFilter === activeSource);
+						const label = activeBtn?.querySelector(".fc-source-name")?.textContent || "全部动态";
+						indicator.textContent = `${label} · 共 ${filteredList.length} 篇`;
+					}
+
+					if (pagination) {
+						pagination.style.display = totalPages > 1 ? "" : "none";
+					}
+					if (pageInfo) {
+						pageInfo.textContent = `第 ${currentPage} / ${totalPages} 页`;
+					}
+					if (prevBtn) prevBtn.disabled = currentPage <= 1;
+					if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+				}
+
+				function selectSource(val) {
+					activeSource = val;
+					sourceBtns.forEach((b) => b.classList.toggle("active", b.dataset.sourceFilter === val));
+					rankBtns.forEach((b) => b.classList.toggle("active", b.dataset.rankFilter === val));
+					recompute(true);
+				}
+
+				sourceBtns.forEach((btn) => {
+					btn.addEventListener("click", () => selectSource(btn.dataset.sourceFilter || "all"));
+				});
+				rankBtns.forEach((btn) => {
+					btn.addEventListener("click", () => {
+						const target = btn.dataset.rankFilter || "all";
+						selectSource(activeSource === target ? "all" : target);
+					});
+				});
+				sortBtns.forEach((btn) => {
+					btn.addEventListener("click", () => {
+						activeSort = btn.dataset.sort || "latest";
+						sortBtns.forEach((b) => b.classList.toggle("active", b === btn));
+						recompute(true);
+					});
+				});
+				searchInput?.addEventListener("input", () => {
+					searchQuery = searchInput.value || "";
+					recompute(true);
+				});
+				prevBtn?.addEventListener("click", () => {
+					if (currentPage > 1) {
+						currentPage--;
+						renderGrid();
+						grid?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}
+				});
+				nextBtn?.addEventListener("click", () => {
+					const totalPages = Math.max(1, Math.ceil(filteredList.length / PAGE_SIZE));
+					if (currentPage < totalPages) {
+						currentPage++;
+						renderGrid();
+						grid?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}
+				});
+
+				// 3D 随机一篇文章卡片逻辑
+				const tiltCard = root.querySelector("#fc-random-tilt");
+				const rLink = root.querySelector("#fc-random-link");
+				const rAvatar = root.querySelector("#fc-random-avatar");
+				const rAuthor = root.querySelector("#fc-random-author");
+				const rDate = root.querySelector("#fc-random-date");
+				const rTitle = root.querySelector("#fc-random-title");
+				const rSummary = root.querySelector("#fc-random-summary");
+				const rNext = root.querySelector("#fc-random-next");
+				const autoToggle = root.querySelector("#fc-auto-toggle");
+				const autoDot = root.querySelector("#fc-auto-dot");
+				const autoLabel = root.querySelector("#fc-auto-label");
+				const progressBar = root.querySelector("#fc-progress-bar");
+
+				let currentRandomIdx = 0;
+				let autoEnabled = allArticles.length > 1;
+				let hoverPaused = false;
+				let elapsedMs = 0;
+				const INTERVAL_MS = 5500;
+				let timerId = null;
+
+				function showRandomArticle(nextIdx) {
+					if (allArticles.length === 0) return;
+					if (typeof nextIdx !== "number") {
+						if (allArticles.length === 1) {
+							nextIdx = 0;
+						} else {
+							let pick = currentRandomIdx;
+							for (let tries = 0; tries < 5 && pick === currentRandomIdx; tries++) {
+								pick = Math.floor(Math.random() * allArticles.length);
+							}
+							nextIdx = pick;
+						}
+					}
+					currentRandomIdx = nextIdx;
+					const art = allArticles[currentRandomIdx];
+					if (!art) return;
+					if (rLink) {
+						rLink.setAttribute("href", art.article_url);
+						if (art.is_own_site) {
+							rLink.removeAttribute("target");
+							rLink.removeAttribute("rel");
+						} else {
+							rLink.setAttribute("target", "_blank");
+							rLink.setAttribute("rel", "noopener noreferrer");
+						}
+					}
+					if (rAvatar) rAvatar.src = art.friend_avatar || "/favicon.ico";
+					if (rAuthor) rAuthor.textContent = art.friend_name;
+					if (rDate) rDate.textContent = fmtDate(art.published_at);
+					if (rTitle) rTitle.textContent = art.title;
+					if (rSummary) rSummary.textContent = art.summary || "点击前往原文阅读完整内容 →";
+					elapsedMs = 0;
+					if (progressBar) progressBar.style.width = "0%";
+				}
+
+				if (allArticles.length > 1) {
+					showRandomArticle(Math.floor(Math.random() * allArticles.length));
+					timerId = window.setInterval(() => {
+						if (!document.body.contains(root)) {
+							if (timerId) clearInterval(timerId);
+							return;
+						}
+						if (!autoEnabled || hoverPaused) return;
+						elapsedMs += 100;
+						if (progressBar) {
+							progressBar.style.width = `${Math.min(100, (elapsedMs / INTERVAL_MS) * 100)}%`;
+						}
+						if (elapsedMs >= INTERVAL_MS) {
+							showRandomArticle();
+						}
+					}, 100);
+				}
+
+				rNext?.addEventListener("click", () => showRandomArticle());
+				autoToggle?.addEventListener("click", () => {
+					autoEnabled = !autoEnabled;
+					autoDot?.classList.toggle("active", autoEnabled);
+					if (autoLabel) autoLabel.textContent = autoEnabled ? "自动轮换中" : "已暂停轮换";
+					if (!autoEnabled && progressBar) progressBar.style.width = "0%";
+				});
+
+				// 3D 指针倾斜交互
+				tiltCard?.addEventListener("pointerenter", () => { hoverPaused = true; });
+				tiltCard?.addEventListener("pointerleave", () => {
+					hoverPaused = false;
+					tiltCard.style.transform = "";
+				});
+				tiltCard?.addEventListener("pointermove", (e) => {
+					const rect = tiltCard.getBoundingClientRect();
+					const rx = ((e.clientY - rect.top) / rect.height - 0.5) * -7;
+					const ry = ((e.clientX - rect.left) / rect.width - 0.5) * 7;
+					tiltCard.style.transform = `perspective(950px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+					tiltCard.style.setProperty("--mx", `${((e.clientX - rect.left) / rect.width) * 100}%`);
+					tiltCard.style.setProperty("--my", `${((e.clientY - rect.top) / rect.height) * 100}%`);
+				});
+			}
+
+			initCirclePage();
+			document.addEventListener("astro:page-load", initCirclePage);
+			if (window.swup && window.swup.hooks) {
+				window.swup.hooks.on("page:view", () => setTimeout(initCirclePage, 20));
+			}
+		})();
+	</script>
+</MainGridLayout>
+
+<style>
+	.fc-page {
+		color: var(--on-surface, inherit);
+	}
+	.fc-widget-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.85rem;
+	}
+	.fc-widget-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.92rem;
+		font-weight: 800;
+	}
+	.fc-ico {
+		color: var(--primary);
+	}
+	.fc-live-dot {
+		font-size: 0.66rem;
+		font-weight: 800;
+		padding: 0.12rem 0.48rem;
+		border-radius: 999px;
+		background: rgba(16, 185, 129, 0.14);
+		color: #10b981;
+		letter-spacing: 0.04em;
+	}
+
+	/* 左栏：统计仪表卡 */
+	.fc-kpi-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 0.55rem;
+		margin-bottom: 0.75rem;
+	}
+	.fc-kpi {
+		padding: 0.65rem 0.5rem;
+		border-radius: 0.8rem;
+		background: color-mix(in srgb, var(--primary) 7%, transparent);
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		gap: 0.12rem;
+	}
+	.fc-kpi strong {
+		font-size: 1.32rem;
+		font-weight: 800;
+		color: var(--primary);
+		font-variant-numeric: tabular-nums;
+	}
+	.fc-kpi span {
+		font-size: 0.72rem;
+		opacity: 0.72;
+	}
+	.fc-sync-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.73rem;
+		opacity: 0.7;
+		padding-top: 0.55rem;
+		border-top: 1px dashed color-mix(in srgb, var(--primary) 18%, transparent);
+	}
+
+	/* 左栏：按好友筛选 */
+	.fc-source-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		max-height: 24rem;
+		overflow-y: auto;
+	}
+	.fc-source-btn {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		padding: 0.45rem 0.62rem;
+		border-radius: 0.72rem;
+		border: 1px solid transparent;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.fc-source-btn:hover {
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.fc-source-btn.active {
+		background: color-mix(in srgb, var(--primary) 14%, transparent);
+		border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+		color: var(--primary);
+	}
+	.fc-source-left {
+		display: flex;
+		align-items: center;
+		gap: 0.52rem;
+		min-width: 0;
+	}
+	.fc-source-icon-pill {
+		width: 1.65rem;
+		height: 1.65rem;
+		border-radius: 999px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+		flex-shrink: 0;
+	}
+	.fc-pill-own {
+		background: rgba(139, 92, 246, 0.14);
+		color: #8b5cf6;
+	}
+	.fc-source-avatar {
+		width: 1.65rem;
+		height: 1.65rem;
+		border-radius: 999px;
+		object-fit: cover;
+		flex-shrink: 0;
+	}
+	.fc-avatar-fb {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 800;
+		font-size: 0.74rem;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fc-source-name {
+		font-size: 0.81rem;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fc-source-cnt {
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.08rem 0.45rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* 通用按钮 */
+	.fc-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.36rem;
+		padding: 0.48rem 0.88rem;
+		border-radius: 0.72rem;
+		font-size: 0.82rem;
+		font-weight: 700;
+		text-decoration: none;
+		border: 1px solid transparent;
+		cursor: pointer;
+		transition: transform 0.15s ease, background 0.15s ease;
+	}
+	.fc-btn:hover:not(:disabled) {
+		transform: translateY(-1px);
+	}
+	.fc-btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	.fc-btn-block {
+		width: 100%;
+	}
+	.fc-btn-primary {
+		background: var(--primary);
+		color: var(--on-primary, #fff);
+	}
+	.fc-btn-soft {
+		background: color-mix(in srgb, var(--primary) 11%, transparent);
+		color: var(--primary);
+	}
+	.fc-btn-soft:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--primary) 18%, transparent);
+	}
+
+	/* 中栏 Hero */
+	.fc-hero-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.85rem;
+		flex-wrap: wrap;
+	}
+	.fc-hero-heading {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.fc-hero-icon {
+		width: 2.65rem;
+		height: 2.65rem;
+		border-radius: 0.85rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fc-title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		flex-wrap: wrap;
+	}
+	.fc-h1 {
+		font-size: 1.45rem;
+		font-weight: 800;
+		margin: 0;
+	}
+	.fc-badge-pill {
+		font-size: 0.74rem;
+		font-weight: 700;
+		padding: 0.16rem 0.6rem;
+		border-radius: 999px;
+		color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fc-sub {
+		margin: 0.2rem 0 0;
+		font-size: 0.82rem;
+		opacity: 0.72;
+	}
+	.fc-hero-actions {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	/* 3D 倾斜随机一篇文章卡片 */
+	.fc-random-wrap {
+		perspective: 1000px;
+	}
+	.fc-random-card {
+		position: relative;
+		overflow: hidden;
+		border-radius: 1.15rem;
+		padding: 1.15rem 1.25rem 1.05rem;
+		background: linear-gradient(
+			135deg,
+			color-mix(in srgb, var(--primary) 14%, var(--card-bg)),
+			var(--card-bg) 62%,
+			color-mix(in srgb, var(--primary) 8%, var(--card-bg))
+		);
+		border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+		box-shadow: 0 14px 30px -18px color-mix(in srgb, var(--primary) 50%, transparent);
+		transition: transform 0.18s ease-out;
+		will-change: transform;
+	}
+	.fc-random-sheen {
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(
+			260px circle at var(--mx, 50%) var(--my, 50%),
+			color-mix(in srgb, var(--primary) 16%, transparent),
+			transparent 70%
+		);
+		pointer-events: none;
+	}
+	.fc-random-top {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.75rem;
+	}
+	.fc-random-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font-size: 0.75rem;
+		font-weight: 800;
+		color: var(--primary);
+	}
+	.fc-random-controls {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.fc-mini-ctrl {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.32rem;
+		padding: 0.28rem 0.62rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+		background: color-mix(in srgb, var(--card-bg) 80%, transparent);
+		color: inherit;
+		font-size: 0.73rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.fc-ctrl-accent {
+		color: var(--primary);
+		border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+	}
+	.fc-auto-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 999px;
+		background: #94a3b8;
+	}
+	.fc-auto-dot.active {
+		background: #10b981;
+		box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+	}
+	.fc-random-body {
+		position: relative;
+		z-index: 1;
+		display: block;
+		text-decoration: none;
+		color: var(--on-surface, inherit);
+	}
+	.fc-random-author-row {
+		display: flex;
+		align-items: center;
+		gap: 0.48rem;
+		margin-bottom: 0.45rem;
+	}
+	.fc-random-avatar {
+		width: 1.55rem;
+		height: 1.55rem;
+		border-radius: 999px;
+		object-fit: cover;
+		border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+	}
+	.fc-random-author {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--primary);
+	}
+	.fc-random-date {
+		font-size: 0.74rem;
+		opacity: 0.62;
+	}
+	.fc-random-title {
+		margin: 0;
+		font-size: 1.08rem;
+		font-weight: 800;
+		line-height: 1.4;
+		color: var(--on-surface, inherit);
+	}
+	.fc-random-body:hover .fc-random-title {
+		color: var(--primary);
+	}
+	.fc-random-summary {
+		margin: 0.38rem 0 0;
+		font-size: 0.82rem;
+		line-height: 1.55;
+		color: var(--on-surface, inherit);
+		opacity: 0.78;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.fc-progress-track {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 3px;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fc-progress-bar {
+		height: 100%;
+		width: 0%;
+		background: var(--primary);
+		transition: width 0.1s linear;
+	}
+
+	/* 搜索与排序栏 */
+	.fc-toolbar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding: 0.85rem 1.05rem;
+	}
+	.fc-search-box {
+		position: relative;
+		flex: 1;
+		min-width: 12rem;
+	}
+	.fc-search-ico {
+		position: absolute;
+		left: 0.78rem;
+		top: 50%;
+		transform: translateY(-50%);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		opacity: 0.55;
+		pointer-events: none;
+	}
+	.fc-search-input {
+		width: 100%;
+		padding: 0.48rem 0.8rem 0.48rem 2.2rem;
+		border-radius: 0.72rem;
+		border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent);
+		background: color-mix(in srgb, var(--primary) 4%, transparent);
+		color: inherit;
+		font-size: 0.83rem;
+		outline: none;
+	}
+	.fc-search-input:focus {
+		border-color: var(--primary);
+	}
+	.fc-sort-group {
+		display: inline-flex;
+		padding: 0.18rem;
+		border-radius: 0.65rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.fc-sort-btn {
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font-size: 0.76rem;
+		font-weight: 700;
+		padding: 0.3rem 0.68rem;
+		border-radius: 0.5rem;
+		cursor: pointer;
+		opacity: 0.72;
+	}
+	.fc-sort-btn.active {
+		background: var(--primary);
+		color: var(--on-primary, #fff);
+		opacity: 1;
+	}
+	.fc-filter-indicator {
+		font-size: 0.76rem;
+		opacity: 0.68;
+		white-space: nowrap;
+	}
+
+	/* 2 列朋友圈楼层文章卡片网格 (iamYukino + Firefly-hyde 融合) */
+	.fc-article-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem;
+	}
+	@media (max-width: 680px) {
+		.fc-article-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	:global(.fc-article-card) {
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 0.55rem;
+		padding: 1.05rem 1.15rem;
+		min-height: 10.6rem;
+		border-radius: 1.05rem;
+		background: var(--card-bg);
+		border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+		box-shadow: 0 8px 24px -16px rgba(15, 23, 42, 0.22);
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+	}
+	:global(.fc-article-card:hover) {
+		transform: translateY(-3px);
+		border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+		box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--primary) 42%, transparent);
+	}
+	:global(.fc-article-card.is-own) {
+		border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+	}
+	:global(.fc-article-card.is-rec) {
+		border-color: rgba(245, 158, 11, 0.35);
+	}
+	:global(.fc-floor) {
+		position: absolute;
+		top: 0.45rem;
+		right: 0.8rem;
+		font-size: 1.9rem;
+		font-weight: 900;
+		font-style: italic;
+		line-height: 1;
+		opacity: 0.08;
+		pointer-events: none;
+		user-select: none;
+	}
+	:global(.fc-bg-avatar) {
+		position: absolute;
+		right: -0.9rem;
+		bottom: -0.9rem;
+		width: 4.8rem;
+		height: 4.8rem;
+		border-radius: 999px;
+		object-fit: cover;
+		opacity: 0.14;
+		pointer-events: none;
+		transition: transform 0.35s ease, opacity 0.35s ease;
+	}
+	:global(.fc-article-card:hover .fc-bg-avatar) {
+		transform: scale(1.12) rotate(-6deg);
+		opacity: 0.22;
+	}
+	:global(.fc-art-badges) {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		gap: 0.35rem;
+		min-height: 0;
+	}
+	:global(.fc-art-badge) {
+		font-size: 0.68rem;
+		font-weight: 800;
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+	}
+	:global(.fc-art-badge-own) {
+		background: color-mix(in srgb, var(--primary) 15%, transparent);
+		color: var(--primary);
+	}
+	:global(.fc-art-badge-rec) {
+		background: rgba(245, 158, 11, 0.16);
+		color: #d97706;
+	}
+	:global(.fc-art-title) {
+		position: relative;
+		z-index: 1;
+		font-size: 0.96rem;
+		font-weight: 800;
+		line-height: 1.42;
+		color: inherit;
+		text-decoration: none;
+		padding-right: 1.8rem;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		transition: color 0.16s ease;
+	}
+	:global(.fc-art-title:hover) {
+		color: var(--primary);
+	}
+	:global(.fc-art-desc) {
+		position: relative;
+		z-index: 1;
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.52;
+		opacity: 0.72;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		flex: 1;
+	}
+	:global(.fc-art-footer) {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-top: 0.55rem;
+		border-top: 1px dashed color-mix(in srgb, var(--primary) 15%, transparent);
+	}
+	:global(.fc-art-author) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-width: 0;
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: inherit;
+		text-decoration: none;
+	}
+	:global(.fc-art-author span) {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	:global(.fc-art-author:hover) {
+		color: var(--primary);
+	}
+	:global(.fc-art-avatar) {
+		width: 1.38rem;
+		height: 1.38rem;
+		border-radius: 999px;
+		object-fit: cover;
+		flex-shrink: 0;
+	}
+	:global(.fc-art-time) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		font-size: 0.73rem;
+		opacity: 0.65;
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+	}
+	.fc-empty {
+		grid-column: 1 / -1;
+		text-align: center;
+		padding: 2rem 1rem;
+		opacity: 0.72;
+		font-size: 0.88rem;
+	}
+
+	/* 分页 */
+	.fc-pagination {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.85rem 1.15rem;
+	}
+	.fc-page-info {
+		font-size: 0.82rem;
+		font-weight: 700;
+		opacity: 0.78;
+	}
+
+	/* 右栏：活跃博主榜 & RSS 说明 */
+	.fc-rank-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+	.fc-rank-item {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		width: 100%;
+		padding: 0.5rem 0.6rem;
+		border-radius: 0.75rem;
+		border: 1px solid transparent;
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.fc-rank-item:hover,
+	.fc-rank-item.active {
+		border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fc-rank-num {
+		width: 1.35rem;
+		height: 1.35rem;
+		border-radius: 0.42rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 0.72rem;
+		font-weight: 800;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+		flex-shrink: 0;
+	}
+	.fc-rank-num.rank-1 {
+		background: #f59e0b;
+		color: #fff;
+	}
+	.fc-rank-num.rank-2 {
+		background: #64748b;
+		color: #fff;
+	}
+	.fc-rank-num.rank-3 {
+		background: #b45309;
+		color: #fff;
+	}
+	.fc-rank-avatar {
+		width: 1.85rem;
+		height: 1.85rem;
+		border-radius: 999px;
+		object-fit: cover;
+		flex-shrink: 0;
+	}
+	.fc-rank-meta {
+		min-width: 0;
+		flex: 1;
+	}
+	.fc-rank-name {
+		font-size: 0.81rem;
+		font-weight: 700;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fc-rank-sub {
+		font-size: 0.7rem;
+		opacity: 0.62;
+	}
+	.fc-rank-cnt {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--primary);
+		flex-shrink: 0;
+	}
+
+	.fc-note-text {
+		font-size: 0.79rem;
+		line-height: 1.6;
+		opacity: 0.78;
+		margin: 0;
+	}
+	.fc-note-text code {
+		padding: 0.05rem 0.3rem;
+		border-radius: 0.3rem;
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		font-size: 0.74rem;
+	}
+	.fc-unsub-box {
+		margin-top: 0.75rem;
+		padding-top: 0.65rem;
+		border-top: 1px dashed color-mix(in srgb, var(--primary) 16%, transparent);
+	}
+	.fc-unsub-label {
+		font-size: 0.74rem;
+		font-weight: 700;
+		opacity: 0.72;
+		margin-bottom: 0.45rem;
+	}
+	.fc-unsub-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.fc-unsub-chip {
+		font-size: 0.72rem;
+		padding: 0.16rem 0.52rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		color: inherit;
+		text-decoration: none;
+		opacity: 0.82;
+	}
+	.fc-unsub-chip:hover {
+		color: var(--primary);
+		opacity: 1;
+	}
+	.fc-empty-sm {
+		font-size: 0.79rem;
+		opacity: 0.68;
+		margin: 0;
+	}
+</style>

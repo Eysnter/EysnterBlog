@@ -1,0 +1,48 @@
+---
+import Announcement from "@components/molecules/Announcement.astro";
+import Calendar from "@components/molecules/Calendar.astro";
+import Categories from "@components/molecules/Categories.astro";
+import LatestMoments from "@components/molecules/LatestMoments.astro";
+import QuoteOfTheDay from "@components/molecules/QuoteOfTheDay.astro";
+import Series from "@components/molecules/Series.astro";
+import SiteStats from "@components/molecules/SiteStats.astro";
+import Tags from "@components/molecules/Tags.astro";
+import WeatherWidget from "@components/molecules/WeatherWidget.astro";
+import Profile from "@components/organisms/Profile.astro";
+import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
+import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
+import type { PageWidgetItem } from "@utils/page-widgets";
+import type { SidebarWidget } from "@/types/sidebarConfig";
+
+interface Props {
+	item: PageWidgetItem;
+	useWitchProfile?: boolean;
+}
+
+const { item, useWitchProfile = false } = Astro.props;
+
+const musicOptions = item.id === "music" ? resolveMusicOptions(musicConfig) : null;
+const MusicSidebar =
+	item.id === "music" && musicOptions
+		? (await import("virtual:shirone-music-sidebar")).default
+		: null;
+
+const widgetConfig = {
+	type: item.id,
+	enable: true,
+	slot: item.slot,
+	...(typeof item.collapseAfter === "number" ? { collapseAfter: item.collapseAfter } : {}),
+} as unknown as SidebarWidget;
+---
+
+{item.id === "profile" && (useWitchProfile ? <WitchProfileCard /> : <Profile />)}
+{item.id === "announcement" && <Announcement />}
+{item.id === "categories" && <Categories widget={widgetConfig as Extract<SidebarWidget, { type: "categories" }>} />}
+{item.id === "series" && <Series widget={widgetConfig as Extract<SidebarWidget, { type: "series" }>} />}
+{item.id === "tags" && <Tags widget={widgetConfig as Extract<SidebarWidget, { type: "tags" }>} />}
+{item.id === "stats" && <SiteStats widget={widgetConfig as Extract<SidebarWidget, { type: "stats" }>} />}
+{item.id === "calendar" && <Calendar widget={widgetConfig as Extract<SidebarWidget, { type: "calendar" }>} />}
+{item.id === "music" && MusicSidebar && <MusicSidebar widget={widgetConfig as Extract<SidebarWidget, { type: "music" }>} />}
+{item.id === "latest-moments" && <LatestMoments widget={widgetConfig as Extract<SidebarWidget, { type: "latest-moments" }>} />}
+{item.id === "weather" && <WeatherWidget />}
+{item.id === "quote" && <QuoteOfTheDay />}

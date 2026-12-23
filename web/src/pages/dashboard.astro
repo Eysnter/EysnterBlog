@@ -4,69 +4,101 @@ import I18nKey from "@i18n/i18nKey";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import WitchIcon from "@components/witch/WitchIcon.astro";
+import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
+import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
+import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 
 const title = i18n(I18nKey.siteDashboard);
-const stats = await section("dashboard").catch(() => ({
-	uptime_days: 0,
-	uptime_hours: 0,
-	total_requests: 0,
-	today_requests: 0,
-	total_visitors: 0,
-	today_visitors: 0,
-	average_requests_per_day: 0,
-	album_count: 0,
-	photo_count: 0,
-	diary_count: 0,
-	article_count: 0,
-	top_pages: [] as { path: string; count: number }[],
-}));
+const [stats, liveProfile] = await Promise.all([
+	section("dashboard").catch(() => ({
+		uptime_days: 0,
+		uptime_hours: 0,
+		total_requests: 0,
+		today_requests: 0,
+		total_visitors: 0,
+		today_visitors: 0,
+		average_requests_per_day: 0,
+		album_count: 0,
+		photo_count: 0,
+		diary_count: 0,
+		article_count: 0,
+		top_pages: [] as { path: string; count: number }[],
+	})),
+	requestProfile(Astro.request),
+]);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const dashWidgets = resolvePageWidgets(appearance, "dashboard");
+const gridMod = wc3GridModifier(dashWidgets);
 
 const uptimeText = `${stats.uptime_days}d ${stats.uptime_hours}h`;
 const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count || 0));
 ---
 
 <MainGridLayout title={title} description="查看站点运行情况和内容统计" page="dashboard">
-	<div class="wc3-grid wd-page">
-		<!-- 左栏：站长卡片 + 运行状态 -->
-		<div class="wc3-col wc3-left">
-			<WitchProfileCard />
-			<section class="wc3-card">
-				<h3 class="wd-side-title">运行状态</h3>
-				<div class="wd-status-list">
-					<div class="wd-st-item">
-						<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">在线状态</div>
-							<div class="wd-st-val">运行中</div>
-						</div>
+	<div class={`wc3-grid wd-page ${gridMod}`.trim()}>
+		<!-- 左栏（由后台「页面组件」动态驱动） -->
+		{dashWidgets.left.length > 0 && (
+			<div class="wc3-col wc3-left">
+				{[
+					{ cls: "wc3-top-group", list: dashWidgets.left.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: dashWidgets.left.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "dash-status" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">运行状态</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item">
+										<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">在线状态</div><div class="wd-st-val">运行中</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">运行时间</div><div class="wd-st-val">{uptimeText}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开文章</div><div class="wd-st-val">{stats.article_count}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开动态</div><div class="wd-st-val">{stats.diary_count}</div></div>
+									</div>
+								</div>
+							</section>
+						)}
+						{w.id === "dash-content" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">内容概览</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">文章数量</div><div class="wd-st-val">{stats.article_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span><div><div class="wd-st-lbl">相册数量</div><div class="wd-st-val">{stats.album_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">照片数量</div><div class="wd-st-val">{stats.photo_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">动态 / 日记数量</div><div class="wd-st-val">{stats.diary_count}</div></div></div>
+								</div>
+							</section>
+						)}
+						{w.id === "dash-today" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">今日流量</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+							</div>
+						))}
 					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">运行时间</div>
-							<div class="wd-st-val">{uptimeText}</div>
-						</div>
-					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">公开文章</div>
-							<div class="wd-st-val">{stats.article_count}</div>
-						</div>
-					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">公开动态</div>
-							<div class="wd-st-val">{stats.diary_count}</div>
-						</div>
-					</div>
-				</div>
-			</section>
-		</div>
+				))}
+			</div>
+		)}
 
 		<!-- 中栏：头部 + 2x2 大指标卡 + 热门页面 -->
 		<div class="wc3-col wc3-center">
@@ -137,62 +169,66 @@ const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count |
 			</section>
 		</div>
 
-		<!-- 右栏：内容概览 + 今日流量 -->
-		<div class="wc3-col wc3-right">
-			<section class="wc3-card">
-				<h3 class="wd-side-title">内容概览</h3>
-				<div class="wd-status-list">
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">文章数量</div>
-							<div class="wd-st-val">{stats.article_count}</div>
-						</div>
+		<!-- 右栏（由后台「页面组件」动态驱动） -->
+		{dashWidgets.right.length > 0 && (
+			<div class="wc3-col wc3-right">
+				{[
+					{ cls: "wc3-top-group", list: dashWidgets.right.filter((w) => w.slot !== "sticky") },
+					{ cls: "wc3-sticky-group", list: dashWidgets.right.filter((w) => w.slot === "sticky") },
+				].map((grp) => grp.list.length > 0 && (
+					<div class={grp.cls}>
+						{grp.list.map((w) => (
+							<div>
+						{w.id === "dash-status" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">运行状态</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item">
+										<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">在线状态</div><div class="wd-st-val">运行中</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">运行时间</div><div class="wd-st-val">{uptimeText}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开文章</div><div class="wd-st-val">{stats.article_count}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开动态</div><div class="wd-st-val">{stats.diary_count}</div></div>
+									</div>
+								</div>
+							</section>
+						)}
+						{w.id === "dash-content" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">内容概览</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">文章数量</div><div class="wd-st-val">{stats.article_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span><div><div class="wd-st-lbl">相册数量</div><div class="wd-st-val">{stats.album_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">照片数量</div><div class="wd-st-val">{stats.photo_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">动态 / 日记数量</div><div class="wd-st-val">{stats.diary_count}</div></div></div>
+								</div>
+							</section>
+						)}
+						{w.id === "dash-today" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">今日流量</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
+								</div>
+							</section>
+						)}
+						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+							</div>
+						))}
 					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">相册数量</div>
-							<div class="wd-st-val">{stats.album_count}</div>
-						</div>
-					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">照片数量</div>
-							<div class="wd-st-val">{stats.photo_count}</div>
-						</div>
-					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">动态 / 日记数量</div>
-							<div class="wd-st-val">{stats.diary_count}</div>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<section class="wc3-card">
-				<h3 class="wd-side-title">今日流量</h3>
-				<div class="wd-status-list">
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">今日请求</div>
-							<div class="wd-st-val">{stats.today_requests.toLocaleString()}</div>
-						</div>
-					</div>
-					<div class="wd-st-item">
-						<span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span>
-						<div>
-							<div class="wd-st-lbl">今日访客</div>
-							<div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div>
-						</div>
-					</div>
-				</div>
-			</section>
-		</div>
+				))}
+			</div>
+		)}
 	</div>
 </MainGridLayout>
 

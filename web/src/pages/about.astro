@@ -44,6 +44,12 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
                     <h2>{file.title}</h2>
                     <div set:html={file.html}/>
                 </section>) : <Content />}
+                <p id="langcore-source" class="text-sm">
+                    <a href="https://github.com/Misakago/langcore-live2d-studio" target="_blank" rel="noopener noreferrer">LangCore · Misakago</a>
+                    · <a href="/pio/langcore/model/NOTICE.txt">素材许可（CC BY-NC-ND）</a>
+                    · <a href="/pio/langcore/source/README.txt">播放器源码（AGPL）</a>
+                    · <a href="/pio/langcore/source/banana-live2d-player-0.18.0.zip">源码下载</a>
+                </p>
             </Markdown>
         </Card>
     </div>

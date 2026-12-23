@@ -6,6 +6,7 @@
  */
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import type { TocBadgeStyle } from "@utils/toc-tree";
 
 interface TocHeading {
 	depth: number;
@@ -17,10 +18,16 @@ interface Props {
 	headings: TocHeading[];
 	/** 显示的最大层级数（相对最小 depth 计算） */
 	maxDepth?: number;
+	badgeStyle?: TocBadgeStyle;
 	class?: string;
 }
 
-const { headings = [], maxDepth = 3, class: className } = Astro.props;
+const {
+	headings = [],
+	maxDepth = 3,
+	badgeStyle = "layered",
+	class: className,
+} = Astro.props;
 
 const minDepth = headings.reduce(
 	(min, h) => Math.min(min, h.depth),
@@ -28,13 +35,25 @@ const minDepth = headings.reduce(
 );
 const base = Number.isFinite(minDepth) ? minDepth : 1;
 const visible = headings.filter((h) => h.depth < base + maxDepth);
-let counter = 0;
+const levelCounters = [0, 0, 0, 0, 0, 0];
+let topCounter = 0;
 ---
 
-<nav class:list={["m3-blog-toc", className]} aria-label={i18n(I18nKey.tableOfContents)}>
+<nav
+	class:list={["m3-blog-toc", className]}
+	aria-label={i18n(I18nKey.tableOfContents)}
+	data-toc-source="shirone"
+>
 	{visible.map((h) => {
-		const rel = h.depth - base;
+		const rel = Math.max(0, Math.min(5, h.depth - base));
 		const top = rel === 0;
+		levelCounters[rel] += 1;
+		for (let i = rel + 1; i < levelCounters.length; i++) levelCounters[i] = 0;
+		const numberPath = levelCounters
+			.slice(0, rel + 1)
+			.map((n) => Math.max(1, n))
+			.join(".");
+		const topNum = top ? ++topCounter : 0;
 		return (
 			<a
 				class:list={["m3-blog-toc__item", { "m3-blog-toc__item--sub": !top }]}
@@ -42,13 +61,25 @@ let counter = 0;
 				title={h.text}
 				data-toc-depth={h.depth}
 			>
-				<span class="m3-blog-toc__mark" aria-hidden="true">
-					{top ? (
-						++counter
-					) : (
-						<span class="m3-blog-toc__dot" />
-					)}
-				</span>
+				{badgeStyle !== "minimal" && (
+					<span
+						class:list={[
+							"m3-blog-toc__mark",
+							{ "m3-blog-toc__mark--num": badgeStyle === "number" },
+						]}
+						aria-hidden="true"
+					>
+						{badgeStyle === "number" ? (
+							numberPath
+						) : badgeStyle === "dot" ? (
+							<span class="m3-blog-toc__dot" />
+						) : top ? (
+							topNum
+						) : (
+							<span class="m3-blog-toc__dot" />
+						)}
+					</span>
+				)}
 				<span class="m3-blog-toc__text">{h.text}</span>
 			</a>
 		);

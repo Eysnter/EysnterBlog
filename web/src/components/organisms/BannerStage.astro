@@ -232,11 +232,12 @@ const initialMobileBanner = page === "home";
 				fetchpriority="high"
 				loading="eager"
 				decoding="async"
+				referrerpolicy="no-referrer"
 				alt=""
 				style={`object-position: ${liveBanner.position ?? "center"};`}
 			/>
 		</picture>
-		<img class="banner-stage__image banner-stage__image--back" alt="" />
+		<img class="banner-stage__image banner-stage__image--back" referrerpolicy="no-referrer" alt="" />
 	</div>
 	{liveBanner.dimEnable && (
 		<div class="banner-stage__scrim" style={`--banner-dim-opacity: ${dimOpacity}`}></div>

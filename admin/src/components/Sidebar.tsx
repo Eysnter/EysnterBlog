@@ -21,19 +21,26 @@ import {
   Settings,
   Shield,
   ChevronRight,
+  ChevronDown,
   Globe2,
   Radio,
   HeartHandshake,
   Palette,
   Layout as LayoutIcon,
-  PanelLeft,
-  Type,
+  Blocks,
   FileCode2,
-  Sliders,
   FolderCog,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { Service } from '../services';
+import {
+  ADMIN_BRANDING_EVENT,
+  DEFAULT_ADMIN_BRANDING,
+  extractAdminBranding,
+  getCachedAdminBranding,
+  type AdminBranding,
+} from '../utils/branding';
 import './Sidebar.css';
 
 interface MenuItem {
@@ -64,8 +71,8 @@ const menuGroups: MenuGroup[] = [
     items: [
       { path: '/md-files', label: '博客文章', icon: FileText },
       { path: '/archives', label: '归档管理', icon: Archive },
-      { path: '/moments', label: '动态 / 日记', icon: MessageSquare },
-      { path: '/links', label: '链接', icon: Link2 },
+      { path: '/moments', label: '日记', icon: MessageSquare },
+      { path: '/links', label: '友人账', icon: Link2 },
       { path: '/resource-links', label: '资源链接', icon: Library },
       { path: '/timelines', label: '时间线', icon: Clock },
       { path: '/skills', label: '技能管理', icon: Lightbulb },
@@ -85,13 +92,11 @@ const menuGroups: MenuGroup[] = [
   {
     title: '博客个性化',
     items: [
-      { path: '/appearance?tab=theme', label: '配色与背景', icon: Palette, superuserOnly: true },
-      { path: '/appearance?tab=layout', label: '页面与布局', icon: LayoutIcon, superuserOnly: true },
-      { path: '/appearance?tab=sidebar', label: '侧栏与卡片', icon: PanelLeft, superuserOnly: true },
-      { path: '/appearance?tab=fonts', label: '字体与排版', icon: Type, superuserOnly: true },
-      { path: '/appearance?tab=article', label: '文章与代码', icon: FileCode2, superuserOnly: true },
-      { path: '/appearance?tab=extras', label: '交互与页脚', icon: Sliders, superuserOnly: true },
-      { path: '/appearance?tab=manage', label: '配置管理', icon: FolderCog, superuserOnly: true },
+      { path: '/appearance?tab=theme', label: '主题与背景', icon: Palette, superuserOnly: true },
+      { path: '/appearance?tab=layout', label: '布局与卡片', icon: LayoutIcon, superuserOnly: true },
+      { path: '/appearance?tab=widgets', label: '页面组件', icon: Blocks, superuserOnly: true },
+      { path: '/appearance?tab=article', label: '字体与文章', icon: FileCode2, superuserOnly: true },
+      { path: '/appearance?tab=manage', label: '高级与配置', icon: FolderCog, superuserOnly: true },
     ],
   },
   {
@@ -100,6 +105,7 @@ const menuGroups: MenuGroup[] = [
       { path: '/users', label: '用户管理', icon: Users, superuserOnly: true },
       { path: '/scheduled-tasks', label: '定时任务', icon: CalendarClock, superuserOnly: true },
       { path: '/about-files', label: '关于文件', icon: Info, superuserOnly: true },
+      { path: '/admin-style', label: '后台样式', icon: Sparkles, superuserOnly: true },
       { path: '/site-config', label: '网站配置', icon: Settings, superuserOnly: true },
       { path: '/admin', label: '系统管理', icon: Shield, superuserOnly: true },
     ],
@@ -112,18 +118,60 @@ interface SidebarProps {
   isSuperuser: boolean;
 }
 
+const COLLAPSED_GROUPS_KEY = 'eysnter-sidebar-collapsed-groups-v1';
+
+function loadCollapsedGroups(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, boolean>;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function normalizeAppearanceTab(raw: string | null): string {
+  if (raw === 'sidebar') return 'layout';
+  if (raw === 'fonts') return 'article';
+  if (raw === 'extras') return 'manage';
+  return raw || 'theme';
+}
+
 export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarProps) {
   const location = useLocation();
-  const [siteIcon, setSiteIcon] = useState<string | null>(null);
+  const [siteIcon, setSiteIcon] = useState<string | null>(getCachedAdminBranding().siteIcon ?? null);
+  const [brandName, setBrandName] = useState<string>(getCachedAdminBranding().brandName || DEFAULT_ADMIN_BRANDING.brandName);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(loadCollapsedGroups);
+
+  const toggleGroup = (title: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [title]: !prev[title] };
+      try {
+        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     Service.readActiveSiteConfigApiV1SiteConfigActiveGet()
       .then((res) => {
-        if (res?.site_icon) {
-          setSiteIcon(res.site_icon);
-        }
+        const branding = extractAdminBranding(res as unknown as Record<string, unknown>);
+        if (branding.siteIcon) setSiteIcon(branding.siteIcon);
+        setBrandName(branding.brandName);
       })
       .catch(() => {});
+
+    const onBrandingUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<AdminBranding>).detail;
+      if (!detail) return;
+      if (detail.brandName) setBrandName(detail.brandName);
+      if (detail.siteIcon !== undefined) setSiteIcon(detail.siteIcon);
+    };
+    window.addEventListener(ADMIN_BRANDING_EVENT, onBrandingUpdate);
+    return () => window.removeEventListener(ADMIN_BRANDING_EVENT, onBrandingUpdate);
   }, []);
 
   const isActive = (path: string) => {
@@ -134,7 +182,7 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
     if (path.startsWith('/appearance?tab=')) {
       if (location.pathname !== '/appearance') return false;
       const targetTab = path.split('tab=')[1];
-      const currentTab = new URLSearchParams(location.search).get('tab') || 'theme';
+      const currentTab = normalizeAppearanceTab(new URLSearchParams(location.search).get('tab'));
       return currentTab === targetTab;
     }
     return location.pathname.startsWith(path);
@@ -159,7 +207,7 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
           )}
           {isExpanded && (
             <div className="sidebar-brand-text">
-              <span className="brand-title">WitchCat</span>
+              <span className="brand-title">{brandName}</span>
             </div>
           )}
         </Link>
@@ -174,31 +222,50 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
 
       <div className="sidebar-scroll-area">
         <div className="sidebar-nav">
-          {visibleGroups.map((group, gIdx) => (
-            <div key={gIdx} className="sidebar-group">
-              {isExpanded && <h4 className="sidebar-group-title">{group.title}</h4>}
-              {(!isExpanded && gIdx > 0) && <div className="sidebar-group-divider" />}
-              <ul className="sidebar-menu">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item.path);
-                  return (
-                    <li key={item.path}>
-                      <Link
-                        to={item.path}
-                        className={`sidebar-menu-item ${active ? 'active' : ''}`}
-                        title={!isExpanded ? item.label : undefined}
-                      >
-                        <Icon size={18} className="menu-icon" />
-                        {isExpanded && <span className="menu-label">{item.label}</span>}
-                        {active && isExpanded && <div className="menu-active-indicator" />}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {visibleGroups.map((group, gIdx) => {
+            const hasActive = group.items.some((it) => isActive(it.path));
+            const isCollapsed = isExpanded && Boolean(collapsedGroups[group.title]) && !hasActive;
+            return (
+              <div key={group.title} className={`sidebar-group ${isCollapsed ? 'is-collapsed' : ''}`}>
+                {isExpanded && (
+                  <button
+                    type="button"
+                    className="sidebar-group-toggle"
+                    onClick={() => toggleGroup(group.title)}
+                    aria-expanded={!isCollapsed}
+                  >
+                    <span className="sidebar-group-title">{group.title}</span>
+                    <ChevronDown
+                      size={13}
+                      className={`sidebar-group-chevron ${isCollapsed ? 'rotated' : ''}`}
+                    />
+                  </button>
+                )}
+                {(!isExpanded && gIdx > 0) && <div className="sidebar-group-divider" />}
+                {!isCollapsed && (
+                  <ul className="sidebar-menu">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = isActive(item.path);
+                      return (
+                        <li key={item.path}>
+                          <Link
+                            to={item.path}
+                            className={`sidebar-menu-item ${active ? 'active' : ''}`}
+                            title={!isExpanded ? item.label : undefined}
+                          >
+                            <Icon size={18} className="menu-icon" />
+                            {isExpanded && <span className="menu-label">{item.label}</span>}
+                            {active && isExpanded && <div className="menu-active-indicator" />}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </aside>

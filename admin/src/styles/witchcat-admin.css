@@ -10,9 +10,9 @@
    页面骨架
    ============================================================ */
 .wc-page {
-  max-width: 1680px;
+  max-width: var(--admin-content-max-width, 1640px);
   margin: 0 auto;
-  animation: wc-fade-in-up 0.5s ease-out;
+  animation: wc-fade-in-up 0.35s ease-out;
 }
 
 .wc-page-header {
@@ -21,7 +21,80 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.35rem;
+  /* 右侧留出余量，确保右上角悬浮球默认停靠时不遮挡页头按钮 */
+  padding-right: 3.25rem;
+}
+
+[data-admin-island='hidden'] .wc-page-header,
+[data-admin-island='top-center'] .wc-page-header {
+  padding-right: 0;
+}
+
+[data-admin-density='compact'] .wc-page-header {
+  margin-bottom: 0.9rem;
+}
+
+/* ============================================================
+   全局底部浮动保存条（脏状态提示，无需滚回顶部保存）
+   ============================================================ */
+.wc-floating-savebar {
+  position: fixed;
+  left: 50%;
+  bottom: 1.35rem;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.62rem 0.95rem 0.62rem 1.1rem;
+  border-radius: 999px;
+  background: var(--bg-modal-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid var(--primary-400);
+  box-shadow: 0 14px 36px -8px rgba(15, 23, 42, 0.28);
+  max-width: calc(100vw - 2rem);
+  animation: wc-savebar-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes wc-savebar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.wc-floating-savebar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-warning);
+  box-shadow: 0 0 0 4px var(--state-warning-surface);
+  flex-shrink: 0;
+}
+
+.wc-floating-savebar-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.wc-floating-savebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.wc-floating-savebar-actions .wc-btn {
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
 }
 
 /* 标题组合：左侧渐变竖条 + 标题/副标题（主站高频模式） */

@@ -30,11 +30,13 @@ init_logging(log_level=settings.LOG_LEVEL, log_file=settings.LOG_FILE,
 install_log_buffer_sink()
 from contextlib import asynccontextmanager
 from app.core.scheduler import scheduler
+from app.services.friend_circle import ensure_friend_schema
 from app.tasks.scheduled_tasks import register_all_tasks
 
 
 @asynccontextmanager
 async def lifespan(app):
+    ensure_friend_schema(engine)
     register_all_tasks(scheduler)
     await scheduler.start()
     try:

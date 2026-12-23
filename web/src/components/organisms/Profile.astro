@@ -1,7 +1,6 @@
 ---
 import { getImage } from "astro:assets";
 import Button from "@components/atoms/action/Button.svelte";
-import IconButton from "@components/atoms/action/IconButton.svelte";
 import Avatar from "@components/atoms/display/Avatar.svelte";
 import Card from "@components/atoms/display/Card.svelte";
 import Icon from "@components/atoms/display/Icon.svelte";
@@ -24,13 +23,35 @@ const className = Astro.props.class;
 const style = Astro.props.style;
 const priority = Astro.props.priority ?? false;
 
-import {requestProfile} from "@utils/preview";
-import {renderMarkdownWithBreaks} from "@utils/preview-markdown";
-const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request);
-const announcementRendered = liveProfile?.site_announcement
-	? await renderMarkdownWithBreaks(liveProfile.site_announcement).catch(() => null)
-	: null;
-const config = liveProfile ? {...profileConfig,name:liveProfile.site_name,bio:liveProfile.site_signature || "",avatar:liveProfile.profile_image || profileConfig.avatar} : profileConfig;
+import { mergeAppearance } from "@utils/appearance";
+import { articleIndex, requestProfile } from "@utils/preview";
+import { getSiteStats } from "@utils/site-stats";
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const cardStyle = appearance.sidebar.profileCardStyle;
+const refStats =
+	cardStyle === "reference"
+		? {
+				...(await getSiteStats().catch(() => ({ posts: 0, moments: 0, words: 0, categories: 0, tags: 0 }))),
+				...(!Astro.isPrerendered ? (await articleIndex(Astro.request).catch(() => ({ stats: {} }))).stats : {}),
+			}
+		: null;
+const refStartDate = appearance.extras.siteStartDate || "2025-03-20";
+const refRunningDays = Math.max(
+	1,
+	Math.floor((Date.now() - new Date(`${refStartDate}T00:00:00`).getTime()) / 86400000),
+);
+const liveSocialLinks =
+	appearance.sidebar.socialLinks.length > 0 ? appearance.sidebar.socialLinks : profileConfig.links;
+const config = liveProfile
+	? {
+			...profileConfig,
+			name: liveProfile.site_name,
+			bio: liveProfile.site_signature || "",
+			avatar: liveProfile.profile_image || profileConfig.avatar,
+			links: liveSocialLinks,
+		}
+	: { ...profileConfig, links: liveSocialLinks };
 const avatarAsset = await resolveImageAsset(config.avatar ?? "");
 let avatarUrl = typeof avatarAsset === "string" ? avatarAsset : avatarAsset.src;
 let avatarSrcset: string | undefined;
@@ -63,6 +84,123 @@ if (typeof avatarAsset !== "string") {
 }
 ---
 <div class={className} style={style}>
+	{cardStyle === "reference" ? (
+		<Card color="var(--card-bg)" radius="l" class="m3-profile m3-profile--reference p-3.5">
+			<a aria-label={i18n(I18nKey.goToAboutPage)} href={url('/about/')} class="m3-profile__ref-avatar-link group">
+				<div class="m3-profile__avatar-overlay">
+					<Icon icon="fa7-solid:address-card" class="m3-profile__avatar-icon" />
+				</div>
+				<img
+					src={avatarUrl}
+					srcset={avatarSrcset}
+					sizes="(min-width: 1024px) 256px, 176px"
+					width={avatarWidth || 256}
+					height={avatarHeight || 256}
+					loading={priority ? "eager" : "lazy"}
+					alt="Profile Image of the Author"
+					class="m3-profile__ref-avatar"
+				/>
+			</a>
+			<div class="px-1.5 pt-1 text-center">
+				<div class="m3-profile__name">{config.name}</div>
+				<div class="m3-profile__accent"></div>
+				{config.bio && <div class="m3-profile__bio">{config.bio}</div>}
+				<div class="flex flex-wrap justify-center gap-2 mt-2 mb-3">
+					{config.links.map((item) => (
+						<a
+							href={item.url}
+							target="_blank"
+							rel="me noopener noreferrer"
+							aria-label={item.name}
+							title={item.name}
+							class="m3-profile__ref-social"
+						>
+							<Icon icon={item.icon} class="text-[1.5rem]" />
+						</a>
+					))}
+				</div>
+				{refStats && (
+					<div class="m3-profile__ref-stats">
+						<span>{refStats.posts ?? 0} 文章</span>
+						<span aria-hidden="true">·</span>
+						<span>{refStats.moments ?? 0} 动态</span>
+						<span aria-hidden="true">·</span>
+						<span>{refRunningDays} 天</span>
+					</div>
+				)}
+				<UmamiStats variant="profile" />
+			</div>
+		</Card>
+	) : cardStyle === "witchcat" ? (
+		<Card color="var(--card-bg)" radius="l" class="m3-profile m3-profile--witchcat p-5">
+			<div class="flex flex-col items-center text-center">
+				<a aria-label={i18n(I18nKey.goToAboutPage)} href={url('/about/')} class="m3-profile__round-avatar-link group">
+					<img
+						src={avatarUrl}
+						srcset={avatarSrcset}
+						sizes="96px"
+						width={96}
+						height={96}
+						loading={priority ? "eager" : "lazy"}
+						alt="Profile Image of the Author"
+						class="m3-profile__round-avatar"
+					/>
+				</a>
+				<div class="m3-profile__name mt-3">{config.name}</div>
+				{config.bio && <div class="m3-profile__bio mt-1 mb-3">{config.bio}</div>}
+				<div class="flex flex-wrap justify-center gap-2 mt-1">
+					{config.links.map((item) => (
+						<a
+							href={item.url}
+							target="_blank"
+							rel="me noopener noreferrer"
+							aria-label={item.name}
+							title={item.name}
+							class="m3-profile__ref-social"
+						>
+							<Icon icon={item.icon} class="text-[1.45rem]" />
+						</a>
+					))}
+				</div>
+				<UmamiStats variant="profile" />
+			</div>
+		</Card>
+	) : cardStyle === "minimal" ? (
+		<Card color="var(--card-bg)" radius="l" class="m3-profile m3-profile--minimal p-4">
+			<div class="flex items-center gap-3.5">
+				<a aria-label={i18n(I18nKey.goToAboutPage)} href={url('/about/')} class="shrink-0">
+					<img
+						src={avatarUrl}
+						width={56}
+						height={56}
+						loading={priority ? "eager" : "lazy"}
+						alt="Profile Image of the Author"
+						class="w-14 h-14 rounded-full object-cover border-2 border-[var(--primary)]/35 shadow-sm"
+					/>
+				</a>
+				<div class="min-w-0 flex-1">
+					<div class="font-bold text-base text-[var(--on-surface)] truncate">{config.name}</div>
+					{config.bio && <div class="text-xs text-[var(--on-surface-variant)] line-clamp-2 mt-0.5">{config.bio}</div>}
+				</div>
+			</div>
+			{config.links.length > 0 && (
+				<div class="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-[var(--outline-variant)]/35">
+					{config.links.map((item) => (
+						<a
+							href={item.url}
+							target="_blank"
+							rel="me noopener noreferrer"
+							aria-label={item.name}
+							title={item.name}
+							class="m3-profile__wc-social m3-profile__wc-social--sm"
+						>
+							<Icon icon={item.icon} class="text-[1rem]" />
+						</a>
+					))}
+				</div>
+			)}
+		</Card>
+	) : (
 	<Card color="var(--card-bg)" radius="l" class="m3-profile p-3">
     <a aria-label={i18n(I18nKey.goToAboutPage)} href={url('/about/')}
        class="m3-profile__avatar-link group">
@@ -88,16 +226,18 @@ if (typeof avatarAsset !== "string") {
         <div class="m3-profile__name">{config.name}</div>
         <div class="m3-profile__accent"></div>
         <div class="m3-profile__bio">{config.bio}</div>
-        {announcementRendered ? (
-            <div class="m3-profile__announcement custom-md text-sm mb-3 text-left" set:html={announcementRendered.html} />
-        ) : liveProfile?.site_announcement && (
-            <p class="m3-profile__announcement text-sm mb-3 whitespace-pre-line text-left">{liveProfile.site_announcement}</p>
-        )}
         <div class="m3-profile__links flex flex-wrap gap-2 justify-center mb-1">
             {config.links.length > 1 && config.links.map(item =>
-                <IconButton href={item.url} target="_blank" rel="me" label={item.name} title={item.name}>
+                <a
+                    href={item.url}
+                    target="_blank"
+                    rel="me noopener noreferrer"
+                    aria-label={item.name}
+                    title={item.name}
+                    class="m3-profile__ref-social"
+                >
                     <Icon icon={item.icon} class="text-[1.5rem]" />
-                </IconButton>
+                </a>
             )}
             {config.links.length == 1 && <Button href={config.links[0].url} target="_blank" ariaLabel={config.links[0].name}
                                                  variant="text" size="small" class="!px-3 !font-bold !text-[var(--on-surface)]">
@@ -108,6 +248,7 @@ if (typeof avatarAsset !== "string") {
         <UmamiStats variant="profile" />
     </div>
 	</Card>
+	)}
 </div>
 
 <style lang="stylus">
@@ -178,4 +319,90 @@ if (typeof avatarAsset !== "string") {
 		margin: 0 0 var(--m3e-space-3)
 		line-height: 1.5
 		transition: color var(--m3e-duration-short) var(--m3e-easing-standard)
+
+	&__round-avatar-link
+		display: inline-flex
+		padding: 3px
+		border-radius: 999px
+		background: unquote("linear-gradient(135deg, color-mix(in srgb, var(--primary) 45%, transparent), color-mix(in srgb, var(--tertiary) 35%, transparent))")
+		transition: transform var(--m3e-duration-medium) var(--m3e-easing-standard), box-shadow var(--m3e-duration-medium) var(--m3e-easing-standard)
+		&:hover
+			transform: scale(1.04)
+			box-shadow: unquote("0 8px 22px -10px color-mix(in srgb, var(--primary) 50%, transparent)")
+
+	&__round-avatar
+		width: 6rem
+		height: 6rem
+		border-radius: 999px
+		object-fit: cover
+		display: block
+		border: 2px solid var(--card-bg)
+
+	&__wc-social
+		display: inline-flex
+		align-items: center
+		justify-content: center
+		width: 2.25rem
+		height: 2.25rem
+		border-radius: var(--shape-corner-m)
+		background: var(--btn-regular-bg)
+		color: var(--on-surface-variant)
+		text-decoration: none
+		transition: background-color var(--m3e-duration-short), color var(--m3e-duration-short), transform var(--m3e-duration-short)
+		&:hover
+			background: var(--primary-container)
+			color: var(--on-primary-container)
+			transform: translateY(-1px)
+		&--sm
+			width: 1.9rem
+			height: 1.9rem
+
+	&__ref-avatar-link
+		display: block
+		position: relative
+		width: 100%
+		aspect-ratio: 1 / 1
+		border-radius: var(--shape-corner-m)
+		overflow: hidden
+		margin-bottom: var(--m3e-space-3)
+
+	&__ref-avatar
+		width: 100%
+		height: 100%
+		object-fit: cover
+		display: block
+		transition: transform var(--m3e-duration-medium) var(--m3e-easing-standard)
+		.group:hover &
+			transform: scale(1.04)
+
+	&__ref-social
+		display: inline-flex
+		align-items: center
+		justify-content: center
+		width: 2.5rem
+		height: 2.5rem
+		border-radius: 0.625rem
+		background: unquote("color-mix(in srgb, var(--primary) 13%, transparent)")
+		color: var(--primary)
+		text-decoration: none
+		transition: background-color 0.2s ease, color 0.2s ease, transform 0.18s ease
+		&:hover
+			background: var(--primary)
+			color: var(--on-primary)
+			transform: translateY(-2px)
+		&:active
+			transform: scale(0.9)
+
+	&__ref-stats
+		display: flex
+		flex-wrap: wrap
+		align-items: center
+		justify-content: center
+		gap: 0.35rem
+		padding-top: 0.65rem
+		margin-top: 0.25rem
+		border-top: 1px dashed unquote("color-mix(in srgb, var(--outline-variant) 75%, transparent)")
+		font: var(--m3e-type-body-small)
+		font-size: 0.78rem
+		color: var(--on-surface-variant)
 </style>

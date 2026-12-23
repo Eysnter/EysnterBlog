@@ -189,9 +189,41 @@ class FabController {
 			this.syncFloatingToc();
 		});
 
-		// 目录项点击平滑跳转并自动收起
+		// 目录项点击平滑跳转并自动收起（兼容自研折叠大纲的折叠箭头与工具栏按钮）
 		panel?.addEventListener("click", (e) => {
 			const target = e.target as HTMLElement;
+
+			// 折叠大纲工具栏（全部展开/折叠）不关闭弹窗
+			const actionBtn = target.closest<HTMLElement>("[data-toc-action]");
+			if (actionBtn) {
+				e.preventDefault();
+				e.stopPropagation();
+				const action = actionBtn.dataset.tocAction;
+				const items = panel.querySelectorAll<HTMLElement>(".eysnter-toc-item.has-sub");
+				items.forEach((item) => {
+					const expand = action === "expand-all";
+					item.classList.toggle("expanded", expand);
+					item
+						.querySelector<HTMLButtonElement>(":scope > .eysnter-toc-row > .eysnter-toc-arrow")
+						?.setAttribute("aria-expanded", String(expand));
+				});
+				return;
+			}
+
+			// 折叠大纲箭头按钮不关闭弹窗
+			const arrowBtn = target.closest<HTMLElement>(".eysnter-toc-arrow");
+			if (arrowBtn) {
+				e.preventDefault();
+				e.stopPropagation();
+				const item = arrowBtn.closest<HTMLElement>(".eysnter-toc-item.has-sub");
+				if (item) {
+					const next = !item.classList.contains("expanded");
+					item.classList.toggle("expanded", next);
+					arrowBtn.setAttribute("aria-expanded", String(next));
+				}
+				return;
+			}
+
 			const anchor = target.closest<HTMLAnchorElement>("a[href^='#']");
 			if (anchor) {
 				const hash = anchor.getAttribute("href");
@@ -202,9 +234,9 @@ class FabController {
 						e.preventDefault();
 						const offsetTop = Math.max(
 							0,
-							headingEl.getBoundingClientRect().top + window.scrollY - 80,
+							headingEl.getBoundingClientRect().top + window.scrollY - 84,
 						);
-						history.pushState(history.state, "", hash);
+						history.replaceState(history.state, "", hash);
 						window.scrollTo({ top: offsetTop, behavior: "smooth" });
 					}
 				}
@@ -435,7 +467,9 @@ class FabController {
 
 	public syncFloatingToc(): void {
 		const tree = document.getElementById("floating-toc-tree");
-		const source = document.querySelector("#toc nav.m3-blog-toc");
+		const source =
+			document.querySelector("#toc [data-toc-source]") ||
+			document.querySelector("#toc nav.m3-blog-toc");
 		const panel = document.getElementById("floating-toc-panel");
 		if (!tree || !panel) return;
 		if (!source) {
@@ -447,20 +481,27 @@ class FabController {
 			return;
 		}
 		const clone = source.cloneNode(true) as HTMLElement;
-		const maxDepth = Number.parseInt(panel.dataset.tocMaxDepth ?? "3", 10);
-		const entries = [
-			...clone.querySelectorAll<HTMLElement>("[data-toc-depth]"),
-		];
-		const depths = entries
-			.map((entry) => Number.parseInt(entry.dataset.tocDepth ?? "", 10))
-			.filter(Number.isFinite);
-		const baseDepth = depths.length > 0 ? Math.min(...depths) : 1;
-		entries.forEach((entry) => {
-			const depth = Number.parseInt(entry.dataset.tocDepth ?? "", 10);
-			if (Number.isFinite(depth) && depth >= baseDepth + maxDepth) {
-				entry.remove();
-			}
-		});
+		const isTreeToc = clone.getAttribute("data-toc-source") === "tree";
+
+		if (isTreeToc) {
+			// 悬浮弹窗内使用 .eysnter-toc-row.active 背景高亮，移除绝对定位指示器避免静态残留
+			clone.querySelector(".eysnter-toc-indicator")?.remove();
+		} else {
+			const maxDepth = Number.parseInt(panel.dataset.tocMaxDepth ?? "3", 10);
+			const entries = [
+				...clone.querySelectorAll<HTMLElement>("[data-toc-depth]"),
+			];
+			const depths = entries
+				.map((entry) => Number.parseInt(entry.dataset.tocDepth ?? "", 10))
+				.filter(Number.isFinite);
+			const baseDepth = depths.length > 0 ? Math.min(...depths) : 1;
+			entries.forEach((entry) => {
+				const depth = Number.parseInt(entry.dataset.tocDepth ?? "", 10);
+				if (Number.isFinite(depth) && depth >= baseDepth + maxDepth) {
+					entry.remove();
+				}
+			});
+		}
 		tree.replaceChildren(clone);
 	}
 

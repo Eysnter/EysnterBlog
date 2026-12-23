@@ -8,10 +8,62 @@ import type { CompassShelf } from "@/data/compass";
 import type { AlbumGroup, AlbumIndexItem } from "@/types/album";
 import type { PublicMomentItem } from "./content-utils";
 
+export interface RichFriendItem extends FriendItem {
+ category?: string;
+ rss_url?: string;
+ rss_status?: string;
+ is_recommended?: boolean;
+ is_mutual?: boolean;
+ last_article_at?: string | null;
+ created_at?: string;
+}
+
+export interface FriendCircleArticleItem {
+ id: number;
+ link_id: number | null;
+ friend_name: string;
+ friend_url: string;
+ friend_avatar: string;
+ title: string;
+ article_url: string;
+ summary: string;
+ published_at: string;
+ is_own_site: boolean;
+ is_recommended: boolean;
+}
+
+export interface FriendCircleSourceItem {
+ id: number;
+ name: string;
+ url: string;
+ avatar: string;
+ rss_url: string;
+ rss_status: string;
+ rss_error: string;
+ article_count?: number;
+ is_recommended?: boolean;
+ is_mutual?: boolean;
+ last_article_at?: string | null;
+}
+
+export interface FriendCirclePayload {
+ stats: {
+  total_friends: number;
+  subscribed_friends: number;
+  total_articles: number;
+  own_articles?: number;
+  recent_week_articles: number;
+  last_sync_at: string | null;
+ };
+ sources: FriendCircleSourceItem[];
+ unsubscribed: FriendCircleSourceItem[];
+ articles: FriendCircleArticleItem[];
+}
+
 type Sections = {
  about: {title:string;body:string}[],
  skills: (Omit<SkillItem, 'level'> & {id:number; level:string; learning_days:number; project_ids:number[]})[], timeline: TimelineItem[], projects: ProjectItem[], games: GameItem[],
- anime: AnimeItem[], friends: FriendItem[], compass: CompassShelf[], moments: PublicMomentItem[],
+ anime: AnimeItem[], friends: RichFriendItem[], circle: FriendCirclePayload, compass: CompassShelf[], moments: PublicMomentItem[],
  albums: AlbumIndexItem[], sponsors: {name:string;message:string}[],
  music: {id?:string;title:string;description:string;cover?:string;url:string;track_count?:number;tracks:{id:string;title:string;artist:string;album?:string;cover?:string;duration?:number;category?:string;play_count?:number;is_favorite?:boolean;url:string;src?:string}[]}[],
  dashboard: {uptime_days:number;uptime_hours:number;total_requests:number;today_requests:number;total_visitors:number;today_visitors:number;average_requests_per_day:number;album_count:number;photo_count:number;diary_count:number;article_count:number;top_pages:{path:string;count:number}[]},

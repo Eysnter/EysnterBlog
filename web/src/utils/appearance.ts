@@ -1,12 +1,39 @@
 import { sidebarConfig as defaultSidebarConfig } from "@/config/sidebarConfig";
 import type { McSpec, McStyle } from "@utils/mc-types";
 import type { PostCardWidth, PostListCoverSide, PostListMode } from "@/types/postListConfig";
-import type { SidebarColumn, SidebarConfig, SidebarWidget } from "@/types/sidebarConfig";
+import type { SidebarColumn, SidebarConfig, SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
 import type { TexturePreset } from "@/types/textureConfig";
+import {
+	clonePageWidgetsConfig,
+	DEFAULT_PAGE_WIDGETS,
+	isUniversalWidgetId,
+	mergePageWidgets,
+	REGULAR_DEFAULT_PAGES,
+	type PageWidgetItem,
+	type PageWidgetLayout,
+	type PageWidgetScope,
+	type PageWidgetsConfig,
+} from "@utils/page-widgets";
+export type { PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
 
 export type AppearanceMode = "light" | "dark" | "auto";
 export type GlobalCoverDisplay = "follow" | "hide" | "show";
 export type CardRadiusPreset = "sharp" | "standard" | "rounded" | "pill";
+export type CardHoverStyle = "shirone" | "witchcat" | "glow" | "scale" | "none";
+export type CoverStyle = "inset" | "full-height";
+export type CoverHoverTrigger = "card" | "image-only" | "none";
+export type CoverCategoryBadgeMode = "off" | "cover-only" | "all";
+export type GlobalCardBorderHover = "none" | "subtle" | "vivid";
+export type CardTextHoverStyle = "shirone" | "independent";
+export type CardMetaStyle = "shirone" | "bottom-text" | "top-text";
+export type BrandIconMode = "accent" | "avatar" | "custom" | "none";
+export type ProfileCardStyle = "shirone" | "witchcat" | "reference" | "minimal";
+export type TagChipStyle = "shirone" | "tinted" | "outlined";
+export type TagSortMode = "shirone" | "alpha" | "smart-pack" | "count";
+export type TocStyle = "tree" | "shirone";
+export type TocBadgeStyle = "layered" | "number" | "dot" | "minimal";
+export type TocDefaultExpand = "all" | "first" | "collapsed";
+export type TocIndicatorMode = "merged" | "single";
 export type BannerAnimation =
 	| "ken-burns"
 	| "zoom-in"
@@ -15,11 +42,18 @@ export type BannerAnimation =
 	| "pan-right"
 	| "none";
 
+export interface AppearanceSocialLink {
+	name: string;
+	icon: string;
+	url: string;
+}
+
 export interface AppearanceSidebarWidget {
 	type: SidebarWidget["type"];
 	enable: boolean;
 	column: SidebarColumn;
 	slot: "top" | "sticky";
+	showOnPost: boolean;
 	collapseAfter?: number;
 }
 
@@ -56,6 +90,7 @@ export interface AppearanceSettings {
 	layout: {
 		pageWidthSingle: number;
 		pageWidthDual: number;
+		sidebarWidth: number;
 		articleMaxWidth: number;
 		topAppBarAlign: "left" | "center";
 		progressStyle: "dual" | "single" | "none";
@@ -65,11 +100,27 @@ export interface AppearanceSettings {
 		cardWidth: PostCardWidth;
 		globalCoverDisplay: GlobalCoverDisplay;
 		cardRadius: CardRadiusPreset;
+		cardHoverStyle: CardHoverStyle;
+		coverStyle: CoverStyle;
+		coverHoverTrigger: CoverHoverTrigger;
+		showCoverCategoryBadge: boolean;
+		coverCategoryBadgeMode: CoverCategoryBadgeMode;
+		globalCardBorderHover: GlobalCardBorderHover;
+		cardTextHoverStyle: CardTextHoverStyle;
+		cardMetaStyle: CardMetaStyle;
+		showTitleAccentBar: boolean;
+		brandIconMode: BrandIconMode;
+		brandCustomIcon: string;
 	};
 	sidebar: {
 		enable: boolean;
 		arrangement: "single" | "dual";
 		side: "left" | "right";
+		profileCardStyle: ProfileCardStyle;
+		tagChipStyle: TagChipStyle;
+		tagSortMode: TagSortMode;
+		announcementClosable: boolean;
+		socialLinks: AppearanceSocialLink[];
 		widgets: AppearanceSidebarWidget[];
 	};
 	fonts: {
@@ -82,11 +133,15 @@ export interface AppearanceSettings {
 		monoPreset: string;
 		monoCustomName: string;
 		monoCustomUrl: string;
+		headingPreset: string;
+		headingWeight: number;
+		cardTitleSize: number;
 		baseFontSize: number;
 		articleLineHeight: number;
 		codeFontSize: number;
 	};
 	article: {
+		entranceMotion: "float" | "none";
 		codeLightTheme: string;
 		codeDarkTheme: string;
 		showLineNumbers: boolean;
@@ -99,6 +154,13 @@ export interface AppearanceSettings {
 		licenseEnable: boolean;
 		licenseName: string;
 		licenseUrl: string;
+		tocStyle: TocStyle;
+		tocDepth: number;
+		tocBadgeStyle: TocBadgeStyle;
+		tocDefaultExpand: TocDefaultExpand;
+		tocIndicatorMode: TocIndicatorMode;
+		tocAutoExpand: boolean;
+		tocShowToolbar: boolean;
 	};
 	extras: {
 		siteStartDate: string;
@@ -106,6 +168,24 @@ export interface AppearanceSettings {
 		fabAlign: "end" | "start";
 		fabSize: "small" | "medium";
 		contextMenuEnable: boolean;
+		rightClickMode: "custom" | "block" | "native";
+		cursorPreset:
+			| "default"
+			| "doll-classic"
+			| "doll-angel"
+			| "doll-sakura"
+			| "chunyun"
+			| "custom";
+		cursorCustomUrl: string;
+		cursorSize: number;
+		mascot: {
+			enable: boolean;
+			model: "langcore";
+			position: "bottom-left" | "bottom-right";
+			size: "small" | "medium" | "large";
+			hideOnMobile: boolean;
+			greeting: string;
+		};
 		footerCustomHtml: string;
 		visitorPanel: {
 			colorStyle: boolean;
@@ -117,6 +197,7 @@ export interface AppearanceSettings {
 		};
 		customCss: string;
 	};
+	pageWidgets: PageWidgetsConfig;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -152,6 +233,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 	layout: {
 		pageWidthSingle: 85,
 		pageWidthDual: 96,
+		sidebarWidth: 17.5,
 		articleMaxWidth: 820,
 		topAppBarAlign: "center",
 		progressStyle: "dual",
@@ -161,21 +243,42 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		cardWidth: "regular",
 		globalCoverDisplay: "follow",
 		cardRadius: "standard",
+		cardHoverStyle: "shirone",
+		coverStyle: "inset",
+		coverHoverTrigger: "card",
+		showCoverCategoryBadge: false,
+		coverCategoryBadgeMode: "off",
+		globalCardBorderHover: "none",
+		cardTextHoverStyle: "independent",
+		cardMetaStyle: "shirone",
+		showTitleAccentBar: true,
+		brandIconMode: "accent",
+		brandCustomIcon: "",
 	},
 	sidebar: {
 		enable: true,
 		arrangement: "dual",
 		side: "left",
+		profileCardStyle: "shirone",
+		tagChipStyle: "shirone",
+		tagSortMode: "shirone",
+		announcementClosable: false,
+		socialLinks: [
+			{ name: "Bilibili", icon: "fa7-brands:bilibili", url: "https://space.bilibili.com" },
+			{ name: "Pixiv", icon: "fa7-brands:pixiv", url: "https://www.pixiv.net" },
+			{ name: "GitHub", icon: "fa7-brands:github", url: "https://github.com/Eysnter" },
+			{ name: "Twitter", icon: "fa7-brands:twitter", url: "https://x.com" },
+		],
 		widgets: [
-			{ type: "profile", enable: true, column: "primary", slot: "top" },
-			{ type: "music", enable: true, column: "primary", slot: "top" },
-			{ type: "announcement", enable: true, column: "primary", slot: "top" },
-			{ type: "categories", enable: true, column: "primary", slot: "sticky", collapseAfter: 5 },
-			{ type: "series", enable: true, column: "primary", slot: "sticky", collapseAfter: 5 },
-			{ type: "tags", enable: true, column: "primary", slot: "sticky", collapseAfter: 6 },
-			{ type: "stats", enable: true, column: "secondary", slot: "top" },
-			{ type: "calendar", enable: true, column: "secondary", slot: "top" },
-			{ type: "toc", enable: true, column: "secondary", slot: "sticky" },
+			{ type: "profile", enable: true, column: "primary", slot: "top", showOnPost: true },
+			{ type: "music", enable: true, column: "primary", slot: "top", showOnPost: true },
+			{ type: "announcement", enable: true, column: "primary", slot: "top", showOnPost: false },
+			{ type: "categories", enable: true, column: "primary", slot: "sticky", showOnPost: true, collapseAfter: 5 },
+			{ type: "series", enable: true, column: "primary", slot: "sticky", showOnPost: true, collapseAfter: 5 },
+			{ type: "tags", enable: true, column: "primary", slot: "sticky", showOnPost: true, collapseAfter: 6 },
+			{ type: "stats", enable: true, column: "secondary", slot: "top", showOnPost: false },
+			{ type: "calendar", enable: true, column: "secondary", slot: "top", showOnPost: true },
+			{ type: "toc", enable: true, column: "secondary", slot: "sticky", showOnPost: true },
 		],
 	},
 	fonts: {
@@ -188,11 +291,15 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		monoPreset: "default",
 		monoCustomName: "",
 		monoCustomUrl: "",
+		headingPreset: "inherit",
+		headingWeight: 600,
+		cardTitleSize: 22,
 		baseFontSize: 16,
 		articleLineHeight: 1.75,
 		codeFontSize: 14,
 	},
 	article: {
+		entranceMotion: "float",
 		codeLightTheme: "github-light",
 		codeDarkTheme: "github-dark",
 		showLineNumbers: true,
@@ -205,6 +312,13 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		licenseEnable: true,
 		licenseName: "CC BY-NC-SA 4.0",
 		licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+		tocStyle: "tree",
+		tocDepth: 4,
+		tocBadgeStyle: "layered",
+		tocDefaultExpand: "all",
+		tocIndicatorMode: "merged",
+		tocAutoExpand: true,
+		tocShowToolbar: true,
 	},
 	extras: {
 		siteStartDate: "2025-03-20",
@@ -212,6 +326,18 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		fabAlign: "end",
 		fabSize: "medium",
 		contextMenuEnable: true,
+		rightClickMode: "custom",
+		cursorPreset: "chunyun",
+		cursorCustomUrl: "",
+		cursorSize: 32,
+		mascot: {
+			enable: true,
+			model: "langcore",
+			position: "bottom-left",
+			size: "medium",
+			hideOnMobile: true,
+			greeting: "你好呀！欢迎来到 Eysnter 的博客 ✨",
+		},
 		footerCustomHtml: "",
 		visitorPanel: {
 			colorStyle: true,
@@ -223,6 +349,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		},
 		customCss: "",
 	},
+	pageWidgets: clonePageWidgetsConfig(DEFAULT_PAGE_WIDGETS),
 };
 
 const VALID_STYLES = new Set<string>([
@@ -268,7 +395,7 @@ export function rewritePublicAssetUrl(url: string): string {
 			return `/media/assets/${key}/`;
 		}
 	}
-	if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
+	if (/^(https?:\/\/|\/\/|\/)/i.test(trimmed)) return trimmed;
 	return "";
 }
 
@@ -300,9 +427,10 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			enable: asBool(w.enable, fallback.enable),
 			column: w.column === "secondary" ? "secondary" : "primary",
 			slot: w.slot === "sticky" ? "sticky" : "top",
+			showOnPost: asBool(w.showOnPost, fallback.showOnPost),
 			collapseAfter:
 				fallback.collapseAfter !== undefined
-					? Math.round(clamp(w.collapseAfter, 2, 30, fallback.collapseAfter))
+					? Math.round(clamp(w.collapseAfter, 2, 60, fallback.collapseAfter))
 					: undefined,
 		});
 	}
@@ -349,9 +477,10 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: DEFAULT_APPEARANCE.banner.carouselAnimation) as BannerAnimation,
 		},
 		layout: {
-			pageWidthSingle: Math.round(clamp(l.pageWidthSingle, 68, 108, DEFAULT_APPEARANCE.layout.pageWidthSingle)),
-			pageWidthDual: Math.round(clamp(l.pageWidthDual, 78, 120, DEFAULT_APPEARANCE.layout.pageWidthDual)),
-			articleMaxWidth: Math.round(clamp(l.articleMaxWidth, 640, 1200, DEFAULT_APPEARANCE.layout.articleMaxWidth)),
+			pageWidthSingle: Math.round(clamp(l.pageWidthSingle, 60, 120, DEFAULT_APPEARANCE.layout.pageWidthSingle)),
+			pageWidthDual: Math.round(clamp(l.pageWidthDual, 72, 136, DEFAULT_APPEARANCE.layout.pageWidthDual)),
+			sidebarWidth: Number(clamp(l.sidebarWidth, 13.5, 22, DEFAULT_APPEARANCE.layout.sidebarWidth).toFixed(1)),
+			articleMaxWidth: Math.round(clamp(l.articleMaxWidth, 560, 1400, DEFAULT_APPEARANCE.layout.articleMaxWidth)),
 			topAppBarAlign: l.topAppBarAlign === "left" ? "left" : "center",
 			progressStyle: (["dual", "single", "none"].includes(asStr(l.progressStyle))
 				? asStr(l.progressStyle)
@@ -368,11 +497,65 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			cardRadius: (["sharp", "standard", "rounded", "pill"].includes(asStr(l.cardRadius))
 				? asStr(l.cardRadius)
 				: DEFAULT_APPEARANCE.layout.cardRadius) as CardRadiusPreset,
+			cardHoverStyle: (["shirone", "witchcat", "glow", "scale", "none"].includes(asStr(l.cardHoverStyle))
+				? asStr(l.cardHoverStyle)
+				: DEFAULT_APPEARANCE.layout.cardHoverStyle) as CardHoverStyle,
+			coverStyle: l.coverStyle === "full-height" ? "full-height" : "inset",
+			coverHoverTrigger: (["card", "image-only", "none"].includes(asStr(l.coverHoverTrigger))
+				? asStr(l.coverHoverTrigger)
+				: DEFAULT_APPEARANCE.layout.coverHoverTrigger) as CoverHoverTrigger,
+			coverCategoryBadgeMode: (() => {
+				const mode = asStr(l.coverCategoryBadgeMode);
+				if (mode === "off" || mode === "cover-only" || mode === "all") return mode as CoverCategoryBadgeMode;
+				return asBool(l.showCoverCategoryBadge, false) ? "cover-only" : "off";
+			})(),
+			showCoverCategoryBadge: (() => {
+				const mode = asStr(l.coverCategoryBadgeMode);
+				if (mode === "off") return false;
+				if (mode === "cover-only" || mode === "all") return true;
+				return asBool(l.showCoverCategoryBadge, DEFAULT_APPEARANCE.layout.showCoverCategoryBadge);
+			})(),
+			globalCardBorderHover: (["none", "subtle", "vivid"].includes(asStr(l.globalCardBorderHover))
+				? asStr(l.globalCardBorderHover)
+				: DEFAULT_APPEARANCE.layout.globalCardBorderHover) as GlobalCardBorderHover,
+			cardTextHoverStyle: (l.cardTextHoverStyle === "shirone" || l.cardTextHoverStyle === "independent"
+				? l.cardTextHoverStyle
+				: DEFAULT_APPEARANCE.layout.cardTextHoverStyle) as CardTextHoverStyle,
+			cardMetaStyle: (["shirone", "bottom-text", "top-text"].includes(asStr(l.cardMetaStyle))
+				? asStr(l.cardMetaStyle)
+				: DEFAULT_APPEARANCE.layout.cardMetaStyle) as CardMetaStyle,
+			showTitleAccentBar: asBool(l.showTitleAccentBar, DEFAULT_APPEARANCE.layout.showTitleAccentBar),
+			brandIconMode: (["accent", "avatar", "custom", "none"].includes(asStr(l.brandIconMode))
+				? asStr(l.brandIconMode)
+				: DEFAULT_APPEARANCE.layout.brandIconMode) as BrandIconMode,
+			brandCustomIcon: rewritePublicAssetUrl(asStr(l.brandCustomIcon, "")),
 		},
 		sidebar: {
 			enable: asBool(s.enable, DEFAULT_APPEARANCE.sidebar.enable),
 			arrangement: s.arrangement === "single" ? "single" : "dual",
 			side: s.side === "right" ? "right" : "left",
+			profileCardStyle: (["shirone", "witchcat", "reference", "minimal"].includes(asStr(s.profileCardStyle))
+				? asStr(s.profileCardStyle)
+				: DEFAULT_APPEARANCE.sidebar.profileCardStyle) as ProfileCardStyle,
+			tagChipStyle: (["shirone", "tinted", "outlined"].includes(asStr(s.tagChipStyle))
+				? asStr(s.tagChipStyle)
+				: DEFAULT_APPEARANCE.sidebar.tagChipStyle) as TagChipStyle,
+			tagSortMode: (["shirone", "alpha", "smart-pack", "count"].includes(asStr(s.tagSortMode))
+				? asStr(s.tagSortMode)
+				: DEFAULT_APPEARANCE.sidebar.tagSortMode) as TagSortMode,
+			announcementClosable: asBool(s.announcementClosable, DEFAULT_APPEARANCE.sidebar.announcementClosable),
+			socialLinks: (() => {
+				if (!Array.isArray(s.socialLinks)) return DEFAULT_APPEARANCE.sidebar.socialLinks.map((x) => ({ ...x }));
+				const cleaned = s.socialLinks
+					.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+					.map((item) => ({
+						name: asStr(item.name, "").trim() || "Link",
+						icon: asStr(item.icon, "").trim() || "fa7-brands:github",
+						url: asStr(item.url, "").trim(),
+					}))
+					.filter((item) => item.url.length > 0 && /^(https?:\/\/|mailto:|\/)/i.test(item.url));
+				return cleaned;
+			})(),
 			widgets: mergedWidgets,
 		},
 		fonts: {
@@ -385,11 +568,17 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			monoPreset: asStr(f.monoPreset, "default"),
 			monoCustomName: asStr(f.monoCustomName, "").trim(),
 			monoCustomUrl: rewritePublicAssetUrl(asStr(f.monoCustomUrl, "")),
+			headingPreset: asStr(f.headingPreset, "inherit") || "inherit",
+			headingWeight: [500, 600, 700, 800].includes(Number(f.headingWeight))
+				? Number(f.headingWeight)
+				: DEFAULT_APPEARANCE.fonts.headingWeight,
+			cardTitleSize: Math.round(clamp(f.cardTitleSize, 18, 28, DEFAULT_APPEARANCE.fonts.cardTitleSize)),
 			baseFontSize: Math.round(clamp(f.baseFontSize, 13, 20, DEFAULT_APPEARANCE.fonts.baseFontSize)),
 			articleLineHeight: Number(clamp(f.articleLineHeight, 1.4, 2.2, DEFAULT_APPEARANCE.fonts.articleLineHeight).toFixed(2)),
 			codeFontSize: Math.round(clamp(f.codeFontSize, 11, 18, DEFAULT_APPEARANCE.fonts.codeFontSize)),
 		},
 		article: {
+			entranceMotion: a.entranceMotion === "none" ? "none" : "float",
 			codeLightTheme: asStr(a.codeLightTheme, DEFAULT_APPEARANCE.article.codeLightTheme) || "github-light",
 			codeDarkTheme: asStr(a.codeDarkTheme, DEFAULT_APPEARANCE.article.codeDarkTheme) || "github-dark",
 			showLineNumbers: asBool(a.showLineNumbers, DEFAULT_APPEARANCE.article.showLineNumbers),
@@ -402,6 +591,21 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			licenseEnable: asBool(a.licenseEnable, DEFAULT_APPEARANCE.article.licenseEnable),
 			licenseName: asStr(a.licenseName, DEFAULT_APPEARANCE.article.licenseName).trim() || DEFAULT_APPEARANCE.article.licenseName,
 			licenseUrl: asStr(a.licenseUrl, DEFAULT_APPEARANCE.article.licenseUrl).trim() || DEFAULT_APPEARANCE.article.licenseUrl,
+			tocStyle: (a.tocStyle === "shirone" || a.tocStyle === "tree"
+				? a.tocStyle
+				: DEFAULT_APPEARANCE.article.tocStyle) as TocStyle,
+			tocDepth: Math.round(clamp(a.tocDepth, 2, 6, DEFAULT_APPEARANCE.article.tocDepth)),
+			tocBadgeStyle: (["layered", "number", "dot", "minimal"].includes(asStr(a.tocBadgeStyle))
+				? asStr(a.tocBadgeStyle)
+				: DEFAULT_APPEARANCE.article.tocBadgeStyle) as TocBadgeStyle,
+			tocDefaultExpand: (["all", "first", "collapsed"].includes(asStr(a.tocDefaultExpand))
+				? asStr(a.tocDefaultExpand)
+				: DEFAULT_APPEARANCE.article.tocDefaultExpand) as TocDefaultExpand,
+			tocIndicatorMode: (a.tocIndicatorMode === "single" || a.tocIndicatorMode === "merged"
+				? a.tocIndicatorMode
+				: DEFAULT_APPEARANCE.article.tocIndicatorMode) as TocIndicatorMode,
+			tocAutoExpand: asBool(a.tocAutoExpand, DEFAULT_APPEARANCE.article.tocAutoExpand),
+			tocShowToolbar: asBool(a.tocShowToolbar, DEFAULT_APPEARANCE.article.tocShowToolbar),
 		},
 		extras: {
 			siteStartDate: /^\d{4}-\d{2}-\d{2}$/.test(asStr(e.siteStartDate))
@@ -411,6 +615,46 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			fabAlign: e.fabAlign === "start" ? "start" : "end",
 			fabSize: e.fabSize === "small" ? "small" : "medium",
 			contextMenuEnable: asBool(e.contextMenuEnable, DEFAULT_APPEARANCE.extras.contextMenuEnable),
+			rightClickMode: (e.rightClickMode === "custom" ||
+			e.rightClickMode === "block" ||
+			e.rightClickMode === "native"
+				? e.rightClickMode
+				: typeof e.contextMenuEnable === "boolean" && !e.contextMenuEnable
+					? "block"
+					: DEFAULT_APPEARANCE.extras.rightClickMode) as "custom" | "block" | "native",
+			cursorPreset: ([
+				"default",
+				"doll-classic",
+				"doll-angel",
+				"doll-sakura",
+				"chunyun",
+				"custom",
+			].includes(asStr(e.cursorPreset))
+				? asStr(e.cursorPreset)
+				: DEFAULT_APPEARANCE.extras.cursorPreset) as AppearanceSettings["extras"]["cursorPreset"],
+			cursorCustomUrl: rewritePublicAssetUrl(asStr(e.cursorCustomUrl, "")),
+			cursorSize: Math.round(clamp(e.cursorSize ?? 32, 24, 64, 32) / 8) * 8,
+			mascot: (() => {
+				const m =
+					e.mascot && typeof e.mascot === "object"
+						? (e.mascot as Record<string, unknown>)
+						: {};
+				return {
+					enable: asBool(m.enable, DEFAULT_APPEARANCE.extras.mascot.enable),
+					model: "langcore" as const,
+					position: (m.position === "bottom-right" ? "bottom-right" : "bottom-left") as
+						| "bottom-left"
+						| "bottom-right",
+					size: (m.size === "small" || m.size === "large" ? m.size : "medium") as
+						| "small"
+						| "medium"
+						| "large",
+					hideOnMobile: asBool(m.hideOnMobile, DEFAULT_APPEARANCE.extras.mascot.hideOnMobile),
+					greeting:
+						asStr(m.greeting, DEFAULT_APPEARANCE.extras.mascot.greeting).trim() ||
+						DEFAULT_APPEARANCE.extras.mascot.greeting,
+				};
+			})(),
 			footerCustomHtml: asStr(e.footerCustomHtml, ""),
 			visitorPanel: {
 				colorStyle: asBool(vp.colorStyle, true),
@@ -422,29 +666,84 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			},
 			customCss: asStr(e.customCss, ""),
 		},
+		pageWidgets: mergePageWidgets(
+			(raw as Record<string, unknown> | null)?.pageWidgets,
+			mergedWidgets,
+			s.side === "right" ? "right" : "left",
+		),
 	};
 }
 
-/** 基于后台侧栏个性化配置生成完整的运行时 SidebarConfig（保留各组件的 pages 展示规则） */
+/** 基于 pageWidgets（home / post / default）生成完整的运行时 SidebarConfig，支持 Swup 无刷新切换不同页面的独立左右组件布局 */
 export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarConfig {
 	const defaultByType = new Map<SidebarWidget["type"], SidebarWidget>();
 	for (const comp of defaultSidebarConfig.components) {
 		defaultByType.set(comp.type, comp);
 	}
-	const components: SidebarWidget[] = appearance.sidebar.widgets.map((w) => {
-		const base = defaultByType.get(w.type);
-		const next: Record<string, unknown> = {
-			...(base ? { ...base } : { type: w.type }),
-			type: w.type,
-			enable: w.enable,
-			column: w.column,
-			slot: w.slot,
-		};
-		if (w.collapseAfter !== undefined && ["categories", "series", "tags"].includes(w.type)) {
-			next.collapseAfter = w.collapseAfter;
+
+	const side = appearance.sidebar.side;
+	const colFor = (physical: "left" | "right"): SidebarColumn => {
+		if (side === "right") {
+			return physical === "right" ? "primary" : "secondary";
 		}
-		return next as unknown as SidebarWidget;
-	});
+		return physical === "left" ? "primary" : "secondary";
+	};
+
+	const scopeSpecs: { scope: "home" | "post" | "default"; pages: SidebarPage[] }[] = [
+		{ scope: "home", pages: ["home"] },
+		{ scope: "post", pages: ["post"] },
+		{ scope: "default", pages: [...REGULAR_DEFAULT_PAGES] },
+	];
+
+	const emitted: { key: string; widget: SidebarWidget; pages: SidebarPage[] }[] = [];
+	const byKey = new Map<string, { key: string; widget: SidebarWidget; pages: SidebarPage[] }>();
+
+	for (const { scope, pages } of scopeSpecs) {
+		const layout = appearance.pageWidgets?.[scope] || DEFAULT_PAGE_WIDGETS[scope];
+		for (const physical of ["left", "right"] as const) {
+			const column = colFor(physical);
+			const items = layout[physical] || [];
+			items.forEach((item, idx) => {
+				if (!isUniversalWidgetId(item.id)) return;
+				if (item.id === "toc" && scope !== "post") return;
+				const base = defaultByType.get(item.id);
+				const collapseVal =
+					item.id === "categories" ||
+					item.id === "series" ||
+					item.id === "tags" ||
+					item.id === "latest-moments"
+						? (item.collapseAfter ?? (base as { collapseAfter?: number } | undefined)?.collapseAfter)
+						: undefined;
+				const key = `${item.id}|${column}|${item.slot}|${collapseVal ?? ""}|${idx}`;
+				const existing = byKey.get(key);
+				if (existing) {
+					for (const p of pages) {
+						if (!existing.pages.includes(p)) existing.pages.push(p);
+					}
+					return;
+				}
+				const next: Record<string, unknown> = {
+					...(base ? { ...base } : { type: item.id }),
+					type: item.id,
+					enable: true,
+					column,
+					slot: item.slot,
+					pages: [...pages],
+				};
+				if (typeof collapseVal === "number") {
+					next.collapseAfter = collapseVal;
+				}
+				const record = { key, widget: next as unknown as SidebarWidget, pages: [...pages] };
+				byKey.set(key, record);
+				emitted.push(record);
+			});
+		}
+	}
+
+	const components: SidebarWidget[] = emitted.map(({ widget, pages }) => ({
+		...widget,
+		pages,
+	}));
 
 	return {
 		enable: appearance.sidebar.enable,
@@ -452,6 +751,13 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 		side: appearance.sidebar.side,
 		components,
 	};
+}
+
+export function resolvePageWidgets(
+	appearance: AppearanceSettings,
+	scope: PageWidgetScope,
+): PageWidgetLayout {
+	return appearance.pageWidgets?.[scope] || DEFAULT_PAGE_WIDGETS[scope];
 }
 
 interface LocalFontFaceSpec {
@@ -469,6 +775,16 @@ interface FontPresetSpec {
 
 const CJK_PRESETS: Record<string, FontPresetSpec> = {
 	default: { family: "" },
+	"cjkfonts-allseto": {
+		family: '"cjkFonts Allseto Local", "cjkFonts 全瀨體"',
+		stylesheet: "https://fontsapi.zeoseven.com/200/main/result.css",
+		localFace: {
+			family: "cjkFonts Allseto Local",
+			url: "/fonts/cjkFonts-allseto-v1-11.woff2",
+			format: "woff2",
+			weight: "400",
+		},
+	},
 	"975maru-sc": {
 		family: '"975Maru SC"',
 		stylesheet: "https://fontsapi.zeoseven.com/184/main/result.css",
@@ -479,7 +795,7 @@ const CJK_PRESETS: Record<string, FontPresetSpec> = {
 			family: "Zen Maru Gothic Local",
 			url: "/fonts/ZenMaruGothic-Medium.ttf",
 			format: "truetype",
-			weight: "100 900",
+			weight: "500",
 		},
 	},
 	hanalei: {
@@ -488,24 +804,12 @@ const CJK_PRESETS: Record<string, FontPresetSpec> = {
 			family: "Hanalei Local",
 			url: "/fonts/Hanalei.woff2",
 			format: "woff2",
-			weight: "100 900",
+			weight: "400",
 		},
 	},
 	"zcool-kuaile": {
 		family: '"ZCOOL KuaiLe"',
 		stylesheet: "https://fonts.loli.net/css2?family=ZCOOL+KuaiLe&display=swap",
-	},
-	"misans-normal": {
-		family: '"MiSans"',
-		stylesheet: "https://unpkg.com/misans@4.1.0/lib/Normal/MiSans-Normal.min.css",
-	},
-	"misans-regular": {
-		family: '"MiSans"',
-		stylesheet: "https://unpkg.com/misans@4.1.0/lib/Normal/MiSans-Regular.min.css",
-	},
-	"misans-semibold": {
-		family: '"MiSans"',
-		stylesheet: "https://unpkg.com/misans@4.1.0/lib/Normal/MiSans-Semibold.min.css",
 	},
 	"moon-stars-kai": {
 		family: '"MoonStarsKaiT Bold", "MoonStarsKai"',
@@ -530,6 +834,16 @@ const CJK_PRESETS: Record<string, FontPresetSpec> = {
 
 const LATIN_PRESETS: Record<string, FontPresetSpec> = {
 	default: { family: "" },
+	"cjkfonts-allseto": {
+		family: '"cjkFonts Allseto Local", "cjkFonts 全瀨體"',
+		stylesheet: "https://fontsapi.zeoseven.com/200/main/result.css",
+		localFace: {
+			family: "cjkFonts Allseto Local",
+			url: "/fonts/cjkFonts-allseto-v1-11.woff2",
+			format: "woff2",
+			weight: "400",
+		},
+	},
 	inter: {
 		family: '"Inter"',
 		stylesheet: "https://fonts.loli.net/css2?family=Inter:wght@400;500;600;700&display=swap",
@@ -540,16 +854,12 @@ const LATIN_PRESETS: Record<string, FontPresetSpec> = {
 			family: "Zen Maru Gothic Local",
 			url: "/fonts/ZenMaruGothic-Medium.ttf",
 			format: "truetype",
-			weight: "100 900",
+			weight: "500",
 		},
 	},
 	"975maru-sc": {
 		family: '"975Maru SC"',
 		stylesheet: "https://fontsapi.zeoseven.com/184/main/result.css",
-	},
-	"misans-regular": {
-		family: '"MiSans"',
-		stylesheet: "https://unpkg.com/misans@4.1.0/lib/Normal/MiSans-Regular.min.css",
 	},
 	outfit: {
 		family: '"Outfit"',
@@ -588,6 +898,9 @@ export function getExternalFontLinks(fonts: AppearanceSettings["fonts"]): string
 	if (fonts.cjkPreset !== "custom") addIf(CJK_PRESETS, fonts.cjkPreset);
 	if (fonts.latinPreset !== "custom") addIf(LATIN_PRESETS, fonts.latinPreset);
 	if (fonts.monoPreset !== "custom") addIf(MONO_PRESETS, fonts.monoPreset);
+	if (fonts.headingPreset && fonts.headingPreset !== "inherit" && fonts.headingPreset !== "default") {
+		addIf(CJK_PRESETS, fonts.headingPreset);
+	}
 	return Array.from(links);
 }
 
@@ -636,10 +949,15 @@ const RADIUS_SCALES: Record<CardRadiusPreset, { s: string; m: string; l: string;
 	pill: { s: "12px", m: "20px", l: "28px", xl: "36px" },
 };
 
-/** 生成前台 SSR 注入的个性化 CSS（字体、字号、圆角、正文宽度、代码行号、动效与自定义 CSS） */
-export function buildAppearanceCss(a: AppearanceSettings): string {
+/** 生成前台 SSR 注入的个性化 CSS（页宽、侧栏宽度、字体、字号、圆角、正文宽度、卡片悬停动画、代码行号、动效与自定义 CSS） */
+export function buildAppearanceCss(a: AppearanceSettings, resolvedPageWidth?: string): string {
 	const blocks: string[] = [];
 	const rootVars: string[] = [];
+
+	if (resolvedPageWidth) {
+		rootVars.push(`--page-width: ${resolvedPageWidth};`);
+	}
+	rootVars.push(`--sidebar-width: ${a.layout.sidebarWidth}rem;`);
 
 	// 1. 字体角色：本地内置字体 / 自定义上传字体 @font-face / 在线预设
 	const fontFaces: string[] = [];
@@ -656,6 +974,16 @@ export function buildAppearanceCss(a: AppearanceSettings): string {
 	let overrideCjk = false;
 	let overrideLatin = false;
 	let overrideMono = false;
+	let headingFamilyValue = "";
+
+	if (a.fonts.headingPreset && a.fonts.headingPreset !== "inherit" && a.fonts.headingPreset !== "default") {
+		const hSpec = CJK_PRESETS[a.fonts.headingPreset];
+		if (hSpec?.family) {
+			addLocalFace(hSpec.localFace);
+			headingFamilyValue = `${hSpec.family}, var(--m3e-font-sans)`;
+			rootVars.push(`--appearance-font-heading: ${headingFamilyValue};`);
+		}
+	}
 
 	if (a.fonts.cjkPreset === "custom" && a.fonts.cjkCustomUrl) {
 		const url = safeCssUrl(a.fonts.cjkCustomUrl);
@@ -746,7 +1074,23 @@ export function buildAppearanceCss(a: AppearanceSettings): string {
 		blocks.push(`:root:root {\n  ${rootVars.join("\n  ")}\n}`);
 	}
 	if (overrideCjk || overrideLatin) {
-		blocks.push(`html, body { font-family: var(--m3e-font-sans) !important; }`);
+		blocks.push(`html, body { font-family: var(--m3e-font-sans) !important; font-synthesis: weight style; }`);
+	} else {
+		blocks.push(`html, body { font-synthesis: weight style; }`);
+	}
+	if (headingFamilyValue) {
+		blocks.push(
+			`h1, h2, h3, h4, .m3-blog-postcard__title, .widget-layout__header, .m3-widget__title, .m3-profile__name, .post-title { font-family: var(--appearance-font-heading) !important; font-synthesis: weight style; }`,
+		);
+	}
+	if (a.fonts.headingWeight !== 600 || a.fonts.cardTitleSize !== 22) {
+		blocks.push(
+			`.m3-blog-postcard__title { font-weight: ${a.fonts.headingWeight} !important; font-size: ${a.fonts.cardTitleSize}px !important; line-height: 1.35 !important; font-synthesis: weight style; }\n` +
+			`h1, h2, h3, .post-title { font-weight: ${a.fonts.headingWeight}; font-synthesis: weight style; }`,
+		);
+	}
+	if (!a.layout.showTitleAccentBar) {
+		blocks.push(`.m3-blog-postcard__title .m3-accent-bar { display: none !important; }`);
 	}
 	if (overrideMono) {
 		blocks.push(`pre, code, kbd, samp, .expressive-code, .expressive-code * { font-family: var(--m3e-font-mono-family) !important; }`);
@@ -760,12 +1104,135 @@ export function buildAppearanceCss(a: AppearanceSettings): string {
 		);
 	}
 
-	// 5. 文章正文阅读宽度、行高、代码字号
+	// 5. 文章正文阅读宽度、行高、代码字号、卡片圆角与悬停动画
 	blocks.push(
 		`.post-card article { max-width: var(--appearance-article-max-width); margin-inline: auto; }\n` +
 		`.custom-md { line-height: var(--appearance-article-line-height); }\n` +
 		`.expressive-code pre, .expressive-code code, .custom-md pre code { font-size: var(--appearance-code-font-size) !important; }`,
 	);
+
+	if (a.layout.cardRadius !== "standard") {
+		blocks.push(
+			`.m3-blog-postcard, .m3-card, .wc3-card, .post-card, .card-base { border-radius: var(--shape-corner-l) !important; }`,
+		);
+	}
+
+	// 5.1 文章卡片悬停动画模式（Shirone / WitchCat / 柔光 / 缩放 / 静止）
+	if (a.layout.cardHoverStyle === "witchcat") {
+		blocks.push(
+			`.m3-blog-postcard { box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.14); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease !important; }\n` +
+			`.m3-blog-postcard:hover { transform: translateY(-4px); box-shadow: 0 18px 34px -14px rgba(15, 23, 42, 0.22); }\n` +
+			`.m3-blog-postcard__cover img { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover img { transform: scale(1.06); }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__enter { background: var(--primary-container); color: var(--on-primary-container); }`,
+		);
+	} else if (a.layout.cardHoverStyle === "glow") {
+		blocks.push(
+			`.m3-blog-postcard { border: 2px solid color-mix(in srgb, var(--outline-variant) 35%, transparent); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease !important; }\n` +
+			`.m3-blog-postcard:hover { transform: translateY(-4px); border-color: var(--primary) !important; box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--primary) 36%, transparent) !important; }\n` +
+			`.m3-blog-postcard__cover img { transition: transform 0.4s ease; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover img { transform: scale(1.04); }`,
+		);
+	} else if (a.layout.cardHoverStyle === "scale") {
+		blocks.push(
+			`.m3-blog-postcard { transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease !important; }\n` +
+			`.m3-blog-postcard:hover { transform: scale(1.015); box-shadow: 0 16px 32px -14px rgba(15, 23, 42, 0.2); }`,
+		);
+	} else if (a.layout.cardHoverStyle === "none") {
+		blocks.push(
+			`.m3-blog-postcard, .m3-blog-postcard:hover { transform: none !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__arrow { transform: none !important; }`,
+		);
+	}
+
+	// 5.2 封面布局形态（全高贴边封面：桌面端上下及边缘零留白，由卡片外圆角裁剪；网格/移动端顶部通栏贴边）
+	if (a.layout.coverStyle === "full-height") {
+		blocks.push(
+			`@media (min-width: 768px) {\n` +
+			`  .m3e-post-list--list .m3-blog-postcard__cover { top: 0 !important; right: 0 !important; bottom: 0 !important; width: 30% !important; border-radius: 0 !important; }\n` +
+			`  .m3e-post-list--list.m3e-post-list--cover-left .m3-blog-postcard__cover { left: 0 !important; right: auto !important; }\n` +
+			`  .m3e-post-list--list .m3-blog-postcard--cover .m3-blog-postcard__body { padding-right: calc(30% + 1.5rem) !important; }\n` +
+			`  .m3e-post-list--list.m3e-post-list--cover-left .m3-blog-postcard--cover .m3-blog-postcard__body { padding-right: 1.5rem !important; padding-left: calc(30% + 1.5rem) !important; }\n` +
+			`}\n` +
+			`.m3e-post-list--grid .m3-blog-postcard__cover { margin: 0 !important; border-radius: 0 !important; }\n` +
+			`@media (max-width: 767px) { .m3-blog-postcard__cover { margin: 0 !important; border-radius: 0 !important; } }`,
+		);
+	}
+
+	// 5.3 封面图片悬停触发方式（仅移入图片触发 / 整卡触发 / 封面静止）
+	if (a.layout.coverHoverTrigger === "image-only") {
+		blocks.push(
+			`.m3-blog-postcard__cover img { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover img { transform: none !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover-mask { background: transparent !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover-arrow { opacity: 0 !important; transform: scale(0.5) !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__cover:hover img { transform: scale(1.1) !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__cover:hover .m3-blog-postcard__cover-mask { background: color-mix(in srgb, #000 30%, transparent) !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__cover:hover .m3-blog-postcard__cover-arrow { opacity: 1 !important; transform: scale(1) !important; }`,
+		);
+	} else if (a.layout.coverHoverTrigger === "none") {
+		blocks.push(
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover img, .m3-blog-postcard .m3-blog-postcard__cover:hover img { transform: none !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover-mask, .m3-blog-postcard .m3-blog-postcard__cover:hover .m3-blog-postcard__cover-mask { background: transparent !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__cover-arrow, .m3-blog-postcard .m3-blog-postcard__cover:hover .m3-blog-postcard__cover-arrow { opacity: 0 !important; transform: scale(0.5) !important; }`,
+		);
+	}
+
+	// 5.4 全站任意卡片悬停高亮边框（纯整数边框宽度：四边绝对均匀、完整包裹全高封面且绝不被父容器裁切、悬停零位移抖动）
+	if (a.layout.globalCardBorderHover === "subtle") {
+		blocks.push(
+			`.m3-blog-postcard, .m3-card, .post-card, .card-base, .wc3-card, .m3-catbar { border: 1px solid color-mix(in srgb, var(--outline-variant) 52%, transparent) !important; transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.26s ease !important; }\n` +
+			`.m3-blog-postcard:hover, .m3-card:hover, .post-card:hover, .card-base:hover, .wc3-card:hover, .m3-catbar:hover { border-color: var(--primary) !important; box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--primary) 26%, transparent) !important; }`,
+		);
+	} else if (a.layout.globalCardBorderHover === "vivid") {
+		blocks.push(
+			`.m3-blog-postcard, .m3-card, .post-card, .card-base, .wc3-card, .m3-catbar { border: 2px solid color-mix(in srgb, var(--outline-variant) 40%, transparent) !important; transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.26s ease !important; }\n` +
+			`.m3-blog-postcard:hover, .m3-card:hover, .post-card:hover, .card-base:hover, .wc3-card:hover, .m3-catbar:hover { border-color: var(--primary) !important; box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--primary) 32%, transparent) !important; }`,
+		);
+	}
+
+	// 5.5 文章标题与摘要悬停动态效果
+	// - independent（默认·参考站同款）：鼠标仅指在卡片上时，标题和描述保持默认深色不亮且箭头隐藏；只有鼠标放到标题或描述本身时才各自独立高亮并平滑右移动画
+	// - shirone：悬停整张卡片时标题联动变色，同时悬停描述也有轻柔高亮动效
+	if (a.layout.cardTextHoverStyle === "independent") {
+		blocks.push(
+			`.m3-blog-postcard__title { width: fit-content; max-width: 100%; transition: color 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__title { color: var(--on-surface) !important; transform: none !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__title:hover { color: var(--primary) !important; transform: translateX(4px) !important; }\n` +
+			`.m3-blog-postcard__arrow { opacity: 0 !important; transform: translateX(-0.45rem) !important; transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__arrow { opacity: 0 !important; transform: translateX(-0.45rem) !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__title:hover .m3-blog-postcard__arrow { opacity: 1 !important; transform: translateX(0.2rem) !important; }\n` +
+			`.m3-blog-postcard__desc { cursor: pointer; transition: color 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard:hover .m3-blog-postcard__desc { color: var(--on-surface-variant) !important; transform: none !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__desc:hover { color: var(--primary) !important; transform: translateX(4px) !important; }`,
+		);
+	} else {
+		blocks.push(
+			`.m3-blog-postcard__title { width: fit-content; max-width: 100%; transition: color 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard .m3-blog-postcard__title:hover { transform: translateX(3px) !important; }\n` +
+			`.m3-blog-postcard__desc { cursor: pointer; transition: color 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important; }\n` +
+			`.m3-blog-postcard__desc:hover { color: var(--primary) !important; transform: translateX(3px) !important; }`,
+		);
+	}
+
+	// 5.6 侧栏标签云与文章卡片标签风格（参考站柔和主题色方圆角 h-8 px-3 rounded-lg / 细描边方圆角）
+	if (a.sidebar.tagChipStyle === "tinted") {
+		blocks.push(
+			`.m3-blog-taglist { gap: 0.5rem !important; }\n` +
+			`.m3-blog-taglist .m3-chip { height: 2rem !important; padding: 0 0.75rem !important; border-radius: 0.5rem !important; background: color-mix(in srgb, var(--primary) 13%, transparent) !important; color: var(--primary) !important; font-size: 0.875rem !important; font-weight: 500 !important; border: none !important; transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease !important; }\n` +
+			`.m3-blog-taglist .m3-chip:hover { background: var(--primary) !important; color: var(--on-primary) !important; transform: translateY(-1px); }\n` +
+			`.m3-blog-tagbadge { border-radius: 0.45rem !important; padding: 0 0.58rem !important; height: 1.55rem !important; background: color-mix(in srgb, var(--primary) 13%, transparent) !important; color: var(--primary) !important; transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease !important; }\n` +
+			`.m3-blog-tagbadge:hover { background: var(--primary) !important; color: var(--on-primary) !important; }`,
+		);
+	} else if (a.sidebar.tagChipStyle === "outlined") {
+		blocks.push(
+			`.m3-blog-taglist { gap: 0.45rem !important; }\n` +
+			`.m3-blog-taglist .m3-chip { height: 1.9rem !important; padding: 0 0.72rem !important; border-radius: 0.5rem !important; background: transparent !important; color: var(--primary) !important; border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent) !important; font-size: 0.82rem !important; font-weight: 500 !important; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease !important; }\n` +
+			`.m3-blog-taglist .m3-chip:hover { background: color-mix(in srgb, var(--primary) 14%, transparent) !important; border-color: var(--primary) !important; transform: translateY(-1px); }\n` +
+			`.m3-blog-tagbadge { border-radius: 0.45rem !important; padding: 0 0.58rem !important; height: 1.55rem !important; background: transparent !important; color: var(--primary) !important; border: 1px solid color-mix(in srgb, var(--primary) 36%, transparent) !important; }\n` +
+			`.m3-blog-tagbadge:hover { background: color-mix(in srgb, var(--primary) 14%, transparent) !important; border-color: var(--primary) !important; }`,
+		);
+	}
 
 	// 6. 代码块行号开关
 	if (!a.article.showLineNumbers) {
@@ -776,6 +1243,8 @@ export function buildAppearanceCss(a: AppearanceSettings): string {
 	if (!a.theme.textureMotion) {
 		blocks.push(`#m3e-texture-canvas, #m3e-texture-canvas::before, #m3e-texture-canvas::after { animation: none !important; }`);
 	}
+
+	// 7.5 光标由共享原生光标播放器按配置加载，尺寸与热点同步。
 
 	// 8. 自定义 CSS（已消毒）
 	const safeCss = sanitizeCustomCss(a.extras.customCss);

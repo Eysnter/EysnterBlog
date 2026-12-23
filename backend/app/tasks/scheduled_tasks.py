@@ -52,6 +52,18 @@ def register_all_tasks(scheduler: TaskScheduler) -> None:
         minute=0,
     )
 
+    # ==================== 朋友圈 RSS ====================
+
+    from app.services.friend_circle import scheduled_friend_circle_sync
+
+    scheduler.add_job(
+        name="friend_circle_sync",
+        func=scheduled_friend_circle_sync,
+        trigger="interval",
+        description="定时抓取启用友链的 RSS/Atom 更新并缓存至朋友圈",
+        hours=2,
+    )
+
     # ==================== 在此添加新任务 ====================
     # scheduler.add_job(
     #     name="your_task_name",

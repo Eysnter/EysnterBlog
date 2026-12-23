@@ -74,8 +74,9 @@ const isHomeItemVisible = homeItem
 			]}
 		>
 			<FloatingTOCPanel
+				appearance={appearance}
 				headings={headings}
-				maxDepth={tocItem.depth}
+				maxDepth={appearance?.article.tocDepth ?? tocItem.depth}
 				closeOnSelect={tocItem.closeOnSelect}
 			/>
 			<FloatingActionButton

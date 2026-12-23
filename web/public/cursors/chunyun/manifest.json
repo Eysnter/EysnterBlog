@@ -1,0 +1,1282 @@
+{
+  "name": "小椿芸鼠标指针",
+  "version": 1,
+  "timebase": 60,
+  "states": {
+    "default": {
+      "source": "正常选择.ani",
+      "frames": [
+        {
+          "file": "default-0.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "default-1.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "default-2.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        0,
+        1,
+        2,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "pointer": {
+      "source": "链接选择.ani",
+      "frames": [
+        {
+          "file": "pointer-0.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-1.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-2.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-3.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-4.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-5.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-6.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "pointer-7.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "text": {
+      "source": "文本选择.ani",
+      "frames": [
+        {
+          "file": "text-0.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-1.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-2.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-3.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-4.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-5.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-6.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-7.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-8.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-9.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-10.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-11.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-12.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "text-13.png",
+          "hotspot": [
+            3,
+            8
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        0,
+        10,
+        11,
+        12,
+        13,
+        5
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "help": {
+      "source": "帮助选择.ani",
+      "frames": [
+        {
+          "file": "help-0.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-1.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-2.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-3.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-4.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-5.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "help-6.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        4
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "progress": {
+      "source": "后台运行.ani",
+      "frames": [
+        {
+          "file": "progress-0.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-1.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-2.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-3.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-4.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-5.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-6.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-7.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "progress-8.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3,
+        4,
+        4,
+        5,
+        6,
+        1,
+        1,
+        7,
+        7,
+        8,
+        8
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "wait": {
+      "source": "忙.ani",
+      "frames": [
+        {
+          "file": "wait-0.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "wait-1.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "wait-2.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "wait-3.png",
+          "hotspot": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3
+      ],
+      "delays": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+      ]
+    },
+    "not-allowed": {
+      "source": "不可用.ani",
+      "frames": [
+        {
+          "file": "not-allowed-0.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-1.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-2.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-3.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-4.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-5.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "not-allowed-6.png",
+          "hotspot": [
+            14,
+            19
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        4,
+        5,
+        6
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "move": {
+      "source": "移动.ani",
+      "frames": [
+        {
+          "file": "move-0.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "move-1.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "move-2.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        0,
+        1,
+        0,
+        2,
+        2,
+        2,
+        2
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "ns-resize": {
+      "source": "4调整大小.ani",
+      "frames": [
+        {
+          "file": "ns-resize-0.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-1.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-2.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-3.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-4.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-5.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-6.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ns-resize-7.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "ew-resize": {
+      "source": "3调整大小.ani",
+      "frames": [
+        {
+          "file": "ew-resize-0.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-1.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-2.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-3.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-4.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-5.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "ew-resize-6.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        0,
+        4,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "nwse-resize": {
+      "source": "1调整大小.ani",
+      "frames": [
+        {
+          "file": "nwse-resize-0.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-1.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-2.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-3.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-4.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-5.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-6.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nwse-resize-7.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "nesw-resize": {
+      "source": "2调整大小.ani",
+      "frames": [
+        {
+          "file": "nesw-resize-0.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-1.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-2.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-3.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-4.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-5.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-6.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "nesw-resize-7.png",
+          "hotspot": [
+            16,
+            15
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "crosshair": {
+      "source": "精确选择.cur",
+      "frames": [
+        {
+          "file": "crosshair-0.png",
+          "hotspot": [
+            16,
+            16
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0
+      ],
+      "delays": [
+        0
+      ]
+    },
+    "candidate": {
+      "source": "候选.cur",
+      "frames": [
+        {
+          "file": "candidate-0.png",
+          "hotspot": [
+            5,
+            2
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0
+      ],
+      "delays": [
+        0
+      ]
+    },
+    "handwriting": {
+      "source": "手写.ani",
+      "frames": [
+        {
+          "file": "handwriting-0.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-1.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-2.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-3.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-4.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-5.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-6.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        },
+        {
+          "file": "handwriting-7.png",
+          "hotspot": [
+            16,
+            3
+          ],
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delays": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    }
+  }
+}

@@ -1,10 +1,17 @@
 import AdminImage from '../components/AdminImage';
 import { requestError } from '../utils/requestError';
 import { useEffect, useState, useRef } from 'react';
+import axios from 'axios';
 import { Pencil, Save, X, Upload, ExternalLink, Calendar, Check, Loader2, Settings, Plus } from 'lucide-react';
 import { Service } from '../services';
 import type { SiteConfig } from '../services/models/SiteConfig';
 import type { SiteConfigUpdate } from '../services/models/SiteConfigUpdate';
+import { getAuthToken } from '../config/api';
+import {
+  broadcastAdminBranding,
+  DEFAULT_ADMIN_BRANDING,
+  extractAdminBranding,
+} from '../utils/branding';
 import { useToast } from '../components/useToast';
 import './SiteConfig.css';
 
@@ -43,6 +50,16 @@ export default function SiteConfig() {
     profile_image: '',
     is_active: true,
   });
+  const [adminForm, setAdminForm] = useState({
+    brandName: DEFAULT_ADMIN_BRANDING.brandName,
+    pageTitle: DEFAULT_ADMIN_BRANDING.pageTitle,
+    loginSubtitle: DEFAULT_ADMIN_BRANDING.loginSubtitle,
+  });
+  const [savedAdminForm, setSavedAdminForm] = useState({
+    brandName: DEFAULT_ADMIN_BRANDING.brandName,
+    pageTitle: DEFAULT_ADMIN_BRANDING.pageTitle,
+    loginSubtitle: DEFAULT_ADMIN_BRANDING.loginSubtitle,
+  });
   const iconUploadRef = useRef<HTMLInputElement>(null);
   const profileUploadRef = useRef<HTMLInputElement>(null);
 
@@ -68,6 +85,14 @@ export default function SiteConfig() {
         profile_image: response.profile_image || '',
         is_active: response.is_active ?? true,
       });
+      const resolvedAdmin = extractAdminBranding(response as unknown as Record<string, unknown>);
+      const adminState = {
+        brandName: resolvedAdmin.brandName,
+        pageTitle: resolvedAdmin.pageTitle,
+        loginSubtitle: resolvedAdmin.loginSubtitle,
+      };
+      setAdminForm(adminState);
+      setSavedAdminForm(adminState);
     } catch (error) {
       console.error('加载配置失败:', error);
       if (requestError(error).status === 404) {
@@ -125,6 +150,7 @@ export default function SiteConfig() {
         is_active: config.is_active ?? true,
       });
     }
+    setAdminForm(savedAdminForm);
     setEditing(false);
   };
 
@@ -149,26 +175,31 @@ export default function SiteConfig() {
         config.id,
         formData
       );
+      const token = getAuthToken();
+      const brandingRes = await axios.put(
+        '/api/v1/site-config/admin-branding',
+        adminForm,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          withCredentials: true,
+        },
+      );
+      const savedAdmin = brandingRes.data?.admin || adminForm;
+      setAdminForm(savedAdmin);
+      setSavedAdminForm(savedAdmin);
+      broadcastAdminBranding({
+        ...savedAdmin,
+        siteIcon: updatedConfig.site_icon || config.site_icon,
+      });
       // 用服务器返回的真实数据更新（包含正确的 updated_at）
       setConfig(updatedConfig);
-
-
-      // 使用 requestAnimationFrame 确保 UI 更新后再显示提示
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          alert('配置更新成功！');
-        }, 100);
-      });
+      toast.success('网站与后台配置已保存并立即生效');
     } catch (error) {
       console.error('更新配置失败:', error);
       // 如果失败，恢复原始数据和编辑状态
       setConfig(config);
       setEditing(true);
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          alert('更新配置失败，请查看控制台');
-        }, 100);
-      });
+      toast.error('更新配置失败，请查看控制台');
     } finally {
       setSaving(false);
     }
@@ -569,6 +600,59 @@ export default function SiteConfig() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="wc-card">
+        <div className="wc-card-header">
+          <div>
+            <h2 className="wc-card-title">后台管理配置</h2>
+            <p className="wc-card-subtitle">自定义后台左侧栏品牌名称、浏览器标签标题与登录页标语（默认 Eysnter）</p>
+          </div>
+        </div>
+        <div className="wc-form wc-card-body">
+          <div className="wc-field">
+            <label className="wc-label">后台名称</label>
+            {editing ? (
+              <input
+                type="text"
+                value={adminForm.brandName}
+                onChange={(e) => setAdminForm((prev) => ({ ...prev, brandName: e.target.value }))}
+                className="wc-input"
+                placeholder="默认：Eysnter"
+              />
+            ) : (
+              <p className="sc-value">{adminForm.brandName || 'Eysnter'}</p>
+            )}
+          </div>
+          <div className="wc-field">
+            <label className="wc-label">后台标签页标题</label>
+            {editing ? (
+              <input
+                type="text"
+                value={adminForm.pageTitle}
+                onChange={(e) => setAdminForm((prev) => ({ ...prev, pageTitle: e.target.value }))}
+                className="wc-input"
+                placeholder="默认：Eysnter 博客后台管理系统"
+              />
+            ) : (
+              <p className="sc-value">{adminForm.pageTitle}</p>
+            )}
+          </div>
+          <div className="wc-field">
+            <label className="wc-label">登录页底部标语</label>
+            {editing ? (
+              <input
+                type="text"
+                value={adminForm.loginSubtitle}
+                onChange={(e) => setAdminForm((prev) => ({ ...prev, loginSubtitle: e.target.value }))}
+                className="wc-input"
+                placeholder="默认：Eysnter Blog · 管理你的内容与世界"
+              />
+            ) : (
+              <p className="sc-value">{adminForm.loginSubtitle}</p>
+            )}
           </div>
         </div>
       </section>

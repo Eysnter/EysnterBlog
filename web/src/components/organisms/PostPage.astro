@@ -13,6 +13,18 @@ const interval = 50;
 const mode = layout?.listMode ?? postListConfig.layout.mode;
 const cover = layout?.coverPosition ?? postListConfig.layout.cover;
 const cardWidth: PostCardWidth = (layout?.cardWidth ?? postListConfig.layout.cardWidth) as PostCardWidth;
+const coverCategoryBadgeMode: "off" | "cover-only" | "all" =
+	layout?.coverCategoryBadgeMode === "off" ||
+	layout?.coverCategoryBadgeMode === "cover-only" ||
+	layout?.coverCategoryBadgeMode === "all"
+		? layout.coverCategoryBadgeMode
+		: layout?.showCoverCategoryBadge
+			? "cover-only"
+			: "off";
+const cardMetaStyle: "shirone" | "bottom-text" | "top-text" =
+	layout?.cardMetaStyle === "bottom-text" || layout?.cardMetaStyle === "top-text"
+		? layout.cardMetaStyle
+		: "shirone";
 ---
 
 <!-- 卡片间留白分隔（gap = --m3e-space-4，无容器底色 / 无虚线）。
@@ -42,6 +54,8 @@ const cardWidth: PostCardWidth = (layout?.cardWidth ?? postListConfig.layout.car
                 image={entry.data.image}
                 description={entry.data.description}
                 draft={entry.data.draft}
+                coverCategoryBadgeMode={coverCategoryBadgeMode}
+                cardMetaStyle={cardMetaStyle}
                 class:list="onload-animation"
                 style={`animation-delay: calc(var(--content-delay) + ${delay++ * interval}ms);`}
             ></PostCard>
@@ -71,23 +85,23 @@ const cardWidth: PostCardWidth = (layout?.cardWidth ?? postListConfig.layout.car
 
 activate-post-grid()
 	display: grid
-	grid-template-columns: repeat(auto-fill, minmax(var(--post-card-min, 20rem), 1fr))
+	grid-template-columns: repeat(auto-fill, minmax(min(var(--post-card-min, 20rem), calc(50% - 0.5rem)), 1fr))
 	align-items: start
 	grid-auto-rows: 8px
 	row-gap: 0
 	column-gap: var(--m3e-space-4)
 
-/* 阈值 = 2 × POST_CARD_MIN_WIDTH + --m3e-space-4（列间距）。 */
+/* 容器宽度阈值适配 1280px~1920px 桌面屏幕（含双侧栏场景），确保切换网格模式可见两列及以上 */
 @media (min-width: bp-md)
-	@container post-list-layout (min-width: 41rem)
+	@container post-list-layout (min-width: 34rem)
 		.m3e-post-list-shell--compact .m3e-post-list--grid
 			activate-post-grid()
 
-	@container post-list-layout (min-width: 49rem)
+	@container post-list-layout (min-width: 40rem)
 		.m3e-post-list-shell--regular .m3e-post-list--grid
 			activate-post-grid()
 
-	@container post-list-layout (min-width: 57rem)
+	@container post-list-layout (min-width: 48rem)
 		.m3e-post-list-shell--relaxed .m3e-post-list--grid
 			activate-post-grid()
 </style>

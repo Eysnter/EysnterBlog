@@ -1,0 +1,179 @@
+---
+export interface MarqueeFriend {
+	id: number;
+	title: string;
+	imgurl: string;
+	siteurl: string;
+	desc?: string;
+}
+
+interface Props {
+	friends: MarqueeFriend[];
+}
+
+const { friends = [] } = Astro.props;
+const minRepeat = friends.length > 0 ? Math.max(2, Math.ceil(12 / friends.length)) : 0;
+const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
+---
+
+{friends.length > 0 && (
+	<div class="fam-shell" aria-label="友链头像墙">
+		<div class="fam-fade fam-fade-left" aria-hidden="true"></div>
+		<div class="fam-fade fam-fade-right" aria-hidden="true"></div>
+		<div class="fam-track" style={`--fam-duration: ${Math.max(22, singleTrack.length * 2.8)}s;`}>
+			<div class="fam-group">
+				{singleTrack.map((item) => (
+					<a
+						href={item.siteurl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="fam-avatar-link"
+						title={`${item.title}${item.desc ? ` — ${item.desc}` : ""}`}
+					>
+						{item.imgurl ? (
+							<img
+								src={item.imgurl}
+								alt={item.title}
+								class="fam-avatar-img"
+								loading="lazy"
+								referrerpolicy="no-referrer"
+							/>
+						) : (
+							<span class="fam-avatar-fallback">{item.title.slice(0, 1)}</span>
+						)}
+						<span class="fam-tooltip">{item.title}</span>
+					</a>
+				))}
+			</div>
+			<div class="fam-group" aria-hidden="true">
+				{singleTrack.map((item) => (
+					<a
+						href={item.siteurl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="fam-avatar-link"
+						tabindex="-1"
+						title={item.title}
+					>
+						{item.imgurl ? (
+							<img
+								src={item.imgurl}
+								alt=""
+								class="fam-avatar-img"
+								loading="lazy"
+								referrerpolicy="no-referrer"
+							/>
+						) : (
+							<span class="fam-avatar-fallback">{item.title.slice(0, 1)}</span>
+						)}
+						<span class="fam-tooltip">{item.title}</span>
+					</a>
+				))}
+			</div>
+		</div>
+	</div>
+)}
+
+<style>
+	.fam-shell {
+		position: relative;
+		width: 100%;
+		overflow: hidden;
+		padding: 0.9rem 0 0.65rem;
+		border-radius: 0.9rem;
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+		border: 1px solid color-mix(in srgb, var(--primary) 12%, transparent);
+	}
+	.fam-fade {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 2.75rem;
+		z-index: 2;
+		pointer-events: none;
+	}
+	.fam-fade-left {
+		left: 0;
+		background: linear-gradient(90deg, var(--card-bg), transparent);
+	}
+	.fam-fade-right {
+		right: 0;
+		background: linear-gradient(270deg, var(--card-bg), transparent);
+	}
+	.fam-track {
+		display: flex;
+		width: max-content;
+		animation: fam-marquee var(--fam-duration, 32s) linear infinite;
+	}
+	.fam-shell:hover .fam-track {
+		animation-play-state: paused;
+	}
+	.fam-group {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		padding-right: 0.9rem;
+	}
+	.fam-avatar-link {
+		position: relative;
+		width: 3rem;
+		height: 3rem;
+		border-radius: 999px;
+		padding: 2px;
+		background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 55%, #fff), color-mix(in srgb, var(--primary) 15%, transparent));
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		text-decoration: none;
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+	}
+	.fam-avatar-link:hover {
+		transform: translateY(-4px) scale(1.12);
+		box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--primary) 55%, transparent);
+		z-index: 4;
+	}
+	.fam-avatar-img,
+	.fam-avatar-fallback {
+		width: 100%;
+		height: 100%;
+		border-radius: 999px;
+		object-fit: cover;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: var(--card-bg);
+		color: var(--primary);
+		font-weight: 800;
+		font-size: 1rem;
+	}
+	.fam-tooltip {
+		position: absolute;
+		bottom: calc(100% + 6px);
+		left: 50%;
+		transform: translateX(-50%) translateY(4px);
+		padding: 0.18rem 0.5rem;
+		border-radius: 0.45rem;
+		background: color-mix(in srgb, var(--primary) 90%, #0f172a);
+		color: #fff;
+		font-size: 0.7rem;
+		font-weight: 600;
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.16s ease, transform 0.16s ease;
+	}
+	.fam-avatar-link:hover .fam-tooltip {
+		opacity: 1;
+		transform: translateX(-50%) translateY(0);
+	}
+	@keyframes fam-marquee {
+		0% { transform: translateX(0); }
+		100% { transform: translateX(-50%); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.fam-track {
+			animation: none;
+		}
+	}
+</style>

@@ -4,6 +4,8 @@ import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import SuperAdminRoute from './components/SuperAdminRoute';
 import { applySiteBranding } from './utils/branding';
+import { initAdminUiStyle } from './utils/adminUiStyle';
+import { initAdminCursor } from './utils/adminCursor';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import VisitorAnalytics from './pages/VisitorAnalytics';
@@ -37,6 +39,7 @@ import ScheduledTasks from './pages/ScheduledTasks';
 import AboutFiles from './pages/AboutFiles';
 import SiteConfig from './pages/SiteConfig';
 import Appearance from './pages/Appearance';
+import AdminStyle from './pages/AdminStyle';
 import Admin from './pages/Admin';
 import Archives from './pages/Archives';
 import ArchiveDetail from './pages/ArchiveDetail';
@@ -47,9 +50,11 @@ import { ToastProvider } from './components/Toast';
 import './App.css';
 
 function App() {
-  // 应用站点品牌（标签页标题 + 网站配置中的 favicon，登录页同样生效）
+  // 应用站点品牌与后台样式（登录页同样生效）
   useEffect(() => {
     applySiteBranding();
+    void initAdminUiStyle();
+    void initAdminCursor();
   }, []);
 
   return (
@@ -111,6 +116,7 @@ function App() {
                   <Route path="/archives/:id" element={<ArchiveDetail />} />
                   <Route path="/site-config" element={<SuperAdminRoute><SiteConfig /></SuperAdminRoute>} />
                   <Route path="/appearance" element={<SuperAdminRoute><Appearance /></SuperAdminRoute>} />
+                  <Route path="/admin-style" element={<SuperAdminRoute><AdminStyle /></SuperAdminRoute>} />
                   <Route path="/sponsors" element={<Sponsors />} />
                   <Route path="/sponsors/new" element={<SponsorEdit />} />
                   <Route path="/sponsors/:id/edit" element={<SponsorEdit />} />

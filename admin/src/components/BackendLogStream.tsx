@@ -18,8 +18,8 @@ const LEVEL_FILTERS: Array<{ key: LevelFilter; label: string }> = [
 ];
 
 function levelPasses(level: string, filter: LevelFilter): boolean {
-  const l = level.toUpperCase();
-  if (filter === 'warning') return l === 'WARNING' || l === 'ERROR' || l === 'CRITICAL';
+  const l = (level || '').toUpperCase();
+  if (filter === 'warning') return l === 'WARNING' || l === 'WARN' || l === 'ERROR' || l === 'CRITICAL';
   if (filter === 'error') return l === 'ERROR' || l === 'CRITICAL';
   return true; // all / info：缓冲区本就从 INFO 起收集
 }
@@ -96,6 +96,8 @@ export default function BackendLogStream() {
   };
 
   const visibleEntries = entries.filter((e) => levelPasses(e.level, levelFilter));
+  const warningPlusCount = entries.filter((e) => levelPasses(e.level, 'warning')).length;
+  const errorCount = entries.filter((e) => levelPasses(e.level, 'error')).length;
 
   return (
     <>
@@ -106,16 +108,21 @@ export default function BackendLogStream() {
         </span>
         {lastUpdated && <span className="ll-updated">更新于 {lastUpdated}</span>}
         <div className="wc-tabs">
-          {LEVEL_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={`wc-tab ${levelFilter === f.key ? 'wc-tab-active' : ''}`}
-              onClick={() => setLevelFilter(f.key)}
-            >
-              {f.label}
-            </button>
-          ))}
+          {LEVEL_FILTERS.map((f) => {
+            const count =
+              f.key === 'warning' ? warningPlusCount : f.key === 'error' ? errorCount : null;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                className={`wc-tab ${levelFilter === f.key ? 'wc-tab-active' : ''}`}
+                onClick={() => setLevelFilter(f.key)}
+              >
+                {f.label}
+                {count !== null && count > 0 ? ` (${count})` : ''}
+              </button>
+            );
+          })}
         </div>
         <button type="button" className="wc-btn wc-btn-secondary" onClick={() => setPaused((p) => !p)}>
           {paused ? <Play size={15} /> : <Pause size={15} />}
@@ -138,9 +145,14 @@ export default function BackendLogStream() {
 
       <div className="wc-card ll-console-card">
         <div className="ll-console" ref={scrollRef} onScroll={handleScroll}>
-          {visibleEntries.length === 0 && !error && (
+          {entries.length === 0 && !error && (
             <p className="ll-console-empty">
               {paused ? '日志已暂停' : '等待后端日志…（进程启动以来的 INFO 及以上级别）'}
+            </p>
+          )}
+          {entries.length > 0 && visibleEntries.length === 0 && !error && (
+            <p className="ll-console-empty">
+              当前过滤条件下暂无日志（已采集 {entries.length} 条，其中 WARNING+ {warningPlusCount} 条 / ERROR {errorCount} 条）
             </p>
           )}
           {visibleEntries.map((entry) => (
@@ -159,9 +171,6 @@ export default function BackendLogStream() {
               </span>
             </div>
           ))}
-          {visibleEntries.length === 0 && entries.length > 0 && (
-            <p className="ll-console-empty">当前过滤条件下没有日志</p>
-          )}
         </div>
         {showJumpBottom && (
           <button type="button" className="ll-jump-bottom" onClick={jumpToBottom}>

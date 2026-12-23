@@ -19,9 +19,12 @@ export default function LinkEdit() {
     image_url: '',
     image_type: 'external',
     tags: '',
-    category: '',
+    category: 'friend',
     is_active: true,
     sort_order: 0,
+    rss_url: '',
+    is_recommended: false,
+    is_mutual: false,
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,9 +43,12 @@ export default function LinkEdit() {
         image_url: link.image_url || '',
         image_type: link.image_type === 'minio' ? 'minio' : 'external',
         tags: link.tags || '',
-        category: link.category || '',
+        category: link.category || 'friend',
         is_active: link.is_active ?? true,
         sort_order: link.sort_order || 0,
+        rss_url: link.rss_url || '',
+        is_recommended: link.is_recommended ?? false,
+        is_mutual: link.is_mutual ?? false,
       });
     } catch (error) {
       console.error('加载链接失败:', error);
@@ -122,6 +128,9 @@ export default function LinkEdit() {
           category: formData.category.trim() || 'friend',
           is_active: formData.is_active,
           sort_order: formData.sort_order,
+          rss_url: formData.rss_url.trim() || null,
+          is_recommended: formData.is_recommended,
+          is_mutual: formData.is_mutual,
         };
         await Service.updateLinkApiV1LinksLinkIdPut(Number(id), updateData);
       } else {
@@ -135,6 +144,9 @@ export default function LinkEdit() {
           category: formData.category.trim() || 'friend',
           is_active: formData.is_active,
           sort_order: formData.sort_order,
+          rss_url: formData.rss_url.trim() || null,
+          is_recommended: formData.is_recommended,
+          is_mutual: formData.is_mutual,
         };
         await Service.createLinkApiV1LinksPost(createData);
       }
@@ -281,6 +293,18 @@ export default function LinkEdit() {
               />
             </div>
 
+            <div className="wc-field wc-field-span">
+              <label htmlFor="rss_url" className="wc-label">RSS / Atom 订阅地址（选填，留空将尝试自动发现）</label>
+              <input
+                id="rss_url"
+                type="url"
+                className="wc-input"
+                value={formData.rss_url}
+                onChange={(e) => setFormData({ ...formData, rss_url: e.target.value })}
+                placeholder="https://example.com/rss.xml 或 atom.xml"
+              />
+            </div>
+
             <div className="wc-field">
               <label htmlFor="sort_order" className="wc-label">排序</label>
               <input
@@ -293,14 +317,30 @@ export default function LinkEdit() {
               />
             </div>
 
-            <div className="wc-field link-edit-check-field">
+            <div className="wc-field link-edit-check-field" style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', alignItems: 'center' }}>
               <label className="wc-check">
                 <input
                   type="checkbox"
                   checked={formData.is_active}
                   onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                 />
-                激活
+                激活展示
+              </label>
+              <label className="wc-check">
+                <input
+                  type="checkbox"
+                  checked={formData.is_recommended}
+                  onChange={(e) => setFormData({ ...formData, is_recommended: e.target.checked })}
+                />
+                推荐友链（荐）
+              </label>
+              <label className="wc-check">
+                <input
+                  type="checkbox"
+                  checked={formData.is_mutual}
+                  onChange={(e) => setFormData({ ...formData, is_mutual: e.target.checked })}
+                />
+                已互链（友）
               </label>
             </div>
 

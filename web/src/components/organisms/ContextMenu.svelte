@@ -76,7 +76,6 @@ async function show(event: MouseEvent) {
 		!(event.target instanceof Element)
 	)
 		return;
-	if (!event.target.closest("#swup-container")) return;
 	if (
 		event.target.closest(
 			"input, textarea, select, [contenteditable='true'], [role='menu']",
@@ -84,10 +83,10 @@ async function show(event: MouseEvent) {
 	)
 		return;
 
+	event.preventDefault();
 	selectionText = selectedTextAt(event.target);
 	visibleActions = availableActions();
 	if (visibleActions.length === 0) return;
-	event.preventDefault();
 	openedFromKeyboard = event.clientX === 0 && event.clientY === 0;
 
 	const estimatedWidth = 240;

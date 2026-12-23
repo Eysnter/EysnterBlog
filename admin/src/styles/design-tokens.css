@@ -76,25 +76,25 @@
   --border: rgba(255, 255, 255, 0.75);
   --hairline: rgba(255, 255, 255, 0.6);
 
-  /* 玻璃拟态（背景插画之上：半透明透光） */
-  --glass-bg: rgba(255, 255, 255, 0.58);
-  --glass-border: rgba(255, 255, 255, 0.75);
-  --glass-blur: blur(12px);
+  /* 玻璃拟态（背景插画之上：清晰易读的可调磨砂） */
+  --glass-bg: rgba(255, 255, 255, var(--admin-card-alpha, 0.84));
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-blur: blur(var(--admin-card-blur, 12px));
 
-  /* 玻璃平板与高透发光卡片遮罩 */
-  --bg-card-glass: rgba(255, 255, 255, 0.38);
-  --bg-inset: rgba(255, 255, 255, 0.52);
-  --border-inset: rgba(255, 255, 255, 0.72);
-  --bg-modal-glass: rgba(255, 255, 255, 0.92);
-  --card-blur: blur(4px);
-  --inset-blur: blur(8px);
+  /* 玻璃平板与卡片底板（默认 84% 提高对比度，支持在「后台样式」中实时调节） */
+  --bg-card-glass: rgba(255, 255, 255, var(--admin-glass-alpha, 0.70));
+  --bg-inset: rgba(255, 255, 255, var(--admin-card-alpha, 0.84));
+  --border-inset: rgba(255, 255, 255, 0.78);
+  --bg-modal-glass: rgba(255, 255, 255, 0.94);
+  --card-blur: blur(var(--admin-glass-blur, 10px));
+  --inset-blur: blur(var(--admin-card-blur, 12px));
   --modal-blur: blur(20px);
 
-  /* Bento Grid 人性化设计 Token (浅色半透明高透) */
-  --bento-bg: rgba(255, 255, 255, 0.52);
-  --bento-border: rgba(255, 255, 255, 0.75);
+  /* Bento Grid & 侧边栏 Token */
+  --bento-bg: rgba(255, 255, 255, var(--admin-card-alpha, 0.84));
+  --bento-border: rgba(255, 255, 255, 0.78);
   --bento-hover-border: var(--primary-500);
-  --bento-blur: blur(2px);
+  --bento-blur: blur(var(--admin-card-blur, 12px));
 
   /* 聚焦光环 */
   --ring: hsla(var(--hue), 45%, 65%, 0.35);
@@ -120,11 +120,11 @@
   --shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 10px 10px -5px rgba(15, 23, 42, 0.04);
   --shadow-modal: 0 18px 50px rgba(15, 23, 42, 0.25);
 
-  /* ============ 圆角（主站规律：按钮8 / 输入12 / 卡片16 / 大容器24） ============ */
+  /* ============ 圆角（支持在「后台样式」中实时调节） ============ */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-lg: var(--admin-radius-lg, 16px);
+  --radius-xl: var(--admin-radius-xl, 22px);
   --radius-full: 9999px;
 
   /* ============ 动效 ============ */
@@ -157,20 +157,20 @@
   --glass-bg: rgba(17, 24, 39, 0.82);
   --glass-border: rgba(75, 85, 99, 0.55);
 
-  /* 玻璃平板（极致清透 · 背景插画 100% 无模糊直出） */
-  --bg-card-glass: rgba(15, 23, 42, 0.35);
-  --bg-inset: rgba(30, 41, 59, 0.45);
-  --border-inset: rgba(255, 255, 255, 0.12);
-  --bg-modal-glass: rgba(15, 23, 42, 0.92);
-  --card-blur: blur(2px);
-  --inset-blur: blur(4px);
+  /* 暗色磨砂底板与卡片 */
+  --bg-card-glass: rgba(15, 23, 42, var(--admin-glass-alpha, 0.70));
+  --bg-inset: rgba(24, 34, 52, var(--admin-card-alpha, 0.84));
+  --border-inset: rgba(255, 255, 255, 0.14);
+  --bg-modal-glass: rgba(15, 23, 42, 0.94);
+  --card-blur: blur(var(--admin-glass-blur, 10px));
+  --inset-blur: blur(var(--admin-card-blur, 12px));
   --modal-blur: blur(24px);
 
-  /* Bento Grid 人性化设计 Token (深色极致高透模式) */
-  --bento-bg: rgba(15, 23, 42, 0.42);
-  --bento-border: rgba(255, 255, 255, 0.1);
-  --bento-hover-border: rgba(255, 255, 255, 0.22);
-  --bento-blur: blur(2px);
+  /* Bento Grid & 侧边栏 Token (深色可调磨砂) */
+  --bento-bg: rgba(15, 23, 42, var(--admin-card-alpha, 0.84));
+  --bento-border: rgba(255, 255, 255, 0.12);
+  --bento-hover-border: rgba(255, 255, 255, 0.24);
+  --bento-blur: blur(var(--admin-card-blur, 12px));
 
   --ring: hsla(var(--hue), 55%, 65%, 0.5);
 

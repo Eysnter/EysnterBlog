@@ -1,0 +1,244 @@
+---
+import type { AppearanceSettings } from "@utils/appearance";
+interface Props { appearance: AppearanceSettings; }
+const { appearance } = Astro.props;
+const mascot = appearance.extras.mascot;
+const enabled = Boolean(mascot?.enable);
+const position = mascot?.position === "bottom-right" ? "bottom-right" : "bottom-left";
+const sizes = { small: { width: 150, height: 200 }, medium: { width: 200, height: 267 }, large: { width: 245, height: 327 } } as const;
+const size = sizes[mascot?.size || "medium"] || sizes.medium;
+const hideOnMobile = mascot?.hideOnMobile !== false;
+const greeting = (mascot?.greeting || "").trim() || "你好呀！欢迎来到 Eysnter 的博客 ✨";
+const messages = [greeting, "今天也要元气满满哦！✨", "看累了记得站起来活动一下呀 💫", "祝你在这里度过轻松愉快的时光 💖"];
+---
+{enabled && (
+  <div id="eysnter-langcore-mascot" class:list={["mascot-root", `pos-${position}`, { "hide-mobile": hideOnMobile }]} data-hide-mobile={String(hideOnMobile)} data-messages={JSON.stringify(messages)} style={`--mascot-w:${size.width}px;--mascot-h:${size.height}px;`}>
+    <div class="mascot-bubble" id="mascot-bubble" role="status" aria-live="polite"></div>
+    <div class="mascot-tools" aria-label="看板娘快捷操作">
+      <button type="button" class="mascot-tool-btn" data-mascot-say title="聊一句">💬</button>
+      <button type="button" class="mascot-tool-btn" data-mascot-top title="返回顶部">⬆</button>
+      <button type="button" class="mascot-tool-btn" data-mascot-sleep title="暂时收起">🌙</button>
+    </div>
+    <div class="mascot-canvas-wrap" id="eysnter-langcore-player"></div>
+    <button type="button" class="mascot-wake-btn" id="mascot-wake-btn" hidden title="唤醒看板娘">✨ 唤醒看板娘</button>
+  </div>
+)}
+<style>
+	.mascot-root {
+		position: fixed;
+		bottom: 8px;
+		z-index: 60;
+		width: var(--mascot-w, 152px);
+		height: var(--mascot-h, 188px);
+		pointer-events: none;
+		user-select: none;
+	}
+	.mascot-root.pos-bottom-left {
+		left: 14px;
+	}
+	.mascot-root.pos-bottom-right {
+		right: 72px;
+	}
+	.mascot-root.is-sleeping {
+		width: auto;
+		height: auto;
+	}
+	.mascot-root.is-sleeping .mascot-canvas-wrap,
+	.mascot-root.is-sleeping .mascot-tools,
+	.mascot-root.is-sleeping .mascot-bubble {
+		display: none !important;
+	}
+	.mascot-canvas-wrap {
+		width: 100%;
+		height: 100%;
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	.mascot-canvas-wrap :global(iframe) { width:100%; height:100%; border:0; background:transparent; display:block; }
+	.mascot-bubble {
+		position: absolute;
+		bottom: calc(100% + 10px);
+		left: 0;
+		transform: translateY(8px) scale(0.95);
+		min-width: 148px;
+		max-width: 228px;
+		padding: 8px 13px;
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--card-bg, #ffffff) 96%, transparent);
+		color: var(--on-surface, #1e293b);
+		border: 1px solid color-mix(in srgb, var(--primary, #a855f7) 32%, transparent);
+		box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.24);
+		backdrop-filter: blur(12px);
+		font-size: 12.5px;
+		font-weight: 500;
+		line-height: 1.48;
+		text-align: left;
+		opacity: 0;
+		pointer-events: none;
+		z-index: 10;
+		transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+		white-space: normal;
+		word-break: break-word;
+	}
+	.mascot-bubble::after {
+		content: "";
+		position: absolute;
+		bottom: -6px;
+		left: 44px;
+		width: 10px;
+		height: 10px;
+		background: color-mix(in srgb, var(--card-bg, #ffffff) 96%, transparent);
+		border-right: 1px solid color-mix(in srgb, var(--primary, #a855f7) 32%, transparent);
+		border-bottom: 1px solid color-mix(in srgb, var(--primary, #a855f7) 32%, transparent);
+		transform: rotate(45deg);
+	}
+	.mascot-root.pos-bottom-right .mascot-bubble {
+		left: auto;
+		right: 0;
+	}
+	.mascot-root.pos-bottom-right .mascot-bubble::after {
+		left: auto;
+		right: 44px;
+	}
+	.mascot-bubble.show {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	.mascot-tools {
+		position: absolute;
+		top: 8px;
+		right: -6px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		opacity: 0;
+		transform: translateX(4px);
+		transition: opacity 0.18s ease, transform 0.18s ease;
+		pointer-events: auto;
+		z-index: 5;
+	}
+	.mascot-root.pos-bottom-right .mascot-tools {
+		right: auto;
+		left: -6px;
+		transform: translateX(-4px);
+	}
+	.mascot-root:hover .mascot-tools {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	.mascot-tool-btn {
+		width: 26px;
+		height: 26px;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary, #a855f7) 26%, transparent);
+		background: color-mix(in srgb, var(--card-bg, #ffffff) 92%, transparent);
+		color: var(--on-surface, #1e293b);
+		box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.24);
+		font-size: 12px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		transition: transform 0.14s ease, background-color 0.14s ease;
+	}
+	.mascot-tool-btn:hover {
+		transform: scale(1.1);
+		background: var(--primary, #a855f7);
+		color: #ffffff;
+	}
+	.mascot-wake-btn {
+		pointer-events: auto;
+		padding: 0.42rem 0.78rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--primary, #a855f7) 35%, transparent);
+		background: color-mix(in srgb, var(--card-bg, #ffffff) 94%, transparent);
+		color: var(--primary, #a855f7);
+		font-size: 12px;
+		font-weight: 700;
+		box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.28);
+		backdrop-filter: blur(10px);
+		cursor: pointer;
+	}
+	.mascot-wake-btn:hover {
+		background: var(--primary, #a855f7);
+		color: #fff;
+	}
+	@media (max-width: 768px) {
+		.mascot-root.hide-mobile {
+			display: none !important;
+		}
+	}
+.mascot-root:focus-within .mascot-tools { opacity:1; } @media(prefers-reduced-motion:reduce) { .mascot-root * { transition:none; } } </style>
+<script>
+  const bootMascot = () => {
+    const root = document.getElementById("eysnter-langcore-mascot");
+    if (!root || root.dataset.bound === "true") return;
+    root.dataset.bound = "true";
+    const wrap = root.querySelector<HTMLElement>("#eysnter-langcore-player")!;
+    const bubble = root.querySelector<HTMLElement>("#mascot-bubble")!;
+    const wake = root.querySelector<HTMLButtonElement>("#mascot-wake-btn")!;
+    const messages: string[] = JSON.parse(root.dataset.messages || "[]");
+    const mobile = matchMedia("(max-width: 768px)");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame: HTMLIFrameElement | null = null;
+    let bubbleTimer = 0;
+    let sleeping = false, ready = false, greeted = false;
+    try { sleeping = sessionStorage.getItem("eysnter-mascot-sleep") === "1"; } catch {}
+    const send = (type: string, payload: Record<string, unknown> = {}) => frame?.contentWindow?.postMessage({channel:"eysnter-langcore",type,...payload},location.origin);
+    const showBubble = (message: string) => {
+      if (!message || sleeping) return;
+      bubble.textContent = message; bubble.classList.add("show");
+      clearTimeout(bubbleTimer); bubbleTimer = window.setTimeout(() => bubble.classList.remove("show"),4500);
+    };
+    const interact = () => showBubble(messages[Math.floor(Math.random()*messages.length)] || "");
+    const sync = () => {
+      root.classList.toggle("is-sleeping",sleeping);
+      wake.hidden = !sleeping;
+      const active = !sleeping && !(mobile.matches && root.dataset.hideMobile === "true");
+      if (active && !frame) {
+        frame = document.createElement("iframe");
+        frame.title = "LangCore";
+        frame.src = "/pio/langcore/frame.html";
+        frame.setAttribute("allow","camera 'none'; microphone 'none'");
+        frame.addEventListener("load",()=>send("status"));
+        wrap.append(frame);
+      }
+      if (frame && ready) send(active && !document.hidden ? "resume" : "pause");
+    };
+    const setSleep = (value: boolean) => {
+      sleeping = value;
+      if (value) {bubble.classList.remove("show"); clearTimeout(bubbleTimer);}
+      try { sessionStorage.setItem("eysnter-mascot-sleep",value?"1":"0"); } catch {}
+      sync();
+    };
+    window.addEventListener("message", event => {
+      if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.channel !== "eysnter-langcore") return;
+      if (event.data.type === "ready") {
+        ready = true;root.dataset.status = "ready";
+        if (!greeted && !sleeping) {greeted = true;showBubble(messages[0] || "");}
+        if (sleeping || document.hidden || (mobile.matches && root.dataset.hideMobile === "true")) send("pause");
+      }
+      if (event.data.type === "interact") interact();
+      if (event.data.type === "error") {root.dataset.status = "error"; console.warn("LangCore mascot:",event.data.message);}
+    });
+    let lastPointer = 0;
+    window.addEventListener("pointermove", event => {
+      if (!ready || sleeping || reduced.matches || performance.now()-lastPointer<32) return;
+      lastPointer = performance.now();
+      const bounds=wrap.getBoundingClientRect();
+      const clamp=(v:number)=>Math.max(-1,Math.min(1,v));
+      send("pointer",{x:clamp((event.clientX-(bounds.left+bounds.width/2))/Math.max(innerWidth/2,1)),y:clamp(((bounds.top+bounds.height*0.28)-event.clientY)/Math.max(innerHeight/2,1))});
+    },{passive:true});
+    root.querySelector("[data-mascot-say]")?.addEventListener("click",()=>{send("interact");interact();});
+    root.querySelector("[data-mascot-top]")?.addEventListener("click",()=>window.scrollTo({top:0,behavior:reduced.matches?"instant":"smooth"}));
+    root.querySelector("[data-mascot-sleep]")?.addEventListener("click",()=>setSleep(true));
+    wake.addEventListener("click",()=>{setSleep(false);showBubble(messages[0] || "");});
+    mobile.addEventListener("change",sync);
+    document.addEventListener("visibilitychange",sync);
+    sync();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",bootMascot,{once:true});
+  else bootMascot();
+  document.addEventListener("swup:page:view",bootMascot);
+</script>
+

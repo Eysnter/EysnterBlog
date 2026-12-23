@@ -1,0 +1,581 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+
+interface Props {
+	class?: string;
+	style?: string;
+	city?: string;
+	adcode?: string;
+	extended?: boolean;
+}
+
+const { class: className, style, city = "", adcode = "", extended = true } = Astro.props;
+const COLLAPSED_HEIGHT = "9.8rem";
+---
+
+<WidgetLayout
+	name="天气预报"
+	id="weather-widget"
+	isCollapsed={true}
+	collapsedHeight={COLLAPSED_HEIGHT}
+	class={className}
+	style={style}
+>
+	<div
+		class="weather-container"
+		data-weather-init
+		data-city={city}
+		data-adcode={adcode}
+		data-extended={extended ? "true" : "false"}
+	>
+		<!-- 加载状态 -->
+		<div class="weather-loading" data-weather-loading>
+			<div class="loading-spinner"></div>
+			<span class="loading-text">获取实时天气中...</span>
+		</div>
+
+		<!-- 错误状态 -->
+		<div class="weather-error weather-hidden" data-weather-error>
+			<svg class="error-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z" />
+			</svg>
+			<span class="error-text" data-error-message>获取天气失败</span>
+			<button type="button" class="retry-btn" data-retry-btn>重新获取</button>
+		</div>
+
+		<!-- 天气主体 -->
+		<div class="weather-content weather-hidden" data-weather-content>
+			<div class="weather-header">
+				<div class="location-info">
+					<svg class="location-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+					</svg>
+					<span class="city-name" data-city>--</span>
+					<span class="district" data-district></span>
+				</div>
+				<div class="weather-icon-wrapper" data-weather-icon-slot aria-hidden="true">
+					<svg class="weather-icon" viewBox="0 0 24 24" fill="currentColor">
+						<path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z" />
+					</svg>
+				</div>
+			</div>
+
+			<div class="temperature-section">
+				<span class="temperature" data-temperature>--</span>
+				<span class="temperature-unit">°</span>
+				<span class="weather-desc" data-weather>--</span>
+			</div>
+
+			<div class="temperature-range" data-temperature-range>
+				<span class="temp-max">高温 <span data-temp-max>--</span>°C</span>
+				<span class="temp-divider">/</span>
+				<span class="temp-min">低温 <span data-temp-min>--</span>°C</span>
+			</div>
+
+			<!-- 展开后的扩展气象指标 -->
+			<div class="weather-extended" data-weather-extended>
+				<div class="extended-item">
+					<span class="extended-dot dot-wind"></span>
+					<div class="extended-content">
+						<span class="extended-label">风力</span>
+						<span class="extended-value" data-wind>--</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-vis"></span>
+					<div class="extended-content">
+						<span class="extended-label">能见度</span>
+						<span class="extended-value" data-visibility>--km</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-feels"></span>
+					<div class="extended-content">
+						<span class="extended-label">体感温度</span>
+						<span class="extended-value" data-feels-like>--°C</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-hum"></span>
+					<div class="extended-content">
+						<span class="extended-label">湿度</span>
+						<span class="extended-value" data-humidity>--%</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-pres"></span>
+					<div class="extended-content">
+						<span class="extended-label">气压</span>
+						<span class="extended-value" data-pressure>--hPa</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-aqi"></span>
+					<div class="extended-content">
+						<span class="extended-label">空气质量</span>
+						<span class="extended-value">
+							<span class="aqi-value" data-aqi>--</span>
+							<span class="aqi-tag" data-aqi-category>--</span>
+						</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-cloud"></span>
+					<div class="extended-content">
+						<span class="extended-label">云量</span>
+						<span class="extended-value" data-cloud>--%</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-uv"></span>
+					<div class="extended-content">
+						<span class="extended-label">紫外线</span>
+						<span class="extended-value" data-uv>--</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-rain"></span>
+					<div class="extended-content">
+						<span class="extended-label">降水量</span>
+						<span class="extended-value" data-precipitation>--mm</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-pop"></span>
+					<div class="extended-content">
+						<span class="extended-label">降水概率</span>
+						<span class="extended-value" data-pop>--%</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-sun"></span>
+					<div class="extended-content">
+						<span class="extended-label">日出</span>
+						<span class="extended-value" data-sunrise>--:--</span>
+					</div>
+				</div>
+				<div class="extended-item">
+					<span class="extended-dot dot-sunset"></span>
+					<div class="extended-content">
+						<span class="extended-label">日落</span>
+						<span class="extended-value" data-sunset>--:--</span>
+					</div>
+				</div>
+				<div class="extended-item full-width" data-pollutants-section>
+					<div class="extended-content pollutants-content">
+						<span class="extended-label">污染物浓度</span>
+						<div class="pollutants-grid">
+							<span class="pollutant">PM2.5: <b data-pm25>--</b></span>
+							<span class="pollutant">PM10: <b data-pm10>--</b></span>
+							<span class="pollutant">O₃: <b data-o3>--</b></span>
+							<span class="pollutant">NO₂: <b data-no2>--</b></span>
+							<span class="pollutant">SO₂: <b data-so2>--</b></span>
+							<span class="pollutant">CO: <b data-co>--</b></span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="update-time">
+				<span data-report-time class="time-text"></span>
+			</div>
+		</div>
+	</div>
+</WidgetLayout>
+
+<style>
+	.weather-container {
+		width: 100%;
+	}
+	.weather-hidden {
+		display: none !important;
+	}
+	.weather-loading {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 1.5rem 0.5rem;
+		gap: 0.6rem;
+	}
+	.loading-spinner {
+		width: 1.75rem;
+		height: 1.75rem;
+		border: 2.5px solid color-mix(in srgb, var(--primary) 22%, transparent);
+		border-top-color: var(--primary);
+		border-radius: 50%;
+		animation: weather-spin 0.8s linear infinite;
+	}
+	@keyframes weather-spin {
+		to { transform: rotate(360deg); }
+	}
+	.loading-text {
+		font-size: 0.82rem;
+		color: var(--on-surface-variant);
+	}
+	.weather-error {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 1.1rem 0.5rem;
+		gap: 0.45rem;
+		text-align: center;
+	}
+	.error-icon {
+		width: 1.75rem;
+		height: 1.75rem;
+		color: #ef4444;
+	}
+	.error-text {
+		font-size: 0.82rem;
+		color: var(--on-surface-variant);
+	}
+	.retry-btn {
+		padding: 0.3rem 0.75rem;
+		border-radius: 999px;
+		border: 1px solid var(--primary);
+		background: transparent;
+		color: var(--primary);
+		font-size: 0.76rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: all 0.16s ease;
+	}
+	.retry-btn:hover {
+		background: var(--primary);
+		color: #fff;
+	}
+	.weather-content {
+		display: flex;
+		flex-direction: column;
+		gap: 0.72rem;
+		animation: weather-fade 0.35s ease;
+	}
+	@keyframes weather-fade {
+		from { opacity: 0; transform: translateY(6px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+	.weather-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 0.5rem;
+	}
+	.location-info {
+		display: flex;
+		align-items: center;
+		gap: 0.28rem;
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.location-icon {
+		width: 1rem;
+		height: 1rem;
+		color: var(--primary);
+		flex-shrink: 0;
+	}
+	.city-name {
+		font-weight: 700;
+		font-size: 0.94rem;
+		color: var(--on-surface);
+	}
+	.district {
+		font-weight: 500;
+		font-size: 0.88rem;
+		color: var(--on-surface-variant);
+	}
+	.weather-icon-wrapper {
+		flex-shrink: 0;
+	}
+	.weather-icon-wrapper :global(svg) {
+		width: 2.75rem;
+		height: 2.75rem;
+		color: var(--primary);
+		animation: weather-float 3s ease-in-out infinite;
+	}
+	@keyframes weather-float {
+		0%, 100% { transform: translateY(0); }
+		50% { transform: translateY(-4px); }
+	}
+	.temperature-section {
+		display: flex;
+		align-items: baseline;
+		gap: 0.2rem;
+		margin-top: -0.35rem;
+	}
+	.temperature {
+		font-size: 2.5rem;
+		font-weight: 800;
+		line-height: 1;
+		color: var(--on-surface);
+		font-variant-numeric: tabular-nums;
+	}
+	.temperature-unit {
+		font-size: 1.05rem;
+		position: relative;
+		top: -1rem;
+		color: var(--on-surface-variant);
+	}
+	.weather-desc {
+		margin-left: 0.5rem;
+		font-size: 1.32rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+	.temperature-range {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+	}
+	.temp-max { color: #ef4444; }
+	.temp-min { color: #3b82f6; }
+	.temp-divider { color: var(--on-surface-variant); opacity: 0.6; }
+
+	.weather-extended {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.45rem;
+		padding-top: 0.75rem;
+		border-top: 1px dashed color-mix(in srgb, var(--primary) 30%, transparent);
+	}
+	.extended-item {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.4rem 0.48rem;
+		border-radius: 0.55rem;
+		background: color-mix(in srgb, var(--primary) 5%, transparent);
+	}
+	.extended-item.full-width {
+		grid-column: 1 / -1;
+	}
+	.extended-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 999px;
+		flex-shrink: 0;
+		background: var(--primary);
+	}
+	.dot-feels { background: #f97316; }
+	.dot-vis { background: #3b82f6; }
+	.dot-pres { background: #8b5cf6; }
+	.dot-uv { background: #eab308; }
+	.dot-rain { background: #06b6d4; }
+	.dot-cloud { background: #64748b; }
+	.dot-aqi { background: #22c55e; }
+	.dot-sun { background: #fbbf24; }
+	.dot-sunset { background: #fb923c; }
+	.dot-pop { background: #0ea5e9; }
+	.extended-content {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.extended-label {
+		font-size: 0.68rem;
+		color: var(--on-surface-variant);
+	}
+	.extended-value {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+	.aqi-tag {
+		display: inline-block;
+		font-size: 0.65rem;
+		padding: 0.05rem 0.34rem;
+		border-radius: 0.25rem;
+		margin-left: 0.22rem;
+	}
+	.aqi-good { background: #22c55e; color: #fff; }
+	.aqi-moderate { background: #eab308; color: #1f2937; }
+	.aqi-bad { background: #ef4444; color: #fff; }
+	.pollutants-content { width: 100%; }
+	.pollutants-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.25rem;
+		margin-top: 0.2rem;
+	}
+	.pollutant {
+		font-size: 0.7rem;
+		color: var(--on-surface-variant);
+	}
+	.pollutant b {
+		color: var(--on-surface);
+	}
+	.update-time {
+		text-align: center;
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+		opacity: 0.8;
+	}
+</style>
+
+<script>
+	const API_URL = "https://uapis.cn/api/v1/misc/weather?";
+	const CACHE_KEY = "eysnter_weather_cache_v1_";
+	const CACHE_TTL = 20 * 60 * 1000;
+
+	function svgForWeather(codeStr: string, desc: string): string {
+		const d = `${codeStr} ${desc}`;
+		if (/雷|电|202|206|210/.test(d)) {
+			return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM11 21l2-4h-3l2-4h2l-1.5 3H15l-4 5z"/></svg>';
+		}
+		if (/雪|204|207/.test(d)) {
+			return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 11h-4.17l3.24-3.24-1.41-1.42L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.42L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22v-2z"/></svg>';
+		}
+		if (/雨|201|203|205|208|209/.test(d)) {
+			return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM8 22l1.5-3h2L10 22H8zm5 0l1.5-3h2L15 22h-2z"/></svg>';
+		}
+		if (/阴|云|雾|霾|101|102|103|104/.test(d)) {
+			return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>';
+		}
+		return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg>';
+	}
+
+	async function fetchWeather(adcode: string, city: string, extended: boolean) {
+		const cacheKey = CACHE_KEY + (adcode || city || "ip");
+		try {
+			const cachedRaw = sessionStorage.getItem(cacheKey);
+			if (cachedRaw) {
+				const parsed = JSON.parse(cachedRaw);
+				if (parsed && Date.now() - parsed.ts < CACHE_TTL && parsed.data) {
+					return parsed.data;
+				}
+			}
+		} catch {}
+
+		const params = new URLSearchParams();
+		if (adcode) params.set("adcode", adcode);
+		else if (city) params.set("city", city);
+		if (extended) params.set("extended", "true");
+		params.set("forecast", "true");
+
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 7000);
+		try {
+			const res = await fetch(API_URL + params.toString(), { signal: controller.signal });
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const data = await res.json();
+			try {
+				sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+			} catch {}
+			return data;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	function renderWeather(container: HTMLElement, data: any, errorMsg: string | null = null) {
+		const loading = container.querySelector("[data-weather-loading]");
+		const errorEl = container.querySelector("[data-weather-error]");
+		const content = container.querySelector("[data-weather-content]");
+		const errText = container.querySelector("[data-error-message]");
+		loading?.classList.add("weather-hidden");
+
+		if (errorMsg || !data) {
+			errorEl?.classList.remove("weather-hidden");
+			if (errText) errText.textContent = errorMsg || "暂时无法获取天气数据";
+			return;
+		}
+
+		errorEl?.classList.add("weather-hidden");
+		const set = (sel: string, val: unknown) => {
+			const el = container.querySelector(sel);
+			if (el) el.textContent = val != null && val !== "" ? String(val) : "--";
+		};
+
+		const todayForecast = Array.isArray(data.forecast) && data.forecast.length > 0 ? data.forecast[0] : null;
+		set("[data-city]", data.city || "本地");
+		set("[data-district]", data.district || "");
+		set("[data-temperature]", data.temperature);
+		set("[data-weather]", data.weather);
+		set("[data-temp-max]", data.temp_max ?? todayForecast?.temp_max ?? "--");
+		set("[data-temp-min]", data.temp_min ?? todayForecast?.temp_min ?? "--");
+		set("[data-wind]", `${data.wind_direction || ""} ${data.wind_power || ""}`.trim() || "--");
+		set("[data-humidity]", data.humidity != null ? `${data.humidity}%` : "--%");
+		set("[data-feels-like]", data.feels_like != null ? `${data.feels_like}°C` : "--°C");
+		set("[data-visibility]", data.visibility != null ? `${data.visibility}km` : "--km");
+		set("[data-pressure]", data.pressure != null ? `${data.pressure}hPa` : "--hPa");
+		set("[data-uv]", data.uv ?? "--");
+		set("[data-precipitation]", data.precipitation != null ? `${data.precipitation}mm` : "--mm");
+		set("[data-cloud]", data.cloud != null ? `${data.cloud}%` : "--%");
+		set("[data-sunrise]", todayForecast?.sunrise || "--:--");
+		set("[data-sunset]", todayForecast?.sunset || "--:--");
+		set("[data-pop]", todayForecast?.pop != null ? `${todayForecast.pop}%` : "--%");
+		set("[data-report-time]", data.report_time ? `更新于 ${data.report_time}` : "");
+
+		const iconSlot = container.querySelector("[data-weather-icon-slot]");
+		if (iconSlot) {
+			iconSlot.innerHTML = svgForWeather(String(data.weather_icon || ""), String(data.weather || ""));
+		}
+
+		const aqiEl = container.querySelector("[data-aqi]");
+		const aqiCat = container.querySelector("[data-aqi-category]");
+		if (data.aqi != null) {
+			if (aqiEl) aqiEl.textContent = String(data.aqi);
+			if (aqiCat) {
+				aqiCat.textContent = data.aqi_category || "--";
+				aqiCat.className = "aqi-tag";
+				if (data.aqi_level === 1) aqiCat.classList.add("aqi-good");
+				else if (data.aqi_level === 2) aqiCat.classList.add("aqi-moderate");
+				else if (data.aqi_level >= 3) aqiCat.classList.add("aqi-bad");
+			}
+		}
+
+		const p = data.air_pollutants || {};
+		set("[data-pm25]", p.pm25 ?? "--");
+		set("[data-pm10]", p.pm10 ?? "--");
+		set("[data-o3]", p.o3 ?? "--");
+		set("[data-no2]", p.no2 ?? "--");
+		set("[data-so2]", p.so2 ?? "--");
+		set("[data-co]", p.co ?? "--");
+
+		content?.classList.remove("weather-hidden");
+	}
+
+	function initAllWeatherWidgets() {
+		document.querySelectorAll<HTMLElement>("[data-weather-init]").forEach((container) => {
+			if (container.dataset.weatherInited === "true") return;
+			container.dataset.weatherInited = "true";
+
+			const adcode = container.dataset.adcode || "";
+			const city = container.dataset.city || "";
+			const extended = container.dataset.extended !== "false";
+			const retryBtn = container.querySelector("[data-retry-btn]");
+			const loading = container.querySelector("[data-weather-loading]");
+			const errorEl = container.querySelector("[data-weather-error]");
+			const content = container.querySelector("[data-weather-content]");
+
+			const load = async (force = false) => {
+				if (force) {
+					try { sessionStorage.removeItem(CACHE_KEY + (adcode || city || "ip")); } catch {}
+				}
+				loading?.classList.remove("weather-hidden");
+				errorEl?.classList.add("weather-hidden");
+				content?.classList.add("weather-hidden");
+				try {
+					const data = await fetchWeather(adcode, city, extended);
+					renderWeather(container, data);
+				} catch {
+					renderWeather(container, null, "天气服务暂不可用，请稍后重试");
+				}
+			};
+
+			retryBtn?.addEventListener("click", () => void load(true));
+			const schedule = (window as any).requestIdleCallback || ((cb: () => void) => setTimeout(cb, 200));
+			schedule(() => void load(false));
+		});
+	}
+
+	initAllWeatherWidgets();
+	document.addEventListener("swup:contentReplaced", initAllWeatherWidgets);
+	if (typeof window !== "undefined" && (window as any).swup?.hooks) {
+		(window as any).swup.hooks.on("content:replace", () => setTimeout(initAllWeatherWidgets, 50));
+	}
+</script>

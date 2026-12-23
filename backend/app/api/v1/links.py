@@ -9,6 +9,10 @@ from app.core.uploads import ensure_upload_size
 from app.models.user import User
 from app.schemas.link import (
     DEFAULT_LINK_CATEGORY,
+    FriendApplicationApprove,
+    FriendApplicationList,
+    FriendApplicationOut,
+    FriendApplicationReject,
     Link,
     LinkCategoryStats,
     LinkCreate,
@@ -17,6 +21,7 @@ from app.schemas.link import (
     LinkUpdate,
     normalize_category,
 )
+from app.services.friend_circle import get_friend_circle_data, sync_friend_circle
 from app.services.link import LinkService, _rewrite_link_image_url
 
 logger = get_logger(__name__)
@@ -138,6 +143,100 @@ async def get_random_links(
         _rewrite_link_image_url(link)
         for link in service.get_random_links(category=category, limit=limit)
     ]
+
+
+@router.get("/applications", response_model=FriendApplicationList)
+async def list_friend_applications(
+    status: Optional[str] = Query(None, description="筛选状态: pending/approved/rejected"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """获取访客友链申请列表（管理员）"""
+    service = LinkService(db)
+    items, total, pending_count = service.list_applications(
+        status=status, skip=skip, limit=limit
+    )
+    return {
+        "items": items,
+        "total": total,
+        "pending_count": pending_count,
+    }
+
+
+@router.post("/applications/{app_id}/approve")
+async def approve_friend_application(
+    app_id: int,
+    payload: Optional[FriendApplicationApprove] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """批准友链申请并自动写入友人账（管理员）"""
+    service = LinkService(db)
+    result = service.approve_application(app_id, payload)
+    if not result:
+        raise HTTPException(status_code=404, detail="友链申请不存在")
+    app_row, link_row = result
+    return {
+        "message": "已批准并加入友人账",
+        "application": FriendApplicationOut.model_validate(app_row),
+        "link": Link.model_validate(_rewrite_link_image_url(link_row)),
+    }
+
+
+@router.post("/applications/{app_id}/reject", response_model=FriendApplicationOut)
+async def reject_friend_application(
+    app_id: int,
+    payload: Optional[FriendApplicationReject] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """拒绝友链申请（管理员）"""
+    service = LinkService(db)
+    row = service.reject_application(
+        app_id, payload.review_note if payload else None
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="友链申请不存在")
+    return row
+
+
+@router.delete("/applications/{app_id}")
+async def delete_friend_application(
+    app_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """删除友链申请记录（管理员）"""
+    service = LinkService(db)
+    if not service.delete_application(app_id):
+        raise HTTPException(status_code=404, detail="友链申请不存在")
+    return {"message": "申请记录已删除"}
+
+
+@router.get("/circle")
+async def get_admin_friend_circle(
+    link_id: Optional[int] = Query(None),
+    q: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """后台查看朋友圈 RSS 聚合概况与文章列表"""
+    return get_friend_circle_data(db, link_id=link_id, q=q, include_own=True)
+
+
+@router.post("/circle/refresh")
+async def refresh_friend_circle(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """立即抓取并更新全部启用友链的 RSS/Atom 文章"""
+    summary = await sync_friend_circle(db)
+    return {
+        "message": f"同步完成：共收录 {summary['total_articles']} 篇文章（{summary['subscribed_friends']} 位友链已订阅）",
+        **summary,
+    }
 
 
 @router.get("/{link_id}", response_model=Link)

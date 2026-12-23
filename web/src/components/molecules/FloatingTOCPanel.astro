@@ -1,7 +1,9 @@
 ---
 import TocList from "@components/atoms/blog/TocList.astro";
+import TocTreeList from "@components/atoms/blog/TocTreeList.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import { type AppearanceSettings, DEFAULT_APPEARANCE } from "@utils/appearance";
 /**
  * FloatingTOCPanel.astro
  * 专为移动端/平板设计的悬浮大纲目录面板卡片。
@@ -12,16 +14,27 @@ import type { MarkdownHeading } from "astro";
 import { siteConfig } from "@/config";
 
 interface Props {
+	appearance?: AppearanceSettings;
 	headings?: MarkdownHeading[];
 	maxDepth?: number;
 	closeOnSelect?: boolean;
 }
 
 const {
+	appearance,
 	headings = [],
-	maxDepth = siteConfig.toc.depth,
+	maxDepth,
 	closeOnSelect = true,
 } = Astro.props;
+
+const articleAppearance = appearance?.article ?? DEFAULT_APPEARANCE.article;
+const tocStyle = articleAppearance.tocStyle ?? "tree";
+const resolvedMaxDepth = maxDepth ?? articleAppearance.tocDepth ?? siteConfig.toc.depth;
+const badgeStyle = articleAppearance.tocBadgeStyle ?? "layered";
+const defaultExpand = articleAppearance.tocDefaultExpand ?? "all";
+const indicatorMode = articleAppearance.tocIndicatorMode ?? "merged";
+const autoExpand = articleAppearance.tocAutoExpand ?? true;
+const showToolbar = articleAppearance.tocShowToolbar ?? true;
 
 const removeTailingHash = (text: string) => {
 	const lastIndexOfHash = text.lastIndexOf("#");
@@ -46,7 +59,7 @@ const tocHeadings = headings.map((h) => ({
 	aria-hidden="true"
 	tabindex="-1"
 	data-toc-close-on-select={closeOnSelect ? "true" : "false"}
-	data-toc-max-depth={maxDepth}
+	data-toc-max-depth={resolvedMaxDepth}
 	data-empty-label={i18n(I18nKey.noData)}
 >
 	<!-- 头部栏 -->
@@ -71,7 +84,23 @@ const tocHeadings = headings.map((h) => ({
 	<div id="floating-toc-scroll-content" class="m3-floating-toc-panel__content">
 		<div id="floating-toc-tree" class="m3-floating-toc-tree">
 			{tocHeadings.length > 0 ? (
-				<TocList headings={tocHeadings} maxDepth={maxDepth} />
+				tocStyle === "tree" ? (
+					<TocTreeList
+						headings={tocHeadings}
+						maxDepth={resolvedMaxDepth}
+						badgeStyle={badgeStyle}
+						defaultExpand={defaultExpand}
+						indicatorMode={indicatorMode}
+						autoExpand={autoExpand}
+						showToolbar={showToolbar}
+					/>
+				) : (
+					<TocList
+						headings={tocHeadings}
+						maxDepth={resolvedMaxDepth}
+						badgeStyle={badgeStyle}
+					/>
+				)
 			) : (
 				<div class="py-6 text-center text-xs text-[var(--on-surface-variant)]">
 					{i18n(I18nKey.noData)}

@@ -9,5 +9,6 @@ import shirones from "./src/integration/index.ts";
 // stay in lockstep (see `src/config/README.md`).
 export default defineConfig({
 	adapter: node({mode:"standalone"}),
- integrations: [shirones()],
+	security: { checkOrigin: false },
+	integrations: [shirones()],
 });

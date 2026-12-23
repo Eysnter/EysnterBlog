@@ -116,6 +116,8 @@ def save_appearance_settings(
     prev = config.appearance_settings if isinstance(config.appearance_settings, dict) else {}
     prev_ver = int(prev.get("version") or 1)
     next_settings = dict(settings_data)
+    if "admin" not in next_settings and isinstance(prev.get("admin"), dict):
+        next_settings["admin"] = prev["admin"]
     next_settings["version"] = (prev_ver + 1) if reset_visitor_cache else max(1, int(next_settings.get("version") or prev_ver))
 
     config.appearance_settings = next_settings
@@ -127,6 +129,38 @@ def save_appearance_settings(
         "settings": config.appearance_settings,
         "appearance_settings": config.appearance_settings,
     }
+
+
+@router.put("/admin-branding", response_model=dict)
+def save_admin_branding(
+    payload: Dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """保存后台品牌配置（后台侧栏名称、标签页标题、登录页副标题）"""
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.models.site_config import SiteConfig as SiteConfigModel
+
+    config = site_config_service.get_active_site_config(db)
+    if not config:
+        config = SiteConfigModel(site_name="Eysnter Blog", is_active=True)
+        db.add(config)
+        db.flush()
+
+    prev = dict(config.appearance_settings) if isinstance(config.appearance_settings, dict) else {}
+    brand_name = str(payload.get("brandName") or "").strip()[:60] or "Eysnter"
+    page_title = str(payload.get("pageTitle") or "").strip()[:120] or f"{brand_name} 博客后台管理系统"
+    login_subtitle = str(payload.get("loginSubtitle") or "").strip()[:160] or f"{brand_name} Blog · 管理你的内容与世界"
+    prev["admin"] = {
+        "brandName": brand_name,
+        "pageTitle": page_title,
+        "loginSubtitle": login_subtitle,
+    }
+    config.appearance_settings = prev
+    flag_modified(config, "appearance_settings")
+    db.commit()
+    db.refresh(config)
+    return {"config_id": config.id, "admin": prev["admin"]}
 
 
 @router.post("/appearance/upload-asset", response_model=dict)

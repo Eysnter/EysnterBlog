@@ -53,11 +53,11 @@ try {
     $env:CI='true'
     Start-PreviewService admin 15173 admin node.exe 'node_modules/vite/bin/vite.js --host 127.0.0.1 --port 15173 --strictPort'
 } finally { $env:CI=$oldCI }
-if(Test-Path web/dist-phase16/server/entry.mjs){
+if(Test-Path web/dist/server/entry.mjs){
     $env:HOST='127.0.0.1'
     $env:PORT='13471'
     $env:ASTRO_NODE_LOGGING='disabled'
-    Start-PreviewService web 13471 web 'C:/Users/ArixXue/AppData/Local/npm-cache/_npx/6c8cee3e279ffbe5/node_modules/node/bin/node.exe' 'dist-phase16/server/entry.mjs'
+    Start-PreviewService web 13471 web 'C:/Users/ArixXue/AppData/Local/npm-cache/_npx/6c8cee3e279ffbe5/node_modules/node/bin/node.exe' 'dist/server/entry.mjs'
 }
 
 

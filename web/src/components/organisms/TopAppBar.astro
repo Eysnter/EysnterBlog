@@ -11,8 +11,9 @@ import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import { resolveNavBarLinks, resolvePageKey } from "@utils/nav-utils";
 import { url } from "@utils/url-utils";
-import { siteConfig } from "@/config";
+import { siteConfig, profileConfig } from "@/config";
 import { navBarConfig } from "@/config/navBarConfig";
+import { resolveImageAsset } from "@utils/asset-utils";
 import DisplaySettings from "./DisplaySettings.svelte";
 import LightDarkSwitch from "./LightDarkSwitch.svelte";
 import Search from "./Search.svelte";
@@ -24,6 +25,17 @@ const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.requ
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const topBarAlign = appearance.layout.topAppBarAlign;
 const hideDisplaySettings = appearance.theme.fixedHue;
+const brandIconMode = appearance.layout.brandIconMode;
+const brandCustomIcon = appearance.layout.brandCustomIcon;
+let brandAvatarSrc = "";
+if (brandIconMode === "avatar") {
+	const rawAvatar = liveProfile?.profile_image || profileConfig.avatar || "";
+	if (rawAvatar) {
+		const resolved = await resolveImageAsset(rawAvatar).catch(() => rawAvatar);
+		brandAvatarSrc = typeof resolved === "string" ? resolved : resolved.src;
+	}
+}
+const brandImgSrc = brandIconMode === "custom" ? brandCustomIcon : brandIconMode === "avatar" ? brandAvatarSrc : "";
 const links = resolveNavBarLinks(navBarConfig.links);
 const currentPageKey = resolvePageKey(Astro.url);
 
@@ -52,9 +64,20 @@ function isActive(link: (typeof links)[number]): boolean {
 		</IconButton>
 		<a
 			href={url("/")}
-			class="group flex h-10 items-center gap-2 px-2 text-[var(--on-surface)] transition whitespace-nowrap"
+			class="group flex h-10 items-center gap-2.5 px-2 text-[var(--on-surface)] transition whitespace-nowrap"
 		>
-			<span class="h-5 w-1 rounded-full bg-[var(--primary)] transition-all group-hover:h-7"></span>
+			{brandImgSrc ? (
+				<img
+					src={brandImgSrc}
+					alt=""
+					width={32}
+					height={32}
+					referrerpolicy="no-referrer"
+					class="w-8 h-8 rounded-full object-cover border-2 border-[var(--primary)]/35 shadow-sm transition-transform duration-300 group-hover:scale-105 shrink-0"
+				/>
+			) : brandIconMode !== "none" ? (
+				<span class="h-5 w-1 rounded-full bg-[var(--primary)] transition-all group-hover:h-7"></span>
+			) : null}
 			<span class="text-lg font-bold group-hover:text-[var(--primary)]">{liveProfile?.site_name ?? siteConfig.title}</span>
 		</a>
 		<nav class:list={["top-app-bar__nav hidden h-full items-center gap-1 lg:flex", topBarAlign === "center" ? "lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:w-max" : "ml-4"]} aria-label={i18n(I18nKey.mainNavigation)}>

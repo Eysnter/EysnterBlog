@@ -1,19 +1,22 @@
 ---
 import TocList from "@components/atoms/blog/TocList.astro";
+import TocTreeList from "@components/atoms/blog/TocTreeList.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import { type AppearanceSettings, DEFAULT_APPEARANCE } from "@utils/appearance";
 import type { MarkdownHeading } from "astro";
 import { siteConfig } from "@/config/siteConfig";
 import WidgetLayout from "./WidgetLayout.astro";
 
 interface Props {
 	headings?: MarkdownHeading[];
+	appearance?: AppearanceSettings;
 	class?: string;
 	style?: string;
 	widget?: unknown;
 }
 
-const { headings = [], class: className, style } = Astro.props;
+const { headings = [], appearance, class: className, style } = Astro.props;
 
 const removeTailingHash = (text: string) => {
 	const lastIndexOfHash = text.lastIndexOf("#");
@@ -23,7 +26,14 @@ const removeTailingHash = (text: string) => {
 	return text.substring(0, lastIndexOfHash);
 };
 
-const maxLevel = siteConfig.toc.depth;
+const articleAppearance = appearance?.article ?? DEFAULT_APPEARANCE.article;
+const tocStyle = articleAppearance.tocStyle ?? "tree";
+const maxLevel = articleAppearance.tocDepth ?? siteConfig.toc.depth;
+const badgeStyle = articleAppearance.tocBadgeStyle ?? "layered";
+const defaultExpand = articleAppearance.tocDefaultExpand ?? "all";
+const indicatorMode = articleAppearance.tocIndicatorMode ?? "merged";
+const autoExpand = articleAppearance.tocAutoExpand ?? true;
+const showToolbar = articleAppearance.tocShowToolbar ?? true;
 
 const tocHeadings = headings.map((heading) => ({
 	depth: heading.depth,
@@ -39,9 +49,30 @@ const tocHeadings = headings.map((heading) => ({
 	{style}
 >
 	<div id="toc" class="sidebar-toc__content">
-		<table-of-contents>
-			<TocList headings={tocHeadings} maxDepth={maxLevel} />
-		</table-of-contents>
+		{tocStyle === "tree" ? (
+			<eysnter-tree-toc
+				data-indicator-mode={indicatorMode}
+				data-auto-expand={String(autoExpand)}
+			>
+				<TocTreeList
+					headings={tocHeadings}
+					maxDepth={maxLevel}
+					badgeStyle={badgeStyle}
+					defaultExpand={defaultExpand}
+					indicatorMode={indicatorMode}
+					autoExpand={autoExpand}
+					showToolbar={showToolbar}
+				/>
+			</eysnter-tree-toc>
+		) : (
+			<table-of-contents>
+				<TocList
+					headings={tocHeadings}
+					maxDepth={maxLevel}
+					badgeStyle={badgeStyle}
+				/>
+			</table-of-contents>
+		)}
 	</div>
 </WidgetLayout>
 
@@ -75,6 +106,63 @@ const tocHeadings = headings.map((heading) => ({
 </style>
 
 <script>
+import { TreeTocController, type TocIndicatorMode } from "@utils/toc-tree";
+
+class EysnterTreeToc extends HTMLElement {
+	private controller: TreeTocController | null = null;
+	private initTimer: number | null = null;
+
+	connectedCallback() {
+		const start = () => {
+			if (!this.isConnected) return;
+			this.controller?.cleanup();
+			const indicatorMode =
+				this.dataset.indicatorMode === "single" ? "single" : "merged";
+			const autoExpandActive = this.dataset.autoExpand !== "false";
+			this.controller = new TreeTocController({
+				rootEl: this,
+				scrollContainer: this.closest(".sidebar-toc__content") as HTMLElement | null,
+				indicatorMode: indicatorMode as TocIndicatorMode,
+				autoExpandActive,
+				scrollOffset: 84,
+			});
+			this.controller.init();
+		};
+
+		const prose = document.querySelector(".prose");
+		let started = false;
+		const runOnce = () => {
+			if (started || !this.isConnected) return;
+			started = true;
+			if (this.initTimer !== null) {
+				window.clearTimeout(this.initTimer);
+				this.initTimer = null;
+			}
+			start();
+		};
+
+		if (prose && getComputedStyle(prose).animationName !== "none") {
+			prose.addEventListener("animationend", runOnce, { once: true });
+			this.initTimer = window.setTimeout(runOnce, 280);
+		} else {
+			requestAnimationFrame(runOnce);
+		}
+	}
+
+	disconnectedCallback() {
+		if (this.initTimer !== null) {
+			window.clearTimeout(this.initTimer);
+			this.initTimer = null;
+		}
+		this.controller?.cleanup();
+		this.controller = null;
+	}
+}
+
+if (!customElements.get("eysnter-tree-toc")) {
+	customElements.define("eysnter-tree-toc", EysnterTreeToc);
+}
+
 class TableOfContents extends HTMLElement {
 	tocEl: HTMLElement | null = null;
 	visibleClass = "visible";

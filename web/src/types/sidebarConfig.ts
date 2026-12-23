@@ -31,6 +31,7 @@ export type SidebarPage =
 	| "home" // 首页（[...page].astro 及其分页）
 	| "archive" // 归档
 	| "friends" // 友链
+	| "circle" // 朋友圈
 	| "moments" // 动态
 	| "anime" // 番剧收藏
 	| "compass" // 站点罗盘
@@ -147,6 +148,35 @@ export interface MusicWidget {
 	pages?: SidebarPage[];
 }
 
+/** 最新动态（从 MySQL 公开日记/动态自动汇总） */
+export interface LatestMomentsWidget {
+	type: "latest-moments";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	/** 展示最新条数，默认 3 */
+	collapseAfter?: number;
+	pages?: SidebarPage[];
+}
+
+/** 实时天气预报（自动按访客 IP 定位，支持折叠展开扩展气象与空气质量） */
+export interface WeatherWidgetConfig {
+	type: "weather";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	pages?: SidebarPage[];
+}
+
+/** 今日一言（按日固定精选名言，支持点击随机切换） */
+export interface QuoteWidget {
+	type: "quote";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	pages?: SidebarPage[];
+}
+
 export type SidebarWidget =
 	| ProfileWidget
 	| CategoriesWidget
@@ -156,7 +186,10 @@ export type SidebarWidget =
 	| StatsWidget
 	| CalendarWidget
 	| TocWidget
-	| MusicWidget;
+	| MusicWidget
+	| LatestMomentsWidget
+	| WeatherWidgetConfig
+	| QuoteWidget;
 
 /**
  * 侧栏整体配置。components 渲染顺序 = 数组顺序，top 恒排在 sticky 之前。
