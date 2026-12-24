@@ -28,6 +28,7 @@ import {
   type AdminIslandPosition,
   type AdminUiStyle,
 } from '../utils/adminUiStyle';
+import AdminFontSettings from '../components/AdminFontSettings';
 import './AdminStyle.css';
 
 export default function AdminStyle() {
@@ -150,6 +151,7 @@ export default function AdminStyle() {
             </div>
           </div>
         </header>
+        <AdminFontSettings />
         <div className="wc-loading" style={{ minHeight: '10rem' }}>
           <Loader2 size={18} className="wc-spinner" /> 加载中...
         </div>
@@ -183,6 +185,7 @@ export default function AdminStyle() {
         </div>
       </header>
 
+      <AdminFontSettings />
       <div className="admin-style-grid">
         {/* 1. 背景与壁纸 */}
         <section className="wc-card admin-style-card">

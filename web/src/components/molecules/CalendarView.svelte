@@ -374,19 +374,39 @@ function toggleDay(cell: DayCell) {
 			transition: background-color var(--m3e-duration-short) var(--m3e-easing-standard)
 
 			&--has-posts
-				/* 淡 tint 状态层（primary 12%）：比实底 container 柔和得多，
-				   有文日的视觉层级应低于今天（实底 primary）；数字保持
-				   on-surface（primary 浅色系在白底卡片上对比度不足），
-				   识别靠淡底 + 加粗；hover 加深 tint 一档 */
-				background: unquote("color-mix(in oklab, var(--primary) 12%, transparent)")
+				/* 有文日仅用主题色小圆点与加粗数字标记；绝对定位不改变七列网格。 */
+				position: relative
 				color: var(--on-surface)
 				font-weight: 600
 				cursor: pointer
 
-				&:hover
-					background: unquote("color-mix(in oklab, var(--primary) 20%, transparent)")
+				&::after
+					content: ""
+					position: absolute
+					left: 50%
+					bottom: unquote("max(1px, calc(50% - 13px))")
+					width: 4px
+					height: 4px
+					border-radius: 50%
+					background: var(--calendar-post-dot, var(--primary))
+					transform: translateX(-50%)
+					pointer-events: none
+					transition: transform var(--m3e-duration-short) var(--m3e-easing-standard)
+
+				&:hover::after
+					transform: translateX(-50%) scale(1.3)
+
+				&:focus-visible
+					outline: 2px solid var(--outline)
+					outline-offset: -1px
+
+				@media (forced-colors: active)
+					&::after
+						forced-color-adjust: none
+						background: ButtonText
 
 			&--today
+				--calendar-post-dot: var(--on-primary)
 				background: var(--primary)
 				color: var(--on-primary)
 				font-weight: 700

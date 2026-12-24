@@ -1,0 +1,313 @@
+.ws-modes,.ws-mobile-nav,.ws-devices{display:inline-flex;gap:2px;background:var(--bg-secondary,#f0f1f7);padding:3px;border-radius:9px}.ws-modes button,.ws-mobile-nav button,.ws-devices button{color:var(--text-secondary,#616675);font:inherit;font-size:12px;border:none;border-radius:7px;background:none;cursor:pointer;padding:6px 9px}.ws-modes [aria-pressed=true],.ws-mobile-nav [aria-pressed=true],.ws-devices [aria-pressed=true]{background:var(--bg-primary,#fff);color:var(--primary-600,#6949a4);box-shadow:0 1px 4px #2324421c}.ws-studio{--ws-line:var(--hairline,#dddde6);--ws-muted:var(--text-secondary,#6a6576);--ws-ink:var(--text-primary,#2d283b);--ws-bg:var(--bg-primary,#fff);--ws-accent:var(--primary-600,#7751b4);color:var(--ws-ink);container-type:inline-size;min-width:0;width:100%}.ws-desk{display:grid;grid-template-columns:clamp(142px,15%,210px) minmax(0,1fr) clamp(158px,18%,230px);align-items:start;gap:10px}.ws-panel,.ws-canvas{min-width:0;border:1px solid var(--ws-line);border-radius:14px;overflow:hidden;background:var(--ws-bg)}.ws-panel{padding:14px 11px}.ws-kicker{color:var(--ws-accent);letter-spacing:.16em;font-size:9px;font-weight:800}.ws-panel h4{margin:2px 0 14px;font-size:16px;line-height:1.35}.ws-panel h5{font-size:12px;margin:16px 0 7px;font-weight:700}.ws-panel h5 small{font-weight:500;color:var(--ws-muted)}.ws-shelf{max-height:470px;overflow:auto}.ws-search,.ws-position{display:flex;align-items:center;gap:5px}.ws-search{border:1px solid var(--ws-line);padding:5px 6px;border-radius:8px;color:var(--ws-muted)}.ws-search input{min-width:0;width:100%;font:inherit;font-size:12px;color:inherit;border:none!important;background:none!important;outline:none}.ws-search:focus-within{outline:2px solid var(--ws-accent)}.ws-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ws-muted);margin:11px 0}.ws-field select,.ws-field input{box-sizing:border-box;width:100%;color:var(--ws-ink);font:inherit;font-size:12px;background:var(--ws-bg);border:1px solid var(--ws-line);border-radius:7px;padding:6px;min-width:0}.ws-swatch{width:100%;display:grid;grid-template-columns:23px minmax(0,1fr) 12px;align-items:center;gap:5px;border:0;color:inherit;background:transparent;border-radius:7px;text-align:left;font:inherit;font-size:12px;line-height:1.35;padding:5px 2px;cursor:pointer}.ws-swatch:hover,.ws-action:hover,.ws-move button:not(:disabled):hover{background:color-mix(in srgb,var(--ws-accent) 9%,var(--ws-bg))}.ws-swatch-icon,.ws-ident>span{display:grid;place-items:center;background:color-mix(in srgb,var(--ws-accent) 8%,transparent);color:var(--ws-accent);border-radius:7px;aspect-ratio:1}.ws-swatch>svg{color:var(--ws-muted)}.ws-added>svg{color:#33866d}.ws-toolbar,.ws-proof{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 10px}.ws-toolbar>span{font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px}.ws-live-dot{width:7px;height:7px;background:#32947c;border-radius:50%}.ws-devices button{padding:4px;display:grid;place-items:center}.ws-viewport{height:clamp(420px,61vh,730px);overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;background-color:var(--bg-secondary,#f2f1f7);background-image:radial-gradient(#a7a2b650 .85px,transparent 1px);background-size:9px 9px;border-block:1px solid var(--ws-line)}.ws-paper{box-sizing:border-box;margin:0 auto;min-height:100%;color:#302d37;background:#f5f5f8;box-shadow:0 4px 18px #16122516}.ws-page-grid{display:grid;grid-template-columns:260px minmax(0,1fr) 260px;grid-template-areas:'left body right';gap:14px;padding:10px 16px 18px;align-items:start}.ws-column{min-width:0;display:flex;flex-direction:column;gap:10px;min-height:100px;padding:4px;border:2px solid transparent;border-radius:11px}.ws-column[data-studio-column=left]{grid-area:left}.ws-column[data-studio-column=right]{grid-area:right}.ws-body-sample{grid-area:body;min-width:0;padding-top:32px;overflow:hidden;pointer-events:none}.ws-column-label{display:flex;justify-content:space-between;align-items:center;color:#716b80;font-size:13px;line-height:18px;font-weight:650;padding:0 2px}.ws-column-label>span:last-child{background:#e9e7ef;border-radius:8px;padding:0 6px}.ws-over{border-color:#a98cd7;background:#ae8dd90c}.ws-widget{position:relative;min-width:0;cursor:grab;display:block;isolation:isolate;border-radius:13px;outline:2px solid transparent;outline-offset:0;transition:outline-color .12s}.ws-widget:hover,.ws-widget:focus-visible{outline-color:#b3a2d0}.ws-widget.ws-picked{outline-color:#8964bd}.ws-card-grip{position:absolute;top:3px;left:4px;z-index:1;display:flex;align-items:center;gap:3px;padding:3px 6px;background:#5b3e80;color:white;border-radius:6px;font-size:11px;font-weight:700;opacity:0;pointer-events:none}.ws-picked .ws-card-grip,.ws-widget:hover .ws-card-grip{opacity:1}.ws-card-visual{pointer-events:none;min-height:0}.ws-before:before{content:'';position:absolute;top:-7px;width:100%;height:4px;border-radius:3px;background:#8e55da}.ws-dragging{opacity:.55}.ws-dropzone{border:1px dashed #bcb6c9;background:#ffffffa3;color:#76618d;cursor:pointer;border-radius:9px;display:flex;gap:6px;align-items:center;justify-content:center;padding:9px;font:inherit;font-size:14px}.ws-dropzone.ws-active{background:#e9dff7;outline:2px solid #9878cb}.ws-proof{font-size:10px;color:var(--ws-muted);line-height:1.4}.ws-ident{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px}.ws-ident strong,.ws-ident small{display:block}.ws-ident strong{font-size:13px}.ws-ident small,.ws-desc,.ws-position,.ws-muted,.ws-empty{font-size:11px;line-height:1.6;color:var(--ws-muted)}.ws-desc{margin:7px 0 14px}.ws-position{margin:0 0 7px}.ws-move{display:flex;gap:4px;margin-bottom:4px}.ws-action,.ws-move button,.ws-remove{border-radius:7px;border:1px solid var(--ws-line);background:transparent;color:inherit;font:inherit;font-size:11px;padding:6px;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}.ws-move button{flex:1}.ws-move button:disabled{opacity:.35;cursor:auto}.ws-action,.ws-remove{width:100%}.ws-remove{color:#a44855;border:none;margin-top:12px}.ws-remove:hover{background:#e3838015}.ws-empty{display:grid;gap:10px}.ws-studio button:focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}.ws-mobile-nav{display:none}.ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ws-paper[data-disabled=true] .ws-column,.ws-paper[data-single=true] .ws-column[data-secondary=true]{display:none}.ws-paper[data-disabled=true] .ws-page-grid{grid-template-columns:1fr;grid-template-areas:'body'}.ws-paper[data-single=true][data-main-side=left] .ws-page-grid{grid-template-columns:260px minmax(0,1fr);grid-template-areas:'left body'}.ws-paper[data-single=true][data-main-side=right] .ws-page-grid{grid-template-columns:minmax(0,1fr) 260px;grid-template-areas:'body right'}
+.ws-viewport:is([data-device=mobile],[data-device=tablet]) .ws-paper[data-special=false] .ws-page-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:'body' 'left' 'right'}.ws-viewport:is([data-device=mobile],[data-device=tablet]) .ws-paper[data-special=false] .ws-column[data-secondary=true]{display:none}.ws-viewport[data-device=tablet] .ws-paper[data-special=true] .ws-page-grid{grid-template-columns:240px minmax(0,1fr);grid-template-areas:'left body' 'right right'}.ws-viewport[data-device=mobile] .ws-paper[data-special=true] .ws-page-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:'left' 'body' 'right'}.ws-viewport:not([data-device=desktop]) .ws-body-sample{padding-top:0}
+@container(max-width:730px){.ws-mobile-nav{display:flex;justify-content:center;margin:0 auto 8px}.ws-desk{display:block}.ws-studio:not([data-panel=library]) .ws-library,.ws-studio:not([data-panel=canvas]) .ws-canvas,.ws-studio:not([data-panel=inspector]) .ws-inspector{display:none}.ws-viewport{height:clamp(365px,57vh,580px)}.ws-shelf{max-height:425px}.ws-swatch{padding:8px 4px}.ws-panel{padding:14px}.ws-panel h4{margin-bottom:9px}.ws-swatch-icon{height:23px}.ws-desk button,.ws-mobile-nav button,.ws-modes button{min-height:32px}.ws-desc{margin:5px 0}.ws-proof{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.ws-widget{transition:none}}
+.ws-preview-tools{display:flex;align-items:center;gap:5px}.ws-zoom{border:1px solid var(--ws-line);border-radius:7px;padding:4px 2px;color:var(--ws-muted);font:inherit;font-size:10px;background:var(--ws-bg)}.ws-breakpoint{padding:6px 10px;color:var(--ws-muted);font-size:10px;line-height:1.5}.ws-proof{gap:8px}
+@media(max-width:768px){
+  .main-content:has(.ws-studio) .content-wrapper{padding:0 6px 14px}
+  .appearance-section:has(.ws-studio){padding:10px}
+}
+
+/* Studio chrome type scale: independent from the actual/sample blog canvas. */
+.ws-panel{font-family:var(--font-sans);line-height:1.55;}
+.ws-panel .ws-kicker{font-size:10px;font-weight:600;letter-spacing:.095em;}
+.ws-panel h4{font-size:17px;font-weight:650;line-height:1.4;}
+.ws-panel h5{font-size:13px;font-weight:600;line-height:1.5;}
+.ws-panel .ws-swatch{font-size:14px;font-weight:500;line-height:1.5;min-height:32px;}
+.ws-panel .ws-search input,.ws-panel .ws-action,.ws-panel .ws-move button,.ws-panel .ws-remove,
+.ws-panel .ws-field,.ws-panel .ws-field select,.ws-panel .ws-field input{font-size:13px;line-height:1.55;}
+.ws-panel .ws-action,.ws-panel .ws-move button,.ws-panel .ws-remove{font-weight:500;}
+.ws-panel .ws-ident strong{font-size:15px;font-weight:600;line-height:1.45;}
+.ws-panel .ws-ident small,.ws-panel .ws-desc,.ws-panel .ws-position,.ws-panel .ws-muted,.ws-panel .ws-empty{font-size:12px;line-height:1.65;}
+.ws-panel .ws-field{font-weight:500;}
+.ws-panel .ws-field input,.ws-panel .ws-field select{font-weight:400;}
+
+/* Crisp canvas and scope-aware catalog. No transform or raster enlargement in the default view. */
+.ws-library-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 10px}
+.ws-library-filters button,.ws-elsewhere-toggle{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;font:inherit;font-size:12px;line-height:1.4;color:var(--ws-muted);cursor:pointer;background:transparent;border:1px solid var(--ws-line);border-radius:7px;padding:5px 5px}
+.ws-library-filters button[aria-pressed=true]{background:color-mix(in srgb,var(--ws-accent) 10%,var(--ws-bg));border-color:color-mix(in srgb,var(--ws-accent) 45%,var(--ws-line));color:var(--ws-ink);font-weight:650}
+.ws-library-filters button small,.ws-lib-count small,.ws-elsewhere-toggle small{font-size:10px;font-variant-numeric:tabular-nums}
+.ws-library-filters button:focus-visible,.ws-elsewhere-toggle:focus-visible{outline:2px solid var(--ws-accent);outline-offset:1px}
+.ws-panel h5.ws-lib-count{margin:6px 0;font-size:12px;font-weight:600;color:var(--ws-muted)}
+.ws-added-location,.ws-elsewhere li small{display:block;margin-top:1px;font-size:10.5px;color:var(--ws-muted);font-weight:450}
+.ws-elsewhere{border-top:1px solid var(--ws-line);margin-top:7px;padding-top:6px}
+.ws-elsewhere-toggle{width:100%;border:0;justify-content:flex-start;padding:5px 2px;font-weight:600}
+.ws-elsewhere-toggle span{margin-left:auto}
+.ws-elsewhere ul{list-style:none;margin:2px 0;padding:0}
+.ws-elsewhere li{display:flex;align-items:center;gap:7px;padding:5px 4px;font-size:12px;color:var(--ws-muted)}
+.ws-elsewhere li svg{flex:none}
+.ws-proof{flex-wrap:wrap}.ws-preview-tools{min-width:0}
+
+.ws-fullscreen{display:grid;place-items:center;width:27px;height:27px;flex:none;color:var(--ws-muted);border:1px solid var(--ws-line);border-radius:7px;background:var(--ws-bg);cursor:pointer}
+.ws-fullscreen:hover,.ws-fullscreen[aria-pressed=true]{color:var(--ws-accent)}
+.ws-studio:fullscreen{box-sizing:border-box;padding:14px;overflow:auto;background:var(--ws-bg);color:var(--ws-ink)}
+.ws-studio:fullscreen .ws-viewport{height:calc(100dvh - 125px)}
+.ws-studio:fullscreen .ws-shelf{max-height:calc(100dvh - 315px)}
+@media(max-width:440px){.ws-toolbar{flex-wrap:wrap;row-gap:5px}.ws-preview-tools{flex-wrap:wrap}}
+
+/* A short neighboring column still accepts drops alongside longer cards. */
+.ws-page-grid>.ws-column{align-self:stretch}
+
+/* Preview-first workspace. Panels share a single dock: a closed panel never reserves space. */
+.ws-studio{--ws-border:color-mix(in srgb,var(--ws-muted) 18%,transparent);--ws-dock:clamp(245px,23%,292px);--ws-active-surface:color-mix(in srgb,var(--ws-accent) 9%,var(--ws-bg));font-family:var(--font-sans);border:1px solid var(--ws-border);border-radius:14px;background:var(--ws-bg);box-sizing:border-box}
+.ws-command,.ws-command-start,.ws-preview-tools,.ws-drawer-title{display:flex;align-items:center}
+.ws-command{position:relative;z-index:5;justify-content:space-between;gap:10px;min-height:44px;padding:7px 12px;border-bottom:1px solid var(--ws-border);border-radius:14px 14px 0 0;background:var(--ws-bg);flex-wrap:wrap}
+.ws-command-start,.ws-preview-tools{gap:4px;min-width:0}
+.ws-command .ws-tool-rule{width:1px;height:19px;flex:none;margin-inline:5px;background:var(--ws-border)}
+.ws-command .ws-toggle,.ws-dismiss,.ws-command .ws-fullscreen,.ws-command .ws-zoom{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 9px;font:inherit;font-size:13px;font-weight:550;line-height:1.2;white-space:nowrap;color:var(--ws-ink);border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
+.ws-command .ws-toggle:hover,.ws-dismiss:hover,.ws-command .ws-fullscreen:hover,.ws-command .ws-zoom:hover{background:var(--bg-secondary,#f3f1f5)}
+.ws-command .ws-toggle[aria-expanded=true]{background:var(--ws-active-surface);color:var(--ws-accent);border-color:color-mix(in srgb,var(--ws-accent) 32%,transparent)}
+.ws-command .ws-devices{gap:1px;padding:2px;border-radius:8px;background:var(--bg-secondary,#f2f1f5)}
+.ws-command .ws-devices button{width:31px;height:29px;min-height:0;color:var(--ws-muted);border-radius:6px}
+.ws-command .ws-devices [aria-pressed=true]{background:var(--ws-bg);color:var(--ws-ink);box-shadow:0 1px 3px #241e2d22}
+.ws-command .ws-zoom{padding:0 2px;max-width:92px;font-weight:450;font-size:12px}
+.ws-command .ws-fullscreen,.ws-dismiss{width:32px;padding:0}
+.ws-desk{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;isolation:isolate}
+.ws-desk .ws-panel,.ws-desk .ws-canvas{border:0;border-radius:0;box-shadow:none;min-width:0}
+.ws-desk .ws-canvas{display:block!important;grid-row:1;grid-column:1;overflow:hidden;border-radius:0 0 14px 14px;background:var(--ws-bg)}
+.ws-studio .ws-desk>.ws-panel{display:none;box-sizing:border-box;margin:0;background:var(--ws-bg);min-height:0;padding:13px 14px;max-height:100%;overflow:auto;scrollbar-width:thin}
+.ws-studio[data-panel=library] .ws-desk{grid-template-columns:var(--ws-dock) minmax(0,1fr)}
+.ws-studio[data-panel=inspector] .ws-desk{grid-template-columns:minmax(0,1fr) var(--ws-dock)}
+.ws-studio[data-panel=library] .ws-canvas{grid-column:2;border-bottom-left-radius:0}
+.ws-studio[data-panel=inspector] .ws-canvas{border-bottom-right-radius:0}
+.ws-studio[data-panel=library] .ws-library{display:flex;flex-direction:column;grid-row:1;grid-column:1;border-right:1px solid var(--ws-border);border-bottom-left-radius:14px}
+.ws-studio[data-panel=inspector] .ws-inspector{display:block;grid-row:1;grid-column:2;border-left:1px solid var(--ws-border);border-bottom-right-radius:14px}
+.ws-studio .ws-shelf{max-height:none;flex:1 1 0;min-height:130px;overflow:auto;scrollbar-width:thin}
+.ws-drawer-title{justify-content:space-between;gap:8px;margin:0 0 11px;padding-bottom:6px;border-bottom:1px solid var(--ws-border)}
+.ws-panel .ws-drawer-title h4{margin:0;font-size:15px;line-height:1.45}
+.ws-panel .ws-dismiss{min-height:30px;width:30px;color:var(--ws-muted)}
+.ws-viewport{height:clamp(405px,calc(100dvh - 215px),860px);border:0;background-color:color-mix(in srgb,var(--bg-secondary,#efeff3) 90%,var(--ws-muted));background-size:12px 12px;background-image:radial-gradient(color-mix(in srgb,var(--ws-muted) 20%,transparent) .8px,transparent .85px)}
+.ws-paper{box-shadow:0 0 0 1px #23233409,0 5px 22px #2323340d}
+.ws-proof{border-top:1px solid var(--ws-border);padding:5px 12px;min-height:24px;box-sizing:border-box;font-size:11px}
+.ws-breakpoint{padding:4px 12px;font-size:11px}
+.ws-studio:fullscreen{border:0;border-radius:0;padding:0}
+.ws-studio:fullscreen .ws-viewport{height:calc(100dvh - 98px)}
+.ws-studio .ws-desk button:focus-visible,.ws-command button:focus-visible,.ws-command select:focus-visible{outline:2px solid var(--ws-accent);outline-offset:1px}
+.ws-panel-scrim{display:none}
+@container(max-width:900px){.ws-command{padding-inline:8px;gap:6px}.ws-command .ws-toggle{padding-inline:6px}.ws-command-start{gap:2px}.ws-command .ws-tool-rule{margin-inline:3px}}
+@container(max-width:680px){
+ .ws-command{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-rows:minmax(34px,auto);gap:3px 5px;padding:6px 8px}
+ .ws-command-start{display:contents}.ws-command .ws-tool-rule{display:none}
+ .ws-command-start>:first-child{grid-row:1;grid-column:1/-1;min-width:0}
+ .ws-command .ws-library-toggle,.ws-command .ws-inspector-toggle{grid-row:2;grid-column:1;justify-self:start}
+ .ws-command .ws-inspector-toggle{margin-left:74px}.ws-preview-tools{grid-row:2;grid-column:2;gap:1px}
+ .ws-command .ws-toggle{font-size:12px;gap:4px;min-height:32px;padding:0 5px}
+ .ws-command .ws-devices button{width:26px}.ws-command .ws-zoom{font-size:11px;max-width:69px}.ws-command .ws-fullscreen{width:27px}
+ .ws-studio .ws-desk{display:block}.ws-studio .ws-desk .ws-canvas{border-radius:0 0 14px 14px}
+ .ws-studio .ws-desk>.ws-panel{position:absolute;top:0;bottom:0;width:min(310px,calc(100% - 24px));z-index:3;box-shadow:0 5px 18px #26213024;border-radius:0;max-height:100%;overscroll-behavior:contain}
+ .ws-studio[data-panel=library] .ws-library{left:0;border-radius:0 0 0 14px}.ws-studio[data-panel=inspector] .ws-inspector{right:0;border-radius:0 0 14px 0}
+ .ws-panel-scrim{display:block;position:absolute;inset:0;z-index:2;border:0;border-radius:0 0 14px 14px;background:#25213737;cursor:pointer}
+ .ws-viewport{height:clamp(365px,calc(100dvh - 215px),730px)}.ws-proof{padding:5px 8px;font-size:10px}
+}
+@container(max-width:350px){.ws-command .ws-inspector-toggle span{display:none}.ws-command .ws-inspector-toggle{margin-left:66px}.ws-command .ws-devices button{width:25px}.ws-command{padding-inline:5px}}
+
+/* The preview, not the form's length, sets the workbench height. */
+@container(min-width:681px){.ws-studio .ws-desk>.ws-panel{contain:size;align-self:stretch}}
+
+/* Contextual editing is admin chrome; draft tokens below are scoped to the blog canvas. */
+.ws-context-tools{display:inline-flex;gap:2px;align-items:center}
+.ws-studio .ws-paper{background:var(--ws-design-paper);color:var(--ws-design-ink)}
+.ws-site-inner{width:100%;max-width:var(--ws-page-limit);margin-inline:auto;box-sizing:border-box}
+.ws-paper[data-design-theme=dark] .ws-widget,.ws-paper[data-design-theme=dark] .wsp-card,.ws-paper[data-design-theme=dark] .wsp-nav{background:var(--ws-design-surface);color:var(--ws-design-ink)}
+.ws-paper[data-design-theme=dark] .ws-column-label{color:#b9b1c0}.ws-paper[data-design-theme=dark] .ws-column-label>span:last-child{background:#3b3743}
+.ws-paper[data-design-theme=dark] .ws-dropzone{background:#292630;color:#d1bdde;border-color:#71637b}
+.ws-studio .ws-widget,.ws-studio .ws-card-visual>.wsp-card{border-radius:var(--ws-card-radius)}
+.ws-viewport[data-device=desktop] .ws-paper:not([data-disabled=true]):not([data-single=true]) .ws-page-grid{grid-template-columns:var(--ws-sidebar-size) minmax(0,1fr) var(--ws-sidebar-size)}
+.ws-viewport[data-device=desktop] .ws-paper[data-single=true][data-main-side=left]:not([data-disabled=true]) .ws-page-grid{grid-template-columns:var(--ws-sidebar-size) minmax(0,1fr)}
+.ws-viewport[data-device=desktop] .ws-paper[data-single=true][data-main-side=right]:not([data-disabled=true]) .ws-page-grid{grid-template-columns:minmax(0,1fr) var(--ws-sidebar-size)}
+.ws-studio .ws-body-sample{position:relative;pointer-events:auto;overflow:visible;min-width:0}
+.ws-body-content{position:relative;min-width:0}
+.ws-body-label{position:absolute;top:5px;left:2px;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:0;border-radius:4px;background:transparent;color:inherit;opacity:.75;font:500 12px/1.4 var(--font-sans);cursor:pointer}
+.ws-body-label:hover,.ws-body-sample[data-body-selected=true] .ws-body-label{opacity:1;color:var(--ws-accent);background:var(--ws-active-surface)}
+.ws-select-body{position:absolute;inset:0;z-index:2;width:100%;padding:0!important;background:transparent!important;border:0;cursor:pointer;border-radius:var(--ws-card-radius);touch-action:pan-y}
+.ws-select-body:hover,.ws-select-body:focus-visible{outline:2px dashed color-mix(in srgb,var(--ws-accent) 60%,transparent);outline-offset:0}
+.ws-viewport:not([data-device=desktop]) .ws-body-sample[data-editable=true]{padding-top:31px}
+.ws-ctx-intro,.ws-ctx-controls>small,.ws-ctx-details>small{display:block;font-size:12px;line-height:1.65;color:var(--ws-muted);margin:4px 0 12px}
+.ws-ctx-range{margin:14px 0}.ws-ctx-range>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ws-ink);font-size:13px;font-weight:550}
+.ws-ctx-range output{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ws-muted)}
+.ws-ctx-range input{width:100%;accent-color:var(--ws-accent);margin:6px 0 0}
+.ws-ctx-check{display:flex;align-items:center;gap:7px;font-size:13px;margin:11px 0}.ws-ctx-check input{accent-color:var(--ws-accent)}
+.ws-ctx-details{margin:10px 0;font-size:12px;color:var(--ws-muted)}.ws-ctx-details summary{padding:5px 0;cursor:pointer}
+.ws-ctx-jump{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 0;margin-top:13px;background:none;color:var(--ws-ink);border:0;border-top:1px solid var(--ws-border);cursor:pointer;font:550 13px/1.45 var(--font-sans)}
+@container(max-width:1040px){.ws-context-tools .ws-toggle span{display:none}.ws-context-tools .ws-toggle{padding-inline:5px}}
+@container(max-width:680px){.ws-context-tools{grid-row:1;grid-column:2;justify-self:end;z-index:1;background:var(--ws-bg)}.ws-context-tools .ws-toggle{min-width:29px}}
+@container(max-width:350px){.ws-context-tools .ws-toggle{min-width:25px;padding-inline:3px}}
+
+/* Full original configuration groups inside the visual editor. Mount only the open group. */
+.ws-complete-settings{border-top:1px solid var(--ws-line,#dfd7df);margin-top:15px;padding-top:8px;min-width:0}
+.ws-complete-settings>h5{display:flex;align-items:center;gap:6px;margin:4px 0 9px;color:var(--ws-ink,#38313a)}
+.ws-setting-group{border-block-end:1px solid var(--ws-line,#e8e0e6)}
+.ws-setting-group-title{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:650;text-align:left;cursor:pointer}
+.ws-setting-group-title:hover,.ws-setting-group-title[aria-expanded=true]{color:var(--ws-accent,#97435a)}.ws-setting-group-title:focus-visible{outline:2px solid var(--ws-accent,#97435a);outline-offset:1px}.ws-setting-group-title[aria-expanded=true] svg{transform:rotate(180deg)}
+.ws-setting-group-body,.ws-setting-group-body *{min-width:0;box-sizing:border-box}.ws-setting-group-body{padding:2px 0 12px;overflow-wrap:anywhere}
+.ws-setting-group-body>.appearance-section{display:block;padding:0;margin:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none}
+.ws-setting-group-body .appearance-section-title{display:none}.ws-setting-group-body :is(.appearance-grid-2,.appearance-grid-3,.appearance-grid-4,.appearance-font-grid,.appearance-choice-grid,.appearance-style-grid){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.ws-setting-group-body :is(.appearance-field,.appearance-font-card,.appearance-preset-card){max-width:100%;margin:6px 0}
+.ws-setting-group-body :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){max-width:100%}
+.ws-setting-group-body :is(p,.appearance-hint,.appearance-image-url){line-height:1.5;font-size:12px}.ws-setting-group-body .appearance-field>label{flex-wrap:wrap}
+.ws-setting-group-body .appearance-image-add{flex-wrap:wrap}.ws-setting-group-body .appearance-image-url{overflow-wrap:anywhere;word-break:break-all}
+.ws-setting-group-body .appearance-image-thumb{object-fit:contain;max-width:48px}
+
+/* The outer widget is the single keyboard/drag target. Inert on a separate document host can suppress its paint. */
+.ws-card-visual,.ws-card-visual iframe{pointer-events:none}
+
+.ws-page-grid{position:relative}
+.ws-page-grid[data-studio-layer-active=true] .ws-widget{isolation:auto}
+.ws-page-grid[data-studio-layer-active=true] .ws-card-grip{z-index:2}
+.ws-page-grid[data-studio-layer-active=true] .ws-select-body,.ws-page-grid[data-studio-layer-active=true] .ws-body-label{z-index:2}
+
+.appearance-history-actions{display:inline-flex;align-items:center;gap:1px;padding:2px;border:1px solid var(--hairline,#e6dfe4);border-radius:9px;background:var(--bg-primary,#fff);vertical-align:middle}
+.appearance-history-actions>button,.ws-full-history>button{appearance:none;font:inherit;font-size:12px;font-weight:600;line-height:1;border:0;border-radius:6px;background:transparent;color:var(--text-primary,#3d353d);cursor:pointer}
+.appearance-history-actions>button{display:inline-grid;place-items:center;width:30px;height:27px}
+.appearance-history-actions>button:disabled,.ws-full-history>button:disabled{opacity:.38;cursor:default}
+.appearance-history-actions>button:not(:disabled):hover,.ws-full-history>button:not(:disabled):hover{background:var(--bg-secondary,#f4eef3);color:var(--primary-600,#934d72)}
+.appearance-history-actions>button:focus-visible,.ws-full-history>button:focus-visible{outline:2px solid var(--primary-600,#934d72);outline-offset:-1px}
+.ws-full-history{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:3px 14px;border-bottom:1px solid var(--ws-line);background:var(--ws-bg);font-size:12px;color:var(--ws-muted)}
+.ws-full-history>button{padding:6px}.ws-studio:fullscreen .ws-viewport{height:calc(100dvh - 132px)}
+
+/* Both the blog’s standard sidebar (gap-4) and the special page groups
+   (.wc3-top-group/.wc3-sticky-group) place cards one *preview* rem apart.
+   Toolbar labels and the Add target keep their own compact editor spacing. */
+.ws-column>.ws-widget+.ws-widget{margin-top:calc(var(--ws-native-card-gap,1rem) - 10px)}
+
+/* Keep the public page’s track dimensions; editor panels are outside this coordinate space. */
+.ws-paper{min-height:var(--ws-logical-height,100%)}
+.ws-page-grid{gap:var(--ws-native-rem,16px);padding-inline:var(--ws-native-rem,16px)}
+.ws-viewport[data-device=mobile] .ws-page-grid{padding-inline:calc(var(--ws-native-rem,16px) / 2)}
+.ws-page-grid>.ws-column{padding:0;border:0}.ws-column.ws-over{outline:2px dashed var(--ws-accent);outline-offset:0}
+.ws-viewport[data-device=desktop] .ws-paper[data-special=true] .ws-page-grid{gap:calc(var(--ws-native-rem) * 1.25);grid-template-columns:calc(var(--ws-sidebar-size) - var(--ws-native-rem)) minmax(0,1fr) var(--ws-sidebar-size)}
+.ws-viewport[data-device=tablet] .ws-paper[data-special=true] .ws-page-grid{grid-template-columns:calc(var(--ws-sidebar-size) - var(--ws-native-rem) * 2) minmax(0,1fr)}
+.ws-preview-size{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.ws-preview-size select{font:inherit;color:var(--ws-ink);border:1px solid var(--ws-line);border-radius:5px;padding:2px 4px;background:var(--ws-bg);max-width:150px}
+.ws-preview-size select:focus-visible{outline:2px solid var(--ws-accent);outline-offset:1px}
+
+
+/* Small workbench: actual controls flow rather than overlapping grid cells.
+   A compact sheet overlays the canvas, never subtracts preview layout width. */
+@container(max-width:680px){
+ .ws-command{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:7px 8px;grid-template:none}
+ .ws-command-start{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+ .ws-command-start>:first-child{flex:1 0 100%;width:100%;min-width:0;grid-area:auto}
+ .ws-command .ws-library-toggle,.ws-command .ws-inspector-toggle{margin:0;grid-area:auto;min-height:36px}
+ .ws-command .ws-inspector-toggle span{display:inline}
+ .ws-context-tools{position:static;grid-area:auto;justify-self:auto;margin-left:auto;background:none;gap:2px}
+ .ws-context-tools .ws-toggle span{display:inline}
+ .ws-preview-tools{width:100%;grid-area:auto;justify-content:space-between;flex-wrap:wrap;gap:5px}
+ .ws-command .ws-devices button{width:33px;height:32px}
+ .ws-command .ws-zoom{max-width:none;min-height:36px;flex:1}
+ .ws-command .ws-fullscreen{width:36px;min-height:36px}
+ .ws-studio .ws-desk>.ws-panel{width:min(100%,360px);padding:8px 12px 14px}
+ .ws-panel .ws-drawer-title{position:sticky;top:0;background:var(--ws-bg);z-index:2;padding:7px 0;border-bottom:1px solid var(--ws-border)}
+ .ws-panel .ws-dismiss{min-height:36px;width:36px}
+ .ws-studio .ws-shelf{flex:0 0 auto;min-height:0;max-height:none;overflow:visible}
+ .ws-proof{align-items:flex-start;gap:4px}
+}
+@container(max-width:440px){
+ .ws-studio .ws-desk>.ws-panel{width:100%;max-width:none;border-radius:0 0 14px 14px}
+ .ws-command .ws-toggle{font-size:12px;padding:0 5px;gap:4px}
+ .ws-command .ws-preview-tools .ws-zoom{min-width:60px}
+}
+@media(max-width:900px), (pointer:coarse) and (max-width:1024px){
+ .ws-studio .ws-viewport{height:var(--ws-touch-viewport-height,clamp(220px,calc(100dvh - 350px),680px))}
+ .ws-studio:fullscreen .ws-viewport{height:var(--ws-touch-viewport-height,clamp(200px,calc(100dvh - 220px),730px))}
+ .ws-studio .ws-command button,.ws-studio .ws-command select,.ws-panel button,.ws-panel select{touch-action:manipulation}
+ .ws-panel :is(.ws-action,.ws-move button,.ws-remove,.ws-default-row button){min-height:38px}
+ .ws-panel .ws-default-row{flex-wrap:wrap;gap:5px}
+}
+@media(pointer:coarse) and (max-width:1024px){
+ .ws-command .ws-toggle,.ws-command .ws-zoom,.ws-command .ws-fullscreen,.ws-panel .ws-dismiss{min-height:44px}
+ .ws-command .ws-devices button{width:40px;height:40px}
+ .ws-panel :is(.ws-action,.ws-move button,.ws-remove,.ws-default-row button,.ws-library-filters button,.ws-elsewhere-toggle){min-height:44px}
+ .ws-panel .ws-swatch{min-height:42px}
+}
+
+/* Widget settings share the inspector's disclosure groups. Position commands
+   remain an independent, per-page action strip, never part of a style reset. */
+.ws-inspector .ws-widget-group{display:grid;gap:6px;min-width:0}
+.ws-inspector .ws-widget-group>h5{margin:2px 0;color:var(--ws-muted);font-size:12px;line-height:1.45}
+.ws-inspector .ws-widget-moves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);gap:4px}
+.ws-inspector .ws-widget-moves button{min-width:0;min-height:32px;padding:4px 3px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--ws-line);background:transparent;border-radius:7px;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.ws-inspector .ws-widget-moves button:disabled{opacity:.4;cursor:default}
+.ws-inspector .ws-widget-help{font-size:12px;line-height:1.5;color:var(--ws-muted);overflow-wrap:anywhere}
+.ws-inspector .ws-widget-group .ws-component-reset{margin:2px 0}
+@media(pointer:coarse),(max-width:680px){.ws-inspector .ws-widget-moves button,.ws-inspector .ws-widget-more,.ws-inspector .ws-remove,.ws-inspector .ws-component-reset{min-height:44px}}
+
+/* Phone sheets keep every group reachable before a long active form. */
+.ws-setting-compact-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;padding:4px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--ws-line,#dfd7df)}
+.ws-studio .ws-inspector .ws-setting-compact-nav .ws-setting-group-title{min-height:44px;padding:6px 8px;border:1px solid var(--ws-line,#dfd7df);border-radius:7px;gap:4px}
+.ws-studio .ws-inspector .ws-setting-compact-nav .ws-setting-group-title[aria-expanded=true]{color:var(--ws-accent,#97435a);border-color:currentColor;background:color-mix(in srgb,var(--ws-accent,#97435a) 8%,transparent)}
+.ws-studio .ws-inspector .ws-setting-compact-nav .ws-setting-group-title>span:first-child{flex:0 1 auto}
+.ws-studio .ws-inspector .ws-setting-compact-nav .ws-setting-group-summary{flex:1 2 0;min-width:0}
+
+/* Logical device size no longer clamps the editor scroll area's height.
+   A centered clipping window removes only outside margins in content mode.
+   overflow:clip deliberately does not create another scroll container. */
+.ws-studio .ws-viewport{height:var(--ws-touch-viewport-height,clamp(365px,calc(100dvh - 215px),1200px));min-width:0;min-height:0}
+.ws-paper-window{box-sizing:border-box;display:flex;align-items:stretch;justify-content:center;min-width:0;margin-inline:auto;overflow:clip}
+.ws-paper-window>.ws-paper{flex:0 0 auto;margin:0}
+.ws-studio:fullscreen{display:flex;flex-direction:column;overflow:hidden;width:100%;height:100%;min-width:0;min-height:0}
+.ws-studio:fullscreen>.ws-full-history,.ws-studio:fullscreen>.ws-command{flex:0 0 auto}
+.ws-studio:fullscreen>.ws-desk{flex:1 1 0;min-height:0}
+.ws-studio:fullscreen .ws-desk>.ws-canvas{display:flex!important;flex-direction:column;min-height:0;height:100%}
+.ws-studio:fullscreen .ws-viewport{height:auto;min-height:0;flex:1 1 0}
+.ws-studio:fullscreen :is(.ws-breakpoint,.ws-proof){flex:0 0 auto}
+.ws-command .ws-zoom{max-width:124px}
+@media(max-width:700px){.ws-command .ws-zoom{max-width:112px}}
+/* Keep the design grip out of the native calendar's left-aligned heading. */
+.ws-widget[data-studio-widget="calendar"] .ws-card-grip{left:auto;right:4px}
+
+/* Mobile command deck: two 44px rows; preview resolution tools live in a popup. */
+.ws-device-name{display:none}
+@container(max-width:680px){
+ .ws-command{display:block;padding:4px 5px;min-height:0}
+ .ws-command-start{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;align-items:center}
+ .ws-command-start>.pwm-navigation{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:4px;width:100%;min-width:0}
+ .ws-command-start>.pwm-navigation .pwm-scope-select-wrap{height:44px;flex:1 1 auto;min-width:0}
+ .ws-command-start>.pwm-navigation .pwm-scope-select{min-width:0;width:100%;max-width:112px;height:44px;font-size:12px}
+ .ws-command-start>.pwm-navigation .pwm-mode-toggle{flex:0 0 auto}
+ .ws-command-start>.pwm-navigation .pwm-mode-toggle button,.ws-command-start>.pwm-navigation .pwm-layout-menu summary{min-height:44px;padding:0 7px;font-size:12px}
+ .ws-command-start>.pwm-navigation .pwm-layout-menu summary{min-width:44px;justify-content:center}
+ .ws-command-start>.pwm-navigation .pwm-layout-menu summary span{display:none}
+ .ws-command-start>.pwm-navigation .pwm-layout-popup{left:auto;right:0}
+ .ws-command .ws-tool-rule{display:none}
+ .ws-command .ws-context-tools{display:contents}
+ .ws-command .ws-toggle,.ws-command .ws-preview-menu>summary{height:44px;width:100%;min-width:0;min-height:44px;padding:0 2px;gap:3px;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1.2;white-space:nowrap;border-radius:7px}
+ .ws-command .ws-toggle span,.ws-command .ws-context-toggle span{display:inline}
+ .ws-preview-menu{position:relative;min-width:0}
+ .ws-command .ws-preview-menu>summary{list-style:none;cursor:pointer;color:var(--ws-ink);border:1px solid var(--ws-border);background:var(--ws-bg)}
+ .ws-preview-menu summary::-webkit-details-marker{display:none}
+ .ws-preview-menu[open]>summary{color:var(--ws-accent);background:var(--ws-active-surface)}
+ .ws-preview-popup{position:absolute;right:0;top:calc(100% + 5px);width:min(280px,calc(100cqw - 14px));z-index:20;display:flex;flex-wrap:wrap;gap:6px;padding:8px;min-width:0;box-sizing:border-box;background:var(--ws-bg);border:1px solid var(--ws-border);border-radius:10px;box-shadow:0 8px 24px #221a2e30}
+ .ws-preview-popup .ws-devices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .ws-preview-popup .ws-devices button{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-width:44px;height:44px;padding:0 4px}
+ .ws-preview-popup .ws-device-name{display:inline;font-size:12px}
+ .ws-command .ws-preview-popup .ws-zoom{min-width:0;max-width:none;flex:1;height:44px;font-size:13px}
+ .ws-command .ws-preview-popup .ws-fullscreen{width:auto;min-width:44px;height:44px;padding:0 6px}
+ .ws-proof{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:3px 5px;min-width:0;font-size:11px}
+ .ws-preview-size{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
+ .ws-preview-size select{max-width:132px;min-height:44px;font-size:12px}
+ .ws-size-original{min-height:44px;border:1px solid var(--ws-border);border-radius:6px;background:var(--ws-bg);color:var(--ws-ink);padding:0 6px}
+ .ws-breakpoint{padding:2px 5px;font-size:10px;line-height:1.35}
+ .ws-studio:fullscreen{padding:3px}
+ .ws-studio:fullscreen>.ws-full-history{min-height:44px}
+ .ws-studio:fullscreen>.ws-full-history button{min-width:44px;min-height:44px}
+}
+@container(max-width:350px){
+ .ws-command .ws-toggle svg{display:none}
+ .ws-command-start>.pwm-navigation .pwm-mode-toggle button{padding:0 5px;font-size:11px}
+ .ws-command-start>.pwm-navigation .pwm-scope-select{max-width:96px}
+}
+
+/* A folded/landscape phone can have enough horizontal pixels for a one-row
+   command deck but not enough vertical room for docked properties. */
+@media(pointer:coarse) and (max-width:1024px) and (max-height:600px){
+ .ws-studio[data-compact-drawers=true] .ws-desk{display:block}
+ .ws-studio[data-compact-drawers=true] .ws-desk>.ws-canvas{border-radius:0 0 14px 14px}
+ .ws-studio[data-compact-drawers=true] .ws-desk>.ws-panel{position:absolute;top:0;bottom:0;width:min(360px,calc(100% - 24px));contain:none;z-index:3;max-height:100%;overflow:auto;overscroll-behavior:contain;box-shadow:0 5px 18px #26213024}
+ .ws-studio[data-compact-drawers=true][data-panel=library] .ws-library{left:0}
+ .ws-studio[data-compact-drawers=true][data-panel=inspector] .ws-inspector{right:0}
+ .ws-studio[data-compact-drawers=true] .ws-panel-scrim{display:block;position:absolute;inset:0;z-index:2;border:0;background:#25213737;cursor:pointer}
+ .ws-studio[data-compact-drawers=true] .ws-shelf{flex:0 0 auto;min-height:0;max-height:none;overflow:visible}
+ .ws-studio .ws-command .ws-devices button{width:44px;height:44px}
+ .ws-studio .ws-command .ws-fullscreen{width:44px}
+}

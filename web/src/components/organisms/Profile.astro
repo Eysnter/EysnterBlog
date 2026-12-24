@@ -4,6 +4,7 @@ import Button from "@components/atoms/action/Button.svelte";
 import Avatar from "@components/atoms/display/Avatar.svelte";
 import Card from "@components/atoms/display/Card.svelte";
 import Icon from "@components/atoms/display/Icon.svelte";
+import ProfileSocialIcon from "./ProfileSocialIcon.astro";
 import UmamiStats from "@components/organisms/UmamiStats.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
@@ -26,11 +27,13 @@ const priority = Astro.props.priority ?? false;
 import { mergeAppearance } from "@utils/appearance";
 import { articleIndex, requestProfile } from "@utils/preview";
 import { getSiteStats } from "@utils/site-stats";
+import {activeAppearancePreview} from "@utils/appearance-preview-context";
+const design=activeAppearancePreview()?.purpose==="design";
 const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const cardStyle = appearance.sidebar.profileCardStyle;
 const refStats =
-	cardStyle === "reference"
+	(cardStyle === "reference" || design)
 		? {
 				...(await getSiteStats().catch(() => ({ posts: 0, moments: 0, words: 0, categories: 0, tags: 0 }))),
 				...(!Astro.isPrerendered ? (await articleIndex(Astro.request).catch(() => ({ stats: {} }))).stats : {}),
@@ -83,7 +86,7 @@ if (typeof avatarAsset !== "string") {
 	avatarHeight = avatarAsset.height;
 }
 ---
-<div class={className} style={style}>
+<div class={className} style={style} data-design-profile-posts={design?refStats?.posts:undefined} data-design-profile-moments={design?refStats?.moments:undefined} data-design-profile-days={design?refRunningDays:undefined}>
 	{cardStyle === "reference" ? (
 		<Card color="var(--card-bg)" radius="l" class="m3-profile m3-profile--reference p-3.5">
 			<a aria-label={i18n(I18nKey.goToAboutPage)} href={url('/about/')} class="m3-profile__ref-avatar-link group">
@@ -115,7 +118,7 @@ if (typeof avatarAsset !== "string") {
 							title={item.name}
 							class="m3-profile__ref-social"
 						>
-							<Icon icon={item.icon} class="text-[1.5rem]" />
+							<ProfileSocialIcon icon={item.icon} name={item.name} class="text-[1.5rem]" />
 						</a>
 					))}
 				</div>
@@ -158,7 +161,7 @@ if (typeof avatarAsset !== "string") {
 							title={item.name}
 							class="m3-profile__ref-social"
 						>
-							<Icon icon={item.icon} class="text-[1.45rem]" />
+							<ProfileSocialIcon icon={item.icon} name={item.name} class="text-[1.45rem]" />
 						</a>
 					))}
 				</div>
@@ -194,7 +197,7 @@ if (typeof avatarAsset !== "string") {
 							title={item.name}
 							class="m3-profile__wc-social m3-profile__wc-social--sm"
 						>
-							<Icon icon={item.icon} class="text-[1rem]" />
+							<ProfileSocialIcon icon={item.icon} name={item.name} class="text-[1rem]" />
 						</a>
 					))}
 				</div>
@@ -236,12 +239,12 @@ if (typeof avatarAsset !== "string") {
                     title={item.name}
                     class="m3-profile__ref-social"
                 >
-                    <Icon icon={item.icon} class="text-[1.5rem]" />
+                    <ProfileSocialIcon icon={item.icon} name={item.name} class="text-[1.5rem]" />
                 </a>
             )}
             {config.links.length == 1 && <Button href={config.links[0].url} target="_blank" ariaLabel={config.links[0].name}
                                                  variant="text" size="small" class="!px-3 !font-bold !text-[var(--on-surface)]">
-                <Icon icon={config.links[0].icon} class="text-[1.5rem]"></Icon>
+                <ProfileSocialIcon icon={config.links[0].icon} name={config.links[0].name} class="text-[1.5rem]" />
                 {config.links[0].name}
             </Button>}
         </div>

@@ -1,0 +1,17 @@
+---
+import Icon from "@components/atoms/display/Icon.svelte";
+import brandData from "@iconify-json/fa7-brands/icons.json";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+interface Props { icon:string; name?:string; class?:string }
+const {icon,name="",class:className}=Astro.props;
+const design=activeAppearancePreview()?.purpose==="design";
+const names:Record<string,string>={bilibili:"bilibili",pixiv:"pixiv",github:"github",twitter:"twitter","x-twitter":"x-twitter"};
+const rawKey=String(icon).split(":").at(-1)?.toLowerCase()||"";
+const labelKey=String(name).toLowerCase().trim();
+const key=names[rawKey]||names[labelKey];
+const map=brandData.icons as Record<string,{body:string;width?:number;height?:number}>;
+const glyph=key&&design?map[key]:null;
+const width=glyph?.width||brandData.width||512;
+const height=glyph?.height||brandData.height||512;
+---
+{glyph ? <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${width} ${height}`} fill="currentColor" class={className} style="width:1em;height:1em;" aria-hidden="true" data-design-brand={key} set:html={glyph.body} /> : <Icon icon={icon} class={className} />}

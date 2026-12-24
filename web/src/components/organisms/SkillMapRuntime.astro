@@ -48,6 +48,14 @@
 			}
 		};
 
+		const wsReadPortableLink=()=>{
+			const root=document.getElementById("ws-root");if(!root)return;
+			const category=new URLSearchParams(location.search).get("category");
+			if(category&&Array.from(root.querySelectorAll("[data-ws-group]")).some(el=>el.getAttribute("data-ws-group")===category))wsShowExpanded(category);
+		};
+		document.addEventListener("swup:content:replace",wsReadPortableLink);
+		if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wsReadPortableLink,{once:true});else queueMicrotask(wsReadPortableLink);
+
 		document.addEventListener("click", (ev) => {
 			const target = ev.target;
 			if (!(target instanceof Element)) return;

@@ -136,7 +136,7 @@ export function isUniversalWidgetId(id: string): id is UniversalWidgetId {
 export function isWidgetAllowedOnScope(scope: PageWidgetScope, id: string): id is PageWidgetId {
 	if (id === "toc") return scope === "post";
 	if (isUniversalWidgetId(id)) return true;
-	return (DEDICATED_BY_SCOPE[scope] as readonly string[]).includes(id);
+	return Object.values(DEDICATED_BY_SCOPE).some(ids => (ids as readonly string[]).includes(id));
 }
 
 export const DEFAULT_PAGE_WIDGETS: PageWidgetsConfig = {

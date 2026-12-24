@@ -199,7 +199,7 @@ def mask_password_in_url(db_url: str) -> str:
 safe_db_url = mask_password_in_url(str(settings.DATABASE_URL))
 
 try:
-    engine = create_engine(str(settings.DATABASE_URL), **engine_kwargs)
+    engine = create_engine(str(settings.DATABASE_URL), hide_parameters=True, **engine_kwargs)
     # 数据库引擎创建成功（避免重复日志记录）
     # 注意: 日志记录已移至main.py中，避免重复显示
 except Exception as e:

@@ -1,0 +1,81 @@
+---
+import type {PageWidgetItem} from "@utils/page-widgets";
+import {sectionForWidget} from "@utils/widget-sections";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+interface Props {item:PageWidgetItem}
+const {item:w}=Astro.props;
+const stats = await sectionForWidget(Astro.request,"dashboard").catch(() => ({
+		uptime_days: 0,
+		uptime_hours: 0,
+		total_requests: 0,
+		today_requests: 0,
+		total_visitors: 0,
+		today_visitors: 0,
+		average_requests_per_day: 0,
+		album_count: 0,
+		photo_count: 0,
+		diary_count: 0,
+		article_count: 0,
+		top_pages: [] as { path: string; count: number }[],
+	}));
+const uptimeText=`${stats.uptime_days}d ${stats.uptime_hours}h`;
+---
+{w.id === "dash-status" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">运行状态</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item">
+										<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">在线状态</div><div class="wd-st-val">运行中</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">运行时间</div><div class="wd-st-val">{uptimeText}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开文章</div><div class="wd-st-val">{stats.article_count}</div></div>
+									</div>
+									<div class="wd-st-item">
+										<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
+										<div><div class="wd-st-lbl">公开动态</div><div class="wd-st-val">{stats.diary_count}</div></div>
+									</div>
+								</div>
+							</section>
+						)}
+{w.id === "dash-content" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">内容概览</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">文章数量</div><div class="wd-st-val">{stats.article_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span><div><div class="wd-st-lbl">相册数量</div><div class="wd-st-val">{stats.album_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">照片数量</div><div class="wd-st-val">{stats.photo_count}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">动态 / 日记数量</div><div class="wd-st-val">{stats.diary_count}</div></div></div>
+								</div>
+							</section>
+						)}
+{w.id === "dash-today" && (
+							<section class="wc3-card">
+								<h3 class="wd-side-title">今日流量</h3>
+								<div class="wd-status-list">
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
+								</div>
+							</section>
+						)}
+<style>
+	.wd-side-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 0.85rem; }
+	.wd-status-list { display: flex; flex-direction: column; gap: 0.65rem; }
+	.wd-st-item {
+		display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0.8rem;
+		border-radius: var(--wc3-radius); background: color-mix(in srgb, var(--primary) 7%, transparent);
+	}
+	.wd-st-ico {
+		width: 2rem; height: 2rem; border-radius: 0.55rem;
+		background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary);
+		display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+	}
+	.wd-ico-green { background: rgba(16, 185, 129, 0.16); color: #059669; }
+	.wd-st-lbl { font-size: 0.72rem; opacity: 0.65; }
+	.wd-st-val { font-size: 0.95rem; font-weight: 800; }
+</style>

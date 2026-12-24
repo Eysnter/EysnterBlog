@@ -1,0 +1,15 @@
+---
+import type {PageWidgetItem} from "@utils/page-widgets";
+import FriendWidgets from "./FriendWidgets.astro";
+import CircleWidgets from "./CircleWidgets.astro";
+import MusicWidgets from "./MusicWidgets.astro";
+import SkillWidgets from "./SkillWidgets.astro";
+import DashboardWidgets from "./DashboardWidgets.astro";
+interface Props {item:PageWidgetItem}
+const {item}=Astro.props;
+---
+{item.id.startsWith("friend-")&&<FriendWidgets item={item}/>}
+{item.id.startsWith("circle-")&&<CircleWidgets item={item}/>}
+{item.id.startsWith("music-")&&<MusicWidgets item={item}/>}
+{item.id.startsWith("skill-")&&<SkillWidgets item={item}/>}
+{item.id.startsWith("dash-")&&<DashboardWidgets item={item}/>}

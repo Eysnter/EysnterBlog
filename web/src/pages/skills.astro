@@ -4,10 +4,12 @@ import PageRuntime from "@components/organisms/SkillMapRuntime.astro";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
-import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { wc3GridModifier } from "@utils/page-widgets";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 import { resolveLocalSkillBrand } from "@utils/skill-brands";
@@ -143,7 +145,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "skill-summary" && (
 							<section class="wc3-card ws-dual-card">
 								<div class="ws-mini-stat">
@@ -246,7 +248,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("skill-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>
@@ -433,7 +435,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "skill-summary" && (
 							<section class="wc3-card ws-dual-card">
 								<div class="ws-mini-stat">
@@ -536,7 +538,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("skill-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>

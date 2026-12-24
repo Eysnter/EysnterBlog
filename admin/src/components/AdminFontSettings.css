@@ -1,0 +1,75 @@
+/* Font preference card is independent of AdminUiStyle and uses only local fonts. */
+.admin-font-settings{
+  margin:0 0 1.15rem;
+  min-width:0;
+  gap:.8rem;
+}
+.admin-font-header{
+  display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;
+}
+.admin-font-heading{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;min-width:0}
+.admin-font-heading h2{
+  display:flex;align-items:center;gap:.45rem;margin:0;
+  font-size:1rem;line-height:1.35;font-weight:700;color:var(--text-primary);
+}
+.admin-font-heading h2 svg{color:var(--primary-600);flex:none}
+.admin-font-device-tag,.admin-font-default{
+  padding:.17rem .43rem;border-radius:999px;
+  color:var(--text-secondary);background:var(--bg-hover);
+  border:1px solid var(--hairline);font-size:.69rem;line-height:1.3;white-space:nowrap;
+}
+.admin-font-hint{font-size:.79rem;line-height:1.6;color:var(--text-secondary);margin:0}
+.admin-font-reset{font-size:.76rem;white-space:nowrap;min-height:34px}
+.admin-font-radio-group{margin:0;padding:0;border:0;min-width:0}
+.admin-font-sr-only,.admin-font-radio{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;
+}
+.admin-font-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.admin-font-option{
+  position:relative;display:flex;flex-direction:column;gap:.55rem;min-width:0;
+  padding:.85rem;border:1px solid var(--hairline);border-radius:12px;
+  background:var(--bg-card);color:var(--text-primary);cursor:pointer;
+  transition:background 160ms,border-color 160ms,box-shadow 160ms;
+}
+.admin-font-option:hover{border-color:var(--primary-300);background:var(--bg-card-raised)}
+.admin-font-option.is-selected{
+  border-color:var(--primary-500);background:color-mix(in srgb,var(--primary-500) 8%,var(--bg-card-raised));
+  box-shadow:0 0 0 1px var(--primary-500);
+}
+.admin-font-option:focus-within{outline:2px solid var(--primary-600);outline-offset:3px}
+.admin-font-option-top{display:flex;align-items:center;gap:.4rem;min-width:0}
+.admin-font-option-top strong{font-size:.9rem;line-height:1.3;font-weight:700;min-width:0}
+.admin-font-option-selected{
+  display:grid;place-items:center;flex:none;margin-left:auto;color:var(--primary-600);
+  min-width:19px;min-height:19px;
+}
+.admin-font-option-circle{
+  border-radius:50%;border:1px solid var(--text-tertiary);
+  width:15px;height:15px;display:block;
+}
+.admin-font-sample{
+  display:grid;align-content:center;gap:.24rem;min-height:105px;
+  padding:.7rem .75rem;border:1px solid var(--hairline);border-radius:9px;
+  color:var(--text-primary);background:var(--bg-card-raised);line-height:1.35;
+  overflow:hidden;overflow-wrap:anywhere;
+}
+.admin-font-sample-title{font-size:1.18rem;font-weight:600;letter-spacing:.01em}
+.admin-font-sample-text{font-size:.81rem;font-weight:400;color:var(--text-secondary)}
+.admin-font-sample-latin{font-size:.75rem;letter-spacing:.025em;color:var(--text-tertiary)}
+.admin-font-option-description{display:block;font-size:.74rem;line-height:1.5;color:var(--text-secondary);overflow-wrap:anywhere}
+.admin-font-status{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;color:var(--text-tertiary);font-size:.75rem}
+.admin-font-status strong{color:var(--text-primary);font-weight:650}
+.admin-font-storage-warning{color:var(--text-secondary)}
+@media(max-width:680px){
+  .admin-font-options{grid-template-columns:minmax(0,1fr);gap:.6rem}
+  .admin-font-option{padding:.75rem;gap:.5rem}
+  .admin-font-sample{min-height:85px}
+}
+@media(max-width:400px){
+  .admin-font-heading{gap:.4rem}
+  .admin-font-heading h2{font-size:.95rem}
+  .admin-font-reset{font-size:.72rem}
+  .admin-font-sample-title{font-size:1.1rem}
+}
+@media(prefers-reduced-motion:reduce){.admin-font-option{transition:none}}

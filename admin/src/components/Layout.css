@@ -75,3 +75,26 @@
     padding: 0 16px 16px;
   }
 }
+
+/* The actual compact navigation state drives the drawer. Normal pages retain
+   their <=768px breakpoint; touch workbenches may also compact to 1024px. */
+.admin-nav-backdrop{display:none}
+.layout.layout--compact .sidebar-glass.expanded{top:max(8px,env(safe-area-inset-top));left:8px;bottom:max(8px,env(safe-area-inset-bottom));width:min(280px,calc(100vw - 44px));z-index:151}
+.layout.layout--compact .sidebar-glass.collapsed{top:max(6px,env(safe-area-inset-top));left:8px;bottom:auto;width:42px;height:38px;border-radius:10px}
+.layout.layout--compact .sidebar-glass.collapsed>.sidebar-scroll-area,.layout.layout--compact .sidebar-glass.collapsed .sidebar-brand{display:none}
+.layout.layout--compact .sidebar-glass.collapsed .sidebar-header{height:100%;min-height:0;padding:0;border:0}
+.layout.layout--compact .sidebar-glass.collapsed .sidebar-toggle-btn{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:var(--text-primary);border:0;border-radius:10px;box-shadow:none;transform:none}
+.layout.layout--compact .sidebar-glass.collapsed .sidebar-toggle-btn::before{content:"";width:16px;height:12px;border:solid currentColor;border-width:2px 0;box-sizing:border-box;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
+.layout.layout--compact .sidebar-glass.collapsed .sidebar-toggle-btn svg{display:none}
+.layout.layout--compact .admin-nav-backdrop{display:block;position:fixed;inset:0;z-index:150;background:#1d152d64;backdrop-filter:blur(2px)}
+.layout.layout--compact .main-content:is(.sidebar-collapsed,.sidebar-expanded){margin-left:0;padding-top:max(50px,calc(env(safe-area-inset-top) + 44px))}
+.layout.layout--compact .sidebar-glass.expanded .sidebar-toggle-btn{width:40px;height:40px;flex:none}
+
+/* Reserve touch-safe space only for the two mobile editing workbenches. */
+:root{--admin-workbench-safe-top:env(safe-area-inset-top,0px)}
+.layout.layout--workbench.layout--compact .sidebar-glass.collapsed{top:calc(env(safe-area-inset-top,0px) + 6px);width:44px;height:44px}
+.layout.layout--workbench.layout--compact .sidebar-glass.collapsed .sidebar-toggle-btn{inset:-1px;width:44px;height:44px}
+.layout.layout--workbench.layout--compact .sidebar-glass.expanded .sidebar-toggle-btn{width:44px;height:44px}
+.layout.layout--workbench.layout--compact .main-content:is(.sidebar-collapsed,.sidebar-expanded){padding-top:calc(env(safe-area-inset-top,0px) + 58px)}
+.layout.layout--workbench.layout--compact .content-wrapper{padding-inline:6px;padding-top:0}
+.layout.layout--workbench.layout--compact .content-wrapper:not(:has([data-article-workbench])){margin-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}

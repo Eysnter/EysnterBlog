@@ -21,6 +21,8 @@ import {
   Settings,
   Shield,
   ChevronRight,
+  PanelLeftOpen,
+  PanelLeftClose,
   ChevronDown,
   Globe2,
   Radio,
@@ -116,9 +118,11 @@ interface SidebarProps {
   isExpanded: boolean;
   onToggle: () => void;
   isSuperuser: boolean;
+  mobileDialog?: boolean;
+  onNavigate?: () => void;
 }
 
-const COLLAPSED_GROUPS_KEY = 'eysnter-sidebar-collapsed-groups-v1';
+const COLLAPSED_GROUPS_KEY = 'eysnter-sidebar-classic-collapsed-groups-v1';
 
 function loadCollapsedGroups(): Record<string, boolean> {
   try {
@@ -134,15 +138,16 @@ function normalizeAppearanceTab(raw: string | null): string {
   if (raw === 'sidebar') return 'layout';
   if (raw === 'fonts') return 'article';
   if (raw === 'extras') return 'manage';
-  return raw || 'theme';
+  return raw && ['theme','layout','widgets','article','manage'].includes(raw) ? raw : 'theme';
 }
 
-export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarProps) {
+export default function Sidebar({ isExpanded, onToggle, isSuperuser, mobileDialog=false, onNavigate }: SidebarProps) {
   const location = useLocation();
   const [siteIcon, setSiteIcon] = useState<string | null>(getCachedAdminBranding().siteIcon ?? null);
   const [brandName, setBrandName] = useState<string>(getCachedAdminBranding().brandName || DEFAULT_ADMIN_BRANDING.brandName);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(loadCollapsedGroups);
 
+  const ToggleIcon = mobileDialog ? ChevronRight : isExpanded ? PanelLeftClose : PanelLeftOpen;
   const toggleGroup = (title: string) => {
     setCollapsedGroups((prev) => {
       const next = { ...prev, [title]: !prev[title] };
@@ -185,7 +190,7 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
       const currentTab = normalizeAppearanceTab(new URLSearchParams(location.search).get('tab'));
       return currentTab === targetTab;
     }
-    return location.pathname.startsWith(path);
+    return location.pathname === path || location.pathname.startsWith(path + '/');
   };
 
   // 非超管用户过滤掉超管专属菜单；整组为空时隐藏该组标题
@@ -197,9 +202,9 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
     .filter((group) => group.items.length > 0);
 
   return (
-    <aside className={`sidebar-glass ${isExpanded ? 'expanded' : 'collapsed'}`}>
+    <aside id="admin-primary-sidebar" className={`sidebar-glass ${isExpanded ? 'expanded' : 'collapsed'}`} role={mobileDialog?'dialog':undefined} aria-modal={mobileDialog||undefined} aria-label="后台导航">
       <div className="sidebar-header">
-        <Link to="/dashboard" className="sidebar-brand">
+        <Link to="/dashboard" className="sidebar-brand" aria-label={brandName+'，返回仪表板'} onClick={onNavigate}>
           {siteIcon && (
             <div className="sidebar-brand-icon">
               <img src={siteIcon} alt="Site Icon" className="sidebar-site-icon-img" />
@@ -212,16 +217,19 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
           )}
         </Link>
         <button
+          type="button"
           className="sidebar-toggle-btn"
+          aria-label={isExpanded ? '收起侧边栏' : '展开侧边栏'}
           onClick={onToggle}
+          aria-expanded={isExpanded}
           title={isExpanded ? '收起侧边栏' : '展开侧边栏'}
         >
-          <ChevronRight size={16} className="toggle-icon" />
+          <ToggleIcon size={mobileDialog?16:17} strokeWidth={mobileDialog?2:1.65} aria-hidden="true" className="toggle-icon" />
         </button>
       </div>
 
       <div className="sidebar-scroll-area">
-        <div className="sidebar-nav">
+        <div className="sidebar-nav" role="navigation" aria-label="后台菜单">
           {visibleGroups.map((group, gIdx) => {
             const hasActive = group.items.some((it) => isActive(it.path));
             const isCollapsed = isExpanded && Boolean(collapsedGroups[group.title]) && !hasActive;
@@ -251,6 +259,9 @@ export default function Sidebar({ isExpanded, onToggle, isSuperuser }: SidebarPr
                         <li key={item.path}>
                           <Link
                             to={item.path}
+                            onClick={onNavigate}
+                            aria-label={item.label}
+                            aria-current={active?'page':undefined}
                             className={`sidebar-menu-item ${active ? 'active' : ''}`}
                             title={!isExpanded ? item.label : undefined}
                           >

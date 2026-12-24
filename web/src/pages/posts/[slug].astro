@@ -9,13 +9,16 @@ import Card from "@components/atoms/display/Card.svelte";
 import { mergeAppearance } from "@utils/appearance";
 import { readArticles, requestArticles, requestProfile, unavailable, type Article } from "../../utils/preview";
 import { profileConfig } from "@/config";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import { designArticle, DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
 
 const match = /^article-([1-9]\d{0,9})$/.exec(Astro.params.slug || "");
-if (!match) return legacyPost(Astro.params.slug || "");
+const design = activeAppearancePreview()?.purpose === "design" && Astro.params.slug === DESIGN_ARTICLE_SLUG;
+if (!match && !design) return legacyPost(Astro.params.slug || "");
 const [article, profile, allPosts] = await Promise.all([
-	readArticles("/" + match[1]).catch(() => undefined) as Promise<Article | null | undefined>,
+	(design ? Promise.resolve(designArticle) : readArticles("/" + match![1]).catch(() => undefined)) as Promise<Article | null | undefined>,
 	requestProfile(Astro.request).catch(() => null),
-	requestArticles(Astro.request).catch(() => [] as Article[]),
+	design ? Promise.resolve([] as Article[]) : requestArticles(Astro.request).catch(() => [] as Article[]),
 ]);
 if (article === undefined) return unavailable(503);
 if (!article) return unavailable(404);

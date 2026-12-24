@@ -1,0 +1,5 @@
+.article-studio-preview{height:100%;min-height:360px;min-width:0;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--bg-secondary,#f1f2f6)}
+.article-studio-viewport{position:relative;margin:0 auto;max-width:none}
+.article-studio-viewport iframe{display:block;position:absolute;top:0;left:0;border:0;max-width:none;transform-origin:top left;background:transparent}
+.article-studio-status{padding:8px 12px;font-size:12px;text-align:center;color:var(--text-secondary,#667085);background:var(--bg-card,#fff)}.article-studio-preview{width:100%;min-height:0}
+.article-studio-viewport[data-adaptive="true"]{overflow:hidden;min-height:0}

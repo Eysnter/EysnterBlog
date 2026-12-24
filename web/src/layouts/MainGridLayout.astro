@@ -222,16 +222,16 @@ const hasTocWidget =
 		--wc3-radius: 0.85rem;
 		--wc3-accent-bg: color-mix(in srgb, var(--primary) 10%, transparent);
 		display: grid;
-		grid-template-columns: 16.5rem minmax(0, 1fr) 17.5rem;
+		grid-template-columns: calc(var(--sidebar-width, 17.5rem) - 1rem) minmax(0, 1fr) var(--sidebar-width, 17.5rem);
 		gap: 1.25rem;
 		align-items: stretch;
 		width: 100%;
 	}
 	.wc3-grid.wc3-no-left {
-		grid-template-columns: minmax(0, 1fr) 17.5rem;
+		grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 17.5rem);
 	}
 	.wc3-grid.wc3-no-right {
-		grid-template-columns: 16.5rem minmax(0, 1fr);
+		grid-template-columns: calc(var(--sidebar-width, 17.5rem) - 1rem) minmax(0, 1fr);
 	}
 	.wc3-grid.wc3-no-left.wc3-no-right {
 		grid-template-columns: minmax(0, 1fr);
@@ -276,7 +276,7 @@ const hasTocWidget =
 	}
 	@media (max-width: 1120px) {
 		.wc3-grid {
-			grid-template-columns: 15.5rem minmax(0, 1fr);
+			grid-template-columns: calc(var(--sidebar-width, 17.5rem) - 2rem) minmax(0, 1fr);
 		}
 		.wc3-right {
 			grid-column: 1 / -1;

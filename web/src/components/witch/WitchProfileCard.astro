@@ -2,12 +2,17 @@
 import { profileConfig } from "@/config";
 import { requestProfile } from "@utils/preview";
 import Icon from "@iconify/svelte";
+import ProfileSocialIcon from "@components/organisms/ProfileSocialIcon.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import { mergeAppearance } from "@utils/appearance";
+const design=activeAppearancePreview()?.purpose==="design";
 
 const live = await requestProfile(Astro.request);
 const name = live.site_name || profileConfig.name;
 const bio = live.site_signature || profileConfig.bio || "";
 const avatar = live.profile_image || profileConfig.avatar || "";
-const links = profileConfig.links || [];
+const configured = mergeAppearance(live.appearance_settings).sidebar.socialLinks;
+const links = design && configured.length ? configured : profileConfig.links || [];
 ---
 
 <section class="wc3-card wpc-card">
@@ -31,7 +36,7 @@ const links = profileConfig.links || [];
 					title={item.name}
 					class="wpc-link-btn"
 				>
-					<Icon icon={item.icon} class="w-4 h-4" />
+					{design ? <ProfileSocialIcon icon={item.icon} name={item.name} class="w-4 h-4" /> : <Icon icon={item.icon} class="w-4 h-4" />}
 				</a>
 			))}
 		</div>

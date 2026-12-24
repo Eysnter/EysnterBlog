@@ -3,10 +3,12 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
-import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { wc3GridModifier } from "@utils/page-widgets";
 import { requestProfile } from "@utils/preview";
 import { section, type FriendCirclePayload } from "@utils/sections";
 
@@ -73,7 +75,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "circle-stats" && (
 							<section class="wc3-card fc-stat-widget">
 								<div class="fc-widget-head">
@@ -195,7 +197,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 								</a>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+						{!w.id.startsWith("circle-") && <UniversalWidgetRenderer item={w} />}
 							</div>
 						))}
 					</div>
@@ -370,7 +372,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "circle-stats" && (
 							<section class="wc3-card fc-stat-widget">
 								<div class="fc-widget-head">
@@ -492,7 +494,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 								</a>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+						{!w.id.startsWith("circle-") && <UniversalWidgetRenderer item={w} />}
 							</div>
 						))}
 					</div>
@@ -501,7 +503,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 		)}
 	</div>
 
-	<script is:inline define:vars={{ initialArticles: articles }}>
+	<script is:inline define:vars={{ initialArticles: articles, initialSources: sources.map(({ id, name }) => ({ id, name })) }}>
 		(function () {
 			function initCirclePage() {
 				const root = document.querySelector("[data-circle-root]");
@@ -666,7 +668,9 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 
 					if (indicator) {
 						const activeBtn = sourceBtns.find((b) => b.dataset.sourceFilter === activeSource);
-						const label = activeBtn?.querySelector(".fc-source-name")?.textContent || "全部动态";
+						const label = activeBtn?.querySelector(".fc-source-name")?.textContent ||
+                            (activeSource === "own" ? "本站小伙伴" :
+                                initialSources.find(src => String(src.id) === activeSource)?.name) || "全部动态";
 						indicator.textContent = `${label} · 共 ${filteredList.length} 篇`;
 					}
 
@@ -722,6 +726,25 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 						grid?.scrollIntoView({ behavior: "smooth", block: "start" });
 					}
 				});
+
+                // Resolve only existing public source IDs; no external fetch.
+                const linkedSource = new URLSearchParams(window.location.search).get("source");
+                if (linkedSource && (
+                    linkedSource === "own" ||
+                    (/^\d{1,16}$/.test(linkedSource) &&
+                        initialSources.some(src => String(src.id) === linkedSource))
+                )) {
+                    selectSource(linkedSource);
+                    if (!sourceBtns.some(btn => btn.dataset.sourceFilter === "all") && indicator) {
+                        const clear = document.createElement("a");
+                        clear.href = "/circle/#fc-article-grid";
+                        clear.textContent = "清除来源筛选";
+                        clear.className = "fc-filter-clear-link";
+                        clear.style.color = "var(--primary)";
+                        clear.style.fontSize = "0.75rem";
+                        indicator.after(clear);
+                    }
+                }
 
 				// 3D 随机一篇文章卡片逻辑
 				const tiltCard = root.querySelector("#fc-random-tilt");

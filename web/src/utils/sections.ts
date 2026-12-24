@@ -7,6 +7,8 @@ import type { FriendItem } from "@/data/friends";
 import type { CompassShelf } from "@/data/compass";
 import type { AlbumGroup, AlbumIndexItem } from "@/types/album";
 import type { PublicMomentItem } from "./content-utils";
+import { activeAppearancePreview } from "./appearance-preview-context";
+import { demoFriends, demoCircle, demoMusic, demoMoments, demoSkills, demoDashboard } from "./design-preview-fixtures";
 
 export interface RichFriendItem extends FriendItem {
  category?: string;
@@ -71,6 +73,14 @@ type Sections = {
 
 export const publicOrigin = (process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001")+"/public/";
 export async function section<K extends keyof Sections>(page:K): Promise<Sections[K]> {
+ if(activeAppearancePreview()?.purpose==="design"){
+  if(page==="friends")return demoFriends() as Sections[K];
+  if(page==="circle")return demoCircle() as Sections[K];
+  if(page==="music")return demoMusic() as Sections[K];
+  if(page==="moments")return demoMoments() as unknown as Sections[K];
+  if(page==="skills")return demoSkills() as Sections[K];
+  if(page==="dashboard")return demoDashboard() as Sections[K];
+ }
  const response = await fetch(publicOrigin+page,{cache:"no-store",signal:AbortSignal.timeout(5000)});
  if(!response.ok) throw new Error("Section unavailable: "+page);
  return response.json();

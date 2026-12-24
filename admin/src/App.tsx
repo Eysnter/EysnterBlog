@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import SuperAdminRoute from './components/SuperAdminRoute';
@@ -11,7 +11,6 @@ import Dashboard from './pages/Dashboard';
 import VisitorAnalytics from './pages/VisitorAnalytics';
 import LiveLogs from './pages/LiveLogs';
 import MDFiles from './pages/MDFiles';
-import MDFileEdit from './pages/MDFileEdit';
 import Diaries from './pages/Diaries';
 import DiaryEdit from './pages/DiaryEdit';
 import Moments from './pages/Moments';
@@ -49,6 +48,9 @@ import SponsorEdit from './pages/SponsorEdit';
 import { ToastProvider } from './components/Toast';
 import './App.css';
 
+const ArticleEditor = lazy(() => import('./pages/MDFileEdit'));
+const articleEditorPage = <Suspense fallback={<div className="wc-loading" role="status">正在打开文章编辑器…</div>}><ArticleEditor /></Suspense>;
+
 function App() {
   // 应用站点品牌与后台样式（登录页同样生效）
   useEffect(() => {
@@ -57,9 +59,12 @@ function App() {
     void initAdminCursor();
   }, []);
 
+  return <ToastProvider><RouterProvider router={router}/></ToastProvider>;
+}
+
+// Data router enables native history blocking in the article editor without altering the URL tree.
+function AdminRoutes() {
   return (
-    <ToastProvider>
-      <BrowserRouter>
         <Routes>
         <Route path="/login" element={<Login />} />
         <Route
@@ -75,8 +80,8 @@ function App() {
                   <Route path="/live-logs" element={<SuperAdminRoute><LiveLogs /></SuperAdminRoute>} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/md-files" element={<MDFiles />} />
-                  <Route path="/md-files/new" element={<MDFileEdit />} />
-                  <Route path="/md-files/:id/edit" element={<MDFileEdit />} />
+                  <Route path="/md-files/new" element={articleEditorPage} />
+                  <Route path="/md-files/:id/edit" element={articleEditorPage} />
                   <Route path="/diaries" element={<Diaries />} />
                   <Route path="/diaries/new" element={<DiaryEdit />} />
                   <Route path="/diaries/:id/edit" element={<DiaryEdit />} />
@@ -128,9 +133,8 @@ function App() {
           }
         />
       </Routes>
-    </BrowserRouter>
-  </ToastProvider>
   );
 }
+const router = createBrowserRouter([{ path: '*', element: <AdminRoutes/> }]);
 
 export default App;

@@ -321,3 +321,25 @@
   background: #ffffff;
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
 }
+
+/* Desktop header control: a flush panel switch; the mobile drawer is unchanged. */
+@media (min-width:769px) {
+  .sidebar-glass.collapsed .sidebar-header:has(.sidebar-brand-icon){
+    flex-direction:column;justify-content:center;gap:5px;height:84px;
+  }
+  .sidebar-glass.collapsed .sidebar-brand:empty{display:none}
+  .sidebar-glass:is(.collapsed,.expanded) .sidebar-toggle-btn{
+    position:static;inset:auto;z-index:auto;display:grid;place-items:center;
+    width:32px;height:30px;padding:0;flex:none;border-radius:9px;
+    color:var(--text-secondary);background:hsla(var(--hue),65%,60%,.09);
+    border:1px solid color-mix(in srgb,var(--text-secondary) 18%,transparent);
+    box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;
+    transition:color .14s ease,background .14s ease,border-color .14s ease;
+  }
+  .sidebar-glass:is(.collapsed,.expanded) .sidebar-toggle-btn:hover{
+    color:var(--text-primary);background:hsla(var(--hue),70%,60%,.19);
+    border-color:hsla(var(--hue),55%,56%,.44);transform:none;
+  }
+  .sidebar-glass .sidebar-toggle-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+  .sidebar-glass:is(.collapsed,.expanded) .sidebar-toggle-btn .toggle-icon{transform:none}
+}

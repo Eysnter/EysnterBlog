@@ -1,5 +1,7 @@
 const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
 import {getCategoryUrl} from "./url-utils";
+import { activeAppearancePreview, appearanceForPreview } from "./appearance-preview-context";
+import { designFeed } from "./design-preview-fixtures";
 export interface Article {
  updated:string; id:number; slug:string; title:string; published:string; tags:string[]; category:string;
  description:string; pinned:boolean; image:string; raw_image?:string; show_cover?:boolean; words:number; revision:string; body:string;
@@ -27,7 +29,7 @@ export async function readProfile(request?:Request):Promise<{
  appearance_settings?:Record<string, unknown>;
 }> {
  const headers=new Headers();
- if(request){
+ if(request && !activeAppearancePreview()){
   headers.set("x-blog-page",encodeURI(new URL(request.url).pathname).slice(0,500));
   headers.set("user-agent",request.headers.get("user-agent")||"");
   const address=process.env.BLOG_PUBLIC_ORIGIN && request.headers.get("x-forwarded-for");
@@ -57,7 +59,12 @@ export async function archivePosts(request:Request,feed=false) {
 }
 
 const profiles = new WeakMap<Request, ReturnType<typeof readProfile>>();
-export function requestProfile(request: Request) {
+export function requestProfile(request: Request): ReturnType<typeof readProfile> {
+ const preview=activeAppearancePreview();
+ if(preview){
+  preview.profile ??= readProfile().then(profile=>({...profile,appearance_settings:appearanceForPreview(profile.appearance_settings,preview)}));
+  return preview.profile as ReturnType<typeof readProfile>;
+ }
  let value=profiles.get(request);
  if(!value) {
   value=readProfile(request);
@@ -70,7 +77,11 @@ const lists = new WeakMap<Request,Promise<Article[]>>();
 export function requestArticles(request: Request):Promise<Article[]> {
  let value=lists.get(request);
  if(!value){
-  value=readArticles();
+  value=readArticles().then(posts=>{
+   if(!Array.isArray(posts)) throw new Error("Invalid public article list");
+   const context=activeAppearancePreview(); if(context?.purpose==="design"){context.feedEmpty=posts.length===0;return designFeed(posts)}
+   return posts;
+  });
   lists.set(request,value);
  }
  return value;

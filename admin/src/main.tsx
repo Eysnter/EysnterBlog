@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './config/api' // 初始化API配置
 import App from './App.tsx'
+import { initAdminTypography } from './utils/adminTypography'
+
+initAdminTypography()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { InspectorDefaultsProvider, InspectorDefault, useInspectorDefaults, WidgetCollapseDefault, defaultWidgetCount } from '../components/InspectorDefaults';
+import {AppearanceDraftGuard,useAppearanceConfirmation} from '../components/AppearanceSafeguard';
+import {useAppearanceHistory,equalAppearanceValue} from '../utils/useAppearanceHistory';
+import {HistoryButtons,useHistoryShortcuts,useInputEditGroup} from '../components/AppearanceHistoryTools';
+
+import StudioContextControls from '../components/StudioContextControls';
+import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -25,10 +31,16 @@ import {
   Sparkles,
   ListTree,
   Undo2,
+  MoreHorizontal,
 } from 'lucide-react';
 import { getAuthToken } from '../config/api';
 import { useToast } from '../components/useToast';
+import {studioLocalAsset, type StudioGroup} from '../components/StudioSettingsGroups';
+import {createPortal} from 'react-dom';
 import PageWidgetsManager from '../components/PageWidgetsManager';
+import {StyleChoices} from '../components/StyleChoices';
+import AppearanceLivePreview from '../components/AppearanceLivePreview';
+import {ArticleStyleSample} from '../components/StyleThumbnail';
 import {
   DEFAULT_PAGE_WIDGETS,
   clonePageWidgets,
@@ -101,7 +113,7 @@ interface SidebarWidgetConfig {
   collapseAfter?: number;
 }
 
-interface AppearanceSettings {
+export interface AppearanceSettings {
   version: number;
   theme: {
     hue: number;
@@ -109,7 +121,12 @@ interface AppearanceSettings {
     spec: '2021' | '2025';
     defaultMode: 'light' | 'dark' | 'auto';
     fixedHue: boolean;
-    wallpaperMode: 'banner' | 'none';
+    wallpaperMode: 'banner' | 'fullscreen' | 'overlay' | 'none';
+    fullscreenLayout: 'classic' | 'hero';
+    overlayOpacity: number;
+    overlayBlur: number;
+    overlayCardOpacity: number;
+    fullscreenBlurRampEnable: boolean;
     textureEnable: boolean;
     texturePreset: 'none' | 'starlight' | 'cyber-dots' | 'topography' | 'geometric' | 'sakura';
     textureOpacity: number;
@@ -249,6 +266,11 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     defaultMode: 'auto',
     fixedHue: false,
     wallpaperMode: 'banner',
+    fullscreenLayout: 'classic',
+    overlayOpacity: 0.8,
+    overlayBlur: 10,
+    overlayCardOpacity: 0.6,
+    fullscreenBlurRampEnable: true,
     textureEnable: true,
     texturePreset: 'starlight',
     textureOpacity: 0.12,
@@ -963,24 +985,7 @@ function TocFields({settings,setSettings}: {settings: AppearanceSettings; setSet
   return <>
             <div className="appearance-field">
               <label>目录风格模式（同步作用于侧栏目录与移动端悬浮目录）</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-                {TOC_STYLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.article.tocStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        article: { ...settings.article, tocStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
-              </div>
+              <StyleChoices kind="toc" label="目录风格模式" options={TOC_STYLE_OPTIONS} value={settings.article.tocStyle} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocStyle:v}}))}/><InspectorDefault path="article.tocStyle" label="目录风格模式" choices={TOC_STYLE_OPTIONS}/>
             </div>
 
             <div className="appearance-grid-2">
@@ -1004,34 +1009,19 @@ function TocFields({settings,setSettings}: {settings: AppearanceSettings; setSet
                     }
                   />
                 </div>
-                <p className="appearance-hint">从文章最浅标题起计算显示层数（推荐 4 级，长文档可开至 6 级）</p>
+                <InspectorDefault path="article.tocDepth" label="最大提取标题层级" unit=" 级"/><p className="appearance-hint">从文章最浅标题起计算显示层数（推荐 4 级，长文档可开至 6 级）</p>
               </div>
 
               <div className="appearance-field">
                 <label>徽标 / 编号样式</label>
-                <select
-                  className="appearance-select"
-                  value={settings.article.tocBadgeStyle}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      article: { ...settings.article, tocBadgeStyle: e.target.value as TocBadgeStyle },
-                    })
-                  }
-                >
-                  {TOC_BADGE_STYLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label} — {opt.desc}
-                    </option>
-                  ))}
-                </select>
+                <StyleChoices kind="toc-badge" label="徽标 / 编号样式" options={TOC_BADGE_STYLE_OPTIONS} value={settings.article.tocBadgeStyle} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocBadgeStyle:v}}))}/><InspectorDefault path="article.tocBadgeStyle" label="徽标 / 编号样式" choices={TOC_BADGE_STYLE_OPTIONS}/>
               </div>
             </div>
 
             {settings.article.tocStyle === 'tree' && (
               <>
                 <div className="appearance-field">
-                  <label>折叠树初始展开策略</label>
+                  <label>折叠树初始展开策略</label><InspectorDefault path="article.tocDefaultExpand" label="折叠树初始展开策略" choices={TOC_EXPAND_OPTIONS}/>
                   <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
                     {TOC_EXPAND_OPTIONS.map((opt) => (
                       <button
@@ -1054,43 +1044,26 @@ function TocFields({settings,setSettings}: {settings: AppearanceSettings; setSet
 
                 <div className="appearance-field">
                   <label>当前阅读高亮指示器模式</label>
-                  <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-                    {TOC_INDICATOR_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        className={`appearance-choice-card ${settings.article.tocIndicatorMode === opt.value ? 'active' : ''}`}
-                        onClick={() =>
-                          setSettings({
-                            ...settings,
-                            article: { ...settings.article, tocIndicatorMode: opt.value },
-                          })
-                        }
-                      >
-                        <strong>{opt.label}</strong>
-                        <span>{opt.desc}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <StyleChoices kind="toc-indicator" label="当前阅读高亮指示器模式" options={TOC_INDICATOR_OPTIONS} value={settings.article.tocIndicatorMode} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocIndicatorMode:v}}))}/><InspectorDefault path="article.tocIndicatorMode" label="当前阅读高亮指示器模式" choices={TOC_INDICATOR_OPTIONS}/>
                 </div>
 
                 <div className="appearance-grid-2">
-                  <SwitchRow
+                  <div><SwitchRow
                     title="滚动进入折叠章节时自动展开父级"
                     desc="配合「默认全部收起」体验极佳：阅读到哪个章节就自动展开对应分支"
                     checked={settings.article.tocAutoExpand}
                     onChange={(v) =>
                       setSettings({ ...settings, article: { ...settings.article, tocAutoExpand: v } })
                     }
-                  />
-                  <SwitchRow
+                  /><InspectorDefault path="article.tocAutoExpand" label="自动展开父级"/></div>
+                  <div><SwitchRow
                     title="显示顶部阅读进度与展开/折叠工具栏"
                     desc="展示文章实时阅读进度百分比，并提供一键全部展开 / 全部折叠按钮"
                     checked={settings.article.tocShowToolbar}
                     onChange={(v) =>
                       setSettings({ ...settings, article: { ...settings.article, tocShowToolbar: v } })
                     }
-                  />
+                  /><InspectorDefault path="article.tocShowToolbar" label="阅读进度及工具栏"/></div>
                 </div>
               </>
             )}
@@ -1241,6 +1214,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   target: WidgetTarget; initial: AppearanceSettings; onApply: (s: AppearanceSettings) => void; onClose: () => void;
 }) {
   const [settings,setSettings] = useState(initial);
+  const parentDefaults=useInspectorDefaults();
   const ref = useRef<HTMLDialogElement>(null);
   const {scope,col,id} = target;
   const meta = WIDGET_CATALOG_MAP[id];
@@ -1261,37 +1235,20 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
       [scope]:{...scoped,[col]:scoped[col].map(w=>w.id===id?{...w,collapseAfter:n}:w)}}};
     onApply(next);
   }
-  return <dialog ref={ref} className="widget-settings-dialog" aria-labelledby="widget-settings-title" onCancel={e=>{e.preventDefault();onClose();}}>
+  return <InspectorDefaultsProvider factory={DEFAULT_SETTINGS} current={settings} saved={parentDefaults?.saved??initial} setSettings={setSettings} confirm={parentDefaults?.confirm}><dialog ref={ref} className="widget-settings-dialog" aria-labelledby="widget-settings-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <header><h2 id="widget-settings-title">{meta.name}设置</h2><button type="button" autoFocus aria-label="关闭设置" className="pwm-mini-btn" onClick={onClose}>×</button></header>
     <div className="widget-settings-body">
       {meta.collapsible && <label className="appearance-field">本页默认展示项数
         <input className="appearance-input" type="number" min={1} max={50} value={count} onChange={e=>setCount(e.target.value)} />
-        <small>仅影响当前页面的这个组件，范围 1–50。</small></label>}
+        <small>仅影响当前页面的这个组件，范围 1–50。</small></label>}{meta.collapsible&&<WidgetCollapseDefault scope={scope} id={id} current={n} onReset={()=>setCount(String(defaultWidgetCount(scope,id)??5))}/> }
       {['profile','tags','announcement','toc'].includes(id) && <p className="appearance-hint">以下为共享设置，使用该组件的页面会同步更新。</p>}
       {id==='profile' && <>            <div className="appearance-field">
               <label>侧边栏个人资料卡样式</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-                {PROFILE_CARD_STYLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.sidebar.profileCardStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        sidebar: { ...settings.sidebar, profileCardStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
-              </div>
+              <StyleChoices kind="profile" label="侧边栏个人资料卡样式" options={PROFILE_CARD_STYLE_OPTIONS} value={settings.sidebar.profileCardStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,profileCardStyle:v}}))}/><InspectorDefault path="sidebar.profileCardStyle" label="侧边栏个人资料卡样式" choices={PROFILE_CARD_STYLE_OPTIONS}/>
             </div>
             <div className="appearance-field">
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <label style={{ margin: 0 }}>资料卡社交图标与链接</label>
+                <label style={{ margin: 0 }}>资料卡社交图标与链接</label><InspectorDefault path="sidebar.socialLinks" label="资料卡社交图标与链接"/>
                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -1413,28 +1370,11 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
             </div></>}
       {id==='tags' && <>            <div className="appearance-field">
               <label>侧栏与文章卡片标签风格</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-                {TAG_CHIP_STYLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.sidebar.tagChipStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        sidebar: { ...settings.sidebar, tagChipStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
-              </div>
+              <StyleChoices kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="侧栏与文章卡片标签风格" choices={TAG_CHIP_STYLE_OPTIONS}/>
             </div>
 
             <div className="appearance-field">
-              <label>侧栏标签云排序规则</label>
+              <label>侧栏标签云排序规则</label><InspectorDefault path="sidebar.tagSortMode" label="标签排序" choices={TAG_SORT_MODE_OPTIONS}/>
               <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
                 {TAG_SORT_MODE_OPTIONS.map((opt) => (
                   <button
@@ -1464,42 +1404,61 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
                   sidebar: { ...settings.sidebar, announcementClosable: v },
                 })
               }
-            /></>}
+            /><InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>}
       {id==='toc' && <TocFields settings={settings} setSettings={setSettings}/>}
     </div>
     <footer><small>应用后，点击「保存配置」才会更新博客。</small><button className="wc-btn wc-btn-secondary" type="button" onClick={onClose}>取消</button><button type="button" className="wc-btn wc-btn-primary" disabled={!valid} onClick={apply}>应用</button></footer>
-  </dialog>;
+  </dialog></InspectorDefaultsProvider>;
 }
 
+type AppearanceDraft={settings:AppearanceSettings;desktopUrlInput:string;mobileUrlInput:string};
+const draftOf=(settings:AppearanceSettings):AppearanceDraft=>({settings,desktopUrlInput:'',mobileUrlInput:''});
 export default function Appearance() {
   const [widgetTarget,setWidgetTarget] = useState<WidgetTarget|null>(null);
   const [searchParams] = useSearchParams();
   const activeTab: TabKey = resolveTabKey(searchParams.get('tab'));
+  // On a phone, keep primary actions beside the title instead of wrapping
+  // every desktop action to a new row. There is still one shared draft.
+  const [compactWidgetHeader,setCompactWidgetHeader]=useState(()=>window.matchMedia('(max-width:680px)').matches);
+  const compactHeaderMenu=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    const q=window.matchMedia('(max-width:680px)'),read=()=>setCompactWidgetHeader(q.matches);
+    q.addEventListener('change',read);
+    const close=(e:PointerEvent)=>{const menu=compactHeaderMenu.current;if(menu?.open&&e.target instanceof Node&&!menu.contains(e.target)&&!document.querySelector('dialog[open],[aria-modal="true"]'))menu.open=false;};
+    const key=(e:KeyboardEvent)=>{const menu=compactHeaderMenu.current;if(e.key==='Escape'&&menu?.open&&!document.querySelector('dialog[open],[aria-modal="true"]')){e.preventDefault();menu.open=false;menu.querySelector('summary')?.focus()}};
+    document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);
+    return()=>{q.removeEventListener('change',read);document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}
+  },[]);
 
-  const [settings, setSettings] = useState<AppearanceSettings>(DEFAULT_SETTINGS);
-  const [savedSnapshot, setSavedSnapshot] = useState<AppearanceSettings>(DEFAULT_SETTINGS);
+
+  const history=useAppearanceHistory<AppearanceDraft>(draftOf(DEFAULT_SETTINGS),{limit:60,groupWindowMs:800});
+  const {settings,desktopUrlInput,mobileUrlInput}=history.value;
+  const savedSnapshot=history.baseline.settings;
+  const latestDraft=useRef(history.value);latestDraft.current=history.value;
+  const inputGroup=useInputEditGroup(history.breakGroup);
+  const mutate=(fn:(old:AppearanceDraft)=>AppearanceDraft)=>{
+    const key=inputGroup.active.current;
+    if(key)history.setGroupedValue(fn,key);else history.setValue(fn);
+  };
+  const setSettings=(next:SetStateAction<AppearanceSettings>)=>mutate(old=>({...old,settings:typeof next==='function'?next(old.settings):next}));
+  const setDesktopUrlInput=(v:string)=>mutate(old=>({...old,desktopUrlInput:v}));
+  const setMobileUrlInput=(v:string)=>mutate(old=>({...old,mobileUrlInput:v}));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [desktopUrlInput, setDesktopUrlInput] = useState('');
-  const [mobileUrlInput, setMobileUrlInput] = useState('');
+  const requestPending=useRef(false),loadId=useRef(0);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [showJsonSnapshot, setShowJsonSnapshot] = useState(false);
 
   const importInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
 
-  const isDirty = useMemo(
-    () =>
-      JSON.stringify(settings) !== JSON.stringify(savedSnapshot) ||
-      desktopUrlInput.trim().length > 0 ||
-      mobileUrlInput.trim().length > 0,
-    [settings, savedSnapshot, desktopUrlInput, mobileUrlInput],
-  );
-
-  const handleDiscard = () => {
-    setSettings(savedSnapshot);
-    setDesktopUrlInput('');
-    setMobileUrlInput('');
+  const confirmation=useAppearanceConfirmation();
+  const isDirty=history.dirty;
+  const historyControls={undo:history.undo,redo:history.redo,canUndo:history.canUndo,canRedo:history.canRedo,busy:saving||loading};
+  useHistoryShortcuts(historyControls);
+  const handleDiscard = async () => {
+    if(!isDirty||saving||!await confirmation.request({title:'放弃未保存的修改？',message:'将恢复上次保存的外观，并清空本次草稿的撤销历史。',confirmText:'放弃修改',cancelText:'继续编辑',danger:true}))return;
+    history.replaceBaseline(history.baseline);
     toast.info('已放弃未保存修改');
   };
 
@@ -1513,7 +1472,8 @@ export default function Appearance() {
 
   // 进入「字体与文章」时，预加载全部可选字体的样式表与本地 @font-face，使每张卡片都能真实预览字体
   useEffect(() => {
-    if (activeTab !== 'article') return;
+    const studioMode = activeTab === 'widgets';
+    if (activeTab !== 'article' && !studioMode) return;
     const styleId = 'appearance-live-font-preview';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleEl) {
@@ -1526,7 +1486,7 @@ export default function Appearance() {
     const linksToLoad = new Set<string>();
 
     for (const opt of ALL_FONT_OPTIONS) {
-      if (opt.stylesheet) linksToLoad.add(opt.stylesheet);
+      if (opt.stylesheet && !studioMode) linksToLoad.add(opt.stylesheet);
       if (opt.localUrl && !seenFaces.has(opt.localUrl)) {
         seenFaces.add(opt.localUrl);
         const fam = opt.family.split(',')[0].replace(/^"|"$/g, '').trim();
@@ -1542,8 +1502,8 @@ export default function Appearance() {
       [settings.fonts.monoPreset, settings.fonts.monoCustomName || 'PreviewCustomMono', settings.fonts.monoCustomUrl],
     ];
     for (const [preset, name, url] of customPairs) {
-      if (preset === 'custom' && url.trim()) {
-        rules.push(`@font-face{font-family:"${name.replace(/"/g, '')}";src:url("${url.trim()}");font-display:swap;}`);
+      if (preset === 'custom' && url.trim() && (!studioMode || studioLocalAsset(url))) {
+        rules.push(`@font-face{font-family:"${CSS.escape(name)}";src:url("${CSS.escape(url.trim())}");font-display:swap;}`);
       }
     }
     styleEl.textContent = rules.join('\n');
@@ -1570,26 +1530,34 @@ export default function Appearance() {
   ]);
 
   const loadAppearance = async () => {
-    setLoading(true);
+    const id=++loadId.current;setLoading(true);
     try {
       const res = await axios.get('/api/v1/site-config/appearance', authConfig());
       const merged = mergeWithDefaults(res.data?.settings ?? res.data?.appearance_settings);
-      setSettings(merged);
-      setSavedSnapshot(merged);
+      if(id===loadId.current)history.replaceBaseline(draftOf(merged));
     } catch (err) {
       console.error('加载博客个性化配置失败:', err);
       toast.error('加载个性化配置失败，已显示默认值');
     } finally {
-      setLoading(false);
+      if(id===loadId.current)setLoading(false);
     }
   };
 
   const persistSettings = async (
     nextSettings: AppearanceSettings,
-    options?: { resetVisitorCache?: boolean; successMessage?: string },
+    options?: { resetVisitorCache?: boolean; successMessage?: string; pushSavedOnly?:boolean },
   ) => {
-    setSaving(true);
+    if(requestPending.current)return;
+    const submitted=history.value;requestPending.current=true;setSaving(true);
     try {
+      // A stale tab must not silently replace another admin's newer configuration.
+      const current=await axios.get('/api/v1/site-config/appearance',authConfig());
+      const remote=mergeWithDefaults(current.data?.settings??current.data?.appearance_settings);
+      if(!equalAppearanceValue(remote,savedSnapshot)){
+        if(options?.pushSavedOnly){toast.info('服务器外观已改变，请刷新后推送最新版本');return;}
+        const overwrite=await confirmation.request({title:'服务器上的外观已更新',message:'其他窗口保存了修改。继续将用提交时的草稿覆盖服务器版本；取消会保留你的草稿。',confirmText:'覆盖并保存',cancelText:'保留草稿',danger:true});
+        if(!overwrite)return;
+      }
       const res = await axios.put(
         '/api/v1/site-config/appearance',
         {
@@ -1598,15 +1566,14 @@ export default function Appearance() {
         },
         authConfig(),
       );
-      const saved = mergeWithDefaults(res.data?.settings ?? res.data?.appearance_settings);
-      setSettings(saved);
-      setSavedSnapshot(saved);
-      toast.success(options?.successMessage || '配置已保存，刷新前台立即生效');
+      const saved = mergeWithDefaults(res.data?.settings ?? res.data?.appearance_settings ?? nextSettings);
+      history.acceptSave(submitted,draftOf(saved));
+      toast.success(latestDraft.current!==submitted?'已保存提交时的版本；后续修改仍在草稿中':options?.successMessage || '配置已保存，刷新前台立即生效');
     } catch (err) {
       console.error('保存个性化配置失败:', err);
       toast.error('保存失败，请检查后端服务状态');
     } finally {
-      setSaving(false);
+      requestPending.current=false;setSaving(false);
     }
   };
 
@@ -1622,14 +1589,7 @@ export default function Appearance() {
       toast.error('请输入以 http://、https:// 或 / 开头的有效壁纸图片链接');
       return;
     }
-    setSettings((prev) => ({
-      ...prev,
-      banner: {
-        ...prev.banner,
-        desktopImages: [...prev.banner.desktopImages, ...urls],
-      },
-    }));
-    setDesktopUrlInput('');
+    history.setValue(d=>({...d,desktopUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,desktopImages:[...d.settings.banner.desktopImages,...urls]}}}));
     toast.success(`已添加 ${urls.length} 张桌面端轮播壁纸，点击「保存配置」后立即生效`);
   };
 
@@ -1639,14 +1599,7 @@ export default function Appearance() {
       toast.error('请输入以 http://、https:// 或 / 开头的有效壁纸图片链接');
       return;
     }
-    setSettings((prev) => ({
-      ...prev,
-      banner: {
-        ...prev.banner,
-        mobileImages: [...prev.banner.mobileImages, ...urls],
-      },
-    }));
-    setMobileUrlInput('');
+    history.setValue(d=>({...d,mobileUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,mobileImages:[...d.settings.banner.mobileImages,...urls]}}}));
     toast.success(`已添加 ${urls.length} 张移动端轮播壁纸，点击「保存配置」后立即生效`);
   };
 
@@ -1665,8 +1618,7 @@ export default function Appearance() {
             },
           }
         : settings;
-    if (pendingDesktop.length > 0) setDesktopUrlInput('');
-    if (pendingMobile.length > 0) setMobileUrlInput('');
+    if((desktopUrlInput.trim()&&!pendingDesktop.length)||(mobileUrlInput.trim()&&!pendingMobile.length)){toast.error('请先修正或清空待添加的壁纸链接');return;}
 
     // 若修改了受浏览器 localStorage 缓存影响的主题/布局项，自动递增版本号确保刷新前台立即看到变化
     const visitorCachedChanged =
@@ -1675,6 +1627,11 @@ export default function Appearance() {
       nextSettings.theme.spec !== savedSnapshot.theme.spec ||
       nextSettings.theme.defaultMode !== savedSnapshot.theme.defaultMode ||
       nextSettings.theme.wallpaperMode !== savedSnapshot.theme.wallpaperMode ||
+      nextSettings.theme.fullscreenLayout !== savedSnapshot.theme.fullscreenLayout ||
+      nextSettings.theme.overlayOpacity !== savedSnapshot.theme.overlayOpacity ||
+      nextSettings.theme.overlayBlur !== savedSnapshot.theme.overlayBlur ||
+      nextSettings.theme.overlayCardOpacity !== savedSnapshot.theme.overlayCardOpacity ||
+      nextSettings.theme.fullscreenBlurRampEnable !== savedSnapshot.theme.fullscreenBlurRampEnable ||
       nextSettings.theme.texturePreset !== savedSnapshot.theme.texturePreset ||
       nextSettings.theme.textureOpacity !== savedSnapshot.theme.textureOpacity ||
       nextSettings.layout.listMode !== savedSnapshot.layout.listMode;
@@ -1686,9 +1643,10 @@ export default function Appearance() {
   };
 
   /** 仅恢复当前板块默认（不影响其它板块配置） */
-  const handleResetCurrentSection = () => {
+  const handleResetCurrentSection = async () => {
+    if (activeTab === 'widgets') return; // Scoped page layout reset is owned by PageWidgetsManager.
     const title = SECTION_META[activeTab].title;
-    if (!window.confirm(`确认仅将「${title}」恢复为默认设置？其它板块配置保持不变。`)) {
+    if (!await confirmation.request({title:'恢复板块默认设置？',message:`只会修改「${title}」草稿，其他板块保持不变。你可以撤销，保存后才会生效。`,confirmText:'恢复默认'})) {
       return;
     }
     let next: AppearanceSettings = settings;
@@ -1705,12 +1663,6 @@ export default function Appearance() {
         sidebar: {
           ...settings.sidebar, enable: DEFAULT_SETTINGS.sidebar.enable, arrangement: DEFAULT_SETTINGS.sidebar.arrangement, side: DEFAULT_SETTINGS.sidebar.side,
         },
-      };
-    } else if (activeTab === 'widgets') {
-      next = {
-        ...settings,
-        pageWidgets: clonePageWidgets(DEFAULT_PAGE_WIDGETS),
-        sidebar: {...DEFAULT_SETTINGS.sidebar, enable:settings.sidebar.enable, arrangement:settings.sidebar.arrangement, side:settings.sidebar.side, widgets:settings.sidebar.widgets},
       };
     } else if (activeTab === 'article') {
       next = {
@@ -1732,13 +1684,7 @@ export default function Appearance() {
   };
 
   const handleResetAllSections = async () => {
-    if (
-      !window.confirm(
-        '确认重置全部博客个性化设置并立即保存？后台样式设置不受影响。建议先导出 JSON 备份。',
-      )
-    ) {
-      return;
-    }
+    if(!await confirmation.request({title:'恢复全部外观默认设置？',message:'仅修改外观草稿，不影响后台样式。你可以撤销，保存后才会影响访客。',confirmText:'恢复全部默认',danger:true}))return;
     const fresh: AppearanceSettings = {
       ...DEFAULT_SETTINGS,
       version: settings.version,
@@ -1753,15 +1699,13 @@ export default function Appearance() {
       pageWidgets: clonePageWidgets(DEFAULT_PAGE_WIDGETS),
       ...(settings.adminUi ? { adminUi: settings.adminUi } : {}),
     };
-    await persistSettings(fresh, {
-      resetVisitorCache: true,
-      successMessage: '已重置全部博客外观并推送给访客',
-    });
+    history.setValue(draftOf(fresh));toast.info('已恢复默认草稿，可撤销；保存后才会生效');
   };
 
   const handlePushToVisitors = async () => {
-    await persistSettings(settings, {
-      resetVisitorCache: true,
+    if(isDirty){toast.info('草稿尚未保存，请先保存配置再推送');return;}
+    await persistSettings(savedSnapshot, {
+      resetVisitorCache: true,pushSavedOnly:true,
       successMessage: '已推送最新外观版本给老访客',
     });
   };
@@ -1785,10 +1729,8 @@ export default function Appearance() {
         ...parsed,
         ...(settings.adminUi && !parsed?.adminUi ? { adminUi: settings.adminUi } : {}),
       });
-      await persistSettings(merged, {
-        resetVisitorCache: true,
-        successMessage: '已导入配置并保存，刷新前台立即生效',
-      });
+      if(!await confirmation.request({title:'用备份替换外观草稿？',message:'可以撤销，保存配置后才会生效。',confirmText:'导入草稿'}))return;
+      history.setValue(draftOf(merged));toast.success('已导入外观草稿，可以撤销；尚未写入数据库');
     } catch {
       toast.error('JSON 文件格式无效，导入失败');
     }
@@ -1876,7 +1818,7 @@ export default function Appearance() {
     role: 'cjk' | 'latin' | 'mono',
     title: string,
     desc: string,
-    options: FontOptionItem[],
+    options: FontOptionItem[], embedded=false,
   ) => {
     const presetKey = `${role}Preset` as const;
     const nameKey = `${role}CustomName` as const;
@@ -1884,15 +1826,21 @@ export default function Appearance() {
     const currentPreset = settings.fonts[presetKey];
     const currentName = settings.fonts[nameKey];
     const currentUrl = settings.fonts[urlKey];
+    const selectedOption=options.find(o=>o.value===currentPreset)??options[0];
+    const fallbackFamily=role==="mono"?"ui-monospace, monospace":"system-ui, sans-serif";
+    const selectedFamily=currentPreset==="custom"?(currentUrl&&studioLocalAsset(currentUrl)?CSS.escape(currentName||({cjk:"PreviewCustomCJK",latin:"PreviewCustomLatin",mono:"PreviewCustomMono"}[role]))+", "+fallbackFamily:fallbackFamily):selectedOption.family;
 
     return (
-      <div className="appearance-font-card" key={role}>
-        <div className="appearance-field">
+      <div className={embedded?"ws-font-role-section":"appearance-font-card"} key={role} style={embedded?{display:"flex",flexDirection:"column",gap:4}:undefined}>
+        {!embedded&&<div className="appearance-field">
           <label>{title}</label>
-          <p className="appearance-hint">{desc}</p>
-        </div>
+          {!embedded&&<p className="appearance-hint">{desc}</p>}
+        </div>}
 
-        <div className="appearance-font-grid">
+        {embedded?<div className="ws-font-role">
+<label className="ws-field ws-ctx-choice"><span>{title}</span><select aria-label={title} value={currentPreset} onChange={e=>setSettings(p=>({...p,fonts:{...p.fonts,[presetKey]:e.target.value}}))}>{options.map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label>
+<div className="appearance-font-sample" data-selected-font-sample={role} style={{fontFamily:selectedFamily,fontSize:role==="mono"?"0.84rem":"0.96rem",overflowWrap:"anywhere",minHeight:0,padding:"6px 8px"}}>{currentPreset==="custom"?options[0].sample:selectedOption.sample}</div>
+{((currentPreset==="custom"&&currentUrl&&!studioLocalAsset(currentUrl))||(!selectedOption.localUrl&&selectedOption.stylesheet))&&<small>外部字体不联网加载；使用本机可用字形预览。</small>}</div>:<div className="appearance-font-grid">
           {options.map((opt) => {
             const active = currentPreset === opt.value;
             return (
@@ -1923,7 +1871,8 @@ export default function Appearance() {
               </button>
             );
           })}
-        </div>
+        </div>}
+          {embedded&&<InspectorDefault path={"fonts."+presetKey} label={title} choices={options}/>}
 
         {currentPreset === 'custom' && (
           <div className="appearance-grid-2">
@@ -1932,7 +1881,7 @@ export default function Appearance() {
               <input
                 className="appearance-input"
                 placeholder="例如：MyCustomFont"
-                value={currentName}
+                aria-label={title+" 自定义字体族名称"} value={currentName}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
@@ -1940,7 +1889,7 @@ export default function Appearance() {
                   })
                 }
               />
-            </div>
+            {embedded&&<InspectorDefault path={"fonts."+nameKey} label={title+" 自定义字体族"}/>}</div>
             <div className="appearance-field">
               <label>字体文件 URL 或本地上传 (.woff2 / .woff / .ttf / .otf)</label>
               <div className="appearance-image-add">
@@ -1948,7 +1897,7 @@ export default function Appearance() {
                   className="appearance-input"
                   style={{ flex: 1 }}
                   placeholder="https://... 或点击右侧上传字体"
-                  value={currentUrl}
+                  aria-label={title+" 字体文件 URL"} value={currentUrl}
                   onChange={(e) =>
                     setSettings({
                       ...settings,
@@ -1986,79 +1935,78 @@ export default function Appearance() {
                   />
                 </label>
               </div>
-            </div>
+            {embedded&&<InspectorDefault path={"fonts."+urlKey} label={title+" 字体文件 URL"}/>}</div>
           </div>
         )}
       </div>
     );
   };
 
-  const currentMeta = SECTION_META[activeTab];
-
-  if (loading) {
-    return (
-      <div className="wc-page appearance-page">
-        <header className="wc-page-header">
-          <div className="wc-page-heading">
-            <span className="wc-accent-bar" />
-            <div>
-              <h1 className="wc-page-title">{currentMeta.title}</h1>
-              <p className="wc-page-subtitle">{currentMeta.subtitle}</p>
-            </div>
-          </div>
-        </header>
-        <div className="wc-loading" style={{ minHeight: '12rem' }}>
-          <Loader2 size={18} className="wc-spinner" /> 加载中...
-        </div>
+  // The advanced tabs and inspector render the exact same controls, including setters and normalization.
+  function renderGroup(group:StudioGroup,embedded=false,palettePreview?:{primary?:string;ink?:string;muted?:string;soft?:string;surface?:string;page?:string}){
+    if(embedded&&group==='palette')return <div className="ws-palette-compact">
+      <div className="ws-ctx-range">
+        <div><label htmlFor="studio-theme-hue">主题色相</label><output htmlFor="studio-theme-hue">{settings.theme.hue}°</output></div>
+        <input id="studio-theme-hue" className="appearance-hue-slider" style={{background:"linear-gradient(to right, #df4d4d, #e1c44f, #69be78, #4cb8d0, #8670ce, #dd6fbd, #df4d4d)"}} type="range" min={0} max={360} step={1} value={settings.theme.hue} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,hue:Number(e.target.value)}}))}/>
+        <InspectorDefault path="theme.hue" label="主题色相" unit="°"/>
       </div>
-    );
-  }
-
-  return (
-    <div className="wc-page appearance-page">
-      {/* 与总后台 100% 统一的胶囊页头 */}
-      <header className="wc-page-header">
-        <div className="wc-page-heading">
-          <span className="wc-accent-bar" />
-          <div>
-            <h1 className="wc-page-title">
-              {currentMeta.title}
-              <span className="appearance-ver-pill">v{settings.version}</span>
-            </h1>
-            <p className="wc-page-subtitle">{currentMeta.subtitle}</p>
-          </div>
-        </div>
-
-        <div className="wc-page-actions">
-          <button
-            type="button"
-            className="wc-btn wc-btn-secondary"
-            onClick={handleResetCurrentSection}
-            title="仅重置当前板块，不影响其它设置"
-          >
-            <RotateCcw size={15} />
-            恢复本页默认
-          </button>
-          <a
-            href="http://127.0.0.1:13471/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="wc-btn wc-btn-secondary"
-            style={{ textDecoration: 'none' }}
-          >
-            <ExternalLink size={15} />
-            预览前台
-          </a>
-          <button type="button" className="wc-btn wc-btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? <Loader2 size={15} className="wc-spinner" /> : <Save size={15} />}
-            {saving ? '保存中...' : '保存配置'}
-          </button>
-        </div>
-      </header>
-
-      {/* 1. 配色与背景 */}
-      {activeTab === 'theme' && (
-        <>
+      <label className="ws-field ws-ctx-choice"><span>配色方案</span><select aria-label="配色方案" value={settings.theme.style} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,style:e.target.value as AppearanceSettings['theme']['style']}}))}>{M3_STYLES.map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label>
+      <InspectorDefault path="theme.style" label="配色方案" choices={M3_STYLES}/>
+      {palettePreview?.primary&&<div className="ws-palette-strip" role="img" aria-label="当前实际主题配色预览" style={{display:'flex',height:22,overflow:'hidden',borderRadius:6,border:'1px solid var(--border-color,#ddd)'}}>
+        {([['主色',palettePreview.primary],['主色容器',palettePreview.soft],['表面',palettePreview.surface],['页面',palettePreview.page],['辅助文字',palettePreview.muted],['正文文字',palettePreview.ink]] as const).filter(([,color])=>!!color).map(([label,color])=><span key={label} title={label+': '+color} style={{flex:1,backgroundColor:color}}/>)}
+      </div>}
+      <label className="ws-field ws-ctx-choice"><span>默认明暗</span><select aria-label="默认明暗" value={settings.theme.defaultMode} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,defaultMode:e.target.value as AppearanceSettings['theme']['defaultMode']}}))}><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+      <InspectorDefault path="theme.defaultMode" label="默认明暗" choices={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/>
+      <details className="ws-ctx-details">
+        <summary>高级配色</summary>
+        <small>{M3_STYLES.find(opt=>opt.value===settings.theme.style)?.desc}</small>
+        <label className="ws-field ws-ctx-choice"><span>预设颜色</span><select aria-label="预设颜色" value={HUE_PRESETS.some(p=>p.hue===settings.theme.hue)?String(settings.theme.hue):'custom'} onChange={e=>{if(e.target.value!=='custom')setSettings(p=>({...p,theme:{...p.theme,hue:Number(e.target.value)}}))}}><option value="custom" disabled>自定义色相</option>{HUE_PRESETS.map(p=><option key={p.hue} value={p.hue}>{p.label} ({p.hue}°)</option>)}</select></label>
+        <label className="ws-field ws-ctx-choice"><span>Color Spec 调色规范</span><select aria-label="Color Spec 调色规范" value={settings.theme.spec} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,spec:e.target.value as '2021'|'2025'}}))}><option value="2025">2025 · M3 Expressive</option><option value="2021">2021 · 经典 MD3</option></select></label>
+        <InspectorDefault path="theme.spec" label="Color Spec 调色规范" choices={[{value:'2025',label:'2025 · M3 Expressive'},{value:'2021',label:'2021 · 经典 MD3'}]}/>
+        <SwitchRow title="锁定访客调色板按钮" desc="隐藏访客的调色盘，统一使用站长设定。" checked={settings.theme.fixedHue} onChange={v=>setSettings(p=>({...p,theme:{...p.theme,fixedHue:v}}))}/>
+        <InspectorDefault path="theme.fixedHue" label="锁定访客调色板按钮"/>
+      </details>
+    </div>;
+    const wallpaperModeField = () => (<div className="appearance-field">
+                <label>默认页面背景模式</label>
+                <select aria-label={"默认页面背景模式"}
+                  className="appearance-select"
+                  value={settings.theme.wallpaperMode}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      theme: {
+                        ...settings.theme,
+                        wallpaperMode: e.target.value as 'banner' | 'fullscreen' | 'overlay' | 'none',
+                      },
+                    })
+                  }
+                >
+                  <option value="banner">横幅壁纸</option>
+                  <option value="fullscreen">全屏壁纸</option>
+                  <option value="overlay">覆盖透明</option>
+                  <option value="none">纯色背景</option>
+                </select>
+              
+              {embedded&&<InspectorDefault path="theme.wallpaperMode" label={"默认页面背景模式"} choices={[{"value":"banner","label":"横幅壁纸"},{"value":"fullscreen","label":"全屏壁纸"},{"value":"overlay","label":"覆盖透明"},{"value":"none","label":"纯色背景"}]}/>}
+              </div>);
+    const wallpaperOptions = () => (<> {settings.theme.wallpaperMode==='fullscreen'&&<div className="appearance-field"><label>全屏布局</label><select aria-label="全屏布局" className="appearance-select" value={settings.theme.fullscreenLayout} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,fullscreenLayout:e.target.value as 'classic'|'hero'}}))}><option value="classic">经典 · 文档流全屏</option><option value="hero">首屏 · 固定全屏</option></select><p className="appearance-hint">经典壁纸随正文滚动，首屏固定壁纸在内容下层。</p>
+              {embedded&&<InspectorDefault path="theme.fullscreenLayout" label={"全屏布局"} choices={[{"value":"classic","label":"经典 · 文档流全屏"},{"value":"hero","label":"首屏 · 固定全屏"}]}/>}
+              </div>}
+{settings.theme.wallpaperMode==='overlay'||settings.theme.wallpaperMode==='fullscreen'&&settings.theme.fullscreenLayout==='hero'?<>
+                {settings.theme.wallpaperMode==='overlay'&&<div className="appearance-field"><label>壁纸透明度 <span className="appearance-range-val">{Math.round(settings.theme.overlayOpacity*100)}%</span></label><input aria-label="壁纸透明度" type="range" min={0} max={1} step={.05} value={settings.theme.overlayOpacity} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,overlayOpacity:Number(e.target.value)}}))}/>
+              {embedded&&<InspectorDefault path="theme.overlayOpacity" label={"壁纸透明度"} unit="%" scale={100}/>}
+              </div>}
+                <div className="appearance-field"><label>背景模糊度 <span className="appearance-range-val">{settings.theme.overlayBlur}px</span></label><input aria-label="背景模糊度" type="range" min={0} max={20} step={1} value={settings.theme.overlayBlur} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,overlayBlur:Number(e.target.value)}}))}/>
+              {embedded&&<InspectorDefault path="theme.overlayBlur" label={"背景模糊度"} unit=" px"/>}
+              </div>
+                <div className="appearance-field"><label>卡片透明度 <span className="appearance-range-val">{Math.round(settings.theme.overlayCardOpacity*100)}%</span></label><input aria-label="卡片透明度" type="range" min={0} max={1} step={.05} value={settings.theme.overlayCardOpacity} onChange={e=>setSettings(p=>({...p,theme:{...p.theme,overlayCardOpacity:Number(e.target.value)}}))}/>
+              {embedded&&<InspectorDefault path="theme.overlayCardOpacity" label={"卡片透明度"} unit="%" scale={100}/>}
+              </div>
+                {settings.theme.wallpaperMode==='fullscreen'&&<div style={embedded?undefined:{display:"contents"}}><SwitchRow title="滚动时壁纸渐进模糊" checked={settings.theme.fullscreenBlurRampEnable} onChange={v=>setSettings(p=>({...p,theme:{...p.theme,fullscreenBlurRampEnable:v}}))}/>{embedded&&<InspectorDefault path="theme.fullscreenBlurRampEnable" label={"滚动时壁纸渐进模糊"}/>}</div>}
+              </>:null} </>);
+    switch(group){
+    case 'palette': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <Palette size={18} />
@@ -2076,7 +2024,7 @@ export default function Appearance() {
                     className="appearance-hue-swatch"
                     style={{ background: `hsl(${settings.theme.hue}, 78%, 60%)` }}
                   />
-                  <input
+                  <input aria-label={"主题色相"}
                     type="range"
                     min={0}
                     max={360}
@@ -2110,7 +2058,9 @@ export default function Appearance() {
                   ))}
                 </div>
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="theme.hue" label={"主题种子色相 (HCT Hue)"} unit="°"/>}
+              </div>
 
             <div className="appearance-field">
               <label>调色板风格（9 种 Material 3 算法）</label>
@@ -2129,12 +2079,14 @@ export default function Appearance() {
                   </button>
                 ))}
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="theme.style" label={"调色板风格"} choices={M3_STYLES}/>}
+              </div>
 
             <div className="appearance-grid-3">
               <div className="appearance-field">
                 <label>Color Spec 调色规范</label>
-                <select
+                <select aria-label={"Color Spec 调色规范"}
                   className="appearance-select"
                   value={settings.theme.spec}
                   onChange={(e) =>
@@ -2147,10 +2099,12 @@ export default function Appearance() {
                   <option value="2025">2025 (M3 Expressive 推荐)</option>
                   <option value="2021">2021 (经典 MD3)</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="theme.spec" label={"Color Spec 调色规范"} choices={[{"value":"2025","label":"2025 (M3 Expressive 推荐)"},{"value":"2021","label":"2021 (经典 MD3)"}]}/>}
               </div>
               <div className="appearance-field">
                 <label>默认明暗模式</label>
-                <select
+                <select aria-label={"默认明暗模式"}
                   className="appearance-select"
                   value={settings.theme.defaultMode}
                   onChange={(e) =>
@@ -2167,55 +2121,44 @@ export default function Appearance() {
                   <option value="light">浅色模式 (Light)</option>
                   <option value="dark">深色模式 (Dark)</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="theme.defaultMode" label={"默认明暗模式"} choices={[{"value":"auto","label":"跟随系统 (Auto)"},{"value":"light","label":"浅色模式 (Light)"},{"value":"dark","label":"深色模式 (Dark)"}]}/>}
               </div>
-              <div className="appearance-field">
-                <label>默认页面背景模式</label>
-                <select
-                  className="appearance-select"
-                  value={settings.theme.wallpaperMode}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      theme: {
-                        ...settings.theme,
-                        wallpaperMode: e.target.value as 'banner' | 'none',
-                      },
-                    })
-                  }
-                >
-                  <option value="banner">壁纸横幅 (Banner)</option>
-                  <option value="none">纯色简约 (None)</option>
-                </select>
-              </div>
+              {!embedded&&wallpaperModeField()}
             </div>
 
-            <SwitchRow
+            {!embedded&&wallpaperOptions()}
+              
+<div style={embedded?undefined:{display:"contents"}}><SwitchRow
               title="锁定访客调色板按钮"
               desc="开启后将隐藏前台右上角的调色盘图标，所有访客统一使用站长设定的主题外观"
               checked={settings.theme.fixedHue}
               onChange={(v) => setSettings({ ...settings, theme: { ...settings.theme, fixedHue: v } })}
-            />
+            />{embedded&&<InspectorDefault path="theme.fixedHue" label={"锁定访客调色板按钮"}/>}</div>
           </section>
+    );
+    case "wallpaper": return <section className="wc-card appearance-section"><h2 className="appearance-section-title">页面背景模式</h2>{wallpaperModeField()}{wallpaperOptions()}</section>;
 
+    case 'texture': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">页面背景纹理</h2>
             <div className="appearance-grid-2">
-              <SwitchRow
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="启用背景纹理层"
                 desc="在页面底色上叠加极轻量的 HCT 自适应纹理"
                 checked={settings.theme.textureEnable}
                 onChange={(v) =>
                   setSettings({ ...settings, theme: { ...settings.theme, textureEnable: v } })
                 }
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="theme.textureEnable" label={"启用背景纹理层"}/>}</div>
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="允许纹理微动效"
                 desc="关闭后背景纹理完全静止，降低 GPU 占用"
                 checked={settings.theme.textureMotion}
                 onChange={(v) =>
                   setSettings({ ...settings, theme: { ...settings.theme, textureMotion: v } })
                 }
-              />
+              />{embedded&&<InspectorDefault path="theme.textureMotion" label={"允许纹理微动效"}/>}</div>
             </div>
 
             <div className="appearance-field">
@@ -2241,7 +2184,9 @@ export default function Appearance() {
                   </button>
                 ))}
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="theme.texturePreset" label={"默认纹理预设"} choices={TEXTURE_PRESETS}/>}
+              </div>
 
             <div className="appearance-field">
               <label>
@@ -2249,7 +2194,7 @@ export default function Appearance() {
                 <span className="appearance-range-val">{Math.round(settings.theme.textureOpacity * 100)}%</span>
               </label>
               <div className="appearance-range-row">
-                <input
+                <input aria-label={"纹理透明度"}
                   type="range"
                   min={0.02}
                   max={0.4}
@@ -2263,9 +2208,12 @@ export default function Appearance() {
                   }
                 />
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="theme.textureOpacity" label={"纹理透明度"} unit="%" scale={100}/>}
+              </div>
           </section>
-
+    );
+    case 'banner': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">Banner 顶部横幅与轮播</h2>
             <p className="appearance-hint">
@@ -2277,7 +2225,7 @@ export default function Appearance() {
               <div className="appearance-image-list">
                 {settings.banner.desktopImages.map((img, idx) => (
                   <div className="appearance-image-item" key={`${img}-${idx}`}>
-                    <img src={img} alt="" className="appearance-image-thumb" referrerPolicy="no-referrer" />
+                    {(!embedded || studioLocalAsset(img)) && <img src={img} alt="" className="appearance-image-thumb" referrerPolicy="no-referrer" /> }
                     <span className="appearance-image-url">{img}</span>
                     <button
                       type="button"
@@ -2343,14 +2291,16 @@ export default function Appearance() {
                   </label>
                 </div>
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="banner.desktopImages" label={"桌面端壁纸列表"}/>}
+              </div>
 
             <div className="appearance-field">
               <label>移动端壁纸列表（&lt; 1024px 首页）</label>
               <div className="appearance-image-list">
                 {settings.banner.mobileImages.map((img, idx) => (
                   <div className="appearance-image-item" key={`${img}-${idx}`}>
-                    <img src={img} alt="" className="appearance-image-thumb" referrerPolicy="no-referrer" />
+                    {(!embedded || studioLocalAsset(img)) && <img src={img} alt="" className="appearance-image-thumb" referrerPolicy="no-referrer" /> }
                     <span className="appearance-image-url">{img}</span>
                     <button
                       type="button"
@@ -2416,12 +2366,14 @@ export default function Appearance() {
                   </label>
                 </div>
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="banner.mobileImages" label={"移动端壁纸列表"}/>}
+              </div>
 
             <div className="appearance-grid-3">
-              <div className="appearance-field">
+              {(!embedded||settings.theme.wallpaperMode==="banner")&&<div className="appearance-field">
                 <label>裁切焦点 (object-position)</label>
-                <select
+                <select aria-label={"裁切焦点 (object-position)"}
                   className="appearance-select"
                   value={settings.banner.position}
                   onChange={(e) =>
@@ -2435,14 +2387,16 @@ export default function Appearance() {
                   <option value="center">居中裁切 (center)</option>
                   <option value="bottom">底部对齐 (bottom)</option>
                 </select>
-              </div>
-              <div className="appearance-field">
+              
+              {embedded&&<InspectorDefault path="banner.position" label={"裁切焦点 (object-position)"} choices={[{"value":"top","label":"顶部对齐 (top)"},{"value":"center","label":"居中裁切 (center)"},{"value":"bottom","label":"底部对齐 (bottom)"}]}/>}
+              </div>}
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div className="appearance-field">
                 <label>
                   <span>暗化遮罩浓度</span>
                   <span className="appearance-range-val">{Math.round(settings.banner.dimOpacity * 100)}%</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"暗化遮罩浓度"}
                     type="range"
                     min={0}
                     max={0.8}
@@ -2456,10 +2410,12 @@ export default function Appearance() {
                     }
                   />
                 </div>
-              </div>
+              
+              {embedded&&<InspectorDefault path="banner.dimOpacity" label={"暗化遮罩浓度"} unit="%" scale={100}/>}
+              </div>}
               <div className="appearance-field">
                 <label>轮播运镜动效</label>
-                <select
+                <select aria-label={"轮播运镜动效"}
                   className="appearance-select"
                   value={settings.banner.carouselAnimation}
                   onChange={(e) =>
@@ -2479,44 +2435,46 @@ export default function Appearance() {
                   <option value="pan-right">向右平移 (Pan Right)</option>
                   <option value="none">静态无运镜</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="banner.carouselAnimation" label={"轮播运镜动效"} choices={[{"value":"ken-burns","label":"Ken Burns 电影运镜"},{"value":"zoom-in","label":"缓慢推进 (Zoom In)"},{"value":"zoom-out","label":"缓慢拉远 (Zoom Out)"},{"value":"pan-left","label":"向左平移 (Pan Left)"},{"value":"pan-right","label":"向右平移 (Pan Right)"},{"value":"none","label":"静态无运镜"}]}/>}
               </div>
             </div>
 
             <div className="appearance-grid-2">
-              <SwitchRow
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="启用暗化遮罩层"
                 desc="提升 Banner 上白色标题与导航栏的可读性"
                 checked={settings.banner.dimEnable}
                 onChange={(v) => setSettings({ ...settings, banner: { ...settings.banner, dimEnable: v } })}
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="banner.dimEnable" label={"启用暗化遮罩层"}/>}</div>}
+              {(!embedded||settings.theme.wallpaperMode==="banner"||(settings.theme.wallpaperMode==="fullscreen"&&settings.theme.fullscreenLayout==="classic"))&&<div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="底部水波纹过渡"
                 desc="在 Banner 下边缘渲染与页面背景衔接的波浪动效"
                 checked={settings.banner.wavesEnable}
                 onChange={(v) => setSettings({ ...settings, banner: { ...settings.banner, wavesEnable: v } })}
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="banner.wavesEnable" label={"底部水波纹过渡"}/>}</div>}
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="显示首页 Banner 居中标题"
                 checked={settings.banner.homeTextEnable}
                 onChange={(v) => setSettings({ ...settings, banner: { ...settings.banner, homeTextEnable: v } })}
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="banner.homeTextEnable" label={"显示首页 Banner 居中标题"}/>}</div>}
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="副标题打字机动画"
                 checked={settings.banner.typewriterEnable}
                 onChange={(v) => setSettings({ ...settings, banner: { ...settings.banner, typewriterEnable: v } })}
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="banner.typewriterEnable" label={"副标题打字机动画"}/>}</div>}
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="多图自动轮播"
                 checked={settings.banner.carouselEnable}
                 onChange={(v) => setSettings({ ...settings, banner: { ...settings.banner, carouselEnable: v } })}
-              />
+              />{embedded&&<InspectorDefault path="banner.carouselEnable" label={"多图自动轮播"}/>}</div>
               <div className="appearance-field">
                 <label>
                   <span>轮播切换间隔</span>
                   <span className="appearance-range-val">{(settings.banner.carouselInterval / 1000).toFixed(1)} 秒</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"轮播切换间隔"}
                     type="range"
                     min={3000}
                     max={20000}
@@ -2530,13 +2488,15 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="banner.carouselInterval" label={"轮播切换间隔"} unit=" 秒" scale={0.001}/>}
               </div>
             </div>
 
             <div className="appearance-grid-2">
-              <div className="appearance-field">
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div className="appearance-field">
                 <label>首页 Banner 主标题（留空则自动使用网站名称）</label>
-                <input
+                <input aria-label={"首页 Banner 主标题（留空则自动使用网站名称）"}
                   className="appearance-input"
                   placeholder="例如：Eysnter Blog"
                   value={settings.banner.homeTitle}
@@ -2544,10 +2504,12 @@ export default function Appearance() {
                     setSettings({ ...settings, banner: { ...settings.banner, homeTitle: e.target.value } })
                   }
                 />
-              </div>
-              <div className="appearance-field">
+              
+              {embedded&&<InspectorDefault path="banner.homeTitle" label={"首页 Banner 主标题（留空则自动使用网站名称）"}/>}
+              </div>}
+              {(!embedded||settings.theme.wallpaperMode!=="overlay")&&<div className="appearance-field">
                 <label>首页 Banner 副标题（每行一句，留空则跟随个性签名）</label>
-                <textarea
+                <textarea aria-label={"首页 Banner 副标题（每行一句，留空则跟随个性签名）"}
                   className="appearance-textarea"
                   placeholder="每行输入一句，多句时配合打字机轮流播放..."
                   value={settings.banner.homeSubtitles.join('\n')}
@@ -2564,15 +2526,13 @@ export default function Appearance() {
                     })
                   }
                 />
-              </div>
+              
+              {embedded&&<InspectorDefault path="banner.homeSubtitles" label={"首页 Banner 副标题（每行一句，留空则跟随个性签名）"}/>}
+              </div>}
             </div>
           </section>
-        </>
-      )}
-
-      {/* 2. 页面与列表布局 */}
-      {activeTab === 'layout' && (
-        <>
+    );
+    case 'geometry': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <LayoutIcon size={18} />
@@ -2586,7 +2546,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.layout.pageWidthSingle} rem</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"单侧栏页面最大宽度"}
                     type="range"
                     min={60}
                     max={120}
@@ -2601,6 +2561,8 @@ export default function Appearance() {
                   />
                 </div>
                 <p className="appearance-hint">单栏布局下全站最大内容宽度（默认 85rem）</p>
+              
+              {embedded&&<InspectorDefault path="layout.pageWidthSingle" label={"单侧栏页框总宽度"} unit=" rem"/>}
               </div>
 
               <div className="appearance-field">
@@ -2609,7 +2571,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.layout.pageWidthDual} rem</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"双侧栏页面最大宽度"}
                     type="range"
                     min={72}
                     max={136}
@@ -2624,6 +2586,8 @@ export default function Appearance() {
                   />
                 </div>
                 <p className="appearance-hint">双侧栏三列模式下全站最大宽度（默认 96rem）</p>
+              
+              {embedded&&<InspectorDefault path="layout.pageWidthDual" label={"双侧栏页框总宽度"} unit=" rem"/>}
               </div>
 
               <div className="appearance-field">
@@ -2632,7 +2596,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.layout.sidebarWidth.toFixed(1)} rem</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"侧栏宽度"}
                     type="range"
                     min={13.5}
                     max={22}
@@ -2647,15 +2611,17 @@ export default function Appearance() {
                   />
                 </div>
                 <p className="appearance-hint">调窄侧栏可显著扩大中间文章卡片/网格的可视空间（默认 17.5rem）</p>
+              
+              {embedded&&<InspectorDefault path="layout.sidebarWidth" label={"侧边栏列宽"} unit=" rem"/>}
               </div>
 
-              <div className="appearance-field">
+              {!embedded&&<div className="appearance-field">
                 <label>
                   <span>文章正文最大阅读宽度</span>
                   <span className="appearance-range-val">{settings.layout.articleMaxWidth} px</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"文章正文最大宽度"}
                     type="range"
                     min={560}
                     max={1400}
@@ -2670,13 +2636,15 @@ export default function Appearance() {
                   />
                 </div>
                 <p className="appearance-hint">控制文章详情页正文的水平最大宽度</p>
-              </div>
+              
+              {embedded&&<InspectorDefault path="layout.articleMaxWidth" label={"文章正文最大阅读宽度"} unit=" px"/>}
+              </div>}
             </div>
 
             <div className="appearance-grid-3">
               <div className="appearance-field">
                 <label>顶部导航栏菜单对齐</label>
-                <select
+                <select aria-label={"顶部导航栏菜单对齐"}
                   className="appearance-select"
                   value={settings.layout.topAppBarAlign}
                   onChange={(e) =>
@@ -2689,11 +2657,13 @@ export default function Appearance() {
                   <option value="center">居中对齐 (Center)</option>
                   <option value="left">紧靠标题左对齐 (Left)</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="layout.topAppBarAlign" label={"顶部导航栏菜单对齐"} choices={[{"value":"center","label":"居中对齐 (Center)"},{"value":"left","label":"紧靠标题左对齐 (Left)"}]}/>}
               </div>
 
               <div className="appearance-field">
                 <label>页面切换进度条样式</label>
-                <select
+                <select aria-label={"页面切换进度条样式"}
                   className="appearance-select"
                   value={settings.layout.progressStyle}
                   onChange={(e) =>
@@ -2707,11 +2677,13 @@ export default function Appearance() {
                   <option value="single">单向扫描单线 (Single)</option>
                   <option value="none">关闭进度条</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="layout.progressStyle" label={"页面切换进度条样式"} choices={[{"value":"dual","label":"双向扫描双线 (Dual)"},{"value":"single","label":"单向扫描单线 (Single)"},{"value":"none","label":"关闭进度条"}]}/>}
               </div>
 
               <div className="appearance-field">
                 <label>全站卡片圆角风格</label>
-                <select
+                <select aria-label={"卡片圆角"}
                   className="appearance-select"
                   value={settings.layout.cardRadius}
                   onChange={(e) =>
@@ -2729,32 +2701,17 @@ export default function Appearance() {
                   <option value="rounded">柔和圆润 (22px)</option>
                   <option value="pill">大圆角胶囊 (28px)</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="layout.cardRadius" label={"全站卡片圆角风格"} choices={[{"value":"sharp","label":"利落微圆角 (8px)"},{"value":"standard","label":"标准圆角 (16px · 默认)"},{"value":"rounded","label":"柔和圆润 (22px)"},{"value":"pill","label":"大圆角胶囊 (28px)"}]}/>}
               </div>
             </div>
 
             <div className="appearance-field">
               <label>顶部导航栏标题图标（站点名称左侧）</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
-                {BRAND_ICON_MODE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.brandIconMode === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: { ...settings.layout, brandIconMode: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
-              </div>
+              <StyleChoices kind="brand" label="顶部导航栏标题图标" options={BRAND_ICON_MODE_OPTIONS} value={settings.layout.brandIconMode} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,brandIconMode:v}}))}/>
               {settings.layout.brandIconMode === 'custom' && (
                 <div className="appearance-image-add" style={{ marginTop: '0.5rem', alignItems: 'center' }}>
-                  {settings.layout.brandCustomIcon && (
+                  {settings.layout.brandCustomIcon && (!embedded || studioLocalAsset(settings.layout.brandCustomIcon)) && (
                     <img
                       src={settings.layout.brandCustomIcon}
                       alt=""
@@ -2769,7 +2726,7 @@ export default function Appearance() {
                       }}
                     />
                   )}
-                  <input
+                  <input aria-label={"顶部导航栏标题图标（站点名称左侧）"}
                     className="appearance-input"
                     style={{ flex: 1 }}
                     placeholder="填入顶栏自定义图标外链 https://... 或点击右侧上传图片"
@@ -2803,9 +2760,13 @@ export default function Appearance() {
                   </label>
                 </div>
               )}
-            </div>
+            
+              {embedded&&<InspectorDefault path="layout.brandIconMode" label={"顶部导航栏标题图标"} choices={BRAND_ICON_MODE_OPTIONS}/>}
+              {embedded&&<InspectorDefault path="layout.brandCustomIcon" label={"自定义顶栏图标 URL"}/>}
+              </div>
           </section>
-
+    );
+    case 'cardDetails': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <Sparkles size={18} />
@@ -2814,47 +2775,17 @@ export default function Appearance() {
 
             <div className="appearance-field">
               <label>全站任意卡片悬停高亮边框（文章卡 + 侧栏资料/公告/统计/日历/标签/音乐等全部卡片）</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-                {GLOBAL_CARD_BORDER_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.globalCardBorderHover === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: { ...settings.layout, globalCardBorderHover: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
+              <StyleChoices kind="border-hover" label="卡片悬停高亮边框" options={GLOBAL_CARD_BORDER_OPTIONS} value={settings.layout.globalCardBorderHover} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,globalCardBorderHover:v}}))}/>
+            
+              {embedded&&<InspectorDefault path="layout.globalCardBorderHover" label={"卡片悬停高亮边框"} choices={GLOBAL_CARD_BORDER_OPTIONS}/>}
               </div>
-            </div>
 
             <div className="appearance-field">
               <label>文章标题与描述摘要悬停交互</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-                {CARD_TEXT_HOVER_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.cardTextHoverStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: { ...settings.layout, cardTextHoverStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
+              <StyleChoices kind="text-hover" label="文章标题与描述悬停交互" options={CARD_TEXT_HOVER_OPTIONS} value={settings.layout.cardTextHoverStyle} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,cardTextHoverStyle:v}}))}/>
+            
+              {embedded&&<InspectorDefault path="layout.cardTextHoverStyle" label={"文章标题与描述悬停交互"} choices={CARD_TEXT_HOVER_OPTIONS}/>}
               </div>
-            </div>
 
             <div className="appearance-field">
               <label>文章卡片悬停动效</label>
@@ -2876,9 +2807,11 @@ export default function Appearance() {
                   </button>
                 ))}
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="layout.cardHoverStyle" label={"文章卡片悬停动效"} choices={CARD_HOVER_STYLES}/>}
+              </div>
 
-            <SwitchRow
+            <div style={embedded?undefined:{display:"contents"}}><SwitchRow
               title="显示标题左侧装饰竖线"
               desc="关闭后呈现极简大标题样式"
               checked={settings.layout.showTitleAccentBar}
@@ -2888,11 +2821,13 @@ export default function Appearance() {
                   layout: { ...settings.layout, showTitleAccentBar: v },
                 })
               }
-            />
+            />{embedded&&<InspectorDefault path="layout.showTitleAccentBar" label={"显示标题左侧装饰竖线"}/>}</div>
           </section>
-
+    );
+    case 'feed': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">首页文章列表与封面排版</h2>
+            <figure className="sc-current" data-article-style-sample><figcaption>当前文章卡 · 示例预览</figcaption><ArticleStyleSample cover={settings.layout.coverStyle} side={settings.layout.coverPosition} meta={settings.layout.cardMetaStyle} badge={settings.layout.coverCategoryBadgeMode} list={settings.layout.listMode} coverDisplay={settings.layout.globalCoverDisplay} cardWidth={settings.layout.cardWidth}/></figure>
             <div className="appearance-grid-2">
               <div className="appearance-field">
                 <label>
@@ -2900,7 +2835,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.layout.pageSize} 篇</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"首页每页展示文章数"}
                     type="range"
                     min={3}
                     max={24}
@@ -2914,11 +2849,13 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="layout.pageSize" label={"首页每页展示文章数"} unit=" 篇"/>}
               </div>
 
               <div className="appearance-field">
                 <label>全局文章封面显示策略</label>
-                <select
+                <select aria-label={"全局文章封面显示策略"}
                   className="appearance-select"
                   value={settings.layout.globalCoverDisplay}
                   onChange={(e) =>
@@ -2935,84 +2872,40 @@ export default function Appearance() {
                   <option value="hide">全局隐藏所有文章封面</option>
                   <option value="show">全局强制显示有封面图的文章</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="layout.globalCoverDisplay" label={"全局文章封面显示策略"} choices={[{"value":"follow","label":"跟随每篇文章各自的封面开关"},{"value":"hide","label":"全局隐藏所有文章封面"},{"value":"show","label":"全局强制显示有封面图的文章"}]}/>}
               </div>
             </div>
 
             <div className="appearance-grid-3">
               <div className="appearance-field">
                 <label>默认列表形态</label>
-                <select
-                  className="appearance-select"
-                  value={settings.layout.listMode}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      layout: { ...settings.layout, listMode: e.target.value as 'list' | 'grid' },
-                    })
-                  }
-                >
-                  <option value="list">经典纵向列表 (List)</option>
-                  <option value="grid">瀑布流多列卡片网格 (Grid)</option>
-                </select>
+                <StyleChoices kind="post-list" label="默认列表形态" options={[{"value":"list","label":"经典纵向列表 (List)"},{"value":"grid","label":"瀑布流多列卡片网格 (Grid)"}] as const} value={settings.layout.listMode} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,listMode:v}}))}/>
+              
+              {embedded&&<InspectorDefault path="layout.listMode" label={"默认列表形态"} choices={[{"value":"list","label":"经典纵向列表 (List)"},{"value":"grid","label":"瀑布流多列卡片网格 (Grid)"}] as const}/>}
               </div>
 
               <div className="appearance-field">
                 <label>列表模式封面图位置</label>
-                <select
-                  className="appearance-select"
-                  value={settings.layout.coverPosition}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      layout: { ...settings.layout, coverPosition: e.target.value as 'left' | 'right' },
-                    })
-                  }
-                >
-                  <option value="right">封面在右侧（默认）</option>
-                  <option value="left">封面在左侧</option>
-                </select>
+                <StyleChoices kind="cover-position" label="列表模式封面图位置" options={[{"value":"right","label":"封面在右侧（默认）"},{"value":"left","label":"封面在左侧"}] as const} value={settings.layout.coverPosition} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,coverPosition:v}}))}/>
+              
+              {embedded&&<InspectorDefault path="layout.coverPosition" label={"列表模式封面图位置"} choices={[{"value":"right","label":"封面在右侧（默认）"},{"value":"left","label":"封面在左侧"}] as const}/>}
               </div>
 
               <div className="appearance-field">
                 <label>网格模式单卡最小宽度</label>
-                <select
-                  className="appearance-select"
-                  value={settings.layout.cardWidth}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      layout: { ...settings.layout, cardWidth: e.target.value as 'compact' | 'regular' | 'relaxed' },
-                    })
-                  }
-                >
-                  <option value="compact">紧凑密排 (20rem)</option>
-                  <option value="regular">标准卡片 (24rem · 推荐)</option>
-                  <option value="relaxed">宽松大卡 (28rem)</option>
-                </select>
+                <StyleChoices kind="card-width" label="网格模式单卡最小宽度" options={[{"value":"compact","label":"紧凑密排 (20rem)"},{"value":"regular","label":"标准卡片 (24rem · 推荐)"},{"value":"relaxed","label":"宽松大卡 (28rem)"}] as const} value={settings.layout.cardWidth} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,cardWidth:v}}))}/>
+              
+              {embedded&&<InspectorDefault path="layout.cardWidth" label={"网格模式单卡最小宽度"} choices={[{"value":"compact","label":"紧凑密排 (20rem)"},{"value":"regular","label":"标准卡片 (24rem · 推荐)"},{"value":"relaxed","label":"宽松大卡 (28rem)"}] as const}/>}
               </div>
             </div>
 
             <div className="appearance-field">
               <label>文章封面布局形态</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
-                {COVER_STYLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.coverStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: { ...settings.layout, coverStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
+              <StyleChoices kind="cover" label="文章封面布局形态" options={COVER_STYLE_OPTIONS} value={settings.layout.coverStyle} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,coverStyle:v}}))}/>
+            
+              {embedded&&<InspectorDefault path="layout.coverStyle" label={"文章封面布局形态"} choices={COVER_STYLE_OPTIONS}/>}
               </div>
-            </div>
 
             <div className="appearance-field">
               <label>封面图片悬停触发方式</label>
@@ -3034,59 +2927,26 @@ export default function Appearance() {
                   </button>
                 ))}
               </div>
-            </div>
+            
+              {embedded&&<InspectorDefault path="layout.coverHoverTrigger" label={"封面图片悬停触发方式"} choices={COVER_HOVER_TRIGGER_OPTIONS}/>}
+              </div>
 
             <div className="appearance-field">
               <label>文章卡片日期、分类与字数样式</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-                {CARD_META_STYLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.cardMetaStyle === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: { ...settings.layout, cardMetaStyle: opt.value },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
+              <StyleChoices kind="meta" label="文章卡片日期、分类与字数样式" options={CARD_META_STYLE_OPTIONS} value={settings.layout.cardMetaStyle} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,cardMetaStyle:v}}))}/>
+            
+              {embedded&&<InspectorDefault path="layout.cardMetaStyle" label={"文章卡片日期、分类与字数样式"} choices={CARD_META_STYLE_OPTIONS}/>}
               </div>
-            </div>
 
             <div className="appearance-field">
               <label>文章卡片右上角分类小徽章显示范围</label>
-              <div className="appearance-choice-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-                {COVER_BADGE_MODE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`appearance-choice-card ${settings.layout.coverCategoryBadgeMode === opt.value ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        layout: {
-                          ...settings.layout,
-                          coverCategoryBadgeMode: opt.value,
-                          showCoverCategoryBadge: opt.value !== 'off',
-                        },
-                      })
-                    }
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.desc}</span>
-                  </button>
-                ))}
+              <StyleChoices kind="cover-badge" label="分类小徽章显示范围" options={COVER_BADGE_MODE_OPTIONS} value={settings.layout.coverCategoryBadgeMode} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,coverCategoryBadgeMode:v,showCoverCategoryBadge:v!=='off'}}))}/>
+            
+              {embedded&&<InspectorDefault path="layout.coverCategoryBadgeMode" label={"分类小徽章显示范围"} choices={COVER_BADGE_MODE_OPTIONS}/>}
               </div>
-            </div>
           </section>
-
-
-
+    );
+    case 'sides': return (
           <section className="wc-card appearance-section">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
               <h2 className="appearance-section-title" style={{ borderBottom: 'none', paddingBottom: 0 }}>
@@ -3099,70 +2959,28 @@ export default function Appearance() {
             </div>
 
             <div className="appearance-grid-3">
-              <SwitchRow
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="启用博客侧边栏"
                 desc="关闭后正文将占满整行宽度"
                 checked={settings.sidebar.enable}
                 onChange={(v) => setSettings({ ...settings, sidebar: { ...settings.sidebar, enable: v } })}
-              />
+              />{embedded&&<InspectorDefault path="sidebar.enable" label={"启用博客侧边栏"}/>}</div>
               <div className="appearance-field">
                 <label>侧栏编排模式</label>
-                <select
-                  className="appearance-select"
-                  value={settings.sidebar.arrangement}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      sidebar: { ...settings.sidebar, arrangement: e.target.value as 'single' | 'dual' },
-                    })
-                  }
-                >
-                  <option value="dual">双侧栏三列布局</option>
-                  <option value="single">单侧栏紧凑布局</option>
-                </select>
+                <StyleChoices kind="sidebar-layout" label="侧栏编排模式" options={[{"value":"dual","label":"双侧栏三列布局"},{"value":"single","label":"单侧栏紧凑布局"}] as const} value={settings.sidebar.arrangement} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,arrangement:v}}))}/>
+              
+              {embedded&&<InspectorDefault path="sidebar.arrangement" label={"侧栏编排模式"} choices={[{"value":"dual","label":"双侧栏三列布局"},{"value":"single","label":"单侧栏紧凑布局"}] as const}/>}
               </div>
               <div className="appearance-field">
                 <label>单栏时侧栏位置</label>
-                <select
-                  className="appearance-select"
-                  value={settings.sidebar.side}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      sidebar: { ...settings.sidebar, side: e.target.value as 'left' | 'right' },
-                    })
-                  }
-                >
-                  <option value="left">位于左侧</option>
-                  <option value="right">位于右侧</option>
-                </select>
+                <StyleChoices kind="sidebar-side" label="单栏时侧栏位置" options={[{"value":"left","label":"位于左侧"},{"value":"right","label":"位于右侧"}] as const} value={settings.sidebar.side} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,side:v}}))}/>
+              
+              {embedded&&<InspectorDefault path="sidebar.side" label={"单栏时侧栏位置"} choices={[{"value":"left","label":"位于左侧"},{"value":"right","label":"位于右侧"}] as const}/>}
               </div>
             </div>
           </section>
-        </>
-      )}
-
-      {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
-      {activeTab === 'widgets' && (
-        <section className="wc-card appearance-section">
-          <PageWidgetsManager
-            onConfigure={(id,scope,col)=>setWidgetTarget({id,scope,col})}
-            value={settings.pageWidgets}
-            onChange={(nextPageWidgets) =>
-              setSettings((prev) => ({
-                ...prev,
-                pageWidgets: nextPageWidgets,
-              }))
-            }
-            onNotify={(msg) => toast.info(msg)}
-          />
-          {widgetTarget && <WidgetSettingsDialog target={widgetTarget} initial={settings} onClose={()=>setWidgetTarget(null)} onApply={s=>{setSettings(s);setWidgetTarget(null);}}/>}
-        </section>
-      )}
-
-      {/* 4. 字体与文章（字体排版 + 文章目录 TOC + 代码块 + 版权推荐） */}
-      {activeTab === 'article' && (
-        <>
+    );
+    case 'entry': return (
           <section className="wc-card appearance-section" aria-labelledby="article-entrance-title">
             <h2 className="appearance-section-title" id="article-entrance-title">文章定位动画</h2>
             <div className="appearance-choice-grid" aria-label="文章定位动画">
@@ -3179,13 +2997,16 @@ export default function Appearance() {
               ))}
             </div>
             <p className="appearance-hint">保存后，下次打开文章即生效。手机窄屏、系统减少动态效果、返回和目录跳转不播放入场动画。</p>
-          </section>
-
+          
+              {embedded&&<InspectorDefault path="article.entranceMotion" label={"文章定位动画"} choices={[{value:"float",label:"浮幕入场"},{value:"none",label:"无动画"}]}/>}
+              </section>
+    );
+    case 'families': return (
           <section className="wc-card appearance-section">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
               <h2 className="appearance-section-title" style={{ borderBottom: 'none', paddingBottom: 0 }}>
                 <Type size={18} />
-                标题字体、正文字体与代码块字体（点击卡片直接预览与选用）
+                {embedded?"标题、正文与代码字体":"标题字体、正文字体与代码块字体（点击卡片直接预览与选用）"}
               </h2>
               <button
                 type="button"
@@ -3214,13 +3035,13 @@ export default function Appearance() {
               标题可独立指定全濑体等手写字体，正文搭配清爽圆体或无衬线字，兼顾视觉层次与长文阅读体验。
             </p>
 
-            <div className="appearance-font-card">
+            <div className={embedded?"ws-font-role-section":"appearance-font-card"}>
               <div className="appearance-field">
-                <label>独立标题字体 (Heading Font · 用于文章标题与卡片标题)</label>
+                {!embedded&&<><label>独立标题字体 (Heading Font · 用于文章标题与卡片标题)</label>
                 <p className="appearance-hint">
                   默认「跟随中文字体」；也可单独为标题指定「cjkFonts 全濑体」等手写/艺术字体，与正文形成高级层次对比。
-                </p>
-                <div className="appearance-font-grid">
+                </p></>}
+                {embedded?<div className="ws-font-role"><label className="ws-field ws-ctx-choice"><span>独立标题字体</span><select aria-label="独立标题字体" value={settings.fonts.headingPreset} onChange={e=>setSettings(p=>({...p,fonts:{...p.fonts,headingPreset:e.target.value}}))}><option value="inherit">跟随中文字体（默认）</option>{CJK_FONT_OPTIONS.filter(o=>o.value!=="custom"&&o.value!=="default").map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label><div className="appearance-font-sample" data-selected-font-sample="heading" style={{fontFamily:settings.fonts.headingPreset==="inherit"?resolvePreviewSansFamily():CJK_FONT_OPTIONS.find(o=>o.value===settings.fonts.headingPreset)?.family??resolvePreviewSansFamily(),fontWeight:settings.fonts.headingWeight,fontSynthesis:"weight style",overflowWrap:"anywhere",minHeight:0,padding:"6px 8px"}}>云函数和负载均衡 · MySQL 核心笔记</div></div>:<div className="appearance-font-grid">
                   <button
                     type="button"
                     className={`appearance-font-option ${settings.fonts.headingPreset === 'inherit' ? 'active' : ''}`}
@@ -3266,7 +3087,9 @@ export default function Appearance() {
                       </div>
                     </button>
                   ))}
-                </div>
+                </div>}
+              
+              {embedded&&<InspectorDefault path="fonts.headingPreset" label={"独立标题字体"} choices={[{value:"inherit",label:"跟随中文字体（默认）"},...CJK_FONT_OPTIONS]}/>}
               </div>
             </div>
 
@@ -3274,28 +3097,29 @@ export default function Appearance() {
               'cjk',
               '中文字体 (CJK · 正文主体)',
               '每张卡片均已按对应字体实时渲染，点击即可选中并可在底部综合预览区查看混排效果',
-              CJK_FONT_OPTIONS,
+              CJK_FONT_OPTIONS, embedded,
             )}
             {renderFontRole(
               'latin',
               '英文字体与数字 (Latin)',
               '优先渲染正文中的英文字母、标点与数字，与中文字体自动混排',
-              LATIN_FONT_OPTIONS,
+              LATIN_FONT_OPTIONS, embedded,
             )}
             {renderFontRole(
               'mono',
               '代码块等宽字体 (Monospace)',
               '用于 Markdown 行内代码、Expressive Code 代码块与终端输出',
-              MONO_FONT_OPTIONS,
+              MONO_FONT_OPTIONS, embedded,
             )}
           </section>
-
+    );
+    case 'typeScale': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">标题粗细、字号、行高与综合排版预览</h2>
             <div className="appearance-grid-2">
               <div className="appearance-field">
                 <label>标题字重 (Heading Weight · 全濑体推荐 700 粗体)</label>
-                <select
+                <select aria-label={"标题字重 (Heading Weight · 全濑体推荐 700 粗体)"}
                   className="appearance-select"
                   value={settings.fonts.headingWeight}
                   onChange={(e) =>
@@ -3310,6 +3134,8 @@ export default function Appearance() {
                   <option value={700}>粗体 (700)</option>
                   <option value={800}>特粗 (800)</option>
                 </select>
+              
+              {embedded&&<InspectorDefault path="fonts.headingWeight" label={"标题字重"}/>}
               </div>
 
               <div className="appearance-field">
@@ -3318,7 +3144,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.fonts.cardTitleSize} px</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"首页文章卡片标题字号"}
                     type="range"
                     min={18}
                     max={28}
@@ -3332,6 +3158,8 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="fonts.cardTitleSize" label={"首页文章卡片标题字号"} unit=" px"/>}
               </div>
             </div>
 
@@ -3342,7 +3170,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.fonts.baseFontSize} px</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"全站桌面基准字号"}
                     type="range"
                     min={14}
                     max={19}
@@ -3356,6 +3184,8 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="fonts.baseFontSize" label={"全站桌面基准字号"} unit=" px"/>}
               </div>
 
               <div className="appearance-field">
@@ -3364,7 +3194,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.fonts.articleLineHeight.toFixed(2)}</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"文章正文行高"}
                     type="range"
                     min={1.45}
                     max={2.15}
@@ -3378,6 +3208,8 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="fonts.articleLineHeight" label={"文章正文行高"}/>}
               </div>
 
               <div className="appearance-field">
@@ -3386,7 +3218,7 @@ export default function Appearance() {
                   <span className="appearance-range-val">{settings.fonts.codeFontSize} px</span>
                 </label>
                 <div className="appearance-range-row">
-                  <input
+                  <input aria-label={"代码块字号"}
                     type="range"
                     min={12}
                     max={18}
@@ -3400,6 +3232,8 @@ export default function Appearance() {
                     }
                   />
                 </div>
+              
+              {embedded&&<InspectorDefault path="fonts.codeFontSize" label={"代码块字号"} unit=" px"/>}
               </div>
             </div>
 
@@ -3438,8 +3272,8 @@ export default function Appearance() {
               </pre>
             </div>
           </section>
-
-          {/* 文章目录与代码块配置 */}
+    );
+    case 'contents': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <ListTree size={18} />
@@ -3447,7 +3281,8 @@ export default function Appearance() {
             </h2>
             <TocFields settings={settings} setSettings={setSettings} />
           </section>
-
+    );
+    case 'code': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <FileCode2 size={18} />
@@ -3456,7 +3291,7 @@ export default function Appearance() {
             <div className="appearance-grid-2">
               <div className="appearance-field">
                 <label>浅色模式代码块主题 (Expressive Code)</label>
-                <select
+                <select aria-label={"浅色模式代码块主题 (Expressive Code)"}
                   className="appearance-select"
                   value={settings.article.codeLightTheme}
                   onChange={(e) =>
@@ -3472,10 +3307,12 @@ export default function Appearance() {
                     </option>
                   ))}
                 </select>
+              
+              {embedded&&<InspectorDefault path="article.codeLightTheme" label={"浅色模式代码块主题 (Expressive Code)"}/>}
               </div>
               <div className="appearance-field">
                 <label>深色模式代码块主题 (Expressive Code)</label>
-                <select
+                <select aria-label={"深色模式代码块主题 (Expressive Code)"}
                   className="appearance-select"
                   value={settings.article.codeDarkTheme}
                   onChange={(e) =>
@@ -3491,42 +3328,45 @@ export default function Appearance() {
                     </option>
                   ))}
                 </select>
+              
+              {embedded&&<InspectorDefault path="article.codeDarkTheme" label={"深色模式代码块主题 (Expressive Code)"}/>}
               </div>
             </div>
-            <SwitchRow
+            <div style={embedded?undefined:{display:"contents"}}><SwitchRow
               title="代码块显示行号"
               desc="关闭后隐藏代码块左侧行号槽，更适合极简窄屏阅读"
               checked={settings.article.showLineNumbers}
               onChange={(v) =>
                 setSettings({ ...settings, article: { ...settings.article, showLineNumbers: v } })
               }
-            />
+            />{embedded&&<InspectorDefault path="article.showLineNumbers" label={"代码块显示行号"}/>}</div>
           </section>
-
+    );
+    case 'reading': return (
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">文章详情页阅读增强</h2>
             <div className="appearance-grid-2">
-              <SwitchRow
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="显示「复制文章链接」分享按钮"
                 checked={settings.article.shareEnable}
                 onChange={(v) =>
                   setSettings({ ...settings, article: { ...settings.article, shareEnable: v } })
                 }
-              />
-              <SwitchRow
+              />{embedded&&<InspectorDefault path="article.shareEnable" label={"显示「复制文章链接」分享按钮"}/>}</div>
+              <div style={embedded?undefined:{display:"contents"}}><SwitchRow
                 title="启用过时文章提醒条"
                 desc="文章距上次更新超过设定天数时自动在顶部展示提示"
                 checked={settings.article.lastUpdatedEnable}
                 onChange={(v) =>
                   setSettings({ ...settings, article: { ...settings.article, lastUpdatedEnable: v } })
                 }
-              />
+              />{embedded&&<InspectorDefault path="article.lastUpdatedEnable" label={"启用过时文章提醒条"}/>}</div>
             </div>
 
             <div className="appearance-grid-3">
               <div className="appearance-field">
                 <label>过时提醒触发天数</label>
-                <input
+                <input aria-label={"过时提醒触发天数"}
                   type="number"
                   min={1}
                   max={3650}
@@ -3542,10 +3382,12 @@ export default function Appearance() {
                     })
                   }
                 />
+              
+              {embedded&&<InspectorDefault path="article.lastUpdatedMinDays" label={"过时提醒触发天数"} unit=" 天"/>}
               </div>
               <div className="appearance-field">
                 <label>相关推荐文章条数 (0-8)</label>
-                <input
+                <input aria-label={"相关推荐文章条数 (0-8)"}
                   type="number"
                   min={0}
                   max={8}
@@ -3561,10 +3403,12 @@ export default function Appearance() {
                     })
                   }
                 />
+              
+              {embedded&&<InspectorDefault path="article.relatedCount" label={"相关推荐文章条数 (0-8)"} unit=" 条"/>}
               </div>
               <div className="appearance-field">
                 <label>随便看看文章条数 (0-8)</label>
-                <input
+                <input aria-label={"随便看看文章条数 (0-8)"}
                   type="number"
                   min={0}
                   max={8}
@@ -3580,29 +3424,31 @@ export default function Appearance() {
                     })
                   }
                 />
+              
+              {embedded&&<InspectorDefault path="article.randomCount" label={"随便看看文章条数 (0-8)"} unit=" 条"/>}
               </div>
             </div>
 
-            <SwitchRow
+            <div style={embedded?undefined:{display:"contents"}}><SwitchRow
               title="启用文末文章探索卡片（相关推荐 / 随便看看）"
               checked={settings.article.discoveryEnable}
               onChange={(v) =>
                 setSettings({ ...settings, article: { ...settings.article, discoveryEnable: v } })
               }
-            />
+            />{embedded&&<InspectorDefault path="article.discoveryEnable" label={"启用文末文章探索卡片（相关推荐 / 随便看看）"}/>}</div>
 
-            <SwitchRow
+            <div style={embedded?undefined:{display:"contents"}}><SwitchRow
               title="显示文末版权声明卡片"
               checked={settings.article.licenseEnable}
               onChange={(v) =>
                 setSettings({ ...settings, article: { ...settings.article, licenseEnable: v } })
               }
-            />
+            />{embedded&&<InspectorDefault path="article.licenseEnable" label={"显示文末版权声明卡片"}/>}</div>
 
             <div className="appearance-grid-2">
               <div className="appearance-field">
                 <label>版权协议名称</label>
-                <input
+                <input aria-label={"版权协议名称"}
                   className="appearance-input"
                   value={settings.article.licenseName}
                   onChange={(e) =>
@@ -3612,10 +3458,12 @@ export default function Appearance() {
                     })
                   }
                 />
+              
+              {embedded&&<InspectorDefault path="article.licenseName" label={"版权协议名称"}/>}
               </div>
               <div className="appearance-field">
                 <label>版权协议详情链接</label>
-                <input
+                <input aria-label={"版权协议详情链接"}
                   className="appearance-input"
                   value={settings.article.licenseUrl}
                   onChange={(e) =>
@@ -3625,11 +3473,137 @@ export default function Appearance() {
                     })
                   }
                 />
+              
+              {embedded&&<InspectorDefault path="article.licenseUrl" label={"版权协议详情链接"}/>}
               </div>
             </div>
           </section>
-        </>
+    );
+  }}
+
+  const currentMeta = SECTION_META[activeTab];
+
+  if (loading) {
+    return (
+      <div className="wc-page appearance-page">
+        <header className="wc-page-header">
+          <div className="wc-page-heading">
+            <span className="wc-accent-bar" />
+            <div>
+              <h1 className="wc-page-title">{currentMeta.title}</h1>
+              <p className="wc-page-subtitle">{currentMeta.subtitle}</p>
+            </div>
+          </div>
+        </header>
+        <div className="wc-loading" style={{ minHeight: '12rem' }}>
+          <Loader2 size={18} className="wc-spinner" /> 加载中...
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <InspectorDefaultsProvider factory={DEFAULT_SETTINGS} current={settings} saved={savedSnapshot} confirm={confirmation.request} setSettings={(next) => history.setValue(old=>({...old,settings:typeof next==='function'?next(old.settings):next}))}>
+    <div className={'wc-page appearance-page'+(activeTab==='widgets'?' appearance-widget-page':'')} {...inputGroup.events} data-undo-depth={history.undoDepth} data-redo-depth={history.redoDepth}>
+      {confirmation.dialog}<AppearanceDraftGuard dirty={isDirty&&!loading} busy={saving||Boolean(uploadingKey)}/>
+      <header className={'wc-page-header'+(activeTab==='widgets'?' appearance-widget-header':'')}>
+        <div className="wc-page-heading">
+          <span className="wc-accent-bar" />
+          <div>
+            <h1 className="wc-page-title">
+              {activeTab==='widgets'?'页面组件':currentMeta.title}
+              {activeTab!=='widgets'&&<span className="appearance-ver-pill">v{settings.version}</span>}
+            </h1>
+            {activeTab!=='widgets'&&<p className="wc-page-subtitle">{currentMeta.subtitle}</p>}
+          </div>
+        </div>
+
+        {activeTab==='widgets'&&compactWidgetHeader?<div className="wc-page-actions appearance-widget-compact-actions">
+          <span className={'appearance-widget-status'+(isDirty?' dirty':'')} role="status" aria-live="polite" title={isDirty?'有未保存修改':'已保存'}>{isDirty?'未保存':'已保存'}</span>
+          <button type="button" className="wc-btn wc-btn-primary" onClick={handleSave} disabled={saving}>{saving?<Loader2 size={15} className="wc-spinner"/>:<Save size={15}/>}<span>{saving?'保存中...':'保存配置'}</span></button>
+          <details className="appearance-widget-more" ref={compactHeaderMenu}>
+            <summary aria-label="更多外观操作" title="更多外观操作"><MoreHorizontal size={20}/></summary>
+            <div className="appearance-widget-more-popup">
+              <HistoryButtons {...historyControls}/>
+              {isDirty&&<button type="button" className="wc-btn wc-btn-secondary" onClick={()=>{if(compactHeaderMenu.current)compactHeaderMenu.current.open=false;void handleDiscard()}} disabled={saving}><Undo2 size={14}/> 放弃修改</button>}
+              <AppearanceLivePreview settings={settings} triggerLabel="实站预览"/>
+              <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
+            </div>
+          </details>
+        </div>:<div className="wc-page-actions">
+          <HistoryButtons {...historyControls}/>
+          {activeTab==='widgets' ? (
+            <>
+              <span className={'appearance-widget-status'+(isDirty?' dirty':'')} role="status" aria-live="polite">
+                {isDirty?'有未保存修改':'已保存'}
+              </span>
+              {isDirty&&<button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard} disabled={saving}><Undo2 size={14}/> 放弃</button>}
+              <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
+            </>
+          ) : (
+            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleResetCurrentSection}
+              title="仅重置当前板块，不影响其它设置"><RotateCcw size={15}/> 恢复本板块默认</button>
+          )}
+          <AppearanceLivePreview settings={settings} triggerLabel={activeTab==='widgets'?'实站预览':'实时预览'}/>
+          {activeTab!=='widgets'&&(
+            <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer"
+              className="wc-btn wc-btn-secondary" style={{textDecoration:'none'}}>
+              <ExternalLink size={15}/> 查看已保存前台
+            </a>
+          )}
+
+          <button type="button" className="wc-btn wc-btn-primary" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 size={15} className="wc-spinner" /> : <Save size={15} />}
+            {saving ? '保存中...' : '保存配置'}
+          </button>
+        </div>}
+      </header>
+
+      {/* 1. 配色与背景 */}
+      {activeTab === 'theme' && <>{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
+
+      {/* 2. 页面与列表布局 */}
+      {activeTab === 'layout' && <>{renderGroup('geometry')}{renderGroup('cardDetails')}{renderGroup('feed')}{renderGroup('sides')}</>}
+
+      {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
+      {activeTab === 'widgets' && (
+        <section className="appearance-widget-shell">
+          <PageWidgetsManager
+            fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
+            onConfigure={(id,scope,col)=>setWidgetTarget({id,scope,col})}
+            value={settings.pageWidgets}
+            appearance={{
+              theme:settings.theme,banner:settings.banner,fonts:settings.fonts,layout:settings.layout,
+              sidebar:{side:settings.sidebar.side,enable:settings.sidebar.enable,arrangement:settings.sidebar.arrangement,
+                profileCardStyle:settings.sidebar.profileCardStyle,tagChipStyle:settings.sidebar.tagChipStyle,tagSortMode:settings.sidebar.tagSortMode,
+                announcementClosable:settings.sidebar.announcementClosable,socialLinks:settings.sidebar.socialLinks.map(({icon,name})=>({icon,name}))},
+              article:{...settings.article,licenseUrl:undefined},
+            }}
+            renderContext={(context,scope,palettePreview)=><StudioContextControls context={context} scope={scope} settings={settings} setSettings={setSettings}
+              options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS,style:M3_STYLES,texture:TEXTURE_PRESETS}}
+              renderGroup={group=>renderGroup(group,true,palettePreview)}/>}
+            renderQuick={id=>{
+              const shared=(label:string,control:React.ReactNode)=><><h5>跨页共享</h5><label className="ws-field">{label}{control}</label></>;
+              if(id==='profile')return <><h5>跨页共享</h5><div className="ws-field"><span>资料卡样式</span><StyleChoices compact kind="profile" label="侧边栏个人资料卡样式" options={PROFILE_CARD_STYLE_OPTIONS} value={settings.sidebar.profileCardStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,profileCardStyle:v}}))}/><InspectorDefault path="sidebar.profileCardStyle" label="资料卡样式" choices={PROFILE_CARD_STYLE_OPTIONS}/></div></>;
+              if(id==='tags')return <><h5>跨页共享</h5><div className="ws-field"><span>标签外观</span><StyleChoices compact kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="标签外观" choices={TAG_CHIP_STYLE_OPTIONS}/></div><label className="ws-field">标签排序<select value={settings.sidebar.tagSortMode} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagSortMode:e.target.value as TagSortMode}}))}>{TAG_SORT_MODE_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label><InspectorDefault path="sidebar.tagSortMode" label="标签排序" choices={TAG_SORT_MODE_OPTIONS}/></>;
+              if(id==='announcement')return <>{shared('公告关闭按钮',<select value={settings.sidebar.announcementClosable?'show':'hide'} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,announcementClosable:e.target.value==='show'}}))}><option value="show">允许访客关闭</option><option value="hide">不允许关闭</option></select>)}<InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>;
+              if(id==='toc')return <><h5>跨页共享</h5><div className="ws-field"><span>目录样式</span><StyleChoices compact kind="toc" label="目录风格模式" options={TOC_STYLE_OPTIONS} value={settings.article.tocStyle} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocStyle:v}}))}/><InspectorDefault path="article.tocStyle" label="目录样式" choices={TOC_STYLE_OPTIONS}/></div></>;
+              return null;
+            }}
+            onChange={(nextPageWidgets) =>
+              setSettings((prev) => ({
+                ...prev,
+                pageWidgets: nextPageWidgets,
+              }))
+            }
+            onNotify={(msg) => toast.info(msg)}
+          />
+          {widgetTarget && createPortal(<WidgetSettingsDialog target={widgetTarget} initial={settings} onClose={()=>setWidgetTarget(null)} onApply={s=>{setSettings(s);setWidgetTarget(null);}}/>, document.fullscreenElement || document.body)}
+        </section>
       )}
+
+      {/* 4. 字体与文章（字体排版 + 文章目录 TOC + 代码块 + 版权推荐） */}
+      {activeTab === 'article' && <>{renderGroup('entry')}{renderGroup('families')}{renderGroup('typeScale')}{renderGroup('contents')}{renderGroup('code')}{renderGroup('reading')}</>}
 
       {/* 5. 高级与配置（建站日期/交互/页脚/CSS + 缓存推送/导入导出/重置） */}
       {activeTab === 'manage' && (
@@ -3986,7 +3960,7 @@ export default function Appearance() {
                 }
               />
               <SwitchRow
-                title="允许切换纯色 / 横幅背景模式"
+                title="允许切换四种壁纸模式"
                 checked={settings.extras.visitorPanel.wallpaperMode}
                 onChange={(v) =>
                   setSettings({
@@ -4088,7 +4062,8 @@ export default function Appearance() {
               <button
                 type="button"
                 className="wc-btn wc-btn-primary"
-                disabled={saving}
+                disabled={saving||isDirty}
+                title={isDirty?'请先保存配置':'推送已保存版本'}
                 onClick={handlePushToVisitors}
               >
                 {saving ? <Loader2 size={15} className="wc-spinner" /> : <RefreshCw size={15} />}
@@ -4110,7 +4085,7 @@ export default function Appearance() {
             <div className="appearance-manage-card">
               <div className="appearance-manage-info">
                 <strong>导入配置恢复 (JSON)</strong>
-                <span>选择备份的 JSON 文件一键恢复并写入数据库。</span>
+                <span>将备份载入当前草稿；可先预览和撤销，保存后生效。</span>
               </div>
               <button
                 type="button"
@@ -4144,7 +4119,7 @@ export default function Appearance() {
             <div className="appearance-manage-card danger-zone">
               <div className="appearance-manage-info">
                 <strong>重置全部博客外观</strong>
-                <span>将全部博客外观板块恢复为出厂默认（不影响后台样式）。</span>
+                <span>恢复当前外观草稿，可撤销；点击保存后才写入，不影响后台样式。</span>
               </div>
               <button
                 type="button"
@@ -4180,7 +4155,7 @@ export default function Appearance() {
       )}
 
       {/* 底部浮动未保存提醒条 */}
-      {isDirty && (
+      {isDirty && activeTab!=='widgets' && (
         <div className="wc-floating-savebar" role="status" aria-live="polite">
           <span className="wc-floating-savebar-dot" />
           <span className="wc-floating-savebar-text">当前页面有未保存修改</span>
@@ -4201,5 +4176,6 @@ export default function Appearance() {
         </div>
       )}
     </div>
+    </InspectorDefaultsProvider>
   );
 }

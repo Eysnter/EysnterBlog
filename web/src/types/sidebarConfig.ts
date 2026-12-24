@@ -177,7 +177,16 @@ export interface QuoteWidget {
 	pages?: SidebarPage[];
 }
 
+/** Cross-page card configured by the page-widget layout, not the legacy sidebar catalogue. */
+export interface DedicatedSidebarWidget {
+ type: import("@utils/page-widgets").DedicatedWidgetId;
+ enable:boolean;
+ slot:SidebarWidgetSlot;
+ column?:SidebarColumn;
+ pages?:SidebarPage[];
+}
 export type SidebarWidget =
+ | DedicatedSidebarWidget
 	| ProfileWidget
 	| CategoriesWidget
 	| TagsWidget

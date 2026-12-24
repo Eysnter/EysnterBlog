@@ -1,0 +1,285 @@
+import { StudioInspectorGroups } from './StudioSettingsGroups';
+import { WidgetCollapseDefault, WidgetDefaultActions, WidgetSlotDefault } from './InspectorDefaults';
+import type { StudioContext } from './StudioContextControls';
+import type { AppearanceSettings } from '../pages/Appearance';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type DragEvent } from 'react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Palette, PanelsTopLeft, Pencil, GripVertical, PanelLeftOpen, SlidersHorizontal, X, Maximize2, Minimize2, Monitor, ChevronDown, MousePointer2, Plus, Settings2, Smartphone, Tablet, Trash2 } from 'lucide-react';
+import { WIDGET_CATALOG_MAP as catalog, getAvailableWidgetsForScope, type PageWidgetId as Id, type PageWidgetItem as Item, type PageWidgetLayout as Layout, type PageWidgetScope as Scope } from '../utils/pageWidgetsCatalog';
+import StudioWidgetLayer from './StudioWidgetLayer';
+import StudioLibrary from './StudioLibrary';
+import { WidgetPreview, PageContentPreview, StudioPageHeader, StudioWallpaper, useWidgetStudioPublicPreview } from './WidgetStudioContent';
+import './WidgetStudio.css';
+
+type Col='left'|'right';
+type Device='desktop'|'tablet'|'mobile';
+type Panel='library'|'canvas'|'inspector';
+export type StudioProps={
+  fullscreenActions?:ReactNode; navigation?:ReactNode; scope:Scope; layout:Layout; onLayout:(next:Layout)=>void; onConfigure:(id:Id,scope:Scope,col:Col)=>void;
+  appearance:{sidebar:{side:Col;enable:boolean;arrangement:string;profileCardStyle:string;tagChipStyle:string;[key:string]:unknown};article:Record<string,unknown>} & Pick<AppearanceSettings,'layout'|'theme'|'banner'|'fonts'>;
+  renderContext:(context:StudioContext,scope:Scope,palettePreview?:{primary?:string;ink?:string;muted?:string;soft?:string;surface?:string;page?:string})=>ReactNode;
+  renderQuick:(id:Id)=>ReactNode; icon:(key:string,size?:number)=>ReactNode;
+};
+const names={left:'左栏',right:'右栏'};
+// A device is a logical blog viewport, not the space left over by an editor drawer.
+const deviceSizes:Record<Device,ReadonlyArray<readonly [number,number]>>={
+ desktop:[[1366,768],[1440,900],[1920,1080],[2048,1152],[2560,1440]],
+ tablet:[[768,1024],[820,1180],[960,1280]],mobile:[[360,800],[390,844],[430,932]]
+};
+const opposite=(col:Col):Col=>col==='left'?'right':'left';
+const automaticDevice=():Device=>window.innerWidth<=600?'mobile':window.matchMedia('(pointer:coarse)').matches&&window.innerWidth<=1024?'tablet':'desktop';
+export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,appearance,renderQuick,renderContext,icon}:StudioProps) {
+  const [selected,setSelected]=useState<Id|null>(null);
+  const [context,setContext]=useState<StudioContext>('widget');
+  const [osDark,setOsDark]=useState(()=>window.matchMedia('(prefers-color-scheme:dark)').matches);
+  useEffect(()=>{const m=window.matchMedia('(prefers-color-scheme:dark)');const sync=()=>setOsDark(m.matches);m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[]);
+  const dark=appearance.theme.defaultMode==='dark'||(appearance.theme.defaultMode==='auto'&&osDark);
+  const [column,setColumn]=useState<Col>('left'),[device,setDevice]=useState<Device>(automaticDevice),[panel,setPanel]=useState<Panel>('canvas');
+  const preview=useWidgetStudioPublicPreview(scope,{...appearance,pageWidgets:{[scope]:layout}},device,true,dark?'dark':'light');
+  const [drag,setDrag]=useState<Id|null>(null),[drop,setDrop]=useState<{col:Col,index:number}|null>(null);
+  const [zoom,setZoom]=useState('readable');
+  const [browserSize,setBrowserSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
+  const [preset,setPreset]=useState<Record<Device,string>>({desktop:'auto',tablet:'auto',mobile:'auto'});
+  useEffect(()=>{const read=()=>setBrowserSize(prev=>prev.w===window.innerWidth&&prev.h===window.innerHeight?prev:{w:window.innerWidth,h:window.innerHeight});window.addEventListener('resize',read);return()=>window.removeEventListener('resize',read)},[]);
+  const [message,setMessage]=useState(''),[width,setWidth]=useState(560),[viewHeight,setViewHeight]=useState(600);
+  const studio=useRef<HTMLDivElement>(null),frame=useRef<HTMLDivElement>(null),gridRef=useRef<HTMLDivElement>(null);
+  const [full,setFull]=useState(false);
+  const base=useId(),libraryButton=useRef<HTMLButtonElement>(null),inspectorButton=useRef<HTMLButtonElement>(null),previewMenu=useRef<HTMLDetailsElement>(null);
+  const lastTrigger=useRef<HTMLElement|null>(null),decision=useRef(false);
+  const [narrow,setNarrow]=useState(()=>window.innerWidth<=680);
+  const [touchLandscape,setTouchLandscape]=useState(()=>window.matchMedia('(pointer:coarse) and (max-width:1024px) and (max-height:600px)').matches);
+  const compactDrawers=narrow||touchLandscape;
+  useEffect(()=>{const m=window.matchMedia('(pointer:coarse) and (max-width:1024px) and (max-height:600px)'),sync=()=>setTouchLandscape(m.matches);m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[]);
+  useEffect(()=>{
+    const close=(e:PointerEvent)=>{const menu=previewMenu.current;if(menu?.open&&e.target instanceof Node&&!menu.contains(e.target))menu.open=false;};
+    const key=(e:KeyboardEvent)=>{const menu=previewMenu.current;if(e.key==='Escape'&&menu?.open&&!e.defaultPrevented){e.preventDefault();menu.open=false;menu.querySelector('summary')?.focus();}};
+    document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);
+    return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)};
+  },[]);
+  useEffect(()=>{
+    const mq=window.matchMedia('(pointer:coarse)');const sync=()=>{if(!decision.current)setDevice(automaticDevice())};
+    window.addEventListener('resize',sync);mq.addEventListener('change',sync);return()=>{window.removeEventListener('resize',sync);mq.removeEventListener('change',sync)}
+  },[]);
+  useEffect(()=>{const el=studio.current;if(!el)return;const ro=new ResizeObserver(()=>setNarrow(el.clientWidth<=680));ro.observe(el);return()=>ro.disconnect()},[]);
+  // Restore focus as the DOM changes, never a later animation frame that can
+  // steal it back from the next toolbar button during rapid keyboard navigation.
+  const focusPlan=useRef<{panel:Panel;target:HTMLElement|null}|null>(null);
+  function closePanel(focus=true){
+    const fallback=panel==='library'?libraryButton.current:inspectorButton.current;
+    focusPlan.current=focus?{panel:'canvas',target:lastTrigger.current||fallback}:null;
+    setPanel('canvas');
+  }
+  function showPanel(next:'library'|'inspector',trigger?:HTMLElement|null){
+    lastTrigger.current=trigger??(next==='library'?libraryButton.current:inspectorButton.current);
+    focusPlan.current={panel:next,target:null};
+    setPanel(next);
+  }
+  useLayoutEffect(()=>{
+    const plan=focusPlan.current;if(!plan||plan.panel!==panel)return;
+    focusPlan.current=null;
+    const el=panel==='canvas'?plan.target:studio.current?.querySelector<HTMLElement>(panel==='library'?(compactDrawers&&window.matchMedia('(pointer:coarse)').matches?'.ws-library h4':'.ws-library-search'):'.ws-inspector h4');
+    if(el?.isConnected&&el.getClientRects().length)el.focus({preventScroll:true});
+  },[panel,context,selected,compactDrawers]);
+  useEffect(()=>{
+    if(panel==='canvas')return;
+    function key(e:KeyboardEvent){
+      if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('[aria-modal="true"],dialog[open]')||studio.current?.querySelector('.pwm-layout-menu[open],.ws-preview-menu[open]'))return;
+      e.preventDefault();closePanel()
+    }
+    document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)
+  },[panel]);
+  const pan=useRef({frame:0,x:0,y:0});
+  function stopPan(){cancelAnimationFrame(pan.current.frame);pan.current={frame:0,x:0,y:0}}
+  useEffect(()=>()=>{cancelAnimationFrame(pan.current.frame)},[]);
+  // Never replace the fullscreen DOM node: reset only page-specific selection and scroll.
+  const previousScope=useRef(scope);
+  useLayoutEffect(()=>{
+    if(previousScope.current===scope)return;
+    previousScope.current=scope;focusPlan.current=null;stopPan();setSelected(null);setDrag(null);setDrop(null);
+    setColumn('left');setContext('widget');setPanel('canvas');setMessage('');
+    frame.current?.scrollTo({top:0,left:0,behavior:'instant'});
+  },[scope]);
+  function edgePan(e:DragEvent){
+    const view=frame.current;if(!drag||!view)return;
+    const box=view.getBoundingClientRect();
+    const speed=(p:number,lo:number,hi:number)=>{const margin=38;return p<lo+margin?-Math.ceil(10*(lo+margin-p)/margin):p>hi-margin?Math.ceil(10*(p-hi+margin)/margin):0};
+    const x=speed(e.clientX,box.left,box.right),y=speed(e.clientY,box.top,box.bottom);
+    if(!x&&!y){stopPan();return}pan.current.x=x;pan.current.y=y;
+    if(pan.current.frame)return;
+    const tick=()=>{const el=frame.current;if(!el){stopPan();return}const dx=pan.current.x,dy=pan.current.y;
+      const left=el.scrollLeft,top=el.scrollTop;el.scrollBy({left:dx,top:dy,behavior:'instant'});
+      if(el.scrollLeft===left&&el.scrollTop===top){stopPan();return}pan.current.frame=requestAnimationFrame(tick)};
+    pan.current.frame=requestAnimationFrame(tick);
+  }
+  useEffect(()=>{const sync=()=>setFull(!!studio.current&&document.fullscreenElement===studio.current);document.addEventListener('fullscreenchange',sync);return()=>document.removeEventListener('fullscreenchange',sync)},[]);
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){
+      const root=studio.current;
+      if(e.key!=='Escape'||e.defaultPrevented||!root||document.fullscreenElement!==root||
+        root.dataset.panel!=='canvas'||root.querySelector('[aria-modal="true"],dialog[open],.pwm-layout-menu[open],.ws-preview-menu[open]'))return;
+      e.preventDefault();void document.exitFullscreen().catch(()=>{});
+    }
+    document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);
+  },[]);
+  async function toggleFocus(){
+    try{if(document.fullscreenElement===studio.current)await document.exitFullscreen();else await studio.current?.requestFullscreen()}
+    catch{setMessage('此浏览器暂不支持全屏，可切换到清晰排版。')}
+  }
+  // Zero-width occurs while the compact editor is showing a different pane.
+  useLayoutEffect(()=>{const el=frame.current;if(!el)return;const measure=()=>{if(el.clientWidth>2)setWidth(el.clientWidth);if(el.clientHeight>2)setViewHeight(el.clientHeight)};measure();const ro=new ResizeObserver(measure);ro.observe(el);return()=>ro.disconnect()},[]);
+  // The drawer and viewport fit the *actual* visible admin area. The previous
+  // 100dvh-215 cap ignored wrapping header, footer and safe-area clearance.
+  useLayoutEffect(()=>{
+    const root=studio.current,view=frame.current;if(!root||!view)return;
+    const media=window.matchMedia('(max-width:900px), (pointer:coarse) and (max-width:1024px)');
+    const content=root.closest<HTMLElement>('.content-wrapper');
+    const measure=()=>{
+      const viewport=(window.visualViewport?.height??window.innerHeight)+(window.visualViewport?.offsetTop??0);
+      const bottom=document.fullscreenElement===root?viewport:Math.min(viewport,content?.getBoundingClientRect().bottom??viewport);
+      const top=view.getBoundingClientRect().top+(document.fullscreenElement===root?0:content?.scrollTop??0);
+      const foot=[...root.querySelectorAll<HTMLElement>('.ws-proof,.ws-breakpoint')].reduce((sum,el)=>sum+el.getBoundingClientRect().height,0);
+      root.style.setProperty('--ws-touch-viewport-height',Math.max(media.matches?100:365,Math.floor(bottom-top-foot-(media.matches?4:12)))+'px');
+    };
+    measure();const ro=new ResizeObserver(measure);
+    root.querySelectorAll('.ws-command,.ws-proof,.ws-breakpoint,.ws-full-history').forEach(el=>ro.observe(el));if(content)ro.observe(content);
+    window.addEventListener('resize',measure);window.visualViewport?.addEventListener('resize',measure);window.visualViewport?.addEventListener('scroll',measure);media.addEventListener('change',measure);
+    return()=>{ro.disconnect();window.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);media.removeEventListener('change',measure)};
+  },[full,scope,device,narrow]);
+  const where=(id:Id):Col|null=>layout.left.some(w=>w.id===id)?'left':layout.right.some(w=>w.id===id)?'right':null;
+  const col=selected?where(selected):null;
+  const chosen=col?layout[col].find(w=>w.id===selected):null;
+  function inspect(kind:StudioContext,trigger:HTMLElement){setContext(kind);if(kind!=='widget')setSelected(null);showPanel('inspector',trigger)}
+  const select=(id:Id,trigger:HTMLElement)=>{setSelected(id);inspect('widget',trigger)};
+  const editableArticle=scope==='home'||scope==='post';
+  const bodyLabel=scope==='home'?'文章列表卡片':'文章排版';
+  function locate(id:Id){
+    setContext('widget');setSelected(id);setPanel('canvas');
+    requestAnimationFrame(()=>{const view=frame.current,el=view?.querySelector<HTMLElement>('[data-studio-widget="'+id+'"]');
+      if(!el||!view||!el.getClientRects().length){showPanel('inspector',inspectorButton.current);return}
+      el.focus({preventScroll:true});
+      const r=el.getBoundingClientRect(),box=view.getBoundingClientRect();
+      if(r.top<box.top||r.bottom>box.bottom)view.scrollTop+=r.top-box.top-12;
+      if(r.left<box.left||r.right>box.right)view.scrollLeft+=r.left-box.left-12;
+    });
+  }
+  
+  const special=!['default','home','post'].includes(scope),mainSide=appearance.sidebar.side||'left';
+  // The standard blog renderer places the sticky group after normal-flow widgets.
+  const visibleOrder=(items:Item[])=>special?items:[...items.filter(w=>w.slot==='top'),...items.filter(w=>w.slot==='sticky')];
+  const ordered={left:visibleOrder(layout.left),right:visibleOrder(layout.right)};
+  const copy=():Layout=>({left:ordered.left.map(w=>({...w})),right:ordered.right.map(w=>({...w}))});
+  const pos=chosen&&col?ordered[col].findIndex(w=>w.id===chosen.id):-1;
+  function place(id:Id,dest:Col,index:number,alignGroup=false){
+    const from=where(id),next=copy(),meta=catalog[id];if(!meta||!getAvailableWidgetsForScope(scope).some(item=>item.id===id))return;
+    let value:Item={id,slot:id==='toc'?'sticky':'top',...(meta.defaultCollapseAfter?{collapseAfter:meta.defaultCollapseAfter}:{})};
+    if(from){const at=next[from].findIndex(w=>w.id===id);[value]=next[from].splice(at,1);if(from===dest&&at<index)index--}
+    if(!special&&alignGroup){const neighbor=next[dest][Math.min(index,next[dest].length-1)];if(neighbor)value={...value,slot:neighbor.slot}}
+    next[dest].splice(Math.max(0,Math.min(index,next[dest].length)),0,value);
+    onLayout(next);setContext('widget');setSelected(id);setColumn(dest);setMessage(meta.name+' · '+names[dest]);setDrag(null);setDrop(null);
+  }
+  function endDrag(){stopPan();setDrag(null);setDrop(null)}
+  const dragStart=(e:DragEvent,id:Id,fromLibrary=false)=>{e.dataTransfer.setData('application/x-blog-widget',id);e.dataTransfer.effectAllowed=fromLibrary?'copy':'move';setDrag(id)};
+  function dropAt(e:DragEvent,dest:Col,index:number){e.preventDefault();e.stopPropagation();if(drag){place(drag,dest,index,true);if(!where(drag))closePanel(false)}endDrag()}
+  const insertion=(e:DragEvent,idx:number)=>{const r=e.currentTarget.getBoundingClientRect();return idx+(e.clientY>r.top+r.height/2?1:0)};
+  function changeItem(patch:Partial<Item>){if(!chosen||!col)return;const next=copy();next[col][pos]={...chosen,...patch};onLayout(next)}
+  function remove(){if(!chosen||!col)return;const next=copy();next[col].splice(pos,1);onLayout(next);setSelected(next[col][Math.min(pos,next[col].length-1)]?.id??next[opposite(col)][0]?.id??null);setMessage('已从本页移除'+catalog[chosen.id].name)}
+  function columnView(c:Col){
+    const items=ordered[c];return <div key={c} className={'ws-column'+(drop?.col===c?' ws-over':'')} data-studio-column={c} data-secondary={c!==mainSide} data-empty={!items.length}
+      onDragOver={e=>{if(!drag)return;e.preventDefault();setDrop({col:c,index:items.length})}} onDrop={e=>dropAt(e,c,items.length)}>
+      <div className="ws-column-label"><span>{names[c]}</span><span>{items.length}</span></div>
+      {items.map((it,i)=><article role="button" tabIndex={0} key={it.id} draggable data-studio-widget={it.id} aria-label={'选择：'+catalog[it.id].name} aria-pressed={selected===it.id}
+        className={'ws-widget'+(selected===it.id?' ws-picked':'')+(drop?.col===c&&drop.index===i?' ws-before':'')+(drag===it.id?' ws-dragging':'')}
+        onClick={e=>select(it.id,e.currentTarget)} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(it.id,e.currentTarget)}}}
+        onDragStart={e=>dragStart(e,it.id)} onDragEnd={endDrag} onDragOver={e=>{if(!drag)return;e.preventDefault();e.stopPropagation();setDrop({col:c,index:insertion(e,i)})}} onDrop={e=>dropAt(e,c,insertion(e,i))}>
+        <div className="ws-card-grip" aria-hidden="true"><GripVertical size={14}/>{catalog[it.id].name}</div>
+        <div className="ws-card-visual" aria-hidden="true"><WidgetPreview scope={scope} item={it} appearance={appearance} preview={preview}/></div>
+      </article>)}
+      <button type="button" className={'ws-dropzone'+(drop?.col===c&&drop.index===items.length?' ws-active':'')} onClick={e=>{setColumn(c);showPanel('library',e.currentTarget)}} aria-label={'为'+names[c]+'挑选组件'}><Plus size={16}/> 添加到{names[c]}</button>
+    </div>
+  }
+  const limit=appearance.sidebar.enable&&appearance.sidebar.arrangement==='dual'?appearance.layout.pageWidthDual:appearance.layout.pageWidthSingle;
+  const fixed=deviceSizes[device].find(([w,h])=>preset[device]===w+'x'+h);
+  const baseRem=appearance.fonts.baseFontSize||16;
+  // Match the real blog root font size on phone (14px at the default 16px).
+  const unit=device==='mobile'?Math.max(13,baseRem-2):baseRem;
+  const actualDevice=device===automaticDevice()&&window.matchMedia('(pointer:coarse)').matches&&browserSize.w<=1024;
+  const paperWidth=fixed?.[0]??(device==='desktop'?Math.max(1366,browserSize.w,Math.ceil(limit*unit)):actualDevice?browserSize.w:device==='tablet'?820:390);
+  const paperHeight=fixed?.[1]??(device==='desktop'||actualDevice?browserSize.h:device==='tablet'?1180:844);
+  const readable=zoom==='readable', available=Math.max(1,width);
+  // Zoom/crop are editor presentation only: the logical device and its
+  // responsive layout remain identical, even when a drawer is opened.
+  const focused=readable&&device==='desktop';
+  const visibleLogicalWidth=focused?Math.min(paperWidth,Math.ceil(limit*unit+unit*2)):paperWidth;
+  const fitWidth=device==='desktop'?available/visibleLogicalWidth:Math.min(1,available/visibleLogicalWidth);
+  const scale=readable||zoom==='device'?fitWidth:zoom==='fit'?Math.min(fitWidth,viewHeight/paperHeight):Number(zoom);
+  const shownWidth=readable||zoom==='device'?Math.min(available,visibleLogicalWidth*scale):visibleLogicalWidth*scale;
+  const geometry={
+    '--ws-page-limit':limit*unit+'px','--ws-sidebar-size':appearance.layout.sidebarWidth*unit+'px',
+    '--ws-native-rem':unit+'px','--ws-logical-height':paperHeight+'px',
+    '--ws-card-radius':({sharp:8,standard:16,rounded:22,pill:28}[appearance.layout.cardRadius]??16)+'px',
+    '--ws-hue':appearance.theme.hue,
+    '--wsp-wallpaper-card-alpha':Math.round((appearance.theme.overlayCardOpacity??.6)*100)+'%',
+    '--ws-design-surface':preview.data?.theme?.surface||(dark?'#242329':'#fff'),
+    '--ws-design-paper':preview.data?.theme?.page||(dark?'#19181d':'#f5f5f8'),
+    '--ws-design-ink':preview.data?.theme?.ink||(dark?'#ede9f3':'#302d37'),
+  } as CSSProperties;
+  const hasOwnSettings=chosen&&(catalog[chosen.id].collapsible||['profile','tags','announcement','toc'].includes(chosen.id));
+  const titles={widget:'组件属性',article:bodyLabel,page:'页面布局',theme:'全局主题'};
+  const previewControls=<>
+    <div className="ws-devices" role="group" aria-label="画布设备">{([['desktop','桌面',Monitor],['tablet','平板',Tablet],['mobile','手机',Smartphone]] as const).map(([key,n,I])=><button key={key} type="button" aria-label={n+'视图'} title={n+'视图'} aria-pressed={device===key} onClick={()=>{decision.current=true;setDevice(key)}}><I size={16}/><span className="ws-device-name">{n}</span></button>)}</div>
+    <select className="ws-zoom" aria-label="画布缩放" value={zoom} onChange={e=>setZoom(e.target.value)}><option value="readable">自动适配</option><option value="device">跟随分辨率</option><option value="fit">视口全览</option><option value="0.65">65%</option><option value="1">原寸 100%</option></select>
+    {document.fullscreenEnabled&&<button type="button" className="ws-fullscreen" aria-label={full?'退出全屏编辑':'全屏编辑'} title={full?'退出全屏编辑':'全屏编辑'} aria-pressed={full} onClick={()=>{if(previewMenu.current)previewMenu.current.open=false;void toggleFocus()}}>{full?<Minimize2 size={16}/>:<Maximize2 size={16}/>}<span className="ws-device-name">{full?'退出全屏':'全屏'}</span></button>}
+  </>;
+
+  return <div className="ws-studio" ref={studio} data-preview-dataset="design" data-studio-context={context} data-panel={panel} data-compact-drawers={compactDrawers} data-public-preview-status={preview.status}>
+    {full&&<div className="ws-full-history" aria-label="全屏草稿操作">{fullscreenActions}</div>}
+    <header className="ws-command" aria-label="画布工具">
+      <div className="ws-command-start">{navigation}<span className="ws-tool-rule" aria-hidden="true"/>
+        <button ref={libraryButton} type="button" className="ws-toggle ws-library-toggle" aria-label="组件库" aria-controls={base+'-library'} aria-expanded={panel==='library'} onClick={e=>panel==='library'?closePanel():showPanel('library',e.currentTarget)}><PanelLeftOpen size={16}/><span>组件库</span></button>
+        <button ref={inspectorButton} type="button" className="ws-toggle ws-inspector-toggle" aria-label="组件属性" aria-controls={base+'-inspector'} aria-expanded={panel==='inspector'&&context==='widget'} onClick={e=>{if(panel==='inspector'&&context==='widget'){closePanel();return}setContext('widget');if(!chosen)setSelected(ordered.left[0]?.id??ordered.right[0]?.id??null);showPanel('inspector',e.currentTarget)}}><SlidersHorizontal size={16}/><span>属性</span></button>
+        <div className="ws-context-tools">{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</div>
+        {narrow&&<details className="ws-preview-menu" ref={previewMenu}>
+          <summary aria-label="预览设备与缩放" title="预览设备与缩放"><span>预览</span><ChevronDown size={14}/></summary>
+          <div className="ws-preview-popup ws-preview-tools" aria-label="预览设置">{previewControls}</div>
+        </details>}
+      </div>
+      {!narrow&&<div className="ws-preview-tools">{previewControls}</div>}
+    </header>
+    <div className="ws-desk">
+      <StudioLibrary id={base+'-library'} onClose={()=>closePanel()} scope={scope} column={column} onColumn={setColumn} where={where} icon={icon} onDragEnd={endDrag} onDragStart={(e,id)=>dragStart(e,id,true)}
+        onChoose={id=>{if(where(id)){locate(id);return}place(id,column,layout[column].length);locate(id)}}/>
+      <section className="ws-canvas" aria-label="页面画布" inert={compactDrawers&&panel!=='canvas'}>
+        <div className="ws-viewport" ref={frame} onDragOverCapture={edgePan} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))stopPan()}} data-device={device} data-readable={readable} data-zoom-mode={zoom}><div className="ws-paper-window" data-content-focused={focused} style={{width:shownWidth}}><div className="ws-paper" data-logical-width={paperWidth} data-logical-height={paperHeight} data-special={special} data-main-side={mainSide} data-single={appearance.sidebar.arrangement==='single'&&!special} data-disabled={!appearance.sidebar.enable&&!special} data-design-theme={dark?'dark':'light'} style={{...geometry,width:paperWidth,zoom:scale}}
+          onClick={e=>{const target=e.target as Element;if(target.closest('button,article,iframe,.ws-body-sample'))return;inspect('page',studio.current?.querySelector<HTMLElement>('[aria-label="页面布局"]')??e.currentTarget)}}>
+          <StudioWallpaper appearance={appearance} preview={preview} device={device} scope={scope}/><div className="ws-site-inner"><div inert><StudioPageHeader scope={scope} device={device} preview={preview} appearance={appearance}/></div>
+          <div className="ws-page-grid" ref={gridRef}>{columnView('left')}<div className="ws-body-sample" data-editable={editableArticle} data-body-selected={context==='article'}>
+            {editableArticle&&<button type="button" className="ws-body-label" aria-label={'编辑'+bodyLabel} onClick={e=>inspect('article',e.currentTarget)}><Pencil size={12}/> {bodyLabel}</button>}
+            <div className="ws-body-content">
+              {editableArticle&&context!=='article'&&<button className="ws-select-body" type="button" aria-label={'选择：'+bodyLabel} onClick={e=>inspect('article',e.currentTarget.closest('.ws-body-sample')?.querySelector<HTMLElement>('.ws-body-label')??e.currentTarget)}/>}
+              <PageContentPreview scope={scope} device={device} appearance={appearance} preview={preview}/>
+            </div></div>{columnView('right')}<StudioWidgetLayer gridRef={gridRef} data={preview.data} enabled/></div></div></div></div></div>
+        {(!special&&(!appearance.sidebar.enable||appearance.sidebar.arrangement==='single'||device!=='desktop'))&&<div className="ws-breakpoint">{!appearance.sidebar.enable?'全站侧栏已关闭。':device==='desktop'?'当前为单栏布局，副栏不会展示。':'此宽度下正文优先显示，副栏按博客规则隐藏。'} {narrow?'可在组件库配置隐藏卡。':'隐藏的组件仍可通过组件库定位。'}</div>}<footer className="ws-proof"><span className="ws-preview-size"><select aria-label="预览视口尺寸" title="仅改变预览设备，不会保存到博客" value={preset[device]} onChange={e=>setPreset(p=>({...p,[device]:e.target.value}))}>
+          <option value="auto">自动 · {device==='desktop'?'桌面':device==='tablet'?'平板':'手机'}视口</option>
+          {deviceSizes[device].map(([w,h])=><option key={w} value={w+'x'+h}>{w} × {h}</option>)}
+        </select><span data-studio-dimensions="" title={focused?"自动适配：将页面有效内容铺满画布，逻辑分辨率不变。":"跟随分辨率：保留所选设备比例和博客自身边距，只缩放显示；原寸模式可以横向滚动。"}>{paperWidth} × {paperHeight}px · {Math.round(scale*100)}%{!narrow&&(zoom==='readable'?' · 自动适配':zoom==='device'?' · 跟随分辨率':'')}</span>{narrow&&device==='desktop'&&scale<.5&&<button type="button" className="ws-size-original" onClick={()=>setZoom('1')} title="桌面缩略预览，原寸可横向滚动">原寸</button>}</span><span role="status" title="设计草稿保存后才影响博客">{preview.status==='ready'?(narrow?'设计示例':'设计示例 · 未保存不影响博客'):preview.status==='loading'?'生成中…':narrow?'示例暂不可用':'设计示例暂不可用 · 可以继续调整布局'}</span></footer>
+      </section>
+      {compactDrawers&&panel!=='canvas'&&<button type="button" tabIndex={-1} className="ws-panel-scrim" aria-label="返回画布" onClick={()=>closePanel()}/>}
+      <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
+        {context!=='widget'?renderContext(context,scope,preview.status==='ready'?preview.data?.theme:undefined):chosen&&col?<><div className="ws-ident"><span>{icon(catalog[chosen.id].iconKey,18)}</span><div><strong>{catalog[chosen.id].name}</strong><small>{catalog[chosen.id].categoryLabel}</small></div></div>
+        <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id} defaultOpen={hasOwnSettings?'settings':'location'} sections={[
+          ...(hasOwnSettings?[{key:'settings',title:'组件设置',content:<div className="ws-widget-group">
+            {renderQuick(chosen.id)}
+            {catalog[chosen.id].collapsible&&<label className="ws-field">本页默认展示项数<input type="number" min="1" max="50" key={scope+'-'+chosen.id+'-'+chosen.collapseAfter} defaultValue={chosen.collapseAfter??catalog[chosen.id].defaultCollapseAfter} onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=50)changeItem({collapseAfter:n});else e.target.value=String(chosen.collapseAfter??catalog[chosen.id].defaultCollapseAfter)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></label>}{catalog[chosen.id].collapsible&&<WidgetCollapseDefault scope={scope} id={chosen.id}/>}
+            {['profile','toc'].includes(chosen.id)&&<button type="button" className="ws-action ws-widget-more" aria-label={'设置：'+catalog[chosen.id].name} onClick={()=>onConfigure(chosen.id,scope,col)}><Settings2 size={14}/>{chosen.id==='profile'?'社交链接与详细设置':'目录显示细节'}</button>}
+            <WidgetDefaultActions scope={scope} id={chosen.id}/>
+          </div>}]:[]),
+          {key:'location',title:'本页位置',summary:names[col]+' · 第 '+(pos+1)+' 项',content:<div className="ws-widget-group">
+            <div className="ws-widget-moves"><button type="button" aria-label="上移" disabled={pos<1} onClick={()=>place(chosen.id,col,pos-1,true)}><ArrowUp size={14}/>上移</button><button type="button" aria-label="下移" disabled={pos>=layout[col].length-1} onClick={()=>place(chosen.id,col,pos+2,true)}><ArrowDown size={14}/>下移</button><button type="button" aria-label={'移到'+names[opposite(col)]} onClick={()=>place(chosen.id,opposite(col),layout[opposite(col)].length)}><ArrowLeftRight size={14}/>移到{names[opposite(col)]}</button></div>
+            <label className="ws-field">停靠方式<select aria-label="停靠方式" value={chosen.slot} onChange={e=>changeItem({slot:e.target.value as Item['slot']})}><option value="top">随页面滚动</option><option value="sticky">粘性停靠</option></select></label><WidgetSlotDefault scope={scope} id={chosen.id}/>
+            <small className="ws-widget-help">{catalog[chosen.id].desc}</small>
+          </div>}
+        ]}/>
+        <button type="button" className="ws-remove" aria-label="移除组件" onClick={remove}><Trash2 size={13}/>从本页移除</button></>:<p className="ws-empty"><MousePointer2 size={20}/>从画布中选择组件，或从组件库添加。</p>}
+      </aside>
+    </div><span className="ws-sr" role="status">{message}</span>
+  </div>
+}

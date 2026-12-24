@@ -28,7 +28,7 @@ interface TopIslandProps {
   onToggleTheme: () => void;
   hue: number;
   onHueChange: (next: number) => void;
-  user: UserModel | null;
+  user: UserModel | null; compactWorkbench?: boolean;
 }
 
 type IslandState = 'idle' | 'hue' | 'user';
@@ -53,28 +53,30 @@ function clampBall(pos: BallPos): BallPos {
   };
 }
 
-function defaultBallPos(posMode: AdminIslandPosition = 'top-right'): BallPos {
+function defaultBallPos(posMode: AdminIslandPosition = 'top-right', compactWorkbench = false): BallPos {
+  const safeTop=compactWorkbench?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--admin-workbench-safe-top'))||0):0;
+  const workbenchTop=8+safeTop;
   if (posMode === 'top-center') {
     return clampBall({
       x: (window.innerWidth - BALL_SIZE) / 2,
-      y: 16,
+      y: compactWorkbench ? workbenchTop : 16,
     });
   }
   // 默认停靠右上角避让区，避免遮挡页面标题与副标题
   return clampBall({
     x: window.innerWidth - BALL_SIZE - 26,
-    y: 26,
+    y: compactWorkbench ? workbenchTop : 26,
   });
 }
 
-function loadBallPos(posMode: AdminIslandPosition): BallPos {
+function loadBallPos(posMode: AdminIslandPosition, compactWorkbench = false): BallPos {
   try {
     const raw = localStorage.getItem(BALL_POS_KEY);
     if (raw) return clampBall(JSON.parse(raw) as BallPos);
   } catch {
     // 本地存储不可用时使用默认位置
   }
-  return defaultBallPos(posMode);
+  return defaultBallPos(posMode, compactWorkbench);
 }
 
 /** 悬浮球展开为面板时的位置：面板以球为水平中心向下弹出，整体钳制在视口内 */
@@ -92,6 +94,7 @@ export default function TopIsland({
   hue,
   onHueChange,
   user,
+  compactWorkbench = false,
 }: TopIslandProps) {
   const [islandState, setIslandState] = useState<IslandState>('idle');
   const [mode, setMode] = useState<IslandMode>('ball');
@@ -99,10 +102,10 @@ export default function TopIsland({
     () => getCachedAdminUiStyle().islandPosition,
   );
   const [ballPos, setBallPos] = useState<BallPos>(() =>
-    loadBallPos(getCachedAdminUiStyle().islandPosition),
+    loadBallPos(getCachedAdminUiStyle().islandPosition, compactWorkbench),
   );
   const [panelPos, setPanelPos] = useState<BallPos>(() =>
-    defaultBallPos(getCachedAdminUiStyle().islandPosition),
+    defaultBallPos(getCachedAdminUiStyle().islandPosition, compactWorkbench),
   );
   const [dragging, setDragging] = useState(false);
   const islandRef = useRef<HTMLDivElement>(null);
@@ -127,7 +130,7 @@ export default function TopIsland({
           } catch {
             // ignore
           }
-          setBallPos(defaultBallPos(detail.islandPosition));
+          setBallPos(defaultBallPos(detail.islandPosition, compactWorkbench));
           setMode('ball');
         }
         return detail.islandPosition;
@@ -140,7 +143,7 @@ export default function TopIsland({
         } catch {
           // ignore
         }
-        return defaultBallPos(islandPosMode);
+        return defaultBallPos(islandPosMode, compactWorkbench);
       });
     };
     window.addEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
@@ -149,7 +152,14 @@ export default function TopIsland({
       window.removeEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
       window.removeEventListener('resize', onResize);
     };
-  }, [islandPosMode]);
+  }, [islandPosMode, compactWorkbench]);
+
+  // Only the default dock moves for narrow workbenches; a user-dragged
+  // position remains authoritative in every route and screen size.
+  useEffect(() => {
+    try { if (localStorage.getItem(BALL_POS_KEY)) return; } catch { /* no storage */ }
+    if (!dragState.current.active) setBallPos(defaultBallPos(islandPosMode, compactWorkbench));
+  }, [islandPosMode, compactWorkbench]);
 
   // 点击外部关闭展开的岛屿
   useEffect(() => {

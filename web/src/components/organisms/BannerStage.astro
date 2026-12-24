@@ -1,5 +1,7 @@
 ---
 import { getImage } from "astro:assets";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import { verifiedDesignBannerAsset } from "@utils/design-banner-asset";
 import BannerWaves from "@components/molecules/BannerWaves.astro";
 import Icon from "@iconify/svelte";
 import { resolveImageAsset } from "@utils/asset-utils";
@@ -22,6 +24,8 @@ const appearance = mergeAppearance(profile?.appearance_settings);
 const liveBanner = appearance.banner;
 const homeTitle = liveBanner.homeTitle || profile?.site_name || siteConfig.banner.homeText.title;
 const normalizedTitle = title.trim();
+const titleLength = Array.from(normalizedTitle).length;
+const titleDensity = titleLength > 100 ? "dense" : titleLength > 48 ? "long" : titleLength > 22 ? "medium" : "short";
 const normalizedDescription = description.trim();
 const initialSupportingText =
 	normalizedDescription !== normalizedTitle ? normalizedDescription : "";
@@ -179,7 +183,14 @@ const initialSrc = initialDesktopSrc || initialMobileSrc;
 const initialDesktopImage = desktopLightResponsive[0];
 const initialMobileImage = mobileLightResponsive[0];
 const initialImage = initialDesktopImage ?? initialMobileImage;
-const initialMobileBanner = page === "home";
+const isFullWallpaper = appearance.theme.wallpaperMode === "overlay" || (appearance.theme.wallpaperMode === "fullscreen" && appearance.theme.fullscreenLayout === "hero");
+const initialMobileBanner = page === "home" || isFullWallpaper;
+const designContext=activeAppearancePreview();
+const design=designContext?.purpose==="design";
+const designDesktop=designContext?.mode==="dark"?desktopDarkResponsive:desktopLightResponsive;
+const designMobile=designContext?.mode==="dark"?mobileDarkResponsive:mobileLightResponsive;
+const designCandidates=designContext?.viewport==="mobile" ? (page==="home" || isFullWallpaper ? ((isFullWallpaper||appearance.theme.wallpaperMode==="fullscreen")&&!designMobile.length?designDesktop:designMobile) : []) : designDesktop;
+const validDesignImage=design ? designCandidates.find(image=>verifiedDesignBannerAsset(image.fallback)) : undefined;
 ---
 
 <section
@@ -196,6 +207,7 @@ const initialMobileBanner = page === "home";
 	data-carousel-animation={carouselAnimation}
 	style={`--banner-fade-duration: ${carouselFadeDuration}ms;`}
 	data-position={liveBanner.position ?? "center"}
+    data-design-banner-valid={design ? String(Boolean(validDesignImage)) : undefined}
 	data-home-title={homeTitle}
 	data-home-subtitles={JSON.stringify(subtitleArray)}
 	data-subtitle-typewriter-enabled={String(typewriter.enable)}
@@ -206,29 +218,30 @@ const initialMobileBanner = page === "home";
 >
 	<div class="banner-stage__media" aria-hidden="true">
 		<picture>
-			{initialDesktopImage?.avifSrcset && (
+			{!design && initialDesktopImage?.avifSrcset && (
 				<source media="(min-width: 1024px)" type="image/avif" srcset={initialDesktopImage.avifSrcset} sizes="100vw" />
 			)}
-			{initialDesktopImage?.webpSrcset && (
+			{!design && initialDesktopImage?.webpSrcset && (
 				<source media="(min-width: 1024px)" type="image/webp" srcset={initialDesktopImage.webpSrcset} sizes="100vw" />
 			)}
-			{initialDesktopImage && !initialDesktopImage.avifSrcset && !initialDesktopImage.webpSrcset && (
+			{!design && initialDesktopImage && !initialDesktopImage.avifSrcset && !initialDesktopImage.webpSrcset && (
 				<source media="(min-width: 1024px)" srcset={initialDesktopImage.fallback} />
 			)}
-			{initialMobileBanner && initialMobileImage?.avifSrcset && (
+			{!design && initialMobileBanner && initialMobileImage?.avifSrcset && (
 				<source media="(max-width: 1023.98px)" type="image/avif" srcset={initialMobileImage.avifSrcset} sizes="100vw" />
 			)}
-			{initialMobileBanner && initialMobileImage?.webpSrcset && (
+			{!design && initialMobileBanner && initialMobileImage?.webpSrcset && (
 				<source media="(max-width: 1023.98px)" type="image/webp" srcset={initialMobileImage.webpSrcset} sizes="100vw" />
 			)}
-			{initialMobileBanner && initialMobileImage && !initialMobileImage.avifSrcset && !initialMobileImage.webpSrcset && (
+			{!design && initialMobileBanner && initialMobileImage && !initialMobileImage.avifSrcset && !initialMobileImage.webpSrcset && (
 				<source media="(max-width: 1023.98px)" srcset={initialMobileImage.fallback} />
 			)}
 			<img
 				class="banner-stage__image banner-stage__image--front banner-stage__image--active"
-				src={initialMobileBanner ? initialSrc || undefined : undefined}
-				width={initialImage?.width}
-				height={initialImage?.height}
+				src={design ? validDesignImage?.fallback : initialMobileBanner ? initialSrc || undefined : undefined}
+                data-design-banner-valid={design ? String(Boolean(validDesignImage)) : undefined}
+				width={design ? validDesignImage?.width : initialImage?.width}
+				height={design ? validDesignImage?.height : initialImage?.height}
 				fetchpriority="high"
 				loading="eager"
 				decoding="async"
@@ -254,7 +267,7 @@ const initialMobileBanner = page === "home";
 		</div>
 	)}
 	<div class="banner-stage__copy banner-stage__copy--context" data-banner-context>
-		<div class="banner-stage__context-title" data-banner-context-title>
+		<div class="banner-stage__context-title" data-banner-context-title data-title-density={titleDensity}>
 			{normalizedTitle}
 		</div>
 		<div
@@ -273,6 +286,7 @@ const initialMobileBanner = page === "home";
 		</div>
 	</div>
 	{liveBanner.wavesEnable && <BannerWaves />}
+	<button class="wallpaper-scroll-down" type="button" aria-label="向下阅读" title="向下阅读"><Icon icon="material-symbols:keyboard-arrow-down-rounded" aria-hidden="true" /></button>
 </section>
 
 <script>
@@ -830,32 +844,25 @@ const initialMobileBanner = page === "home";
 
 	function fitContextTitle() {
 		if (!contextTitle || !stage || stage.dataset.copyMode !== "context") return;
+		const copy = contextTitle.closest<HTMLElement>("[data-banner-context]");
+		if (!copy || !contextTitle.clientWidth) return;
 		contextTitle.style.removeProperty("font-size");
-		contextTitle.dataset.titleFit = "full";
-		if (contextTitle.scrollWidth <= contextTitle.clientWidth) return;
-
-		const rootFontSize = Number.parseFloat(
-			getComputedStyle(document.documentElement).fontSize,
-		);
+		// SSR uses the same wrap/density rules. Hydrated pages further fit actual
+		// font metrics vertically without ever reverting to unwrapped text.
+		const fits = () => contextTitle.scrollWidth <= contextTitle.clientWidth + 1 &&
+			copy.scrollHeight <= copy.clientHeight + 1;
+		if (fits()) return;
 		const maximum = Number.parseFloat(getComputedStyle(contextTitle).fontSize);
-		const minimum = Number.isFinite(rootFontSize) ? rootFontSize * 2.25 : 36;
-		let lower = Math.min(minimum, maximum);
-		let upper = maximum;
-
-		contextTitle.dataset.titleFit = "scaled";
-		for (let step = 0; step < 8; step += 1) {
+		if (!Number.isFinite(maximum)) return;
+		let lower = Math.min(14, maximum), upper = maximum;
+		for (let step = 0; step < 8; step++) {
 			const candidate = (lower + upper) / 2;
-			contextTitle.style.fontSize = `${candidate}px`;
-			if (contextTitle.scrollWidth <= contextTitle.clientWidth) lower = candidate;
+			contextTitle.style.fontSize = candidate + "px";
+			if (fits()) lower = candidate;
 			else upper = candidate;
 		}
-		contextTitle.style.fontSize = `${lower}px`;
-		if (contextTitle.scrollWidth > contextTitle.clientWidth) {
-			contextTitle.style.removeProperty("font-size");
-			contextTitle.dataset.titleFit = "wrapped";
-		}
+		contextTitle.style.fontSize = lower + "px";
 	}
-
 	function scheduleContextTitleFit() {
 		if (runtime.titleFitFrame !== null) {
 			window.cancelAnimationFrame(runtime.titleFitFrame);
@@ -895,7 +902,8 @@ const initialMobileBanner = page === "home";
 		const description = context.description !== title ? context.description : "";
 		const date = context.date;
 		contextTitle.style.removeProperty("font-size");
-		contextTitle.dataset.titleFit = "full";
+		const titleLength = Array.from(title).length;
+		contextTitle.dataset.titleDensity = titleLength > 100 ? "dense" : titleLength > 48 ? "long" : titleLength > 22 ? "medium" : "short";
 		contextTitle.textContent = title;
 		contextDescription.textContent = description;
 		contextDescription.hidden = !description;
@@ -910,7 +918,9 @@ const initialMobileBanner = page === "home";
 	function syncBanner(pageOverride?: SidebarPage, contextOverride?: BannerContext) {
 		if (!stage) return;
 		const viewport = currentViewport();
-		const images = getActiveImages(viewport);
+		const mode = getStoredWallpaperMode();
+		const selectedImages = getActiveImages(viewport);
+		const images = mode !== "banner" && viewport === "mobile" && !selectedImages.length ? getActiveImages("desktop") : selectedImages;
 		const currentTheme = isDarkMode() ? "dark" : "light";
 		const themeChanged = runtime.activeTheme !== currentTheme;
 		runtime.activeTheme = currentTheme;
@@ -927,7 +937,8 @@ const initialMobileBanner = page === "home";
 
 		const page = pageOverride ?? currentPage();
 		const state = resolveBannerState({
-			mode: getStoredWallpaperMode(),
+			mode,
+			fullscreenLayout: document.documentElement.dataset.fullscreenLayout === "hero" ? "hero" : "classic",
 			page,
 			viewport,
 			imageCount: images.length,
@@ -985,6 +996,9 @@ const initialMobileBanner = page === "home";
 	}
 
 	if (stage) {
+		stage.querySelector(".wallpaper-scroll-down")?.addEventListener("click", () => {
+			document.getElementById("main-layout")?.scrollIntoView({behavior: prefersReducedMotion() ? "instant" : "smooth"});
+		});
 		syncBanner();
 		if (!window.__shironeBannerBound) {
 			window.__shironeBannerBound = true;
@@ -1106,9 +1120,12 @@ const initialMobileBanner = page === "home";
 
 		.banner-stage__copy--context
 			inset: 50% auto auto 50%
-			width: min(calc(100% - var(--m3e-space-12)), 64rem)
-			min-height: calc(var(--m3e-space-12) * 2)
-			padding: var(--m3e-space-6) var(--m3e-space-8)
+			width: calc(100% - 2rem)
+			max-width: 64rem
+			box-sizing: border-box
+			min-height: 0
+			max-height: calc(100% - 4.5rem)
+			padding: clamp(0.5rem, 2vw, 1.5rem) clamp(0.75rem, 3vw, 2rem)
 			align-items: center
 			justify-content: center
 			text-align: center
@@ -1120,20 +1137,33 @@ const initialMobileBanner = page === "home";
 
 		.banner-stage__context-title
 			width: 100%
-			overflow-wrap: normal
-			white-space: nowrap
+			min-width: 0
+			flex-shrink: 0
+			overflow-wrap: anywhere
+			word-break: normal
+			white-space: normal
+			text-wrap: balance
+			text-align: center
+			font-size: clamp(1.65rem, 5vw, 5rem)
 
-			&[data-title-fit="wrapped"]
-				overflow-wrap: anywhere
-				white-space: normal
-				text-wrap: balance
+			&[data-title-density="medium"]
+				font-size: clamp(1.5rem, 4vw, 3.6rem)
+
+			&[data-title-density="long"]
+				font-size: clamp(1.25rem, 2.6vw, 2.5rem)
+
+			&[data-title-density="dense"]
+				font-size: clamp(1rem, 1.85vw, 1.7rem)
 
 		.banner-stage__context-details
 			display: flex
 			flex-direction: column
 			align-items: center
-			width: min(100%, 48rem)
-			margin-top: var(--m3e-space-5)
+			width: 100%
+			max-width: 48rem
+			margin-top: clamp(0.5rem, 1vw, 1rem)
+			min-height: 0
+			overflow: hidden
 
 		.banner-stage__context-divider
 			width: var(--m3e-space-12)
@@ -1141,9 +1171,14 @@ const initialMobileBanner = page === "home";
 			background: rgba(255, 255, 255, 0.72)
 
 		.banner-stage__copy--context p
-			margin: var(--m3e-space-4) 0 0
+			margin: clamp(0.25rem, 0.8vw, 0.75rem) 0 0
 			font: var(--m3e-type-headline-small)
-			line-height: 1.5
+			font-size: clamp(0.9rem, 1.5vw, 1.4rem)
+			line-height: 1.4
+			display: -webkit-box
+			-webkit-line-clamp: 3
+			-webkit-box-orient: vertical
+			overflow: hidden
 			opacity: 0.9
 			overflow-wrap: anywhere
 			text-wrap: pretty
@@ -1174,7 +1209,7 @@ const initialMobileBanner = page === "home";
 		display: none
 
 	@media (max-width: 1023.98px)
-		:global(body:not([data-current-page="home"])) .banner-stage
+		:global(html[data-wallpaper-mode="banner"] body:not([data-current-page="home"])) .banner-stage
 			display: none
 
 		.banner-stage

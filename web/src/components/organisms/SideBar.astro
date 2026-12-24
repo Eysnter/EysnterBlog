@@ -33,6 +33,10 @@ import type {
 	SidebarWidget,
 } from "@/types/sidebarConfig";
 import Profile from "./Profile.astro";
+import DedicatedWidgetRenderer from "@components/widgets/DedicatedWidgetRenderer.astro";
+import {isUniversalWidgetId,type UniversalWidgetId} from "@utils/page-widgets";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 
 interface Props {
 	class?: string;
@@ -89,7 +93,7 @@ const componentMap = {
 	"latest-moments": LatestMoments,
 	weather: WeatherWidget,
 	quote: QuoteOfTheDay,
-} satisfies Record<SidebarWidget["type"], unknown>;
+} satisfies Record<UniversalWidgetId, unknown>;
 
 type WidgetRenderer = (props: Record<string, unknown>) => unknown;
 
@@ -126,18 +130,19 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 			class:list={["flex flex-col w-full gap-4 mb-4", { hidden: !hasVisibleTop }]}
 		>
 			{topWidgets.map((widget) => {
-				const Component = componentMap[widget.type] as WidgetRenderer;
+				const Component = isUniversalWidgetId(widget.type) ? componentMap[widget.type] as WidgetRenderer : null;
 				return (
 					<div
 						data-sidebar-pages={pagesToAttribute(widget.pages)}
+						data-design-widget={design && isVisible(widget) && !["friends","circle","music","skills","dashboard"].includes(String(currentPage)) ? widget.type : undefined}
 						class:list={["sidebar-widget", { hidden: !isVisible(widget) }]}
 					>
-						<Component
+						{Component ? <Component
 							widget={widget}
 							appearance={widget.type === "toc" ? appearance : undefined}
 							headings={widget.type === "toc" ? headings : undefined}
 							priority={widget.type === "profile" && currentPage === "about"}
-						/>
+						/> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot}}/>}
 					</div>
 				);
 			})}
@@ -153,20 +158,21 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 			]}
 		>
 			{stickyWidgets.map((widget, index) => {
-				const Component = componentMap[widget.type] as WidgetRenderer;
+				const Component = isUniversalWidgetId(widget.type) ? componentMap[widget.type] as WidgetRenderer : null;
 				return (
 					<div
 						data-sidebar-pages={pagesToAttribute(widget.pages)}
+						data-design-widget={design && isVisible(widget) && !["friends","circle","music","skills","dashboard"].includes(String(currentPage)) ? widget.type : undefined}
 						class:list={["sidebar-widget", { hidden: !isVisible(widget) }]}
 					>
-						<Component
+						{Component ? <Component
 							widget={widget}
 							appearance={widget.type === "toc" ? appearance : undefined}
 							headings={widget.type === "toc" ? headings : undefined}
 							priority={widget.type === "profile" && currentPage === "about"}
 							class="onload-animation"
 							style={`animation-delay: ${animationDelay(index)}`}
-						/>
+						/> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot}}/>}
 					</div>
 				);
 			})}

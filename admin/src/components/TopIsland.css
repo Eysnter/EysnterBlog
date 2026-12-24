@@ -307,6 +307,11 @@
   flex: 1;
   min-width: 0;
 }
+
+.user-profile-info .user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   font-size: 1rem;
   color: var(--text-primary);

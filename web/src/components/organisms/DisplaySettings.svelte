@@ -25,6 +25,9 @@ import {
 	getDefaultTextureOpacity,
 	getDefaultTexturePreset,
 	getDefaultWallpaperMode,
+	getDefaultFullscreenLayout,
+	getStoredFullscreenLayout,
+	setFullscreenLayout,
 	getHue,
 	getMotionPreference,
 	getStoredTextureOpacity,
@@ -105,6 +108,9 @@ let lastAppliedMode = postListMode;
 const defaultWallpaperMode = getDefaultWallpaperMode();
 let wallpaperMode = $state<WallpaperMode>(getStoredWallpaperMode());
 let lastAppliedWallpaperMode = wallpaperMode;
+const defaultFullscreenLayout = getDefaultFullscreenLayout();
+let fullscreenLayout = $state<"classic"|"hero">(getStoredFullscreenLayout());
+let lastAppliedFullscreenLayout = fullscreenLayout;
 
 // 背景纹理预设与浓度
 const defaultTexturePreset = getDefaultTexturePreset();
@@ -193,6 +199,7 @@ function confirmReset() {
 	spec = defaultSpec;
 	postListMode = defaultLayoutMode;
 	wallpaperMode = defaultWallpaperMode;
+	fullscreenLayout = defaultFullscreenLayout;
 	texturePreset = defaultTexturePreset;
 	textureOpacity = defaultTextureOpacity;
 }
@@ -204,6 +211,7 @@ const isDirty = $derived(
 		spec !== defaultSpec ||
 		postListMode !== defaultLayoutMode ||
 		wallpaperMode !== defaultWallpaperMode ||
+		fullscreenLayout !== defaultFullscreenLayout ||
 		texturePreset !== defaultTexturePreset ||
 		textureOpacity !== defaultTextureOpacity,
 );
@@ -224,6 +232,11 @@ $effect(() => {
 	if (wallpaperMode === lastAppliedWallpaperMode) return;
 	lastAppliedWallpaperMode = wallpaperMode;
 	setWallpaperMode(wallpaperMode);
+});
+$effect(() => {
+	if (fullscreenLayout === lastAppliedFullscreenLayout) return;
+	lastAppliedFullscreenLayout = fullscreenLayout;
+	setFullscreenLayout(fullscreenLayout);
 });
 $effect(() => {
 	if (texturePreset === lastAppliedTexturePreset) return;
@@ -371,17 +384,32 @@ const stylePreviews = $derived(
         {#if displayConfig.wallpaperMode || displayConfig.layoutMode || displayConfig.texture}
             <div class="p-4 flex flex-col gap-3">
                 {#if displayConfig.wallpaperMode}
-                    <div class="flex flex-col gap-1.5">
+                    <div class="flex flex-col gap-1.5 wallpaper-mode-controls">
                         <span class="display-settings__section-label">{i18n(I18nKey.wallpaperMode)}</span>
                         <SegmentedButton
                             options={[
                                 { value: "none", label: i18n(I18nKey.wallpaperModeNone) },
                                 { value: "banner", label: i18n(I18nKey.wallpaperModeBanner) },
+                                { value: "fullscreen", label: i18n(I18nKey.wallpaperModeFullscreen) },
+                                { value: "overlay", label: i18n(I18nKey.wallpaperModeOverlay) },
                             ]}
                             bind:value={wallpaperMode}
                             label={i18n(I18nKey.wallpaperMode)}
                         />
                     </div>
+                    {#if wallpaperMode === "fullscreen"}
+                        <div class="flex flex-col gap-1.5">
+                            <span class="display-settings__section-label">{i18n(I18nKey.fullscreenLayout)}</span>
+                            <SegmentedButton
+                                options={[
+                                    {value:"classic",label:i18n(I18nKey.fullscreenClassic)},
+                                    {value:"hero",label:i18n(I18nKey.fullscreenHero)},
+                                ]}
+                                bind:value={fullscreenLayout}
+                                label={i18n(I18nKey.fullscreenLayout)}
+                            />
+                        </div>
+                    {/if}
                 {/if}
 
                 {#if displayConfig.layoutMode}
@@ -438,6 +466,14 @@ const stylePreviews = $derived(
 
 
 <style lang="stylus">
+    .wallpaper-mode-controls :global(.m3-segmented)
+        display: grid
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    .wallpaper-mode-controls :global(.m3-segmented__segment)
+        min-width: 0
+        padding-inline: 0.25rem
+        height: auto
+        min-height: 2.25rem
     .display-settings__section-label
         font: var(--m3e-type-label-large)
         font-weight: 700

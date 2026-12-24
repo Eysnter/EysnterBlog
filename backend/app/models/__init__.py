@@ -8,6 +8,7 @@ from .game_showcase import GameShowcase
 from .link import FriendApplication, FriendCircleArticle, Link
 from .md_file import MDFile
 from .md_file_archive import MDFileArchive
+from .md_file_revision import MDFileRevision
 from .music import MusicLibrary, MusicTrack
 from .project_info import ProjectInfo, ProjectLanguage
 from .refresh_session import RefreshSession
@@ -28,6 +29,7 @@ __all__ = [
     "TextAnalysis",
     "MDFile",
     "MDFileArchive",
+    "MDFileRevision",
     "SiteConfig",
     "Link",
     "FriendApplication",

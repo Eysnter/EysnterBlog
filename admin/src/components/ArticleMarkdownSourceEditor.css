@@ -1,0 +1,41 @@
+.article-markdown-source-editor {
+ flex:1 1 0;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;
+ --ac-source-bg:#fffaf7;--ac-source-gutter:#f9f0ec;--ac-source-ink:#30282b;--ac-source-heading:#994660;--ac-source-strong:#92506d;--ac-source-link:#2563a6;
+ --ac-source-keyword:#a93d69;--ac-source-string:#39775a;--ac-source-number:#246bab;
+ --ac-source-function:#7951a8;--ac-source-type:#80501e;--ac-source-property:#326970;
+ --ac-source-muted:#777080;--ac-source-punctuation:#635a6a;
+}
+.dark .article-markdown-source-editor,[data-theme=dark] .article-markdown-source-editor {
+ --ac-source-bg:#29232b;--ac-source-gutter:#241f25;--ac-source-ink:#f1e8ee;--ac-source-heading:#f3afc3;--ac-source-strong:#efb1c6;--ac-source-link:#93c5fd;
+ --ac-source-keyword:#e6a0c1;--ac-source-string:#98d4af;--ac-source-number:#94bdf2;
+ --ac-source-function:#cfb2f8;--ac-source-type:#f1bb80;--ac-source-property:#9ddde2;
+ --ac-source-muted:#a9a1b3;--ac-source-punctuation:#c6c0cd;
+}
+.article-markdown-source-editor .cm-editor {
+ width:100%;height:100%;min-height:0;
+ background:var(--ac-source-bg);color:var(--ac-source-ink);
+ font: 15px/1.72 "Cascadia Mono","JetBrains Mono",Consolas,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",monospace;
+}
+.article-markdown-source-editor .cm-scroller {overflow:auto;overscroll-behavior:contain;font:inherit;scrollbar-width:thin;min-height:0;}
+.article-markdown-source-editor .cm-content {font:inherit;padding:18px 0 28px;caret-color:var(--aw-accent,#ad5278);min-height:100%;tab-size:4;}
+.article-markdown-source-editor .cm-line {padding:0 15px 0 12px;overflow-wrap:anywhere;min-height:1.72em;}
+.article-markdown-source-editor .cm-gutters {background:var(--ac-source-gutter);color:var(--ac-source-muted);border-right:1px solid var(--aw-border,rgba(0,0,0,.09));padding:0 4px;min-width:34px;user-select:none;}
+.article-markdown-source-editor .cm-lineNumbers .cm-gutterElement {padding:0 6px 0 5px;min-width:26px;font-size:11px;line-height:1.72;display:flex;align-items:center;justify-content:flex-end;}
+.article-markdown-source-editor .cm-activeLine {background:color-mix(in srgb,var(--aw-accent,#b55b81) 8%,transparent);}
+.article-markdown-source-editor .cm-activeLineGutter {background:color-mix(in srgb,var(--aw-accent,#b55b81) 14%,transparent);color:var(--aw-accent,#b55b81);font-weight:650;}
+.article-markdown-source-editor .cm-focused {outline:none;}
+.article-markdown-source-editor .cm-selectionBackground,.article-markdown-source-editor .cm-focused .cm-selectionBackground {background:color-mix(in srgb,var(--aw-accent,#b55b81) 23%,transparent)!important;}
+.article-markdown-source-editor .cm-cursor {border-left-color:var(--aw-accent,#b55b81)!important;}
+@media(max-width:700px),(pointer:coarse){.article-markdown-source-editor .cm-content{padding-top:12px}.article-markdown-source-editor .cm-line{padding-inline:8px}.article-markdown-source-editor .cm-gutters{padding-inline:2px}}
+
+.article-markdown-source-editor .cm-article-code-fence{background:color-mix(in srgb,var(--ac-source-ink) 5%,var(--ac-source-bg));box-shadow:inset 2px 0 color-mix(in srgb,var(--aw-accent,#b55b81) 65%,transparent)}
+.article-markdown-source-editor .cm-article-code-edge{color:var(--ac-source-muted);background:color-mix(in srgb,var(--ac-source-ink) 8%,var(--ac-source-bg))}
+.article-markdown-source-editor .cm-article-code-fence.cm-activeLine{background:color-mix(in srgb,var(--aw-accent,#b55b81) 13%,var(--ac-source-bg))}
+
+.article-markdown-source-editor .cm-article-marker{background:color-mix(in srgb,var(--aw-accent,#b55b81) 16%,transparent);border-radius:3px;color:var(--ac-source-strong)}
+.article-markdown-source-editor .cm-article-marker-secondary{background:color-mix(in srgb,#6a9bc4 20%,transparent)}
+.article-markdown-source-editor .cm-article-marker-tertiary{background:color-mix(in srgb,#c89b51 24%,transparent)}
+.article-markdown-source-editor .cm-article-marker-error{background:color-mix(in srgb,#d5546c 22%,transparent)}
+.article-markdown-source-editor .cm-article-marker-tip{background:color-mix(in srgb,#56a283 22%,transparent)}
+.article-markdown-source-editor .cm-article-underline{text-decoration:underline;text-decoration-color:var(--aw-accent,#ad5278)}
+.article-markdown-source-editor .cm-article-wavy{text-decoration:underline wavy var(--aw-accent,#ad5278)}

@@ -71,7 +71,7 @@ class MDMetadataParser:
             }
 
         except Exception as e:
-            logger.error(f"解析front-matter失败: {str(e)}")
+            logger.error("解析front-matter失败: {}", type(e).__name__)
             return {"metadata": {}, "content": content, "raw_content": content}
 
     @classmethod

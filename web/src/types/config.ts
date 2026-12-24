@@ -3,7 +3,7 @@ export type { PermalinkConfig } from "./permalinkConfig.ts";
 import type { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/constants";
 import type { TextureConfig } from "./textureConfig";
 
-export type WallpaperMode = "banner" | "none";
+export type WallpaperMode = "banner" | "fullscreen" | "overlay" | "none";
 
 export type TopAppBarContentAlign = "left" | "center";
 

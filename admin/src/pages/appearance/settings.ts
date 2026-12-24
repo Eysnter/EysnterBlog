@@ -23,7 +23,7 @@ export interface AppearanceSettings {
     spec: '2021' | '2025';
     defaultMode: 'light' | 'dark' | 'auto';
     fixedHue: boolean;
-    wallpaperMode: 'banner' | 'none';
+    wallpaperMode: 'banner' | 'fullscreen' | 'overlay' | 'none';
     textureEnable: boolean;
     texturePreset: 'none' | 'starlight' | 'cyber-dots' | 'topography' | 'geometric' | 'sakura';
     textureOpacity: number;

@@ -1,0 +1,1 @@
+Local browser-only PrismJS 1.30.0 syntax tokenizer; upstream MIT license in LICENSE. Source copied from this project’s pinned web package. Core adaptation isolates automatic DOM / worker handlers and exports ESM; standard grammar modules included unchanged. No network or code execution from highlighted input.

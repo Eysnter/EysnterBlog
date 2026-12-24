@@ -7,8 +7,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
-import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { wc3GridModifier } from "@utils/page-widgets";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 
@@ -69,7 +71,7 @@ const recentFive = allTracks.slice(0, 5);
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "music-overview" && (
 							<section class="wc3-card">
 								<h3 class="wm-side-title">音乐概览</h3>
@@ -186,7 +188,7 @@ const recentFive = allTracks.slice(0, 5);
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("music-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>
@@ -328,7 +330,7 @@ const recentFive = allTracks.slice(0, 5);
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "music-overview" && (
 							<section class="wc3-card">
 								<h3 class="wm-side-title">音乐概览</h3>
@@ -445,7 +447,7 @@ const recentFive = allTracks.slice(0, 5);
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("music-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>

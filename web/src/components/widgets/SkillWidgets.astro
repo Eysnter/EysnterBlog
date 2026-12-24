@@ -1,0 +1,270 @@
+---
+import type {PageWidgetItem} from "@utils/page-widgets";
+import {sectionForWidget} from "@utils/widget-sections";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+interface Props {item:PageWidgetItem}
+const {item:w}=Astro.props;
+import {i18n} from "@i18n/translation";
+import I18nKey from "@i18n/i18nKey";
+type SkillRow = {
+	id: number;
+	name: string;
+	category: string;
+	description?: string;
+	level?: string;
+	learning_days?: number;
+	project_ids: number[];
+};
+
+const rawItems=(await sectionForWidget(Astro.request,"skills").catch(()=>[])) as SkillRow[];
+const totalSkills = rawItems.length;
+const totalLearningDays = rawItems.reduce((sum, s) => sum + (s.learning_days || 0), 0);
+const avgYears = totalSkills > 0 ? (totalLearningDays / totalSkills / 365).toFixed(1) : "0.0";
+const longestSkill = rawItems.reduce<SkillRow | null>(
+	(best, cur) => (!best || (cur.learning_days || 0) > (best.learning_days || 0) ? cur : best),
+	null,
+);
+const projectCount = new Set(rawItems.flatMap(skill => skill.project_ids)).size;
+
+function formatExp(days?: number) {
+	const d = days || 0;
+	if (d <= 0) return "入门";
+	const totalMonths = d / 30;
+	const years = Math.floor(totalMonths / 12);
+	const months = Math.round(totalMonths % 12);
+	const parts: string[] = [];
+	if (years > 0) parts.push(`${years}年`);
+	if (months > 0) parts.push(`${months}月`);
+	return parts.join(" ") || `${d}天`;
+}
+
+type Point = { x: number; y: number };
+
+const MID_PT: Point = { x: 400, y: 350 };
+const UP_PT: Point = { x: 455, y: 245 };
+const LOW_PT: Point = { x: 455, y: 485 };
+
+function curvedPath(from: Point, to: Point, bend: number) {
+	const mx = (from.x + to.x) / 2;
+	const my = (from.y + to.y) / 2;
+	const dx = to.x - from.x;
+	const dy = to.y - from.y;
+	const len = Math.max(Math.hypot(dx, dy), 1);
+	const cx = mx - (dy / len) * bend;
+	const cy = my + (dx / len) * bend;
+	return `M ${from.x} ${from.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${to.x} ${to.y}`;
+}
+
+
+const CATEGORIES = [
+	{ key: "后端开发", short: "后端", color: "#6366f1", icon: "mdi:server-outline", anchor: { x: 445, y: 155 }, origin: UP_PT, bend: -24 },
+	{ key: "前端开发", short: "前端", color: "#ec4899", icon: "mdi:monitor-dashboard", anchor: { x: 825, y: 150 }, origin: UP_PT, bend: 26 },
+	{ key: "数据库", short: "数据库", color: "#d97706", icon: "mdi:database-outline", anchor: { x: 560, y: 380 }, origin: MID_PT, bend: 28 },
+	{ key: "开发工具", short: "工具", color: "#65a30d", icon: "mdi:tools", anchor: { x: 825, y: 520 }, origin: LOW_PT, bend: -28 },
+	{ key: "其他技能", short: "其他", color: "#14b8a6", icon: "mdi:shape-outline", anchor: { x: 515, y: 625 }, origin: LOW_PT, bend: -34 },
+];
+
+const LEVEL_META: Record<string, { label: string; score: number; group: string }> = {
+	expert: { label: "专家", score: 100, group: "专家" },
+	advanced: { label: "高级", score: 82, group: "高级" },
+	intermediate: { label: "中级", score: 62, group: "中级" },
+	junior: { label: "初级", score: 45, group: "初级" },
+	beginner: { label: "初级", score: 38, group: "初级" },
+};
+
+const LEVEL_BARS = [
+	{ group: "专家", tone: "100%" },
+	{ group: "高级", tone: "80%" },
+	{ group: "中级", tone: "62%" },
+	{ group: "初级", tone: "45%" },
+];
+
+const levelCounts = new Map<string, number>([
+	["专家", 0],
+	["高级", 0],
+	["中级", 0],
+	["初级", 0],
+]);
+for (const s of rawItems) {
+	const g = (LEVEL_META[s.level || "beginner"] || LEVEL_META.beginner).group;
+	levelCounts.set(g, (levelCounts.get(g) || 0) + 1);
+}
+
+const catGroups = CATEGORIES.map((c) => {
+	const list = rawItems.filter((s) => (s.category || "其他技能") === c.key);
+	const pct = totalSkills > 0 ? Math.round((list.length / totalSkills) * 100) : 0;
+	const path = curvedPath(c.origin, c.anchor, c.bend);
+	return { ...c, items: list, count: list.length, pct, path };
+});
+
+const coveredSkills = rawItems.filter(skill => skill.project_ids.length > 0).length;
+const linkedPct = totalSkills > 0 && projectCount > 0 ? Math.round((coveredSkills / totalSkills) * 100) : 0;
+const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.learning_days) : "";
+---
+{w.id === "skill-summary" && (
+							<section class="wc3-card ws-dual-card">
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:brain" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{totalSkills}</span>
+									<span class="ws-mini-lbl">总技能数</span>
+								</div>
+								<div class="ws-mini-stat">
+									<WitchIcon name="mdi:chart-timeline-variant" class="w-4 h-4 ws-mini-ico" />
+									<span class="ws-mini-num">{avgYears}</span>
+									<span class="ws-mini-lbl">平均经验（年）</span>
+								</div>
+							</section>
+						)}
+{w.id === "skill-levels" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按等级</h3>
+								<div class="ws-lvl-bars">
+									{LEVEL_BARS.map((lv) => {
+										const count = levelCounts.get(lv.group) || 0;
+										const pct = totalSkills ? Math.round((count / totalSkills) * 100) : 0;
+										return (
+											<div class="ws-lvl-item">
+												<div class="ws-lvl-row">
+													<span class="ws-lvl-name">
+														<i class="ws-dot" style={`background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></i>
+														{lv.group}
+													</span>
+													<strong>{count}</strong>
+												</div>
+												<div class="ws-bar-bg">
+													<div class="ws-bar-fill" style={`width:${pct}%;background:color-mix(in srgb, var(--primary) ${lv.tone}, #fff)`}></div>
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							</section>
+						)}
+{w.id === "skill-learning" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">学习概览</h3>
+								<div class="ws-side-rows">
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:calendar-check-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">累计学习天数</div>
+											<div class="ws-sb-val">{totalLearningDays.toLocaleString()}</div>
+										</div>
+									</div>
+									<div class="ws-side-box">
+										<span class="ws-sb-ico"><WitchIcon name="mdi:medal-outline" class="w-4 h-4" /></span>
+										<div class="ws-sb-body">
+											<div class="ws-sb-lbl">最长经验</div>
+											<div class="ws-sb-val-row">
+												<span class="ws-sb-val">{longestSkill?.name || rawItems[0]?.name || "—"}</span>
+												{longestExpText && <span class="ws-sb-detail">{longestExpText}</span>}
+											</div>
+										</div>
+									</div>
+								</div>
+							</section>
+						)}
+{w.id === "skill-categories" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">按类别</h3>
+								<div class="ws-cat-nav">
+									{catGroups.map((g) => (
+										<a class="ws-cat-btn" href={`/skills/?category=${encodeURIComponent(g.key)}#ws-expanded-view`} style={`background:color-mix(in srgb, ${g.color} 8%, var(--card-bg));border-color:color-mix(in srgb, ${g.color} 26%, transparent)`}>
+											<span class="ws-cb-left">
+												<span class="ws-cb-ico" style={`background:color-mix(in srgb, ${g.color} 15%, transparent);color:${g.color}`}><WitchIcon name={g.icon} class="w-4 h-4" /></span>
+												<span>{g.short}</span>
+											</span>
+											<strong style={`color:${g.color}`}>{g.count}</strong>
+										</a>
+									))}
+								</div>
+							</section>
+						)}
+{w.id === "skill-projects" && (
+							<section class="wc3-card">
+								<h3 class="ws-side-title">项目关联</h3>
+								<div class="ws-proj-rel">
+									<div class="ws-ring" style={`--pct:${linkedPct}`}>
+										<div class="ws-ring-inner">
+											<span class="ws-ring-pct">{linkedPct}%</span>
+											<span class="ws-ring-sub">{coveredSkills}/{totalSkills}</span>
+										</div>
+									</div>
+									<div class="ws-proj-col">
+										<div class="ws-side-box ws-side-box-compact">
+											<span class="ws-sb-ico"><WitchIcon name="mdi:source-repository-multiple" class="w-3.5 h-3.5" /></span>
+											<div class="ws-sb-body">
+												<div class="ws-sb-lbl">{i18n(I18nKey.relatedProjects)}</div>
+												<div class="ws-sb-val">{projectCount}</div>
+											</div>
+										</div>
+										<div class="ws-proj-foot">{i18n(I18nKey.coveredSkills)}</div>
+									</div>
+								</div>
+							</section>
+						)}
+<style>
+	.ws-side-title { font-size: 0.94rem; font-weight: 800; margin: 0 0 0.85rem; }
+	.ws-dual-card { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; }
+	.ws-mini-stat {
+		display: flex; flex-direction: column; align-items: center;
+		padding: 0.85rem 0.5rem; border-radius: var(--wc3-radius);
+		background: color-mix(in srgb, var(--primary) 9%, transparent); gap: 0.25rem;
+	}
+	.ws-mini-ico { color: var(--primary); }
+	.ws-mini-num { font-size: 1.35rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+	.ws-mini-lbl { font-size: 0.7rem; opacity: 0.65; }
+	.ws-lvl-bars, .ws-side-rows, .ws-cat-nav { display: flex; flex-direction: column; gap: 0.65rem; }
+	.ws-lvl-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; margin-bottom: 0.35rem; }
+	.ws-lvl-name { display: inline-flex; align-items: center; gap: 0.45rem; opacity: 0.82; }
+	.ws-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+	.ws-bar-bg { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+	.ws-bar-fill { height: 100%; border-radius: 999px; }
+
+	/* 右侧栏卡片 */
+	.ws-side-box {
+		display: flex; align-items: center; gap: 0.65rem; padding: 0.65rem 0.75rem;
+		border-radius: var(--wc3-radius);
+		border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.ws-side-box-compact { padding: 0.5rem 0.65rem; }
+	.ws-sb-ico {
+		width: 1.9rem; height: 1.9rem; border-radius: 0.55rem;
+		background: color-mix(in srgb, var(--primary) 15%, transparent); color: var(--primary);
+		display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+	}
+	.ws-sb-body { flex: 1; min-width: 0; }
+	.ws-sb-lbl { font-size: 0.68rem; opacity: 0.62; }
+	.ws-sb-val-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.4rem; }
+	.ws-sb-val { font-size: 0.86rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.ws-sb-detail { font-size: 0.68rem; font-weight: 700; color: var(--primary); flex-shrink: 0; }
+
+	.ws-cat-btn {
+		display: flex; align-items: center; justify-content: space-between;
+		padding: 0.58rem 0.78rem; border-radius: var(--wc3-radius); border: 1px solid;
+		cursor: pointer; font-size: 0.82rem; font-weight: 700; width: 100%;
+		transition: transform 0.14s ease;
+	}
+	.ws-cat-btn:hover { transform: translateX(2px); }
+	.ws-cb-left { display: flex; align-items: center; gap: 0.6rem; }
+	.ws-cb-ico {
+		width: 1.75rem; height: 1.75rem; border-radius: 0.5rem;
+		display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+	}
+
+	.ws-proj-rel { display: flex; align-items: center; gap: 0.9rem; }
+	.ws-ring {
+		width: 4.8rem; height: 4.8rem; border-radius: 50%; flex-shrink: 0;
+		background: conic-gradient(var(--primary) calc(var(--pct) * 1%), color-mix(in srgb, var(--primary) 14%, transparent) 0);
+		display: flex; align-items: center; justify-content: center;
+	}
+	.ws-ring-inner {
+		width: 3.45rem; height: 3.45rem; border-radius: 50%; background: var(--card-bg);
+		display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+	}
+	.ws-ring-pct { font-size: 0.95rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+	.ws-ring-sub { font-size: 0.6rem; opacity: 0.55; margin-top: 0.1rem; }
+	.ws-proj-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+	.ws-proj-foot { font-size: 0.68rem; opacity: 0.58; padding-left: 0.15rem; }
+</style>

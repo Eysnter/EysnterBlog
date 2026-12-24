@@ -127,13 +127,15 @@ export default function ThemeSection({ settings, setSettings, uploadingKey, uplo
                   ...settings,
                   theme: {
                     ...settings.theme,
-                    wallpaperMode: e.target.value as 'banner' | 'none',
+                    wallpaperMode: e.target.value as 'banner' | 'fullscreen' | 'overlay' | 'none',
                   },
                 })
               }
             >
-              <option value="banner">壁纸横幅 (Banner)</option>
-              <option value="none">纯色简约 (None)</option>
+              <option value="banner">横幅壁纸</option>
+                  <option value="fullscreen">全屏壁纸</option>
+                  <option value="overlay">覆盖透明</option>
+              <option value="none">纯色背景</option>
             </select>
           </div>
         </div>

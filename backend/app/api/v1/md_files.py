@@ -21,6 +21,9 @@ from app.core.unified_logging import get_logger
 from app.core.uploads import ensure_upload_size
 from app.models.md_file import MDFile as MDFileModel
 from app.models.user import User
+from app.models.md_file_revision import MDFileRevision
+from app.schemas.md_file_revision import MDFileRevisionSummary, MDFileRevisionDetail, MDFileRevisionList
+from app.services.md_file_revision import MAX_REVISIONS, protected_file, protected_source, read_current_source
 from app.schemas.md_file import (
     MDFile,
     MDFileCreate,
@@ -199,6 +202,59 @@ def get_md_file_content(
 
     # 返回带内容的文件信息
     return MDFileWithContent(**file.__dict__, content=content)
+
+
+def _revision_article(db: Session, file_id: int, current_user: User):
+    if not current_user.is_active or not current_user.is_superuser:
+        raise HTTPException(403, "Administrator required", headers={"Cache-Control": "no-store"})
+    # Shared lock serializes the read with an article becoming protected.
+    file = db.query(MDFileModel).filter_by(id=file_id).with_for_update(read=True).first()
+    if file is None:
+        raise HTTPException(404, "Article not found", headers={"Cache-Control": "no-store"})
+    if protected_file(file):
+        return True
+    try:
+        return protected_source(read_current_source(MDFileService().minio_service, file))
+    except Exception:
+        return True
+
+
+@router.get("/{file_id}/revisions", response_model=MDFileRevisionList)
+def list_article_revisions(
+    file_id: int,
+    response: Response,
+    limit: int = Query(MAX_REVISIONS, ge=1, le=MAX_REVISIONS),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    response.headers["Cache-Control"] = "no-store"
+    if _revision_article(db, file_id, current_user):
+        return MDFileRevisionList(revisions=[], protected=True)
+    rows = db.query(
+        MDFileRevision.id, MDFileRevision.file_id, MDFileRevision.title,
+        MDFileRevision.created_at, MDFileRevision.source_updated_at,
+        MDFileRevision.source_etag,
+    ).filter_by(file_id=file_id).order_by(MDFileRevision.id.desc()).limit(limit).with_for_update(read=True).all()
+    return MDFileRevisionList(revisions=[
+        MDFileRevisionSummary.model_validate(row) for row in rows
+    ], protected=False)
+
+
+@router.get("/{file_id}/revisions/{revision_id}", response_model=MDFileRevisionDetail)
+def read_article_revision(
+    file_id: int,
+    revision_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    response.headers["Cache-Control"] = "no-store"
+    if _revision_article(db, file_id, current_user):
+        raise HTTPException(404, "Revision not found", headers={"Cache-Control": "no-store"})
+    row = db.query(MDFileRevision).filter_by(file_id=file_id, id=revision_id).with_for_update(read=True).first()
+    if row is None or protected_source(row.content):
+        raise HTTPException(404, "Revision not found", headers={"Cache-Control": "no-store"})
+    return MDFileRevisionDetail.model_validate(row)
 
 
 @router.put("/{file_id}", response_model=MDFile)

@@ -46,16 +46,23 @@ import {
   DEFAULT_PAGE_WIDGETS,
   PAGE_SCOPE_LIST,
   WIDGET_CATALOG_MAP,
+  WIDGET_CATALOG,
   getAvailableWidgetsForScope,
   type PageWidgetId,
   type PageWidgetItem,
   type PageWidgetScope,
   type PageWidgetsConfig,
 } from '../utils/pageWidgetsCatalog';
+import WidgetStudio, { type StudioProps } from './WidgetStudio';
+import { useAppearanceConfirmation } from './AppearanceSafeguard';
 import './PageWidgetsManager.css';
 
 interface PageWidgetsManagerProps {
   value: PageWidgetsConfig;
+  fullscreenActions?:StudioProps['fullscreenActions'];
+  appearance:StudioProps['appearance'];
+  renderQuick:StudioProps['renderQuick'];
+  renderContext:StudioProps['renderContext'];
   onConfigure: (id: PageWidgetId, scope: PageWidgetScope, col: "left" | "right") => void;
   onChange: (next: PageWidgetsConfig) => void;
   onNotify?: (msg: string) => void;
@@ -102,10 +109,13 @@ function renderWidgetIcon(key: string, size = 16) {
 
 export default function PageWidgetsManager({
   value,
+  appearance, renderQuick, renderContext, fullscreenActions,
   onConfigure,
   onChange,
   onNotify,
 }: PageWidgetsManagerProps) {
+  const confirmation=useAppearanceConfirmation();
+  const [mode,setMode]=useState<'visual'|'list'>('visual');
   const [activeScope, setActiveScope] = useState<PageWidgetScope>('home');
   const [pickerCol, setPickerCol] = useState<'left' | 'right' | null>(null);
   const [pickerFilter, setPickerFilter] = useState<'all' | 'dedicated' | 'global'>('all');
@@ -143,7 +153,7 @@ export default function PageWidgetsManager({
   const openPicker = (col: 'left' | 'right') => {
     setPickerCol(col);
     setPickerQuery('');
-    setPickerFilter(scopeMeta.hasDedicated ? 'dedicated' : 'all');
+    setPickerFilter('all');
   };
 
   const handleAddOrToggleFromPicker = (widgetId: PageWidgetId) => {
@@ -213,18 +223,29 @@ export default function PageWidgetsManager({
   };
 
 
-  const handleResetScope = () => {
-    onChange({
-      ...value,
-      [activeScope]: {
-        left: DEFAULT_PAGE_WIDGETS[activeScope].left.map((x) => ({ ...x })),
-        right: DEFAULT_PAGE_WIDGETS[activeScope].right.map((x) => ({ ...x })),
-      },
-    });
-    onNotify?.(`已恢复「${scopeMeta.label}」默认布局`);
+  const handleResetScope = async () => {
+    // Restore membership, column, order and docking; keep retained widgets' own settings.
+    const existing=new Map([...currentLayout.left,...currentLayout.right].map(it=>[it.id,it]));
+    const restoreItem=(factory:PageWidgetItem):PageWidgetItem=>{
+      const old=existing.get(factory.id);
+      return old ? {...old, id:factory.id, slot:factory.slot} : {...factory};
+    };
+    const next={
+      left: DEFAULT_PAGE_WIDGETS[activeScope].left.map(restoreItem),
+      right: DEFAULT_PAGE_WIDGETS[activeScope].right.map(restoreItem),
+    };
+    if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.(`「${scopeMeta.label}」已是默认布局`);return;}
+    if(!await confirmation.request({
+      title:'恢复当前页默认布局？',
+      message:`将仅恢复「${scopeMeta.label}」的默认组件列表、左右位置、顺序和停靠。保留组件的专属设置不变，其他页面和全站设置也不会改变。`,
+      detail:'这只是本次编辑草稿，可以撤销，点击保存后才会生效。',
+      confirmText:'恢复默认',cancelText:'保留现状',danger:true,
+    }))return;
+    onChange({...value,[activeScope]:next});
+    onNotify?.(`已恢复「${scopeMeta.label}」默认布局草稿，保存后生效`);
   };
 
-  const handleCopyFromScope = (sourceScope: PageWidgetScope) => {
+  const handleCopyFromScope = async (sourceScope: PageWidgetScope) => {
     if (!sourceScope || sourceScope === activeScope) return;
     const allowed = new Set(getAvailableWidgetsForScope(activeScope).map((w) => w.id));
     const src = value[sourceScope] || DEFAULT_PAGE_WIDGETS[sourceScope];
@@ -233,15 +254,18 @@ export default function PageWidgetsManager({
       arr
         .filter((w) => allowed.has(w.id) && !seen.has(w.id) && (seen.add(w.id), true))
         .map((w) => ({ ...w }));
-    onChange({
-      ...value,
-      [activeScope]: {
-        left: copyList(src.left),
-        right: copyList(src.right),
-      },
-    });
+    const next={left:copyList(src.left),right:copyList(src.right)};
     const srcLabel = PAGE_SCOPE_LIST.find((s) => s.key === sourceScope)?.label || sourceScope;
-    onNotify?.(`已复制「${srcLabel}」的兼容组件`);
+    if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.('两个页面的兼容组件布局已一致');return;}
+    const retained=next.left.length+next.right.length,skipped=src.left.length+src.right.length-retained;
+    if(!await confirmation.request({
+      title:'复制页面布局？',
+      message:`将「${srcLabel}」的 ${retained} 个兼容组件复制到「${scopeMeta.label}」，并替换当前页面的组件位置和顺序。`,
+      detail:(skipped>0?`其中 ${skipped} 个不适用于目标页面的组件将跳过。`:'')+'这只是本次编辑草稿，可以撤销，保存后才会生效。',
+      confirmText:'复制并替换',cancelText:'保留现状',danger:true,
+    }))return;
+    onChange({...value,[activeScope]:next});
+    onNotify?.(`已复制「${srcLabel}」的兼容组件草稿，保存后生效`);
   };
 
   const handleDropToPosition = (toCol: 'left' | 'right', toIndex: number) => {
@@ -265,7 +289,7 @@ export default function PageWidgetsManager({
   };
 
   const availableForPicker = useMemo(() => {
-    const list = getAvailableWidgetsForScope(activeScope);
+    const list = WIDGET_CATALOG;
     const kw = pickerQuery.trim().toLowerCase();
     return list
       .filter((entry) => {
@@ -278,74 +302,58 @@ export default function PageWidgetsManager({
         return true;
       })
       .sort((a, b) => {
-        const aDed = a.category === 'global' ? 1 : 0;
-        const bDed = b.category === 'global' ? 1 : 0;
+        const aDed = a.category === activeScope ? 0 : a.category === 'global' ? 1 : 2;
+        const bDed = b.category === activeScope ? 0 : b.category === 'global' ? 1 : 2;
         return aDed - bDed;
       });
   }, [activeScope, pickerFilter, pickerQuery]);
 
-  return (
-    <div className="pwm-root">
-      {/* 1. 顶部页面作用域切换 */}
-      <div className="pwm-scope-bar" role="tablist" aria-label="页面组件作用域">
-        {PAGE_SCOPE_LIST.map((scope) => {
-          const layout = value[scope.key] || DEFAULT_PAGE_WIDGETS[scope.key];
-          const active = activeScope === scope.key;
-          return (
-            <button
-              key={scope.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={`pwm-scope-tab ${active ? 'active' : ''}`}
-              onClick={() => setActiveScope(scope.key)}
-            >
-              <span className="pwm-scope-label">{scope.label}</span>
-              <span className="pwm-scope-counts">
-                左{layout.left.length} · 右{layout.right.length}
-              </span>
-            </button>
-          );
-        })}
+  const navigation = (
+    <div className="pwm-navigation">
+      <label className="pwm-scope-select-wrap" title={scopeMeta.routeHint}>
+        <Layers size={15} aria-hidden="true" />
+        <select className="pwm-scope-select" aria-label="页面组件作用域" value={activeScope}
+          onChange={e=>{setActiveScope(e.target.value as PageWidgetScope);setPickerCol(null);setDragState(null);setDropCol(null);setDropTarget(null)}}>
+          {PAGE_SCOPE_LIST.map(scope=><option key={scope.key} value={scope.key}>{scope.label}</option>)}
+        </select>
+      </label>
+      <div className="ws-modes pwm-mode-toggle" aria-label="编辑方式">
+        <button type="button" aria-pressed={mode==='visual'} onClick={()=>setMode('visual')}>可视画布</button>
+        <button type="button" aria-pressed={mode==='list'} onClick={()=>setMode('list')}>列表编排</button>
       </div>
-
-      {/* 2. 当前页面信息 + 快捷操作 */}
-      <div className="pwm-scope-header">
-        <div className="pwm-scope-info">
-          <div className="pwm-scope-title-row">
-            <h3>{scopeMeta.label}</h3>
-            <span className="pwm-route-chip">{scopeMeta.routeHint}</span>
-            {scopeMeta.hasDedicated && <span className="pwm-ded-chip">含专属组件</span>}
-          </div>
-          <p>按住卡片可上下或跨栏拖拽，清空侧栏后前端自动隐藏</p>
-        </div>
-        <div className="pwm-scope-actions">
+      <details className="pwm-layout-menu">
+        <summary aria-label="布局选项" title="布局选项"><Settings2 size={15} aria-hidden="true"/><span>布局</span></summary>
+        <div className="pwm-layout-popup">
+          <strong>当前页面布局</strong>
+          <small>{scopeMeta.label} · 左{currentLayout.left.length} · 右{currentLayout.right.length}</small>
           <label className="pwm-copy-wrap">
-            <Copy size={13} />
-            <select
-              className="pwm-copy-select"
-              value=""
-              onChange={(e) => {
-                if (e.target.value) handleCopyFromScope(e.target.value as PageWidgetScope);
-              }}
-              aria-label="复制其他页面布局"
-            >
+            <Copy size={13} aria-hidden="true" />
+            <select className="pwm-copy-select" value="" aria-label="复制其他页面布局"
+              onChange={e=>{
+                if(e.target.value)void handleCopyFromScope(e.target.value as PageWidgetScope);
+                e.currentTarget.closest('details')?.removeAttribute('open');
+              }}>
               <option value="">复制其他页面...</option>
-              {PAGE_SCOPE_LIST.filter((s) => s.key !== activeScope).map((s) => (
-                <option key={s.key} value={s.key}>
-                  复制「{s.label}」
-                </option>
-              ))}
+              {PAGE_SCOPE_LIST.filter(s=>s.key!==activeScope).map(s=>
+                <option key={s.key} value={s.key}>复制「{s.label}」</option>
+              )}
             </select>
           </label>
-          <button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn" onClick={handleResetScope}>
-            <RotateCcw size={13} /> 恢复默认
+          <button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn"
+            onClick={e=>{void handleResetScope();e.currentTarget.closest('details')?.removeAttribute('open')}}>
+            <RotateCcw size={13} aria-hidden="true"/> 恢复本页布局
           </button>
         </div>
-      </div>
+      </details>
+    </div>
+  );
 
+  return (
+    <div className="pwm-root">
+      {confirmation.dialog}
+      {mode==='list' && <div className="pwm-list-navigation">{navigation}</div>}
       {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
-      <div className="pwm-board">
+      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} appearance={appearance} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
         {(['left', 'right'] as const).map((colKey) => {
           const items = currentLayout[colKey] || [];
           const isLeft = colKey === 'left';
@@ -426,7 +434,7 @@ export default function PageWidgetsManager({
                               {renderWidgetIcon(meta?.iconKey || 'layers', 14)}
                             </span>
                             <strong className="pwm-compact-name">{meta?.name || item.id}</strong>
-                            {isDedicated && <span className="pwm-tag pwm-tag-ded">专属</span>}
+                            {isDedicated && <span className="pwm-tag pwm-tag-ded">{meta?.categoryLabel}</span>}
                           </div>
 
                           <div className="pwm-compact-right">
@@ -509,6 +517,7 @@ export default function PageWidgetsManager({
         })}
       </div>
 
+      }
       {/* 4. 二级对话框：全站/本页组件库（通过 Portal 挂载到 body，避免被毛玻璃容器裁切溢出） */}
       {pickerCol &&
         createPortal(
@@ -551,13 +560,13 @@ export default function PageWidgetsManager({
                   />
                 </div>
                 <div className="pwm-modal-filters">
-                  {scopeMeta.hasDedicated && (
+                  {(
                     <button
                       type="button"
                       className={`pwm-filter-pill ${pickerFilter === 'dedicated' ? 'active' : ''}`}
                       onClick={() => setPickerFilter('dedicated')}
                     >
-                      本页专属
+                      页面特色
                     </button>
                   )}
                   <button
@@ -586,11 +595,14 @@ export default function PageWidgetsManager({
                     const inTarget = currentLayout[pickerCol].some((w) => w.id === entry.id);
                     const inOther = currentLayout[otherCol].some((w) => w.id === entry.id);
                     const isDedicated = entry.category !== 'global';
+                    const blocked = !!entry.onlyScopes && !entry.onlyScopes.includes(activeScope);
                     return (
                       <button
                         key={entry.id}
                         type="button"
                         data-picker-widget={entry.id}
+                        disabled={blocked}
+                        data-picker-status={blocked?'context-required':inTarget?'added':'available'}
                         className={`pwm-pick-card ${inTarget ? 'is-added' : inOther ? 'is-other' : ''}`}
                         onClick={() => handleAddOrToggleFromPicker(entry.id)}
                       >
@@ -606,7 +618,7 @@ export default function PageWidgetsManager({
                               </span>
                             </div>
                             <span className={`pwm-pick-status ${inTarget ? 'added' : inOther ? 'other' : ''}`}>
-                              {inTarget ? (
+                              {blocked ? <>需要当前文章正文</> : inTarget ? (
                                 <>
                                   <Check size={12} /> 已在{pickerCol === 'left' ? '左栏' : '右栏'}（点击移除）
                                 </>

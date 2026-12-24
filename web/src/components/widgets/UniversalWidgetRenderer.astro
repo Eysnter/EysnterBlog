@@ -9,7 +9,8 @@ import SiteStats from "@components/molecules/SiteStats.astro";
 import Tags from "@components/molecules/Tags.astro";
 import WeatherWidget from "@components/molecules/WeatherWidget.astro";
 import Profile from "@components/organisms/Profile.astro";
-import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
+import DedicatedWidgetRenderer from "./DedicatedWidgetRenderer.astro";
+import {isUniversalWidgetId} from "@utils/page-widgets";
 import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
 import type { PageWidgetItem } from "@utils/page-widgets";
 import type { SidebarWidget } from "@/types/sidebarConfig";
@@ -19,7 +20,7 @@ interface Props {
 	useWitchProfile?: boolean;
 }
 
-const { item, useWitchProfile = false } = Astro.props;
+const { item } = Astro.props;
 
 const musicOptions = item.id === "music" ? resolveMusicOptions(musicConfig) : null;
 const MusicSidebar =
@@ -35,7 +36,8 @@ const widgetConfig = {
 } as unknown as SidebarWidget;
 ---
 
-{item.id === "profile" && (useWitchProfile ? <WitchProfileCard /> : <Profile />)}
+{item.id === "profile" && <Profile />}
+{!isUniversalWidgetId(item.id)&&<DedicatedWidgetRenderer item={item}/>}
 {item.id === "announcement" && <Announcement />}
 {item.id === "categories" && <Categories widget={widgetConfig as Extract<SidebarWidget, { type: "categories" }>} />}
 {item.id === "series" && <Series widget={widgetConfig as Extract<SidebarWidget, { type: "series" }>} />}

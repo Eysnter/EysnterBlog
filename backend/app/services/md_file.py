@@ -11,6 +11,7 @@ from app.core.storage_paths import MD_FILES_PREFIX, MD_PROXY_URL_PREFIX
 from app.models.md_file import MDFile
 from app.schemas.md_file import MDFileCreate, MDFileUpdate
 from app.services.md_metadata_service import MDMetadataService
+from app.services.md_file_revision import prepare_revisions, read_current_source
 from app.services.md_monitor_service import (
     invalidate_cache_on_file_delete,
     invalidate_cache_on_file_update,
@@ -235,9 +236,11 @@ class MDFileService:
         is_superuser: bool = False,
     ) -> MDFile:
         """更新MD文件"""
-        file = self.get_file(
-            db, file_id, refresh_url=False, check_permission=is_superuser is False
-        )
+        # Serialise saves and protection changes; get_file() can commit a URL
+        # repair, accidentally releasing the lock before history is written.
+        file = db.query(MDFile).filter_by(id=file_id).with_for_update().first()
+        if file is None:
+            raise NotFoundException("Article not found")
 
         # 检查权限：非所有者且非超级管理员无权更新
         if file.owner_id != user_id and not is_superuser:
@@ -250,11 +253,18 @@ class MDFileService:
         old_object = file.object_name
         new_object = None
 
+        # Read exact prior source before replacing the current object. Never
+        # retain plaintext for protected or malformed protection metadata.
+        previous = read_current_source(self.minio_service, file)
         if not content_changed and public != file.is_public:
-            content = self.minio_service.get_file_content(old_object)
+            content = previous
 
         # 先写独立对象。数据库确认引用新对象后才能清理旧版本。
         try:
+            prepare_revisions(
+                db, file, previous, content if content is not None else previous,
+                update_data.get("encrypted", file.encrypted),
+            )
             if content is not None:
                 info = self.minio_service.upload_content(
                     content=content,

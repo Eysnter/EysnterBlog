@@ -114,6 +114,20 @@
 			root.querySelectorAll(`[data-wm-panel="${idx}"] [data-wm-track]`).forEach((r) => (r.style.display = ""));
 		};
 
+		const wmReadPortableLink=()=>{
+			const root=document.getElementById("wm-root");if(!root)return;
+			const q=new URLSearchParams(location.search);
+			const playlist=q.get("playlist");
+			if(playlist!==null&&/^\d+$/.test(playlist)){
+				const selected=Array.from(root.querySelectorAll("[data-wm-pl]")).find(el=>el.getAttribute("data-wm-pl")===playlist);
+				if(selected)wmSwitchPlaylist(Number(playlist),selected.getAttribute("data-wm-pl-title")||"");
+			}
+			const search=q.get("search"),searchEl=root.querySelector("#wm-search");
+			if(search&&searchEl instanceof HTMLInputElement){searchEl.value=search.slice(0,200);searchEl.dispatchEvent(new Event("input",{bubbles:true}));}
+		};
+		document.addEventListener("swup:content:replace",wmReadPortableLink);
+		if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wmReadPortableLink,{once:true});else queueMicrotask(wmReadPortableLink);
+
 		document.addEventListener("click", (ev) => {
 			const target = ev.target;
 			if (!(target instanceof Element)) return;

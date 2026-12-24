@@ -1,0 +1,48 @@
+/* Compact property forms, scoped to the visual editor and its component dialog. */
+.ws-studio .ws-inspector .ws-ctx-range{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;margin:7px 0;min-width:0}
+.ws-studio .ws-inspector .ws-ctx-range>div:first-of-type{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;font-size:13px;font-weight:550;line-height:1.4;min-width:0}
+.ws-studio .ws-inspector .ws-ctx-range>div:first-of-type label{min-width:0;overflow-wrap:anywhere}
+.ws-studio .ws-inspector .ws-ctx-range output{flex:none;white-space:nowrap;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+.ws-studio .ws-inspector .ws-ctx-range>input[type=range]{grid-column:1/-1;margin:0;height:24px;min-height:24px;width:100%;max-width:100%}
+.ws-studio .ws-inspector .ws-ctx-range>.ws-default-row{grid-column:1/-1}
+.ws-studio .ws-inspector .ws-ctx-range:has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>div:first-of-type{grid-column:1;grid-row:1}
+.ws-studio .ws-inspector .ws-ctx-range:has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>.ws-default-row{grid-column:2;grid-row:1;align-self:center;text-align:right}
+.ws-studio .ws-inspector .ws-ctx-range:has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>input{grid-row:2}
+.ws-studio .ws-inspector :is(.ws-ctx-choice,.ws-field:has(>select)){display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,1fr);align-items:center;gap:7px;margin:5px 0 2px;font-size:13px;line-height:1.4;min-width:0}
+.ws-studio .ws-inspector :is(.ws-ctx-choice,.ws-field:has(>select)) select{width:100%;min-width:0;max-width:100%;min-height:34px;font-size:13px;padding:5px 7px}
+.ws-studio .ws-inspector .ws-ctx-check{display:flex;align-items:center;gap:7px;margin:5px 0 2px;min-height:34px;font-size:13px;line-height:1.4}
+.ws-studio .ws-inspector .ws-ctx-check input[type=checkbox]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--ws-accent)}
+.ws-studio .ws-inspector .ws-default-row .ws-field-reset,.widget-settings-dialog .ws-default-row .ws-field-reset{width:28px;height:28px;min-width:28px;min-height:28px}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field,.widget-settings-dialog .appearance-field{gap:4px;margin:5px 0;min-width:0}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field>label,.widget-settings-dialog .appearance-field>label{font-size:13px;line-height:1.4;font-weight:550;min-width:0;overflow-wrap:anywhere}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>select){display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,1fr);align-items:center;column-gap:8px;row-gap:3px}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>select)>:not(label):not(select){grid-column:1/-1}
+.ws-studio .ws-inspector .ws-setting-group-body :is(select,input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea),.widget-settings-dialog :is(select,input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea){min-height:34px;font-size:13px;min-width:0;max-width:100%}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-range-row,.widget-settings-dialog .appearance-range-row{margin:0;min-height:24px;gap:6px}
+.ws-studio .ws-inspector .ws-setting-group-body input[type=range],.widget-settings-dialog input[type=range]{height:24px;min-height:24px;width:100%;margin:0}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>.appearance-range-row):has(>.ws-default-row[data-at-default=true][data-saved-dirty=false]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 7px;align-items:center}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>.appearance-range-row):has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>label{grid-column:1;grid-row:1}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>.appearance-range-row):has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>.ws-default-row{grid-column:2;grid-row:1;text-align:right}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>.appearance-range-row):has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>.appearance-range-row{grid-column:1/-1;grid-row:2}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-field:has(>.appearance-range-row):has(>.ws-default-row[data-at-default=true][data-saved-dirty=false])>:not(label):not(.appearance-range-row):not(.ws-default-row){grid-column:1/-1}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-switch-row,.widget-settings-dialog .appearance-switch-row{padding:5px 0;margin:4px 0;min-height:34px;gap:8px;border:0;border-radius:0;background:none;box-shadow:none}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-switch-info,.widget-settings-dialog .appearance-switch-info{min-width:0;overflow-wrap:anywhere}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-switch-info strong,.widget-settings-dialog .appearance-switch-info strong{font-size:13px;font-weight:550;line-height:1.35}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-switch-info span,.widget-settings-dialog .appearance-switch-info span{font-size:11px;line-height:1.35}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-range-val,.widget-settings-dialog .appearance-range-val{min-width:0;white-space:nowrap;font-size:12px;font-weight:550}
+.ws-studio .ws-inspector .ws-setting-group-body .appearance-hint,.widget-settings-dialog .appearance-hint{font-size:11px;line-height:1.4;margin:2px 0}
+.ws-studio .ws-inspector .ws-widget-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws-studio .ws-inspector .ws-widget-actions>button{width:auto;flex:1 1 0;min-width:0}
+@media(max-width:700px),(pointer:coarse){
+ .ws-studio .ws-inspector .ws-default-row .ws-field-reset,.widget-settings-dialog .ws-default-row .ws-field-reset{width:44px;height:44px;min-width:44px;min-height:44px}
+ .ws-studio .ws-inspector :is(.ws-ctx-choice,.ws-field:has(>select)) select,.ws-studio .ws-inspector .ws-setting-group-body :is(select,input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea),.widget-settings-dialog :is(select,input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea){min-height:44px}
+ .ws-studio .ws-inspector .ws-ctx-range>input[type=range],.ws-studio .ws-inspector .ws-setting-group-body input[type=range],.widget-settings-dialog input[type=range]{min-height:44px;height:44px}
+ .ws-studio .ws-inspector .ws-ctx-check{min-height:44px}
+ .ws-studio .ws-inspector .ws-setting-group-body .appearance-toggle,.widget-settings-dialog .appearance-toggle{width:44px;height:44px;border:solid transparent;border-width:10px 1px;background-clip:padding-box}
+}
+/* Accordion summaries carry just enough context without widening the panel. */
+.ws-studio .ws-inspector .ws-inspector-groups{margin-top:4px;padding-top:0}
+.ws-studio .ws-inspector .ws-setting-group-title{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;padding:8px 2px;min-height:34px;font-size:13px;line-height:1.35}
+.ws-studio .ws-inspector .ws-setting-group-title>span:first-child{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.ws-studio .ws-inspector .ws-setting-group-title>.ws-setting-group-summary{flex:1 1 48%;min-width:0;color:var(--ws-muted,#746d7b);font-size:11px;font-weight:400;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:right}
+.ws-studio .ws-inspector .ws-setting-group-title>svg{flex:none;margin-inline-start:auto}
+@media(max-width:700px),(pointer:coarse){.ws-studio .ws-inspector .ws-setting-group-title{min-height:44px}}

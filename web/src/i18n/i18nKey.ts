@@ -289,6 +289,11 @@ enum I18nKey {
 
 	wallpaperMode = "wallpaperMode",
 	wallpaperModeBanner = "wallpaperModeBanner",
+	wallpaperModeFullscreen = "wallpaperModeFullscreen",
+	fullscreenLayout = "fullscreenLayout",
+	fullscreenClassic = "fullscreenClassic",
+	fullscreenHero = "fullscreenHero",
+	wallpaperModeOverlay = "wallpaperModeOverlay",
 	wallpaperModeNone = "wallpaperModeNone",
 
 	texturePreset = "texturePreset",

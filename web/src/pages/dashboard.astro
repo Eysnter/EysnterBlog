@@ -6,8 +6,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
-import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { wc3GridModifier } from "@utils/page-widgets";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 
@@ -48,7 +50,7 @@ const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count |
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "dash-status" && (
 							<section class="wc3-card">
 								<h3 class="wd-side-title">运行状态</h3>
@@ -92,7 +94,7 @@ const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count |
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("dash-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>
@@ -178,7 +180,7 @@ const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count |
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "dash-status" && (
 							<section class="wc3-card">
 								<h3 class="wd-side-title">运行状态</h3>
@@ -222,7 +224,7 @@ const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count |
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
+						{!w.id.startsWith("dash-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
 							</div>
 						))}
 					</div>

@@ -39,3 +39,6 @@ __pycache__/
 **/NUL
 .DS_Store
 Thumbs.db
+
+# 历史工作台截图由本地脚本生成，不是运行必需的资源
+admin/public/widget-studio/

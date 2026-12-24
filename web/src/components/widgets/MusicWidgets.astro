@@ -1,0 +1,148 @@
+---
+import type {PageWidgetItem} from "@utils/page-widgets";
+import {sectionForWidget} from "@utils/widget-sections";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+interface Props {item:PageWidgetItem}
+const {item:w}=Astro.props;
+const items=await sectionForWidget(Astro.request,"music").catch(()=>[]);
+const allTracks = items.flatMap((lib, playlistIndex) =>
+	(lib.tracks || []).map((t) => ({ ...t, playlistIndex })),
+);
+const totalTracks = allTracks.length;
+const totalPlays = allTracks.reduce((sum, t) => sum + (t.play_count || 0), 0);
+const totalFavorites = allTracks.filter((t) => t.is_favorite).length;
+
+const CATEGORY_LABELS: Record<string, string> = {
+	pop: "流行",
+	rock: "摇滚",
+	electronic: "电子",
+	classical: "古典",
+	jazz: "爵士",
+	acg: "ACG",
+	folk: "民谣",
+	other: "其他",
+};
+const catCounts = new Map<string, number>();
+for (const t of allTracks) {
+	const label = CATEGORY_LABELS[(t.category || "pop").toLowerCase()] || t.category || "流行";
+	catCounts.set(label, (catCounts.get(label) || 0) + 1);
+}
+const categoryBars = Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+
+const recentFive=allTracks.slice(0,5);
+import PortableVinyl from "./PortableVinyl.svelte";
+import {musicConfig, resolveMusicOptions} from "@/config/musicConfig";
+import {activeAppearancePreview} from "@utils/appearance-preview-context";
+const design=activeAppearancePreview()?.purpose==="design";
+const options=resolveMusicOptions(musicConfig);
+const seen=new Set<string>();
+const playlist=allTracks.filter(t=>{if(!t.id||!t.src||seen.has(t.id))return false;seen.add(t.id);return true}).map(t=>({id:String(t.id),title:t.title,artist:t.artist,source:t.src!,cover:t.cover,duration:t.duration}));
+const playerOptions = options ? {...options,...(playlist.length?{provider:"local" as const,playlist}:{}),...(design?{meting:undefined}: {})} : null;
+---
+{w.id === "music-overview" && (
+							<section class="wc3-card">
+								<h3 class="wm-side-title">音乐概览</h3>
+								<div class="wm-overview-grid">
+									<div class="wm-ov-box">
+										<WitchIcon name="mdi:playlist-music-outline" class="w-4 h-4 wm-ov-icon" />
+										<span class="wm-ov-num">{items.length}</span>
+										<span class="wm-ov-lbl">歌单</span>
+									</div>
+									<div class="wm-ov-box">
+										<WitchIcon name="mdi:music-note-outline" class="w-4 h-4 wm-ov-icon" />
+										<span class="wm-ov-num">{totalTracks}</span>
+										<span class="wm-ov-lbl">歌曲</span>
+									</div>
+									<div class="wm-ov-box">
+										<WitchIcon name="mdi:play-circle-outline" class="w-4 h-4 wm-ov-icon" />
+										<span class="wm-ov-num">{totalPlays}</span>
+										<span class="wm-ov-lbl">播放</span>
+									</div>
+									<div class="wm-ov-box">
+										<WitchIcon name="mdi:star-outline" class="w-4 h-4 wm-ov-icon" />
+										<span class="wm-ov-num">{totalFavorites}</span>
+										<span class="wm-ov-lbl">收藏</span>
+									</div>
+								</div>
+							</section>
+						)}
+{w.id === "music-categories" && (
+							<section class="wc3-card">
+								<h3 class="wm-side-title">音乐分类</h3>
+								<div class="wm-cat-list">{categoryBars.length===0&&<p>暂无公开歌曲</p>}
+									{categoryBars.map(([cat, count]) => (
+										<div class="wm-cat-item">
+											<div class="wm-cat-row"><span>{cat}</span><span class="wm-cat-num">{count}</span></div>
+											<div class="wm-cat-track"><div class="wm-cat-fill" style={`width:${Math.max(8, Math.round((count / Math.max(totalTracks, 1)) * 100))}%`}></div></div>
+										</div>
+									))}
+								</div>
+							</section>
+						)}
+{w.id === "music-playlists" && (
+							<section class="wc3-card">
+								<h3 class="wm-side-title">歌单速览</h3>
+								<div class="wm-quick-list">{items.length===0&&<p>暂无公开歌单</p>}
+									{items.map((lib, idx) => (
+										<a href={`/music/?playlist=${idx}#wm-panels-wrap`} class="wm-quick-pl">
+											{lib.cover ? <img src={lib.cover} alt={lib.title} loading="lazy" class="wm-q-thumb" /> : <div class="wm-q-thumb wm-pl-ph"><WitchIcon name="mdi:music-note" class="w-4 h-4" /></div>}
+											<div class="wm-q-info"><div class="wm-q-name">{lib.title}</div><div class="wm-q-sub">{lib.tracks?.length || 0} 歌曲</div></div>
+										</a>
+									))}
+								</div>
+							</section>
+						)}
+{w.id === "music-recent" && (
+							<section class="wc3-card">
+								<h3 class="wm-side-title">最近歌曲</h3>
+								<div class="wm-recent-list">{recentFive.length===0&&<p>暂无公开歌曲</p>}
+									{recentFive.map((t, idx) => (
+										<a class="wm-recent-item" href={`/music/?playlist=${t.playlistIndex}&search=${encodeURIComponent(t.title)}#wm-panels-wrap`}>
+											<span class="wm-r-num">{String(idx + 1).padStart(2, "0")}</span>
+											<div class="wm-r-info"><div class="wm-r-name">{t.title}</div><div class="wm-r-artist">{t.artist || "未知歌手"}</div></div>
+										</a>
+									))}
+								</div>
+							</section>
+						)}
+{w.id==="music-player"&&(playerOptions?(design?<PortableVinyl options={playerOptions}/>:<PortableVinyl client:visible options={playerOptions}/>):<section class="wc3-card"><h3 class="wm-side-title">黑胶唱片机</h3><a href="/music/">前往音乐馆</a></section>)}
+<style>
+	.wm-side-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 0.85rem; }
+	.wm-overview-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; }
+	.wm-ov-box {
+		display: flex; flex-direction: column; align-items: center;
+		padding: 0.8rem 0.5rem; border-radius: 0.9rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		gap: 0.2rem;
+	}
+	.wm-ov-icon { color: var(--primary); }
+	.wm-ov-num { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+	.wm-ov-lbl { font-size: 0.72rem; opacity: 0.65; }
+	.wm-pl-ph { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+	.wm-cat-list, .wm-quick-list, .wm-recent-list { display: flex; flex-direction: column; gap: 0.6rem; }
+	.wm-cat-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem; }
+	.wm-cat-num { font-weight: 700; }
+	.wm-cat-track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+	.wm-cat-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+	.wm-quick-pl {
+		display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem;
+		border-radius: 0.65rem; border: 1px solid transparent; background: transparent;
+		text-align: left; cursor: pointer; width: 100%;
+	}
+	.wm-quick-pl:hover, .wm-quick-pl.is-active {
+		background: var(--wc3-accent-bg);
+		border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+	}
+	.wm-q-thumb { width: 2.2rem; height: 2.2rem; border-radius: 0.45rem; object-fit: cover; flex-shrink: 0; }
+	.wm-q-info, .wm-r-info { min-width: 0; flex: 1; }
+	.wm-q-name, .wm-r-name { font-size: 0.82rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-q-sub, .wm-r-artist { font-size: 0.72rem; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.wm-recent-item {
+		display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem;
+		border-radius: 0.55rem; border: none; background: transparent;
+		text-align: left; cursor: pointer; width: 100%;
+	}
+	.wm-recent-item:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+	.wm-r-num { font-size: 0.72rem; font-weight: 800; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); padding: 0.15rem 0.4rem; border-radius: 0.4rem; }
+</style>

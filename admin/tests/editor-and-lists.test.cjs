@@ -69,8 +69,30 @@ test('article save waits for the current route, retry and in-flight write', asyn
   const requests = [],
     writes = []
   let id = '23'
+  const oldStorage = globalThis.localStorage
+  globalThis.localStorage = dom.localStorage
+  dom.localStorage.clear()
+  t.after(() => { globalThis.localStorage = oldStorage })
   const Editor = load('src/pages/MDFileEdit.tsx', {
-    'react-router-dom': { useParams: () => ({ id }), useNavigate: () => () => {} },
+    'react-router-dom': { useParams: () => ({ id }), useNavigate: () => () => {}, useBlocker: () => ({ state: 'unblocked' }) },
+    '../utils/auth': { getCurrentUser: async () => ({ id: 17 }) },
+    '../utils/articleLocalDraft': load('src/utils/articleLocalDraft.ts'),
+    '../components/ArticleStudioPreview': { default: () => null },
+    '../utils/articleImagePolicy': { collectExternalImageOrigins: () => [] },
+    '../utils/articleEditorLineMap': load('src/utils/articleEditorLineMap.ts'),
+    '../utils/articleEditorHistory': load('src/utils/articleEditorHistory.ts'),
+    '../utils/articleEditorCommands': load('src/utils/articleEditorCommands.ts'),
+    '../utils/articleEditorTemplates': load('src/utils/articleEditorTemplates.ts'),
+    '../components/ArticleEditorToolbar': { default: () => null },
+    '../components/ArticleMarkdownSourceEditor': { default: () => null },
+    '../components/ArticleSourceOutline': { default: () => null },
+    '../components/ArticleTableEditorDialog': { default: () => null },
+    '../components/ArticleTemplateDialog': {default:()=>null},
+    '../components/ArticleRevisionDialog': {default:()=>null},
+    '../utils/articleTemplates': {},
+    '../services/articleRevisionsApi': {},
+    '../utils/articleTableEditor': {},
+    '../utils/articleEditorFormatter': { formatArticleMarkdown: (value,selection) => ({value,...selection}) },
     '../services/aiApi': {},
     '../utils/frontmatter': fm,
     '../utils/requestError': load('src/utils/requestError.ts'),
@@ -105,18 +127,23 @@ test('article save waits for the current route, retry and in-flight write', asyn
   await act(async () => requests[2].resolve({ id: 25, content: source }))
   await blocked()
   await click('重新加载')
-  await act(async () => requests[3].resolve({ id: 24, content: source, is_public: true }))
+  await act(async () => requests[3].resolve({ id: 24, content: source, is_public: true, updated_at: '2026-12-20T00:00:00Z', etag: 'original' }))
   assert.equal(button('保存文章').disabled, false)
   await act(async () => {
     shortcut()
     shortcut()
     button('保存文章').click()
   })
+  // Explicit save must re-check the latest server article before writing.
+  assert.equal(requests.length, 5)
+  assert.equal(requests[4].key, 24)
+  assert.equal(writes.length, 0)
+  await act(async () => requests[4].resolve({ id: 24, content: source, is_public: true, updated_at: '2026-12-20T00:00:00Z', etag: 'original' }))
   assert.equal(writes.length, 1)
   assert.equal(writes[0].key, 24)
   assert.equal(writes[0].data.content, source)
   assert.equal(writes[0].data.is_public, true)
-  await act(async () => writes[0].resolve())
+  await act(async () => writes[0].resolve({ id: 24, updated_at: '2026-12-20T00:01:00Z', etag: 'saved' }))
 })
 
 test('filtered pages reset selection and only selected IDs are posted', async (t) => {

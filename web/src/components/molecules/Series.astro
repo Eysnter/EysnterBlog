@@ -9,6 +9,8 @@ import { getSeriesUrl, url } from "@utils/url-utils";
 import { seriesConfig } from "@/config";
 import type { SeriesWidget } from "@/types/sidebarConfig";
 import WidgetLayout from "./WidgetLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 
 /**
  * 系列侧栏组件（与 Categories widget 同一「名称 + 数量徽标」形态，
@@ -40,7 +42,7 @@ interface SeriesItem {
 const catalog = seriesConfig.enable ? await getSeriesCatalog() : null;
 const posts = catalog ? await getListedPostsList() : [];
 
-const seriesItems: SeriesItem[] = !catalog
+const seriesItems: SeriesItem[] = design ? [{slug:"preview-writing",title:"写作入门（示例）",count:5,latest:null},{slug:"preview-learning",title:"学习记录（示例）",count:3,latest:null},{slug:"preview-design",title:"设计灵感（示例）",count:2,latest:null}] : !catalog
 	? []
 	: [...catalog.entries()]
 			.map(([slug, entity]) => {

@@ -11,6 +11,8 @@ import { musicTracks } from "@/data/music";
 import type { TrackDescriptor } from "@/types/musicConfig";
 import type { MusicWidget } from "@/types/sidebarConfig";
 import MusicSidebarClient from "./MusicSidebarClient.svelte";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 
 interface Props {
 	class?: string;
@@ -63,6 +65,7 @@ const optimizedOptions = options
 				...options,
 				provider: "local" as const,
 				playlist: liveTracks,
+                ...(design ? { meting: undefined, autoplay: false } : {}),
 			}
 		: {
 				...options,
@@ -139,7 +142,7 @@ const labels = {
 			class={className}
 			style={style}
 		>
-			<MusicSidebarClient client:load options={optimizedOptions} {labels} />
+			{design ? <MusicSidebarClient options={optimizedOptions} {labels} /> : <MusicSidebarClient client:load options={optimizedOptions} {labels} />}
 		</WidgetLayout>
 	</>
 )}

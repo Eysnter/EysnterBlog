@@ -844,3 +844,53 @@
 .widget-settings-body .appearance-field {margin-bottom:1rem}
 .widget-settings-dialog footer small {flex:1;min-width:10rem}
 @media(max-width:520px){.pwm-compact-right{flex-wrap:wrap}.widget-settings-dialog .appearance-choice-grid{grid-template-columns:1fr!important}}
+
+/* Co-locate scope, editing mode and rare layout operations in the editor toolbar. */
+.pwm-navigation{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pwm-scope-select-wrap{display:flex;align-items:center;gap:5px;padding:0 7px;min-width:0;height:32px;border:1px solid var(--hairline,rgba(148,163,184,.3));border-radius:8px;background:var(--surface,transparent);color:var(--text-secondary)}
+.pwm-scope-select{font:inherit;font-size:12px;font-weight:650;max-width:10rem;min-width:0;border:0;background:transparent;color:var(--text-primary);padding:4px 2px;cursor:pointer}
+.pwm-navigation .pwm-mode-toggle{display:flex;align-items:center;white-space:nowrap;gap:2px;padding:2px}
+.pwm-mode-toggle button{font-size:12px;padding:5px 8px;white-space:nowrap}
+.pwm-layout-menu{position:relative;flex:none}
+.pwm-layout-menu summary{display:flex;align-items:center;gap:4px;list-style:none;cursor:pointer;font-size:12px;padding:6px 8px;border:1px solid var(--hairline,rgba(148,163,184,.3));border-radius:8px;color:var(--text-primary);white-space:nowrap;min-height:30px}
+.pwm-layout-menu summary::-webkit-details-marker{display:none}
+.pwm-layout-popup{position:absolute;top:calc(100% + 7px);left:0;z-index:100;display:flex;flex-direction:column;gap:7px;min-width:180px;padding:10px;background:var(--bg-card-raised,var(--bg-primary,#fff));border:1px solid var(--hairline,#ddd);border-radius:10px;box-shadow:0 8px 24px #221a2e22;color:var(--text-primary);font-size:12px}
+.pwm-layout-popup small{color:var(--text-secondary)}
+.pwm-layout-popup .pwm-reset-btn{justify-content:center}
+.pwm-list-navigation{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--hairline)}
+@media(max-width:520px){
+  .pwm-navigation{gap:4px}
+  .pwm-scope-select-wrap{padding:0 4px}
+  .pwm-scope-select-wrap>svg{display:none}
+  .pwm-mode-toggle button{font-size:11px;padding:5px 6px}
+  .pwm-layout-menu summary{padding:6px}
+  .pwm-layout-menu summary span{display:none}
+  .pwm-layout-popup{left:auto;right:0}
+}
+
+
+/* Touch list rows always give the widget name its own line before controls.
+   Wrapping only the right group previously squeezed names down to zero pixels. */
+@media(max-width:900px){
+ .pwm-list-navigation{flex-wrap:wrap;gap:6px}
+ .pwm-list-navigation .pwm-navigation{width:100%;min-width:0}
+ .pwm-board{grid-template-columns:minmax(0,1fr)}
+ .pwm-column,.pwm-col-list,.pwm-card-compact{min-width:0}
+ .pwm-card-compact{flex-direction:column;align-items:stretch;gap:8px}
+ .pwm-compact-left{flex:0 0 auto;min-width:0;flex-wrap:wrap}
+ .pwm-compact-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
+ .pwm-compact-right{width:100%;min-width:0;display:grid;grid-template-columns:minmax(56px,1fr) repeat(3,minmax(0,1fr));align-items:center;gap:5px}
+ .pwm-compact-right .pwm-widget-settings{width:100%;padding:0 4px;white-space:nowrap}
+ .pwm-compact-right .pwm-slot-seg{grid-column:span 3;min-width:0}
+ .pwm-compact-right:not(:has(.pwm-widget-settings)) .pwm-slot-seg{grid-column:1/-1}
+ .pwm-compact-right .pwm-slot-seg-btn{flex:1}
+ .pwm-compact-right :is(.pwm-mini-btn:not(.pwm-widget-settings),.pwm-remove-btn){width:100%}
+ .pwm-compact-right :is(.pwm-mini-btn,.pwm-remove-btn,.pwm-widget-settings){min-width:34px;min-height:34px;height:auto;touch-action:manipulation}
+ .pwm-slot-seg-btn{min-height:30px}
+ .pwm-compact-right .pwm-collapse-input{max-width:100%;min-height:32px}
+}
+@media(pointer:coarse) and (max-width:1024px){
+ .pwm-compact-right :is(.pwm-mini-btn,.pwm-remove-btn,.pwm-widget-settings){min-width:44px;min-height:44px}
+ .pwm-slot-seg-btn,.pwm-compact-right .pwm-collapse-input{min-height:42px}
+ .pwm-navigation :is(button,summary,select){min-height:36px;touch-action:manipulation}
+}

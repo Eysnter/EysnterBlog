@@ -1,0 +1,10 @@
+/* Quiet readout: default is informative, restore is actionable only when needed. */
+.ws-default-row{display:flex;align-items:center;gap:2px 7px;flex-wrap:wrap;font-size:11px;line-height:1.35;color:var(--text-secondary,#746d7b);padding:0;min-width:0;min-height:0}
+.ws-default-value{min-width:0;overflow-wrap:anywhere}.ws-default-row b{font-weight:550;color:inherit;overflow-wrap:anywhere}
+.ws-default-saved{opacity:.85;overflow-wrap:anywhere}.ws-default-draft{color:var(--ws-ink,var(--text-primary,#40384d));overflow-wrap:anywhere}
+.ws-default-comparison{display:inline-flex;align-items:center;gap:2px 7px;flex-wrap:wrap;min-width:0}
+.ws-default-row .ws-field-reset{margin-inline-start:auto;display:inline-grid;place-items:center;border:0;background:transparent;border-radius:6px;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;color:var(--ws-accent,var(--primary-color,#765ba1));cursor:pointer;flex:none}
+.ws-default-row .ws-field-reset:hover,.ws-default-row .ws-field-reset:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
+.ws-default-row[data-at-default=true][data-saved-dirty=false]{display:block;line-height:1.25}
+.ws-component-reset{margin:6px 0}
+@media(max-width:700px),(pointer:coarse){.ws-default-row .ws-field-reset{width:44px;height:44px;min-width:44px;min-height:44px}}

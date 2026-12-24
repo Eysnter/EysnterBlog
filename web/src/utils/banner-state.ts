@@ -8,6 +8,7 @@ export type BannerCopyMode = "home" | "context" | null;
 
 export interface BannerStateInput {
 	mode: WallpaperMode;
+	fullscreenLayout?: "classic" | "hero";
 	page: SidebarPage | undefined;
 	viewport: BannerViewport;
 	imageCount: number;
@@ -26,12 +27,16 @@ export interface BannerState {
 
 export function resolveBannerState(input: BannerStateInput): BannerState {
 	const isHome = input.page === "home";
+	const fullscreenClassic = input.mode === "fullscreen" && input.fullscreenLayout !== "hero";
+	const fullscreenHero = input.mode === "fullscreen" && !fullscreenClassic;
+	const flowHeader = input.mode === "banner" || fullscreenClassic;
+	const hasHeader = flowHeader || (fullscreenHero && isHome);
 	const visible =
-		input.mode === "banner" &&
+		input.mode !== "none" &&
 		input.imageCount > 0 &&
-		(input.viewport === "desktop" || isHome);
+		(!flowHeader || input.viewport === "desktop" || isHome);
 
-	const copyMode: BannerCopyMode = !visible
+	const copyMode: BannerCopyMode = !visible || !hasHeader
 		? null
 		: isHome
 			? "home"
@@ -46,7 +51,7 @@ export function resolveBannerState(input: BannerStateInput): BannerState {
 			input.carouselEnabled &&
 			input.imageCount > 1 &&
 			!input.reducedMotion,
-		transparentTopAppBar: visible,
-		contentLayout: visible ? "banner" : "compact",
+		transparentTopAppBar: visible && hasHeader,
+		contentLayout: visible && hasHeader ? "banner" : "compact",
 	};
 }

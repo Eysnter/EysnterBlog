@@ -12,6 +12,7 @@ import {
 import { resolveAsset } from "@utils/asset-utils";
 import { createDefaultSchemeStyle } from "@utils/default-scheme-style";
 import { requestProfile } from "@utils/preview";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { getShellStylesheetHref } from "@utils/shell-stylesheets";
 import {
 	SCHEME_CACHE_KEY,
@@ -126,6 +127,9 @@ const lightTheme =
 const darkTheme =
 	appearance.article.codeDarkTheme || expressiveCodeConfig.darkTheme || expressiveCodeConfig.theme;
 const defaultWallpaperMode = appearance.theme.wallpaperMode;
+const fullscreenLayout = appearance.theme.fullscreenLayout;
+const wallpaperSwitchable = !appearance.theme.fixedHue && appearance.extras.visitorPanel.wallpaperMode;
+const wallpaperVariables = "--overlay-opacity:"+appearance.theme.overlayOpacity+";--overlay-blur:"+appearance.theme.overlayBlur+"px;--card-transparent-opacity:"+appearance.theme.overlayCardOpacity;
 const defaultTexturePreset = appearance.theme.texturePreset;
 const defaultTextureOpacity = appearance.theme.textureOpacity;
 const textureEnabled = appearance.theme.textureEnable;
@@ -172,17 +176,25 @@ const resolvedPageWidth = resolvePageWidth(
 	appearance.layout.pageWidthDual,
 );
 const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
+const adminPreview = activeAppearancePreview();
+const compactWallpaper = defaultWallpaperMode === "overlay" || (defaultWallpaperMode === "fullscreen" && fullscreenLayout === "hero");
+const previewBannerVisible = Boolean(adminPreview && defaultWallpaperMode !== "none" && (adminPreview.viewport === "mobile" ? (compactWallpaper ? (hasMobileBanner || hasDesktopBanner) : initialPage === "home" && (hasMobileBanner || (defaultWallpaperMode==="fullscreen" && hasDesktopBanner))) : hasDesktopBanner));
+const previewHasHeader = previewBannerVisible && (defaultWallpaperMode==="banner" || (defaultWallpaperMode==="fullscreen" && (fullscreenLayout==="classic" || initialPage==="home")));
+const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opacity: " + defaultTextureOpacity, "--banner-height-extend: 0px"].join("; ") : "";
 ---
 
 <!DOCTYPE html>
-<html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]">
+<html lang={siteLang} class:list={["bg-[var(--page-bg)] transition text-[14px] md:text-[16px]", {dark:adminPreview?.mode==="dark", "motion-reduced":Boolean(adminPreview)}]} data-appearance-preview={adminPreview ? "true" : undefined} data-appearance-preview-purpose={adminPreview?.purpose} data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkTheme : lightTheme) : undefined} data-wallpaper-mode={defaultWallpaperMode} data-fullscreen-layout={fullscreenLayout} data-fullscreen-blur-ramp={String(appearance.theme.fullscreenBlurRampEnable)} data-texture-preset={adminPreview && textureEnabled ? defaultTexturePreset : undefined} style={wallpaperVariables+";"+previewHtmlStyle}>
 	<head>
 		<style is:inline>@layer properties, theme, base, components, utilities;</style>
+        {adminPreview && <style is:inline>html[data-appearance-preview] *, html[data-appearance-preview] *::before, html[data-appearance-preview] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}html[data-appearance-preview] .onload-animation {opacity:1!important;transform:none!important}html[data-appearance-preview] #eysnter-langcore-mascot,html[data-appearance-preview] #floating-controls,html[data-appearance-preview] .mascot-root{display:none!important}html[data-appearance-preview] img{cursor:default!important}</style>}
 
-		<title>{pageTitle}</title>
+		        {adminPreview?.purpose === "design" && <style is:inline>html[data-appearance-preview-purpose="design"] .m3-profile img[alt="Profile Image of the Author"], html[data-appearance-preview-purpose="design"] img.fr-my-avatar, html[data-appearance-preview-purpose="design"] img.wpc-avatar {object-fit:contain!important;object-position:center!important;background:var(--surface-container-low);max-width:100%;}html[data-appearance-preview-purpose="design"] img.fr-my-avatar {width:2.85rem;height:2.85rem;aspect-ratio:1;flex:none}html[data-appearance-preview-purpose="design"] svg[data-design-brand]{display:inline-block;width:1em;height:1em;flex:none}html[data-appearance-preview-purpose="design"]:has(#banner-wrapper[data-design-banner-valid="false"]) #banner-wrapper{display:none!important}html[data-appearance-preview-purpose="design"]:has(#banner-wrapper[data-design-banner-valid="false"]) #main-layout{top:5.5rem!important}html[data-appearance-preview-purpose="design"]:has(#banner-wrapper[data-design-banner-valid="false"]) #top-row{height:auto!important}</style>}
+<title>{pageTitle}</title>
 		<link rel="canonical" href={canonicalUrl} />
 
 		<meta charset="UTF-8" />
+		{adminPreview && <meta name="robots" content="noindex,nofollow" />}
 		<meta name="description" content={description || pageTitle}>
 		<meta name="author" content={profileConfig.name}>
 
@@ -227,12 +239,12 @@ const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 			/>
 		))}
 
-		<script is:inline define:vars={{DEFAULT_THEME: defaultThemeMode, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, configHue, lightTheme, darkTheme, defaultWallpaperMode, defaultTexturePreset, defaultTextureOpacity, textureEnabled, schemeRestore, appearanceVersion}}>
+		<script is:inline define:vars={{DEFAULT_THEME: defaultThemeMode, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, configHue, lightTheme, darkTheme, defaultWallpaperMode, fullscreenLayout, wallpaperSwitchable, defaultTexturePreset, defaultTextureOpacity, textureEnabled, schemeRestore, appearanceVersion}}>
 			try {
 				const verKey = 'eysnter-theme-ver';
 				const storedVer = localStorage.getItem(verKey);
 				if (appearanceVersion > 1 && storedVer !== String(appearanceVersion)) {
-					['theme', 'hue', 'mc-style', 'mc-spec', 'mc-scheme-cache', 'wallpaper-mode', 'texture-preset', 'texture-opacity', 'post-list-mode'].forEach((k) => localStorage.removeItem(k));
+					['theme', 'hue', 'mc-style', 'mc-spec', 'mc-scheme-cache', 'wallpaper-mode', 'fullscreen-layout', 'texture-preset', 'texture-opacity', 'post-list-mode'].forEach((k) => localStorage.removeItem(k));
 					localStorage.setItem(verKey, String(appearanceVersion));
 				}
 			} catch {}
@@ -284,8 +296,10 @@ const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 			if (readPreference('mc-motion') === 'reduced') {
 				document.documentElement.classList.add('motion-reduced');
 			}
-			const storedWallpaperMode = readPreference('wallpaper-mode');
-			const wallpaperMode = storedWallpaperMode === 'banner' || storedWallpaperMode === 'none'
+			const storedWallpaperMode = wallpaperSwitchable ? readPreference('wallpaper-mode') : null;
+			const storedFullscreenLayout = wallpaperSwitchable ? readPreference('fullscreen-layout') : null;
+			document.documentElement.dataset.fullscreenLayout = storedFullscreenLayout === 'hero' || storedFullscreenLayout === 'classic' ? storedFullscreenLayout : fullscreenLayout;
+			const wallpaperMode = storedWallpaperMode === 'banner' || storedWallpaperMode === 'none' || storedWallpaperMode === 'fullscreen' || storedWallpaperMode === 'overlay'
 				? storedWallpaperMode
 				: defaultWallpaperMode;
 			document.documentElement.dataset.wallpaperMode = wallpaperMode;
@@ -324,9 +338,9 @@ const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 		data-cursor-preset={appearance.extras.cursorPreset}
 		data-cursor-size={appearance.extras.cursorSize}
 		data-cursor-custom-url={appearance.extras.cursorCustomUrl}
-		data-banner-visible="false"
-		data-banner-layout="compact"
-		data-banner-top-app-bar="false"
+		data-banner-visible={previewBannerVisible ? "true" : "false"}
+		data-banner-layout={previewHasHeader ? "banner" : "compact"}
+		data-banner-top-app-bar={previewHasHeader ? "true" : "false"}
 		data-banner-has-desktop={String(hasDesktopBanner)}
 		data-banner-has-mobile={String(hasMobileBanner)}
 	>
@@ -356,6 +370,64 @@ const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 	'banner-panel-overlap': `${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem`,
 }}>
 @reference "../styles/main.css";
+	/* Firefly-hyde wallpaper layout behavior adapted to Shirone's existing banner stage. */
+	html[data-wallpaper-mode="overlay"] #banner-wrapper,
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] #banner-wrapper {
+		position:fixed;inset:0;height:100lvh;z-index:0;pointer-events:none;
+	}
+	html[data-wallpaper-mode="overlay"] #banner-wrapper {opacity:var(--overlay-opacity,.8);}
+	html[data-wallpaper-mode="overlay"] #banner-wrapper .banner-stage__media {
+		filter:blur(var(--overlay-blur,10px));transform:scale(1.05);
+	}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] #banner-wrapper .banner-stage__media {
+		filter:blur(var(--fullscreen-blur, var(--overlay-blur,10px)));transform:scale(1.05);
+	}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body[data-current-page="home"] #banner-wrapper .banner-stage__media {filter:blur(var(--fullscreen-blur,0px))}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"][data-fullscreen-blur-ramp="false"] #banner-wrapper .banner-stage__media {filter:none;transform:none}
+	html:is([data-wallpaper-mode="overlay"],[data-wallpaper-mode="fullscreen"]) #banner-wrapper img {object-position:center!important}
+	html[data-wallpaper-mode="overlay"] #banner-wrapper :is(.banner-stage__copy,.banner-stage__scrim,.banner-waves,.wallpaper-scroll-down),
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] #banner-wrapper .banner-waves,
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body:not([data-current-page="home"]) #banner-wrapper :is(.banner-stage__copy,.banner-stage__scrim,.wallpaper-scroll-down) {display:none!important}
+	html[data-wallpaper-mode="overlay"] #main-layout,
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body:not([data-current-page="home"]) #main-layout {top:5.5rem!important}
+	html[data-wallpaper-mode="overlay"] #top-row,
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body:not([data-current-page="home"]) #top-row {height:auto!important}
+	html:is([data-wallpaper-mode="overlay"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"]) {
+		--wallpaper-card-color:color-mix(in srgb,var(--surface-container-lowest) calc(var(--card-transparent-opacity,.6)*100%),transparent)
+	}
+	html:is([data-wallpaper-mode="overlay"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"]) body {--card-bg:var(--wallpaper-card-color)}
+	html:is([data-wallpaper-mode="overlay"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"]) :is(.m3-card,.m3-profile,.wc3-card,.wpc-card,.m3-blog-postcard) {background-color:var(--wallpaper-card-color)!important}
+	html:is([data-wallpaper-mode="overlay"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"]) #navbar:not(.top-app-bar--transparent) {background-color:var(--wallpaper-card-color)!important;backdrop-filter:blur(12px)}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] #banner-wrapper {position:absolute;inset:0 0 auto;height:var(--banner-stage-height);opacity:1}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] #banner-wrapper .banner-stage__media {filter:none;transform:none}
+	html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"] {--banner-stage-height:100vh;--banner-content-top:100vh}
+	@media(min-width:1024px){html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"][data-banner-has-desktop="true"] #main-layout {top:100vh!important}
+	html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"][data-banner-has-desktop="true"] #top-row {height:100vh!important}}
+	@media(max-width:1023.98px){html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"]:is([data-banner-has-desktop="true"],[data-banner-has-mobile="true"]) #main-layout {top:100vh!important}
+	html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"]:is([data-banner-has-desktop="true"],[data-banner-has-mobile="true"]) #top-row {height:100vh!important}}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] #banner-wrapper img {height:calc(100% - 1px)}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body[data-current-page="home"] #banner-wrapper .banner-stage__copy--home {transform:translateY(var(--wallpaper-title-offset,0px));opacity:var(--wallpaper-title-opacity,1)}
+	.wallpaper-scroll-down {display:none}
+	html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"] .wallpaper-scroll-down {display:grid;place-items:center;position:absolute;left:50%;bottom:5rem;transform:translateX(-50%);z-index:8;border:0;background:rgb(0 0 0/.2);color:white;border-radius:100%;width:3.3rem;height:3.3rem;font-size:2rem;pointer-events:auto;cursor:pointer;opacity:var(--wallpaper-title-opacity,1)}
+	html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"] .wallpaper-scroll-down:focus-visible {outline:2px solid white;outline-offset:4px}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body[data-current-page="home"] #banner-wrapper[data-hero-scrolled="true"] .wallpaper-scroll-down {visibility:hidden;pointer-events:none}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="hero"] body[data-current-page="home"] #banner-wrapper .banner-stage__copy--home {will-change:transform,opacity}
+	html[data-wallpaper-mode="banner"] body {--banner-stage-height:65vh;--banner-panel-overlap:3.5rem;--banner-content-top:calc(var(--banner-stage-height) - var(--banner-panel-overlap))}
+	html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"]),
+	html[data-wallpaper-mode="banner"] body:not([data-current-page="home"]) {--banner-stage-height:max(45vh,380px);--banner-panel-overlap:3.5rem;--banner-content-top:calc(var(--banner-stage-height) - var(--banner-panel-overlap))}
+	html[data-appearance-preview-purpose="design"] body:has(#banner-wrapper[data-design-banner-valid="false"]) #main-layout {top:5.5rem!important}
+	html[data-appearance-preview-purpose="design"] body:has(#banner-wrapper[data-design-banner-valid="false"]) #top-row {height:auto!important}
+	@media(min-width:1024px) {
+		html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"])[data-banner-has-desktop="true"] #main-layout {top:var(--banner-content-top)!important}
+		html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"])[data-banner-has-desktop="true"] #top-row {height:calc(var(--banner-stage-height) - 4.5rem)!important}
+	}
+	@media(max-width:1023.98px) {
+		html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"]) #banner-wrapper {display:none!important}
+		html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"]) #main-layout {top:5.5rem!important}
+		html[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"] body:not([data-current-page="home"]) #top-row {height:auto!important}
+		html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"] .wallpaper-scroll-down {bottom:8rem;}
+	}
+	html:is([data-wallpaper-mode="banner"],[data-wallpaper-mode="fullscreen"]) #banner-wrapper::after {content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgb(0 0 0/.28) 100%)}
 	@layer components {
 		:root {
 			--banner-stage-height: var(--banner-height-home);
@@ -503,10 +575,21 @@ function scrollFunction() {
 	const scrollTop = Math.max(document.body.scrollTop, document.documentElement.scrollTop);
 	const backToTopThreshold = window.innerHeight * (BANNER_HEIGHT / 100);
 	backToTopBtn?.classList.toggle('hide', scrollTop <= backToTopThreshold);
-	const bannerVisible = document.body.dataset.bannerVisible === 'true';
+	const bannerVisible = document.body.dataset.bannerVisible === 'true' && document.body.dataset.bannerTopAppBar === 'true';
 	const navbar = document.getElementById('navbar');
 	const bannerStage = document.getElementById('banner-wrapper');
 	const bannerBottom = bannerStage?.getBoundingClientRect().height ?? 0;
+	const hero = document.documentElement.dataset.wallpaperMode === 'fullscreen' && document.documentElement.dataset.fullscreenLayout === 'hero';
+	if(hero && bannerStage) {
+		const home = document.body.dataset.currentPage === 'home';
+		const max = Number.parseFloat(document.documentElement.style.getPropertyValue('--overlay-blur')) || 0;
+		const ramp = document.documentElement.dataset.fullscreenBlurRamp !== 'false';
+		const blur = ramp ? home ? Math.floor(Math.min(scrollTop/300,1)*max/2)*2 : max : 0;
+		const fade = home ? Math.max(0,1-scrollTop/(window.innerHeight*.5)) : 0;
+		const set = (key:string,value:string) => {if(bannerStage.style.getPropertyValue(key)!==value)bannerStage.style.setProperty(key,value)};
+		set('--fullscreen-blur',blur+'px');set('--wallpaper-title-opacity',String(fade));set('--wallpaper-title-offset',-Math.min(scrollTop,window.innerHeight/2)+'px');
+		bannerStage.dataset.heroScrolled=String(fade<=0);
+	}
 	const overBanner = bannerVisible && scrollTop < Math.max(0, bannerBottom - 64);
 	document.body.dataset.bannerScrolled = String(!overBanner);
 	navbar?.classList.toggle('top-app-bar--transparent', overBanner);

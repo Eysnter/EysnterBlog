@@ -6,7 +6,6 @@ import type { TexturePreset } from "@/types/textureConfig";
 import {
 	clonePageWidgetsConfig,
 	DEFAULT_PAGE_WIDGETS,
-	isUniversalWidgetId,
 	mergePageWidgets,
 	REGULAR_DEFAULT_PAGES,
 	type PageWidgetItem,
@@ -65,7 +64,12 @@ export interface AppearanceSettings {
 		spec: McSpec;
 		defaultMode: AppearanceMode;
 		fixedHue: boolean;
-		wallpaperMode: "banner" | "none";
+		wallpaperMode: "banner" | "fullscreen" | "overlay" | "none";
+		fullscreenLayout: "classic" | "hero";
+		overlayOpacity: number;
+		overlayBlur: number;
+		overlayCardOpacity: number;
+		fullscreenBlurRampEnable: boolean;
 		textureEnable: boolean;
 		texturePreset: TexturePreset;
 		textureOpacity: number;
@@ -209,6 +213,11 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		defaultMode: "auto",
 		fixedHue: false,
 		wallpaperMode: "banner",
+		fullscreenLayout: "classic",
+		overlayOpacity: 0.8,
+		overlayBlur: 10,
+		overlayCardOpacity: 0.6,
+		fullscreenBlurRampEnable: true,
 		textureEnable: true,
 		texturePreset: "starlight",
 		textureOpacity: 0.12,
@@ -448,7 +457,12 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				? asStr(t.defaultMode)
 				: DEFAULT_APPEARANCE.theme.defaultMode) as AppearanceMode,
 			fixedHue: asBool(t.fixedHue, DEFAULT_APPEARANCE.theme.fixedHue),
-			wallpaperMode: t.wallpaperMode === "none" ? "none" : "banner",
+			wallpaperMode: t.wallpaperMode === "none" || t.wallpaperMode === "fullscreen" || t.wallpaperMode === "overlay" ? t.wallpaperMode : "banner",
+			fullscreenLayout: t.fullscreenLayout === "hero" ? "hero" : "classic",
+			overlayOpacity: clamp(t.overlayOpacity ?? 0.8, 0, 1, 0.8),
+			overlayBlur: clamp(t.overlayBlur ?? 10, 0, 20, 10),
+			overlayCardOpacity: clamp(t.overlayCardOpacity ?? 0.6, 0, 1, 0.6),
+			fullscreenBlurRampEnable: asBool(t.fullscreenBlurRampEnable, true),
 			textureEnable: asBool(t.textureEnable, DEFAULT_APPEARANCE.theme.textureEnable),
 			texturePreset: (VALID_TEXTURES.has(asStr(t.texturePreset))
 				? asStr(t.texturePreset)
@@ -704,7 +718,6 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 			const column = colFor(physical);
 			const items = layout[physical] || [];
 			items.forEach((item, idx) => {
-				if (!isUniversalWidgetId(item.id)) return;
 				if (item.id === "toc" && scope !== "post") return;
 				const base = defaultByType.get(item.id);
 				const collapseVal =

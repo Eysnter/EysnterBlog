@@ -7,6 +7,7 @@ import { announcementConfig } from "@/config/announcementConfig";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import WidgetLayout from "./WidgetLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 
 const config = announcementConfig;
 
@@ -20,7 +21,7 @@ const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.requ
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const isClosable = appearance.sidebar.announcementClosable;
 const liveAnnouncement = liveProfile?.site_announcement?.trim() || "";
-const contentText = liveAnnouncement || config.content || config.text || "";
+const contentText = liveAnnouncement || config.content || config.text || (activeAppearancePreview()?.purpose === "design" ? "欢迎来到本站！这是设计预览中的公告示例。" : "");
 const rendered = contentText
 	? await renderMarkdownWithBreaks(contentText).catch(() => null)
 	: null;

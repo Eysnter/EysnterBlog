@@ -89,7 +89,7 @@ export function setTextureOpacity(opacity: number): void {
 }
 
 export function isWallpaperMode(value: unknown): value is WallpaperMode {
-	return value === "banner" || value === "none";
+	return value === "banner" || value === "none" || value === "fullscreen" || value === "overlay";
 }
 
 export function getDefaultWallpaperMode(): WallpaperMode {
@@ -98,12 +98,31 @@ export function getDefaultWallpaperMode(): WallpaperMode {
 	return isWallpaperMode(value) ? value : "none";
 }
 
+function isWallpaperSwitchable(): boolean {
+	return document.getElementById("config-carrier")?.dataset.wallpaperSwitchable !== "false";
+}
+export function getDefaultFullscreenLayout(): "classic" | "hero" {
+	return document.getElementById("config-carrier")?.dataset.fullscreenLayout === "hero" ? "hero" : "classic";
+}
+export function getStoredFullscreenLayout(): "classic" | "hero" {
+	if (!isWallpaperSwitchable()) return getDefaultFullscreenLayout();
+	const layout=readPreference("fullscreen-layout");
+	return layout==="classic"||layout==="hero"?layout:getDefaultFullscreenLayout();
+}
+export function setFullscreenLayout(layout: "classic"|"hero"): void {
+	if (!isWallpaperSwitchable()) return;
+	writePreference("fullscreen-layout",layout);
+	document.documentElement.dataset.fullscreenLayout=layout;
+	window.dispatchEvent(new CustomEvent(WALLPAPER_MODE_CHANGE_EVENT,{detail:{mode:getStoredWallpaperMode(),fullscreenLayout:layout}}));
+}
 export function getStoredWallpaperMode(): WallpaperMode {
+	if (!isWallpaperSwitchable()) return getDefaultWallpaperMode();
 	const value = readPreference(WALLPAPER_MODE_KEY);
 	return isWallpaperMode(value) ? value : getDefaultWallpaperMode();
 }
 
 export function setWallpaperMode(mode: WallpaperMode): void {
+	if (!isWallpaperSwitchable()) return;
 	writePreference(WALLPAPER_MODE_KEY, mode);
 	document.documentElement.dataset.wallpaperMode = mode;
 	window.dispatchEvent(

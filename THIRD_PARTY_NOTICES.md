@@ -20,3 +20,11 @@
 | 语核酱 LangCore 角色、rig.json 和 PNG 拆件 | `web/public/pio/langcore/model/` | Misakago，CC BY-NC-ND 4.0，只限非商业；原作者署名、来源及许可见 `NOTICE.txt`。 |
 | 独立 Banana WebGL 播放器与适配器 | `web/public/pio/langcore/` | AGPL-3.0-only，原版 0.18.0，独立 iframe；精确版本对应源码、许可及构建说明位于 `source/`，适配器源码为 `player.mjs`、`frame.html`。 |
 | 小椿芸动态光标 | `web/public/cursors/chunyun/` 与 `admin/public/cursors/chunyun.png` | 项目维护者提供并确认允许随本项目公开分发；其他用途以原权利人许可为准。见前后台资源目录的 NOTICE.txt。 |
+
+## 背景壁纸布局参考
+
+横幅、全屏 classic/hero 与覆盖透明的布局及默认参数参考 Firefly-hyde (https://github.com/Seasir-Hyde/Firefly-hyde)，基于项目现有 Shirone 壁纸组件独立适配。上游 MIT License，Copyright (c) 2024 saicaca；Copyright (c) 2025 CuteLeaf。保留许可全文见 [Firefly-hyde MIT license](./docs/licenses/Firefly-hyde-MIT.txt)。未引入上游壁纸、视频或其他素材。
+
+## 设计预览品牌图标
+
+部分社交品牌图标在设计预览中以 SVG 内联渲染，来源为 [Font Awesome Brands](https://github.com/FortAwesome/Font-Awesome)（Dave Gandy / Fonticons，图标数据由 `@iconify-json/fa7-brands` 提供），许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。图标路径几何未修改；仅适配 SVG 的展示尺寸及当前颜色。品牌商标权不因该图标许可转移。

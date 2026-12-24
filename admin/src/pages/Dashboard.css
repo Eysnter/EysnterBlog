@@ -679,3 +679,14 @@
   transform: translate(2px, -2px);
   color: var(--primary-500);
 }
+
+/* Keep the chart and its period selector inside narrow dashboards. */
+.bento-grid-container{grid-template-columns:minmax(0,1fr)}
+@media(min-width:1024px){.bento-grid-container{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
+.bento-col-main,.bento-col-side,.bento-box,.bento-box-body{min-width:0}
+@media(max-width:560px){
+  .bento-box-header{flex-wrap:wrap;gap:.5rem}
+  .bento-period-tabs{max-width:100%;min-width:0;flex-wrap:wrap;gap:.2rem}
+  .bento-tab{padding:.25rem .5rem;white-space:nowrap}
+  .bento-box-header,.bento-box-body{padding-inline:1rem}
+}

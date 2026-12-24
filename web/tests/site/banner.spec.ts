@@ -246,7 +246,7 @@ test.describe("banner wallpaper", () => {
 		expect(layout?.overflows).toBe(false);
 	});
 
-	test("fits long contextual titles onto one line at desktop widths", async ({
+	test("centers and wraps contextual titles without clipping at desktop widths", async ({
 		page,
 	}) => {
 		for (const width of [1440, 1024]) {
@@ -256,7 +256,7 @@ test.describe("banner wallpaper", () => {
 			});
 			await waitForBannerState(page, true);
 			const title = page.locator("[data-banner-context-title]");
-			await expect(title).toHaveAttribute("data-title-fit", "scaled");
+			await expect(title).toHaveAttribute("data-title-density", /^(short|medium|long|dense)$/);
 			const layout = await title.evaluate((element) => {
 				const style = getComputedStyle(element);
 				return {
@@ -268,9 +268,9 @@ test.describe("banner wallpaper", () => {
 				};
 			});
 			expect(layout.overflows).toBe(false);
-			expect(layout.whiteSpace).toBe("nowrap");
-			expect(layout.height).toBeLessThanOrEqual(layout.lineHeight + 1);
-			expect(layout.fontSize).toBeGreaterThanOrEqual(36);
+			expect(layout.whiteSpace).toBe("normal");
+			expect(layout.height).toBeGreaterThanOrEqual(layout.lineHeight - 1);
+			expect(layout.fontSize).toBeGreaterThanOrEqual(14);
 			expect(layout.fontSize).toBeLessThan(80);
 		}
 	});
@@ -827,4 +827,23 @@ test.describe("banner wallpaper", () => {
 		await expect(page.locator(".banner-waves")).toBeHidden();
 		await expectCompactTop(page);
 	});
+});
+
+test("Firefly wallpaper modes distinguish fullscreen classic and hero", () => {
+ for (const mode of ["banner","fullscreen","overlay","none"] as const) for(const fullscreenLayout of ["classic","hero"] as const) {
+  for (const viewport of ["desktop","mobile"] as const) for(const page of ["home","post"] as const) {
+   const state=resolveBannerState({mode,fullscreenLayout,viewport,page,imageCount:2,carouselEnabled:true,reducedMotion:true});
+   const inFlow=mode==="banner"||(mode==="fullscreen"&&fullscreenLayout==="classic");
+   const shown=mode!=="none"&&(!inFlow||viewport==="desktop"||page==="home");
+   const header=shown&&(inFlow||mode==="fullscreen"&&page==="home");
+   expect(state.visible).toBe(shown);
+   expect(state.contentLayout).toBe(header?"banner":"compact");
+   expect(state.transparentTopAppBar).toBe(header);
+   expect(state.copyMode).toBe(header?(page==="home"?"home":"context"):null);
+   expect(state.rotate).toBe(false);
+   const missing=resolveBannerState({mode,fullscreenLayout,viewport,page,imageCount:0,carouselEnabled:true,reducedMotion:false});
+   expect(missing.visible).toBe(false);
+   expect(missing.contentLayout).toBe("compact");
+  }
+ }
 });

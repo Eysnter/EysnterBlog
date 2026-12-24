@@ -3,13 +3,15 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+const design = activeAppearancePreview()?.purpose === "design";
 import FriendAvatarMarquee from "@components/friends/FriendAvatarMarquee.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { profileConfig, siteConfig } from "@/config";
 import { friendsConfig } from "@/config/friendsConfig";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
-import { isUniversalWidgetId, wc3GridModifier } from "@utils/page-widgets";
+import { wc3GridModifier } from "@utils/page-widgets";
 import { requestProfile } from "@utils/preview";
 import {
 	section,
@@ -104,7 +106,7 @@ const siteCardPayload = {
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "friend-site-card" && (
 							<section class="wc3-card fr-site-card">
 								<div class="fr-widget-head fr-site-head">
@@ -276,7 +278,7 @@ const siteCardPayload = {
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+						{!w.id.startsWith("friend-") && <UniversalWidgetRenderer item={w} />}
 							</div>
 						))}
 					</div>
@@ -553,7 +555,7 @@ const siteCardPayload = {
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div>
+							<div data-design-widget={design ? w.id : undefined}>
 						{w.id === "friend-site-card" && (
 							<section class="wc3-card fr-site-card">
 								<div class="fr-widget-head fr-site-head">
@@ -725,7 +727,7 @@ const siteCardPayload = {
 								</div>
 							</section>
 						)}
-						{isUniversalWidgetId(w.id) && <UniversalWidgetRenderer item={w} />}
+						{!w.id.startsWith("friend-") && <UniversalWidgetRenderer item={w} />}
 							</div>
 						))}
 					</div>
@@ -895,6 +897,13 @@ const siteCardPayload = {
 					});
 				});
 				searchInput?.addEventListener("input", applyFilters);
+                // Cross-page tag links select an existing public tag.
+                const linkedTag = new URLSearchParams(window.location.search).get("tag");
+                if (linkedTag && filterChips.some(chip =>
+                    chip.dataset.filterType === "tag" && chip.dataset.filterVal === linkedTag
+                )) {
+                    setFilter("tag", linkedTag);
+                }
 
 				// 4. 友链申请模式切换 & 实时名片预览
 				const modeBtns = root.querySelectorAll("[data-apply-mode]");
