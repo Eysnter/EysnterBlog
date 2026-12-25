@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Chart, NoData, Tag, type ChartProps, type ChartTooltipContext } from "animal-island-ui";
+import { Chart, Tag, type ChartProps, type ChartTooltipContext } from "animal-island-ui";
 import type { ChartTooltipMode } from "@utils/page-widgets";
 import { IslandIcon } from "./IslandIcon";
 import type { IslandRankRow } from "./types";
@@ -375,7 +375,638 @@ export const MiniSparkline: React.FC<{
 };
 
 /* ============================================================
- * China Province SVG Map (Island Journal Restyle of Aemeath Map)
+ * Shared 4-Mode Tooltip Renderer for All Custom Full-Bleed Island Charts
+ * ============================================================ */
+interface CustomTipData {
+	name: string;
+	locked: boolean;
+	items: { label: string; value: string; color: string; pct?: number }[];
+}
+
+function useCustomChartTooltip(tooltipMode?: ChartTooltipMode) {
+	const ctxMode = useContext(IslandChartModeContext);
+	const mode: ChartTooltipMode = tooltipMode || ctxMode || "docked";
+	const [pointerQuad, setPointerQuad] = useState<{ x: "left" | "right"; y: "top" | "bottom" }>({
+		x: "left",
+		y: "top",
+	});
+	const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+		const rect = e.currentTarget.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return;
+		const nx: "left" | "right" = (e.clientX - rect.left) / rect.width < 0.5 ? "left" : "right";
+		const ny: "top" | "bottom" = (e.clientY - rect.top) / rect.height < 0.5 ? "top" : "bottom";
+		setPointerQuad((p) => (p.x === nx && p.y === ny ? p : { x: nx, y: ny }));
+	}, []);
+	return { mode, pointerQuad, onPointerMove };
+}
+
+const CustomTooltipOverlay: React.FC<{
+	mode: ChartTooltipMode;
+	tip: CustomTipData | null;
+	pointerQuad: { x: "left" | "right"; y: "top" | "bottom" };
+	isPreview?: boolean;
+}> = ({ mode, tip, pointerQuad, isPreview }) => {
+	if (isPreview || !tip || tip.items.length === 0) return null;
+	const first = tip.items[0];
+	const floatStyle: React.CSSProperties =
+		pointerQuad.x === "left"
+			? pointerQuad.y === "top"
+				? { right: 6, bottom: 6 }
+				: { right: 6, top: 6 }
+			: pointerQuad.y === "top"
+				? { left: 6, bottom: 6 }
+				: { left: 6, top: 6 };
+	const smartStyle: React.CSSProperties = pointerQuad.x === "left" ? { right: 6, top: 6 } : { left: 6, top: 6 };
+
+	if (mode === "floating") {
+		return (
+			<div className={`ij-chart-float ${tip.locked ? "is-locked" : ""}`} style={floatStyle} aria-live="polite">
+				<div className="ij-chart-float__head">
+					<strong>{tip.name}</strong>
+					{tip.locked && <span className="ij-chart-readout__lock">已锁定</span>}
+				</div>
+				<div className="ij-chart-float__rows">
+					{tip.items.slice(0, 3).map((it, idx) => (
+						<div key={it.label + idx} className="ij-chart-float__row">
+							<span className="ij-chart-float__lbl">
+								<i className="ij-chart-readout__dot" style={{ background: it.color }} />
+								<span>{it.label}</span>
+							</span>
+							<span className="ij-chart-float__val">
+								<strong>{it.value}</strong>
+								{it.pct !== undefined && <small>{it.pct}%</small>}
+							</span>
+						</div>
+					))}
+				</div>
+			</div>
+		);
+	}
+	if (mode === "corner") {
+		return (
+			<div className="ij-chart-corner-pill" aria-live="polite">
+				<i className="ij-chart-readout__dot" style={{ background: first.color }} />
+				<span>{tip.name}</span>
+				<strong>{first.value}</strong>
+			</div>
+		);
+	}
+	if (mode === "smart") {
+		return (
+			<div className={`ij-chart-smart-pill ${tip.locked ? "is-locked" : ""}`} style={smartStyle} aria-live="polite">
+				<i className="ij-chart-readout__dot" style={{ background: first.color }} />
+				<strong>{tip.name}</strong>
+				<span>{first.value}</span>
+				{first.pct !== undefined && <small>{first.pct}%</small>}
+			</div>
+		);
+	}
+	return null;
+};
+
+const CustomTooltipFooter: React.FC<{
+	mode: ChartTooltipMode;
+	tip: CustomTipData | null;
+	idleText?: string;
+	isPreview?: boolean;
+}> = ({ mode, tip, idleText = "悬停图形查看明细 · 点击可锁定", isPreview }) => {
+	if (isPreview) return null;
+	const first = tip?.items?.[0];
+	const extra = tip?.items?.slice(1, 2) ?? [];
+
+	if (mode === "docked") {
+		return (
+			<div className={`ij-chart-readout ${tip ? "is-active" : ""} ${tip?.locked ? "is-locked" : ""}`} aria-live="polite">
+				{tip && first ? (
+					<>
+						<span className="ij-chart-readout__left">
+							<i className="ij-chart-readout__dot" style={{ background: first.color }} />
+							<strong className="ij-chart-readout__name">{tip.name}</strong>
+							{tip.locked && <span className="ij-chart-readout__lock">已锁定</span>}
+						</span>
+						<span className="ij-chart-readout__vals">
+							<strong>{first.value}</strong>
+							{first.pct !== undefined && <small>{first.pct}%</small>}
+							{extra.map((ex, i) => (
+								<span key={ex.label + i} className="ij-chart-readout__extra">
+									<i className="ij-chart-readout__dot" style={{ background: ex.color }} />
+									<b>{ex.value}</b>
+								</span>
+							))}
+						</span>
+					</>
+				) : (
+					<span className="ij-chart-readout__idle">{idleText}</span>
+				)}
+			</div>
+		);
+	}
+
+	if (mode === "corner" && tip?.locked && first) {
+		return (
+			<div className="ij-chart-corner-drawer" aria-live="polite">
+				<div className="ij-chart-corner-drawer__head">
+					<strong>已锁定：{tip.name}</strong>
+					<span>再点一次解锁</span>
+				</div>
+				<div className="ij-chart-float__rows">
+					{tip.items.slice(0, 3).map((it, i) => (
+						<div key={it.label + i} className="ij-chart-float__row">
+							<span className="ij-chart-float__lbl">
+								<i className="ij-chart-readout__dot" style={{ background: it.color }} />
+								<span>{it.label}</span>
+							</span>
+							<span className="ij-chart-float__val">
+								<strong>{it.value}</strong>
+								{it.pct !== undefined && <small>{it.pct}%</small>}
+							</span>
+						</div>
+					))}
+				</div>
+			</div>
+		);
+	}
+
+	return null;
+};
+
+/* ============================================================
+ * Full-Bleed Creative Polar Charts (Ring / Rose / Exploding Pie + Linked Legend)
+ * Fixes animal-island-ui Polar.js shrinking radius to 25px on narrow sidebars!
+ * ============================================================ */
+export const IslandPolarChart: React.FC<{
+	variant: "ring" | "rose" | "pie";
+	rows: IslandRankRow[];
+	palette?: readonly string[];
+	centerTitle?: string;
+	unit?: string;
+	isPreview?: boolean;
+	tooltipMode?: ChartTooltipMode;
+	showFlowBar?: boolean;
+}> = ({
+	variant,
+	rows,
+	palette = ISLAND_PALETTE,
+	centerTitle = "总计",
+	unit = "次",
+	isPreview = false,
+	tooltipMode,
+	showFlowBar = false,
+}) => {
+	const items = rows.filter((r) => r.count > 0).slice(0, 6);
+	const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+	const [lockedIdx, setLockedIdx] = useState<number | null>(null);
+	const { mode, pointerQuad, onPointerMove } = useCustomChartTooltip(tooltipMode);
+
+	if (items.length === 0) return null;
+	const total = Math.max(1, items.reduce((s, r) => s + r.count, 0));
+	const maxVal = Math.max(1, ...items.map((r) => r.count));
+	const activeIdx = hoverIdx !== null ? hoverIdx : lockedIdx;
+	const activeRow = activeIdx !== null ? items[activeIdx] : null;
+	const activeColor = activeIdx !== null ? palette[activeIdx % palette.length] : palette[0];
+
+	const tip: CustomTipData | null = activeRow
+		? {
+				name: activeRow.name,
+				locked: lockedIdx !== null && hoverIdx === null,
+				items: [
+					{
+						label: centerTitle,
+						value: `${activeRow.count.toLocaleString("zh-CN")} ${unit}`,
+						color: activeColor,
+						pct: Math.round((activeRow.count / total) * 100),
+					},
+				],
+			}
+		: null;
+
+	const toggleLock = (idx: number) => {
+		if (isPreview) return;
+		setLockedIdx((prev) => (prev === idx ? null : idx));
+	};
+
+	const W = 220;
+	const H = 172;
+	const cx = W / 2;
+	const cy = H / 2;
+
+	const polarPt = (r: number, ang: number) => [cx + r * Math.cos(ang), cy + r * Math.sin(ang)] as const;
+	const sectorPath = (rOuter: number, rInner: number, a0: number, a1: number, ox = 0, oy = 0) => {
+		const large = a1 - a0 > Math.PI ? 1 : 0;
+		const [x1, y1] = polarPt(rOuter, a0);
+		const [x2, y2] = polarPt(rOuter, a1);
+		if (rInner <= 0.5) {
+			return `M ${(cx + ox).toFixed(1)} ${(cy + oy).toFixed(1)} L ${(x1 + ox).toFixed(1)} ${(y1 + oy).toFixed(1)} A ${rOuter} ${rOuter} 0 ${large} 1 ${(x2 + ox).toFixed(1)} ${(y2 + oy).toFixed(1)} Z`;
+		}
+		const [x3, y3] = polarPt(rInner, a1);
+		const [x4, y4] = polarPt(rInner, a0);
+		return `M ${(x1 + ox).toFixed(1)} ${(y1 + oy).toFixed(1)} A ${rOuter} ${rOuter} 0 ${large} 1 ${(x2 + ox).toFixed(1)} ${(y2 + oy).toFixed(1)} L ${(x3 + ox).toFixed(1)} ${(y3 + oy).toFixed(1)} A ${rInner} ${rInner} 0 ${large} 0 ${(x4 + ox).toFixed(1)} ${(y4 + oy).toFixed(1)} Z`;
+	};
+
+	let startAng = -Math.PI / 2;
+	const shapes = items.map((item, idx) => {
+		const color = palette[idx % palette.length];
+		const frac = item.count / total;
+		const span = variant === "rose" ? (Math.PI * 2) / items.length : Math.max(0.08, frac * Math.PI * 2);
+		const a0 = startAng + (items.length > 1 ? 0.025 : 0);
+		const a1 = startAng + span - (items.length > 1 ? 0.025 : 0);
+		const mid = (a0 + a1) / 2;
+		startAng += span;
+		const isHot = activeIdx === idx;
+		const isDim = activeIdx !== null && activeIdx !== idx;
+
+		if (variant === "ring") {
+			const rOuter = isHot ? 74 : 70;
+			const rInner = 45;
+			return (
+				<path
+					key={item.name + idx}
+					d={sectorPath(rOuter, rInner, a0, a1)}
+					fill={color}
+					stroke="var(--ij-paper)"
+					strokeWidth="2.5"
+					className={`ij-svg-hit ${isHot ? "is-hot" : ""} ${isDim ? "is-dim" : ""}`}
+					onMouseEnter={() => setHoverIdx(idx)}
+					onMouseLeave={() => setHoverIdx(null)}
+					onClick={() => toggleLock(idx)}
+				/>
+			);
+		}
+
+		if (variant === "rose") {
+			const rOuter = 30 + Math.sqrt(item.count / maxVal) * 42 + (isHot ? 6 : 0);
+			const rInner = 20;
+			return (
+				<path
+					key={item.name + idx}
+					d={sectorPath(rOuter, rInner, a0, a1)}
+					fill={color}
+					fillOpacity={isHot ? 0.96 : 0.82}
+					stroke="var(--ij-paper)"
+					strokeWidth="2.5"
+					className={`ij-svg-hit ${isHot ? "is-hot" : ""} ${isDim ? "is-dim" : ""}`}
+					onMouseEnter={() => setHoverIdx(idx)}
+					onMouseLeave={() => setHoverIdx(null)}
+					onClick={() => toggleLock(idx)}
+				/>
+			);
+		}
+
+		// Exploding Pie (slice slides outward radially on hover!)
+		const explode = isHot ? 7 : 0;
+		const ox = Math.cos(mid) * explode;
+		const oy = Math.sin(mid) * explode;
+		return (
+			<path
+				key={item.name + idx}
+				d={sectorPath(68, 0, a0, a1, ox, oy)}
+				fill={color}
+				stroke="var(--ij-paper)"
+				strokeWidth="2.5"
+				className={`ij-svg-hit ${isHot ? "is-hot" : ""} ${isDim ? "is-dim" : ""}`}
+				onMouseEnter={() => setHoverIdx(idx)}
+				onMouseLeave={() => setHoverIdx(null)}
+				onClick={() => toggleLock(idx)}
+			/>
+		);
+	});
+
+	return (
+		<div
+			className="ij-chart-shell is-compact ij-custom-chart"
+			data-chart-tooltip-mode={mode}
+			onPointerMove={mode === "floating" || mode === "smart" ? onPointerMove : undefined}
+		>
+			{showFlowBar && (
+				<div className="ij-flow-strip" aria-hidden="true">
+					{items.map((item, idx) => {
+						const pct = Math.max(5, Math.round((item.count / total) * 100));
+						return (
+							<span
+								key={item.name + idx}
+								style={{
+									width: `${pct}%`,
+									background: palette[idx % palette.length],
+									opacity: activeIdx !== null && activeIdx !== idx ? 0.35 : 1,
+								}}
+								onMouseEnter={() => setHoverIdx(idx)}
+								onMouseLeave={() => setHoverIdx(null)}
+							/>
+						);
+					})}
+				</div>
+			)}
+
+			<div className="ij-chart-stage ij-polar-canvas">
+				<svg viewBox={`0 0 ${W} ${H}`} className="ij-full-svg" role="img" aria-label={centerTitle}>
+					{variant === "rose" && (
+						<g aria-hidden="true">
+							<circle cx={cx} cy={cy} r="72" fill="none" stroke="var(--ij-border)" strokeDasharray="3 4" />
+							<circle cx={cx} cy={cy} r="50" fill="none" stroke="var(--ij-border)" strokeDasharray="3 4" />
+						</g>
+					)}
+					{variant === "ring" && (
+						<circle cx={cx} cy={cy} r="58" fill="none" stroke="var(--ij-paper-deep)" strokeWidth="22" opacity="0.55" />
+					)}
+					{shapes}
+					{variant === "ring" && (
+						<g pointerEvents="none">
+							<text x={cx} y={cy - 4} textAnchor="middle" className="ij-polar-big">
+								{activeRow ? `${Math.round((activeRow.count / total) * 100)}%` : formatCompactNum(total)}
+							</text>
+							<text x={cx} y={cy + 15} textAnchor="middle" className="ij-polar-sub">
+								{activeRow ? activeRow.name.slice(0, 8) : centerTitle}
+							</text>
+						</g>
+					)}
+					{variant === "rose" && (
+						<g pointerEvents="none">
+							<circle cx={cx} cy={cy} r="20" fill="var(--ij-paper)" stroke="var(--ij-border)" strokeWidth="1.5" />
+							<text x={cx} y={cy + 4} textAnchor="middle" className="ij-polar-mini">
+								{activeRow ? `${Math.round((activeRow.count / total) * 100)}%` : `${items.length}项`}
+							</text>
+						</g>
+					)}
+				</svg>
+				<CustomTooltipOverlay mode={mode} tip={tip} pointerQuad={pointerQuad} isPreview={isPreview} />
+			</div>
+
+			<CustomTooltipFooter mode={mode} tip={tip} isPreview={isPreview} />
+
+			{/* Interactive Linked Legend */}
+			<div className="ij-legend-list">
+				{items.map((item, idx) => {
+					const pct = Math.round((item.count / total) * 100);
+					const barPct = Math.max(8, Math.round((item.count / maxVal) * 100));
+					const color = palette[idx % palette.length];
+					const isHot = activeIdx === idx;
+					return (
+						<button
+							type="button"
+							key={item.name + idx}
+							className={`ij-legend-row ij-legend-btn ${isHot ? "is-hot" : ""}`}
+							onMouseEnter={() => setHoverIdx(idx)}
+							onMouseLeave={() => setHoverIdx(null)}
+							onClick={() => toggleLock(idx)}
+						>
+							<div className="ij-legend-btn__top">
+								<span className="ij-legend-left">
+									<i className="ij-legend-dot" style={{ background: color }} aria-hidden="true" />
+									<span className="ij-legend-name">{item.name}</span>
+								</span>
+								<span className="ij-legend-val">
+									<strong>{pct}%</strong>
+								</span>
+							</div>
+							<div className="ij-mini-bar">
+								<span style={{ width: `${barPct}%`, background: color }} />
+							</div>
+						</button>
+					);
+				})}
+			</div>
+		</div>
+	);
+};
+
+/* ============================================================
+ * Full-Bleed Compact Area Trend Chart (Fills 92% of sidebar box!)
+ * ============================================================ */
+export const IslandCompactAreaChart: React.FC<{
+	trend: { date: string; pageviews: number; visitors: number }[];
+	isPreview?: boolean;
+	tooltipMode?: ChartTooltipMode;
+}> = ({ trend, isPreview = false, tooltipMode }) => {
+	const pts = trend.slice(-14);
+	const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+	const [lockedIdx, setLockedIdx] = useState<number | null>(null);
+	const { mode, pointerQuad, onPointerMove } = useCustomChartTooltip(tooltipMode);
+
+	if (pts.length === 0) return null;
+	const W = 252;
+	const H = 164;
+	const padL = 28;
+	const padR = 10;
+	const padT = 14;
+	const padB = 24;
+	const plotW = W - padL - padR;
+	const plotH = H - padT - padB;
+	const rawMax = Math.max(10, ...pts.map((p) => p.pageviews));
+	const yMax = Math.ceil(rawMax / 20) * 20;
+
+	const coords = pts.map((p, i) => ({
+		x: padL + (i / Math.max(1, pts.length - 1)) * plotW,
+		yPv: padT + plotH - (p.pageviews / yMax) * plotH,
+		yUv: padT + plotH - (p.visitors / yMax) * plotH,
+		raw: p,
+	}));
+
+	const smooth = (key: "yPv" | "yUv") => {
+		if (coords.length < 2) return "";
+		let d = `M ${coords[0].x.toFixed(1)} ${coords[0][key].toFixed(1)}`;
+		for (let i = 0; i < coords.length - 1; i++) {
+			const mx = ((coords[i].x + coords[i + 1].x) / 2).toFixed(1);
+			d += ` C ${mx} ${coords[i][key].toFixed(1)}, ${mx} ${coords[i + 1][key].toFixed(1)}, ${coords[i + 1].x.toFixed(1)} ${coords[i + 1][key].toFixed(1)}`;
+		}
+		return d;
+	};
+
+	const pvPath = smooth("yPv");
+	const uvPath = smooth("yUv");
+	const baseY = padT + plotH;
+	const pvArea = `${pvPath} L ${coords[coords.length - 1].x.toFixed(1)} ${baseY} L ${coords[0].x.toFixed(1)} ${baseY} Z`;
+	const uvArea = `${uvPath} L ${coords[coords.length - 1].x.toFixed(1)} ${baseY} L ${coords[0].x.toFixed(1)} ${baseY} Z`;
+
+	const activeIdx = hoverIdx !== null ? hoverIdx : lockedIdx;
+	const activePt = activeIdx !== null ? coords[activeIdx] : null;
+	const tip: CustomTipData | null = activePt
+		? {
+				name: activePt.raw.date.slice(5),
+				locked: lockedIdx !== null && hoverIdx === null,
+				items: [
+					{ label: "浏览 PV", value: String(activePt.raw.pageviews), color: "#19c8b9" },
+					{ label: "访客 UV", value: String(activePt.raw.visitors), color: "#f59e0b" },
+				],
+			}
+		: null;
+
+	const colW = plotW / Math.max(1, pts.length);
+
+	return (
+		<div
+			className="ij-chart-shell is-compact ij-custom-chart"
+			data-chart-tooltip-mode={mode}
+			onPointerMove={mode === "floating" || mode === "smart" ? onPointerMove : undefined}
+		>
+			<div className="ij-chart-stage ij-full-canvas">
+				<svg viewBox={`0 0 ${W} ${H}`} className="ij-full-svg" role="img" aria-label="访问趋势曲线">
+					<defs>
+						<linearGradient id="ij-area-pv" x1="0" x2="0" y1="0" y2="1">
+							<stop offset="0%" stopColor="#19c8b9" stopOpacity="0.34" />
+							<stop offset="100%" stopColor="#19c8b9" stopOpacity="0.02" />
+						</linearGradient>
+						<linearGradient id="ij-area-uv" x1="0" x2="0" y1="0" y2="1">
+							<stop offset="0%" stopColor="#f59e0b" stopOpacity="0.24" />
+							<stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
+						</linearGradient>
+					</defs>
+					{[0, 0.5, 1].map((t) => {
+						const y = padT + plotH * (1 - t);
+						return (
+							<g key={t}>
+								<line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--ij-border)" strokeDasharray={t === 0 ? undefined : "3 4"} />
+								<text x={padL - 5} y={y + 3.5} textAnchor="end" className="ij-axis-txt">
+									{Math.round(yMax * t)}
+								</text>
+							</g>
+						);
+					})}
+					<path d={pvArea} fill="url(#ij-area-pv)" />
+					<path d={uvArea} fill="url(#ij-area-uv)" />
+					<path d={pvPath} fill="none" stroke="#19c8b9" strokeWidth="2.4" strokeLinecap="round" />
+					<path d={uvPath} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+
+					{activePt && (
+						<line x1={activePt.x} y1={padT - 2} x2={activePt.x} y2={baseY} stroke="var(--ij-ink-soft)" strokeDasharray="3 3" strokeWidth="1.1" />
+					)}
+
+					{coords.map((c, idx) => {
+						const isHot = activeIdx === idx;
+						return (
+							<g key={c.raw.date}>
+								<circle cx={c.x} cy={c.yPv} r={isHot ? 4.8 : 2.6} fill="#19c8b9" stroke="var(--ij-paper)" strokeWidth="1.5" />
+								<circle cx={c.x} cy={c.yUv} r={isHot ? 4.2 : 2.2} fill="#f59e0b" stroke="var(--ij-paper)" strokeWidth="1.3" />
+								<rect
+									x={c.x - colW / 2}
+									y={padT - 4}
+									width={Math.max(14, colW)}
+									height={plotH + 10}
+									fill="transparent"
+									style={{ cursor: "pointer" }}
+									onMouseEnter={() => setHoverIdx(idx)}
+									onMouseLeave={() => setHoverIdx(null)}
+									onClick={() => !isPreview && setLockedIdx((p) => (p === idx ? null : idx))}
+								/>
+							</g>
+						);
+					})}
+
+					{[0, Math.floor((coords.length - 1) / 2), coords.length - 1].map((i) => (
+						<text key={i} x={coords[i].x} y={H - 5} textAnchor={i === 0 ? "start" : i === coords.length - 1 ? "end" : "middle"} className="ij-axis-txt">
+							{coords[i].raw.date.slice(5)}
+						</text>
+					))}
+				</svg>
+				<CustomTooltipOverlay mode={mode} tip={tip} pointerQuad={pointerQuad} isPreview={isPreview} />
+			</div>
+			<CustomTooltipFooter mode={mode} tip={tip} isPreview={isPreview} />
+		</div>
+	);
+};
+
+/* ============================================================
+ * Full-Bleed Compact Watercolor Mountain Chart (创作内容山峰)
+ * ============================================================ */
+export const IslandCompactMountChart: React.FC<{
+	items: { name: string; value: number; color: string }[];
+	unit?: string;
+	isPreview?: boolean;
+	tooltipMode?: ChartTooltipMode;
+}> = ({ items, unit = "项", isPreview = false, tooltipMode }) => {
+	const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+	const [lockedIdx, setLockedIdx] = useState<number | null>(null);
+	const { mode, pointerQuad, onPointerMove } = useCustomChartTooltip(tooltipMode);
+
+	if (items.length === 0) return null;
+	const total = Math.max(1, items.reduce((s, r) => s + r.value, 0));
+	const maxVal = Math.max(1, ...items.map((r) => r.value));
+	const W = 252;
+	const H = 166;
+	const padL = 10;
+	const padR = 10;
+	const topY = 26;
+	const baseY = 136;
+	const step = (W - padL - padR) / items.length;
+
+	const activeIdx = hoverIdx !== null ? hoverIdx : lockedIdx;
+	const activeItem = activeIdx !== null ? items[activeIdx] : null;
+	const tip: CustomTipData | null = activeItem
+		? {
+				name: activeItem.name,
+				locked: lockedIdx !== null && hoverIdx === null,
+				items: [
+					{
+						label: "数量",
+						value: `${activeItem.value} ${unit}`,
+						color: activeItem.color,
+						pct: Math.round((activeItem.value / total) * 100),
+					},
+				],
+			}
+		: null;
+
+	return (
+		<div
+			className="ij-chart-shell is-compact ij-custom-chart"
+			data-chart-tooltip-mode={mode}
+			onPointerMove={mode === "floating" || mode === "smart" ? onPointerMove : undefined}
+		>
+			<div className="ij-chart-stage ij-full-canvas">
+				<svg viewBox={`0 0 ${W} ${H}`} className="ij-full-svg" role="img" aria-label="创作内容山峰">
+					<line x1={padL} y1={topY + 10} x2={W - padR} y2={topY + 10} stroke="var(--ij-border)" strokeDasharray="3 4" />
+					<line x1={padL} y1={(topY + baseY) / 2} x2={W - padR} y2={(topY + baseY) / 2} stroke="var(--ij-border)" strokeDasharray="3 4" />
+					<line x1={padL} y1={baseY} x2={W - padR} y2={baseY} stroke="var(--ij-border-strong)" />
+
+					{items.map((it, idx) => {
+						const cx = padL + step * idx + step / 2;
+						// Soft sqrt scaling so smaller mountains (like 1 album / 3 photos) stay visible & cute alongside 35 posts!
+						const hRatio = it.value > 0 ? Math.max(0.18, Math.pow(it.value / maxVal, 0.58)) : 0.08;
+						const py = baseY - hRatio * (baseY - topY);
+						const half = step * 0.66;
+						const isHot = activeIdx === idx;
+						const isDim = activeIdx !== null && activeIdx !== idx;
+						const gradId = `ij-mnt-${idx}`;
+						return (
+							<g
+								key={it.name + idx}
+								className={`ij-svg-hit ${isHot ? "is-hot" : ""} ${isDim ? "is-dim" : ""}`}
+								onMouseEnter={() => setHoverIdx(idx)}
+								onMouseLeave={() => setHoverIdx(null)}
+								onClick={() => !isPreview && setLockedIdx((p) => (p === idx ? null : idx))}
+							>
+								<defs>
+									<linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+										<stop offset="0%" stopColor={it.color} stopOpacity={isHot ? "0.62" : "0.46"} />
+										<stop offset="100%" stopColor={it.color} stopOpacity="0.1" />
+									</linearGradient>
+								</defs>
+								{isHot && <line x1={cx} y1={10} x2={cx} y2={baseY} stroke="var(--ij-ink-soft)" strokeDasharray="3 3" strokeWidth="1.1" />}
+								<path
+									d={`M ${(cx - half).toFixed(1)} ${baseY} Q ${(cx - half * 0.28).toFixed(1)} ${py.toFixed(1)}, ${cx.toFixed(1)} ${py.toFixed(1)} Q ${(cx + half * 0.28).toFixed(1)} ${py.toFixed(1)}, ${(cx + half).toFixed(1)} ${baseY} Z`}
+									fill={`url(#${gradId})`}
+									stroke={it.color}
+									strokeWidth={isHot ? "2.6" : "2"}
+								/>
+								<circle cx={cx} cy={py} r={isHot ? 4.4 : 2.8} fill={it.color} stroke="var(--ij-paper)" strokeWidth="1.4" />
+								<text x={cx} y={py - 8} textAnchor="middle" className="ij-mnt-val" fill={it.color}>
+									{it.value}
+								</text>
+								<text x={cx} y={H - 8} textAnchor="middle" className="ij-mnt-lbl">
+									{it.name}
+								</text>
+							</g>
+						);
+					})}
+				</svg>
+				<CustomTooltipOverlay mode={mode} tip={tip} pointerQuad={pointerQuad} isPreview={isPreview} />
+			</div>
+			<CustomTooltipFooter mode={mode} tip={tip} isPreview={isPreview} />
+		</div>
+	);
+};
+
+/* ============================================================
+ * China Province SVG Map (Full Two-Way Interactive Map + List!)
  * ============================================================ */
 const PROVINCE_COORDS: Record<string, { code: string; xy: [number, number] }> = {
 	北京: { code: "BJ", xy: [751, 309] },
@@ -411,7 +1042,6 @@ const PROVINCE_COORDS: Record<string, { code: string; xy: [number, number] }> = 
 	海南: { code: "HI", xy: [661, 828] },
 };
 
-const ALL_PROVINCE_CODES = Object.values(PROVINCE_COORDS).map((v) => v.code);
 const CHINA_MAP_SRC = "/images/analytics/china-blank-province-map.svg";
 
 export const IslandChinaMap: React.FC<{
@@ -422,6 +1052,7 @@ export const IslandChinaMap: React.FC<{
 	compact?: boolean;
 }> = ({ items, geoAvailable = true, days = 30, limit = 5, compact = false }) => {
 	const [hovered, setHovered] = useState<string | null>(null);
+	const [locked, setLocked] = useState<string | null>(null);
 	const positive = items.filter((r) => r.count > 0);
 	const total = positive.reduce((s, r) => s + r.count, 0);
 	const topRows = positive.slice(0, Math.max(1, Math.min(8, limit)));
@@ -433,38 +1064,86 @@ export const IslandChinaMap: React.FC<{
 		),
 	);
 
+	const countByProvinceName = useMemo(() => {
+		const map = new Map<string, { label: string; count: number }>();
+		for (const r of positive) {
+			const key = Object.keys(PROVINCE_COORDS).find((k) => r.name.includes(k));
+			if (key) map.set(key, { label: r.name, count: r.count });
+		}
+		return map;
+	}, [positive]);
+
 	const matched = topRows
 		.map((r, i) => {
 			const key = Object.keys(PROVINCE_COORDS).find((k) => r.name.includes(k));
-			return key ? { ...PROVINCE_COORDS[key], label: r.name, count: r.count, rank: i + 1 } : null;
+			return key ? { ...PROVINCE_COORDS[key], key, label: r.name, count: r.count, rank: i + 1 } : null;
 		})
 		.filter((x): x is NonNullable<typeof x> => Boolean(x));
 
+	const activeKey = hovered || locked;
+	const activeInfo = activeKey ? countByProvinceName.get(activeKey) : null;
+	const activePct = activeInfo && total > 0 ? ((activeInfo.count / total) * 100).toFixed(1) : null;
+
+	const toggleProv = (k: string) => {
+		setLocked((prev) => (prev === k ? null : k));
+	};
+
 	return (
 		<div className={`ij-china-map ${compact ? "is-compact" : ""}`}>
-			<div className="ij-china-map__stage" role="img" aria-label="访客地域分布轮廓图">
+			<div className="ij-china-map__stage" role="img" aria-label="访客地域分布交互地图">
+				{/* Live interactive province badge */}
+				<div className={`ij-map-float-pill ${activeKey ? "is-active" : ""}`} aria-live="polite">
+					<IslandIcon name="map-pin" size={13} />
+					{activeKey ? (
+						<span>
+							<strong>{activeInfo?.label || activeKey}</strong>
+							{activeInfo ? ` · ${activeInfo.count} 次 (${activePct}%)` : " · 暂无公开样本"}
+							{locked === activeKey && !hovered ? " · 已锁定" : ""}
+						</span>
+					) : (
+						<span>悬停或点击省份查看分布</span>
+					)}
+				</div>
+
 				<img className="ij-china-map__base" src={CHINA_MAP_SRC} alt="中国省级行政区地图" loading="lazy" decoding="async" />
-				<svg className="ij-china-map__overlay" viewBox="0 0 1000 850" aria-hidden="true">
+				<svg className="ij-china-map__overlay" viewBox="0 0 1000 850" aria-label="中国省级交互轮廓">
 					<g>
-						{ALL_PROVINCE_CODES.map((code) => (
-							<use
-								key={code}
-								href={`${CHINA_MAP_SRC}#p${code}`}
-								className={`ij-map-prov ${hasChina ? "is-lit" : ""}`}
-							/>
-						))}
+						{Object.entries(PROVINCE_COORDS).map(([name, info]) => {
+							const hasData = countByProvinceName.has(name);
+							const isActive = activeKey === name;
+							return (
+								<use
+									key={info.code}
+									href={`${CHINA_MAP_SRC}#p${info.code}`}
+									className={`ij-map-prov ${hasChina ? "is-lit" : ""} ${hasData ? "ij-map-hot" : ""} ${isActive ? "is-active" : ""}`}
+									style={{ cursor: "pointer" }}
+									onMouseEnter={() => setHovered(name)}
+									onMouseLeave={() => setHovered(null)}
+									onClick={() => toggleProv(name)}
+								>
+									<title>{name}</title>
+								</use>
+							);
+						})}
 					</g>
 					<g>
 						{matched.map((p) => {
-							const active = hovered === p.label;
+							const active = activeKey === p.key;
 							return (
-								<g key={p.code}>
-									<use
-										href={`${CHINA_MAP_SRC}#p${p.code}`}
-										className={`ij-map-hot ${active ? "is-active" : ""}`}
-									/>
-									<circle cx={p.xy[0]} cy={p.xy[1]} r={active ? 22 : 16} className="ij-map-halo" />
-									<circle cx={p.xy[0]} cy={p.xy[1]} r={active ? 11 : 8} className="ij-map-dot" />
+								<g
+									key={p.code}
+									style={{ cursor: "pointer" }}
+									onMouseEnter={() => setHovered(p.key)}
+									onMouseLeave={() => setHovered(null)}
+									onClick={() => toggleProv(p.key)}
+								>
+									<circle cx={p.xy[0]} cy={p.xy[1]} r={active ? 26 : 16} className={`ij-map-halo ${active ? "is-active" : ""}`} />
+									<circle cx={p.xy[0]} cy={p.xy[1]} r={active ? 12 : 8} className={`ij-map-dot ${active ? "is-active" : ""}`} />
+									{active && (
+										<text x={p.xy[0]} y={p.xy[1] - 20} textAnchor="middle" className="ij-map-svg-label">
+											{p.key}
+										</text>
+									)}
 								</g>
 							);
 						})}
@@ -493,14 +1172,18 @@ export const IslandChinaMap: React.FC<{
 				) : (
 					<ol className="ij-map-list">
 						{topRows.map((row, idx) => {
+							const provKey = Object.keys(PROVINCE_COORDS).find((k) => row.name.includes(k)) || row.name;
 							const pct = ((row.count / Math.max(1, total)) * 100).toFixed(1);
 							const barPct = Math.max(10, Math.round((row.count / maxCount) * 100));
+							const isActive = activeKey === provKey;
 							return (
 								<li
 									key={row.name + idx}
-									className={`ij-map-item ${hovered === row.name ? "is-active" : ""}`}
-									onMouseEnter={() => setHovered(row.name)}
+									className={`ij-map-item ${isActive ? "is-active" : ""}`}
+									style={{ cursor: "pointer" }}
+									onMouseEnter={() => setHovered(provKey)}
 									onMouseLeave={() => setHovered(null)}
+									onClick={() => toggleProv(provKey)}
 								>
 									<span className={`ij-rank-badge ${idx < 3 ? `is-top-${idx + 1}` : ""}`}>
 										{String(idx + 1).padStart(2, "0")}

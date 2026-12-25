@@ -10,6 +10,9 @@ import {
 	IslandChartBox,
 	IslandChinaMap,
 	IslandColorLegend,
+	IslandCompactAreaChart,
+	IslandCompactMountChart,
+	IslandPolarChart,
 	IslandQuietEmpty,
 	IslandRhythmHeatmap,
 	MiniSparkline,
@@ -29,7 +32,7 @@ function StatNum({ value, suffix, isPreview }: { value: number; suffix?: string;
 			</strong>
 		);
 	}
-	return <CountUp end={value} isCounting={true} duration={1} variant="island" size="small" suffix={suffix} thousandsSeparator="," />;
+	return <CountUp end={value} isCounting={true} duration={1} variant="default" size="small" suffix={suffix} thousandsSeparator="," />;
 }
 
 function RankedBarList({
@@ -626,18 +629,14 @@ export function renderIslandDedicatedWidget(
 					{cats.length === 0 ? (
 						<NoData variant="simple" size="small" title="暂无曲风分类" />
 					) : (
-						<>
-							<IslandChartBox
-								type="ring"
-								compact
-								isPreview={isPreview}
-								height={185}
-								legend={false}
-								colors={ISLAND_WARM_PALETTE}
-								series={[{ name: "曲风", data: cats.map((c) => ({ name: c.name, value: c.count })) }]}
-							/>
-							<IslandColorLegend rows={cats} palette={ISLAND_WARM_PALETTE} limit={5} showCount />
-						</>
+						<IslandPolarChart
+							variant="ring"
+							rows={cats}
+							palette={ISLAND_WARM_PALETTE}
+							centerTitle="曲目"
+							unit="首"
+							isPreview={isPreview}
+						/>
 					)}
 				</Card>
 			);
@@ -810,26 +809,14 @@ export function renderIslandDedicatedWidget(
 					{cats.length === 0 ? (
 						<NoData variant="simple" size="small" title="暂无技能分类" />
 					) : (
-						<>
-							<IslandChartBox
-								type="rose"
-								compact
-								isPreview={isPreview}
-								height={190}
-								legend={false}
-								colors={ISLAND_PALETTE}
-								series={[{ name: "技术领域", data: cats.slice(0, 6).map((c) => ({ name: c.name, value: c.count })) }]}
-							/>
-							<div className="ij-tag-cloud" style={{ marginTop: 8 }}>
-								{cats.map((c, idx) => (
-									<a key={c.name} href="/skills/">
-										<Tag size="small" variant="soft" color={TAG_PALETTE[idx % TAG_PALETTE.length]}>
-											{c.name} ({c.count})
-										</Tag>
-									</a>
-								))}
-							</div>
-						</>
+						<IslandPolarChart
+							variant="rose"
+							rows={cats}
+							palette={ISLAND_PALETTE}
+							centerTitle="技能"
+							unit="项"
+							isPreview={isPreview}
+						/>
 					)}
 				</Card>
 			);
@@ -981,16 +968,7 @@ export function renderIslandDedicatedWidget(
 							{formatCompactNum(data.stats.words)} 字
 						</Tag>
 					</div>
-					<IslandChartBox
-						type="mount"
-						smooth={true}
-						compact
-						isPreview={isPreview}
-						height={185}
-						legend={false}
-						categories={contentData.map((d) => d.name)}
-						series={[{ name: "内容数量", data: contentData }]}
-					/>
+					<IslandCompactMountChart items={contentData} unit="项" isPreview={isPreview} />
 					<div className="ij-metric-ribbon">
 						<span>文章 <strong>{contentData[0].value}</strong> · 日记 <strong>{contentData[1].value}</strong></span>
 						<span>相册 <strong>{contentData[2].value}</strong> · 照片 <strong>{contentData[3].value}</strong></span>
@@ -1085,20 +1063,7 @@ export function renderIslandDedicatedWidget(
 						</div>
 					) : (
 						<>
-							<IslandChartBox
-								type="area"
-								smooth={true}
-								compact
-								isPreview={isPreview}
-								height={188}
-								legend={false}
-								showAxes={true}
-								categories={seriesTrend.map((r) => r.date.slice(5))}
-								series={[
-									{ name: "浏览量", data: seriesTrend.map((r) => r.pageviews), color: "#19c8b9" },
-									{ name: "访客数", data: seriesTrend.map((r) => r.visitors), color: "#f59e0b" },
-								]}
-							/>
+							<IslandCompactAreaChart trend={seriesTrend} isPreview={isPreview} />
 							<div className="ij-metric-ribbon">
 								<span>近 {analytics?.days ?? 30} 日 <strong>{formatCompactNum(analytics?.rangePv ?? 0)}</strong> PV</span>
 								<span>访客 <strong>{formatCompactNum(analytics?.rangeUv ?? 0)}</strong> UV</span>
@@ -1156,18 +1121,15 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无来源记录" sticker="/images/island-stickers/voyage-balloon.webp" />
 					) : (
-						<>
-							<IslandChartBox
-								type="pie"
-								compact
-								isPreview={isPreview}
-								height={186}
-								legend={false}
-								colors={ISLAND_COOL_PALETTE}
-								series={[{ name: "流量来源", data: rows.map((r) => ({ name: r.name, value: r.count })) }]}
-							/>
-							<IslandColorLegend rows={rows} palette={ISLAND_COOL_PALETTE} limit={5} />
-						</>
+						<IslandPolarChart
+							variant="pie"
+							rows={rows}
+							palette={ISLAND_COOL_PALETTE}
+							centerTitle="流量来源"
+							unit="次"
+							showFlowBar
+							isPreview={isPreview}
+						/>
 					)}
 				</Card>
 			);
@@ -1186,18 +1148,14 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无设备记录" sticker="/images/island-stickers/skills-coding.webp" />
 					) : (
-						<>
-							<IslandChartBox
-								type="ring"
-								compact
-								isPreview={isPreview}
-								height={186}
-								legend={false}
-								colors={ISLAND_PALETTE}
-								series={[{ name: "访问设备", data: rows.map((r) => ({ name: r.name, value: r.count })) }]}
-							/>
-							<IslandColorLegend rows={rows} palette={ISLAND_PALETTE} limit={4} />
-						</>
+						<IslandPolarChart
+							variant="ring"
+							rows={rows}
+							palette={ISLAND_PALETTE}
+							centerTitle="总访问"
+							unit="次"
+							isPreview={isPreview}
+						/>
 					)}
 				</Card>
 			);
@@ -1216,18 +1174,14 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无浏览器记录" sticker="/images/island-stickers/writing-book.webp" />
 					) : (
-						<>
-							<IslandChartBox
-								type="rose"
-								compact
-								isPreview={isPreview}
-								height={186}
-								legend={false}
-								colors={ISLAND_WARM_PALETTE}
-								series={[{ name: "浏览器", data: rows.map((r) => ({ name: r.name, value: r.count })) }]}
-							/>
-							<IslandColorLegend rows={rows} palette={ISLAND_WARM_PALETTE} limit={5} />
-						</>
+						<IslandPolarChart
+							variant="rose"
+							rows={rows}
+							palette={ISLAND_WARM_PALETTE}
+							centerTitle="浏览器"
+							unit="次"
+							isPreview={isPreview}
+						/>
 					)}
 				</Card>
 			);

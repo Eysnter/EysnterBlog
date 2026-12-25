@@ -1544,11 +1544,11 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	isolation: isolate;
 	overflow: hidden;
 	display: flex;
-	align-items: flex-end;
+	flex-direction: column;
 	justify-content: space-between;
 	gap: 8px;
-	min-height: 124px;
-	padding: 13px 13px 12px 14px;
+	min-height: 136px;
+	padding: 13px 13px 11px 14px;
 	border-radius: 18px;
 	border: 2px dashed color-mix(in srgb, var(--ij-kpi-accent) 44%, var(--ij-border-strong));
 	background:
@@ -1572,14 +1572,12 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 .ij-dash-kpi--amber { --ij-kpi-accent: #f59e0b; }
 .ij-dash-kpi--pink { --ij-kpi-accent: #f472b6; }
 
-.ij-stamp-card__main {
-	min-width: 0;
-	flex: 1;
+.ij-stamp-card__top {
 	display: flex;
-	flex-direction: column;
+	align-items: center;
 	justify-content: space-between;
-	position: relative;
-	z-index: 2;
+	gap: 6px;
+	min-height: 20px;
 }
 
 .ij-stamp-no {
@@ -1591,12 +1589,26 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	color: var(--ij-kpi-accent);
 	font-size: 10px;
 	font-weight: 900;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.05em;
+	flex-shrink: 0;
+}
+
+.ij-stamp-card__foot {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 6px;
+	margin-top: auto;
+}
+
+.ij-stamp-card__copy {
+	min-width: 0;
+	flex: 1;
 }
 
 .ij-stamp-sticker {
-	width: 68px;
-	height: 68px;
+	width: 54px;
+	height: 54px;
 	object-fit: contain;
 	flex-shrink: 0;
 	pointer-events: none;
@@ -1609,18 +1621,25 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	transform: rotate(-5deg) scale(1.08);
 }
 
-.ij-dash-kpi__top {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	flex-wrap: wrap;
-}
-
 .ij-dash-kpi__kicker {
 	font-size: 9.5px;
 	font-weight: 900;
-	letter-spacing: 0.1em;
+	letter-spacing: 0.08em;
 	color: var(--ij-ink-soft);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ij-stamp-num {
+	display: inline-flex;
+	align-items: baseline;
+	font-size: 26px !important;
+	font-weight: 900 !important;
+	color: var(--ij-ink-strong);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.08;
+	letter-spacing: -0.02em;
 }
 
 .ij-dash-kpi__val {
@@ -1689,7 +1708,123 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 }
 
 .ij-chart-shell.is-compact {
-	margin: 2px -2px 4px;
+	margin: 2px 0 4px;
+}
+
+/* Reclaim greedy 20px inner padding from animal-island-ui Chart in narrow sidebars */
+.ij-chart-shell.is-compact [class*="animal-chart"] {
+	padding: 8px 6px 6px !important;
+	border-radius: 14px !important;
+}
+
+/* Full-Bleed Custom SVG Chart Canvases (Polar / Area / Mountain) */
+.ij-full-canvas,
+.ij-polar-canvas {
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--ij-paper) 92%, transparent);
+	border: 1px solid var(--ij-border);
+	padding: 6px 4px;
+}
+
+.ij-full-svg {
+	width: 100%;
+	height: auto;
+	display: block;
+	overflow: visible;
+	user-select: none;
+}
+
+.ij-svg-hit {
+	cursor: pointer;
+	transition: opacity 0.16s ease, filter 0.16s ease;
+}
+
+.ij-svg-hit.is-dim {
+	opacity: 0.3;
+}
+
+.ij-svg-hit.is-hot {
+	filter: drop-shadow(0 4px 10px rgba(25, 200, 185, 0.28));
+}
+
+.ij-polar-big {
+	font-size: 21px;
+	font-weight: 900;
+	fill: var(--ij-ink-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-polar-sub {
+	font-size: 11px;
+	font-weight: 700;
+	fill: var(--ij-ink-soft);
+}
+
+.ij-polar-mini {
+	font-size: 11px;
+	font-weight: 900;
+	fill: var(--ij-ink-strong);
+}
+
+.ij-axis-txt {
+	font-size: 10.5px;
+	font-weight: 700;
+	fill: var(--ij-ink-soft);
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-mnt-val {
+	font-size: 11.5px;
+	font-weight: 900;
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-mnt-lbl {
+	font-size: 11.5px;
+	font-weight: 800;
+	fill: var(--ij-ink);
+}
+
+.ij-flow-strip {
+	display: flex;
+	gap: 3px;
+	height: 9px;
+	padding: 2px;
+	margin-bottom: 8px;
+	border-radius: 999px;
+	background: var(--ij-paper-deep);
+}
+
+.ij-flow-strip span {
+	height: 100%;
+	border-radius: 999px;
+	cursor: pointer;
+	transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.ij-legend-btn {
+	width: 100%;
+	border: 1px solid transparent;
+	text-align: left;
+	cursor: pointer;
+	display: grid !important;
+	gap: 4px;
+	padding: 6px 8px !important;
+	transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ij-legend-btn.is-hot,
+.ij-legend-btn:hover {
+	border-color: var(--ij-mint);
+	background: var(--ij-mint-soft) !important;
+}
+
+.ij-legend-btn__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
 }
 
 /* Narrow sidebar charts: hide inner overlapping tooltip wall & redundant <details> table */
@@ -2210,11 +2345,15 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 
 .ij-rank-bars {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
 	gap: 9px;
 }
 
 .ij-rank-bars__row {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
 	gap: 4px;
 }
 
@@ -2234,6 +2373,7 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 }
 
 .ij-rank-bars__name {
+	min-width: 0;
 	color: var(--ij-ink-strong);
 	font-weight: 700;
 	overflow: hidden;
@@ -2311,19 +2451,74 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	transition: fill 0.18s ease;
 }
 
-.ij-map-hot.is-active {
+.ij-map-hot.is-active,
+.ij-map-prov.is-active {
 	fill: color-mix(in srgb, var(--ij-amber) 78%, transparent);
 	stroke: #b45309;
+	stroke-width: 3;
+}
+
+.ij-map-prov:hover {
+	fill: color-mix(in srgb, var(--ij-amber) 56%, transparent);
 }
 
 .ij-map-halo {
 	fill: rgba(25, 200, 185, 0.25);
+	transition: fill 0.16s ease;
+}
+
+.ij-map-halo.is-active {
+	fill: rgba(245, 158, 11, 0.34);
 }
 
 .ij-map-dot {
 	fill: #19c8b9;
 	stroke: var(--ij-paper);
 	stroke-width: 3;
+	transition: fill 0.16s ease;
+}
+
+.ij-map-dot.is-active {
+	fill: #f59e0b;
+}
+
+.ij-map-svg-label {
+	font-size: 32px;
+	font-weight: 900;
+	fill: #5c3b1c;
+	paint-order: stroke;
+	stroke: #fcfaf2;
+	stroke-width: 9px;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+
+.ij-map-float-pill {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 5;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-paper) 94%, transparent);
+	border: 1px solid var(--ij-border-strong);
+	box-shadow: 0 4px 10px rgba(92, 68, 38, 0.1);
+	font-size: 11px;
+	color: var(--ij-ink-soft);
+	pointer-events: none;
+}
+
+.ij-map-float-pill.is-active {
+	border-color: var(--ij-mint);
+	color: var(--ij-ink-strong);
+}
+
+.ij-map-float-pill strong {
+	color: var(--ij-ink-strong);
+	font-weight: 900;
 }
 
 .ij-map-pulse-dots circle {

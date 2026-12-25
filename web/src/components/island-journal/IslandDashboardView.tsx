@@ -10,7 +10,8 @@ import {
 	IslandChartBox,
 	IslandChartModeProvider,
 	IslandChinaMap,
-	IslandColorLegend,
+	IslandPolarChart,
+	IslandQuietEmpty,
 	IslandRhythmHeatmap,
 	formatCompactNum,
 } from "./IslandDataVisuals";
@@ -219,21 +220,17 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 			<Card key={centerId} data-center-card={centerId} pattern={pattern} className="ij-widget-card ij-dash-donut-card">
 				<SectionHeader kicker={kicker} title={title} desc={`近 ${report?.days ?? days} 天构成占比`} />
 				{valid.length === 0 ? (
-					<NoData variant="simple" size="small" title="暂无统计记录" />
+					<IslandQuietEmpty title="暂无统计记录" />
 				) : (
-					<>
-						<IslandChartBox
-							type={chartType}
-							compact
-							isPreview={designPreview}
-							height={196}
-							legend={false}
-							showLabels={false}
-							colors={palette}
-							series={[{ name: title, data: valid.map((r) => ({ name: r.name, value: r.count })) }]}
-						/>
-						<IslandColorLegend rows={valid} palette={palette} limit={5} />
-					</>
+					<IslandPolarChart
+						variant={chartType}
+						rows={valid}
+						palette={palette}
+						centerTitle={title}
+						unit="次"
+						showFlowBar={chartType === "pie"}
+						isPreview={designPreview}
+					/>
 				)}
 			</Card>
 		);
@@ -250,23 +247,27 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 								data-center-card={m.id}
 								className={`ij-dash-kpi ij-stamp-card ij-dash-kpi--${m.tone}`}
 							>
-								<div className="ij-stamp-card__main">
-									<div className="ij-dash-kpi__top">
-										<span className="ij-stamp-no">{m.stampNo}</span>
-										<span className="ij-dash-kpi__kicker">{m.kicker}</span>
-									</div>
-									<div className="ij-dash-kpi__val">
-										{designPreview ? (
-											<strong>{m.value.toLocaleString("zh-CN")}</strong>
-										) : (
-											<CountUp end={m.value} isCounting duration={1.1} variant="island" size="middle" thousandsSeparator="," />
-										)}
-										{"prev" in m && m.prev !== undefined && <DeltaBadge current={m.value} previous={m.prev} />}
-									</div>
-									<div className="ij-dash-kpi__label">{m.label}</div>
-									<div className="ij-dash-kpi__note">{m.note}</div>
+								<div className="ij-stamp-card__top">
+									<span className="ij-stamp-no">{m.stampNo}</span>
+									<span className="ij-dash-kpi__kicker">{m.kicker}</span>
 								</div>
-								<img className="ij-stamp-sticker" src={m.art} alt="" loading="lazy" decoding="async" aria-hidden="true" />
+								<div className="ij-dash-kpi__val">
+									{designPreview ? (
+										<strong>{m.value.toLocaleString("zh-CN")}</strong>
+									) : (
+										<strong className="ij-stamp-num">
+											<CountUp end={m.value} isCounting duration={1.1} variant="default" thousandsSeparator="," />
+										</strong>
+									)}
+									{"prev" in m && m.prev !== undefined && <DeltaBadge current={m.value} previous={m.prev} />}
+								</div>
+								<div className="ij-stamp-card__foot">
+									<div className="ij-stamp-card__copy">
+										<div className="ij-dash-kpi__label">{m.label}</div>
+										<div className="ij-dash-kpi__note">{m.note}</div>
+									</div>
+									<img className="ij-stamp-sticker" src={m.art} alt="" loading="lazy" decoding="async" aria-hidden="true" />
+								</div>
 							</article>
 						))}
 					</section>
@@ -446,7 +447,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 								"TRAFFIC / SOURCES",
 								"流量来源",
 								report.sources,
-								"ring",
+								"pie",
 								"app-green",
 								ISLAND_COOL_PALETTE,
 							)}
