@@ -90,87 +90,87 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 		? [
 				{
 					id: "dashboard-visitors",
-					kicker: "ALL-TIME",
-					label: "累计访客",
+					stampNo: "№ 01",
+					kicker: "ISLAND GUESTS",
+					label: "登岛旅人",
 					value: report.allTimeVisitors || report.visitors,
-					note: `近 ${report.days} 天 ${formatCompactNum(report.visitors)} · 匿名估计`,
-					art: "/images/analytics/summary/summary-visitors.webp",
+					note: `近 ${report.days} 天 ${formatCompactNum(report.visitors)} 位匿名旅人`,
+					art: "/images/island-stickers/visitor-balloon.webp",
 					tone: "blue",
-					icon: "friends" as const,
 				},
 				{
 					id: "dashboard-pageviews",
-					kicker: "ALL-TIME",
-					label: "累计浏览",
+					stampNo: "№ 02",
+					kicker: "TOTAL VOYAGE",
+					label: "环岛漫游",
 					value: report.allTimePageviews || report.pageviews,
-					note: `近 ${report.days} 天 ${formatCompactNum(report.pageviews)} 次浏览`,
-					art: "/images/analytics/summary/summary-pageviews.webp",
+					note: `近 ${report.days} 天 ${formatCompactNum(report.pageviews)} 次翻阅`,
+					art: "/images/island-stickers/voyage-balloon.webp",
 					tone: "teal",
-					icon: "sparkle" as const,
 				},
 				{
 					id: "dashboard-today-visitors",
-					kicker: "TODAY",
-					label: "今日访客",
+					stampNo: "№ 03",
+					kicker: "TODAY CAFE",
+					label: "今日小憩",
 					value: todayRow?.visitors ?? 0,
-					note: yesterdayRow ? `昨日 ${yesterdayRow.visitors.toLocaleString("zh-CN")} · 北京时间` : "北京时间 00:00 起",
-					art: "/images/analytics/summary/summary-today-visitors.webp",
+					note: yesterdayRow ? `昨日 ${yesterdayRow.visitors.toLocaleString("zh-CN")} 位来访` : "北京时间 00:00 起",
+					art: "/images/island-stickers/coffee-welcome.webp",
 					tone: "amber",
-					icon: "sailboat" as const,
 					prev: yesterdayRow?.visitors,
 				},
 				{
 					id: "dashboard-today-pageviews",
-					kicker: "TODAY",
-					label: "今日浏览",
+					stampNo: "№ 04",
+					kicker: "TODAY READS",
+					label: "今日翻阅",
 					value: todayRow?.pageviews ?? 0,
-					note: yesterdayRow ? `昨日 ${yesterdayRow.pageviews.toLocaleString("zh-CN")} · 实时汇总` : "实时公开数据",
-					art: "/images/analytics/summary/summary-today-pageviews.webp",
+					note: yesterdayRow ? `昨日 ${yesterdayRow.pageviews.toLocaleString("zh-CN")} 次阅读` : "实时公开统计",
+					art: "/images/island-stickers/writing-book.webp",
 					tone: "pink",
-					icon: "feather" as const,
 					prev: yesterdayRow?.pageviews,
 				},
 			]
 		: [
 				{
 					id: "dashboard-visitors",
-					kicker: "CONTENT",
-					label: "公开文章",
+					stampNo: "№ 01",
+					kicker: "ARTICLES",
+					label: "公开手账",
 					value: articleCount,
 					note: `累计约 ${formatCompactNum(totalWords)} 字`,
-					art: "/images/analytics/summary/summary-visitors.webp",
+					art: "/images/island-stickers/writing-book.webp",
 					tone: "blue",
-					icon: "book" as const,
 				},
 				{
 					id: "dashboard-pageviews",
+					stampNo: "№ 02",
 					kicker: "DIARY",
 					label: "海岛日记",
 					value: diaryCount,
 					note: `${albumCount} 本相册 · ${photoCount} 张照片`,
-					art: "/images/analytics/summary/summary-pageviews.webp",
+					art: "/images/island-stickers/coffee-welcome.webp",
 					tone: "teal",
-					icon: "sparkle" as const,
 				},
 				{
 					id: "dashboard-today-visitors",
+					stampNo: "№ 03",
 					kicker: "VOYAGE",
 					label: "航行天数",
 					value: Math.max(1, uptimeDays),
 					note: "自开岛起稳定记录",
-					art: "/images/analytics/summary/summary-today-visitors.webp",
+					art: "/images/island-stickers/voyage-balloon.webp",
 					tone: "amber",
-					icon: "sailboat" as const,
 				},
 				{
 					id: "dashboard-today-pageviews",
+					stampNo: "№ 04",
 					kicker: "WORDS",
-					label: "累计字数",
+					label: "笔耕字数",
 					value: totalWords,
-					note: "持续写作中",
-					art: "/images/analytics/summary/summary-today-pageviews.webp",
+					note: "一笔一划留痕",
+					art: "/images/island-stickers/skills-coding.webp",
 					tone: "pink",
-					icon: "feather" as const,
 				},
 			];
 
@@ -239,30 +239,30 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 		switch (id) {
 			case "metrics":
 				return (
-					<section key="metrics" className="ij-dash-kpi-grid" aria-label="站点概览指标">
+					<section key="metrics" className="ij-dash-kpi-grid" aria-label="海岛邮票概览">
 						{summaryCards.map((m) => (
 							<article
 								key={m.label}
 								data-center-card={m.id}
-								className={`ij-dash-kpi ij-dash-kpi--${m.tone}`}
-								style={{ ["--ij-kpi-art" as string]: `url('${m.art}')` }}
+								className={`ij-dash-kpi ij-stamp-card ij-dash-kpi--${m.tone}`}
 							>
-								<div className="ij-dash-kpi__top">
-									<span className="ij-dash-kpi__kicker">{m.kicker}</span>
-									<span className="ij-dash-kpi__ico">
-										<IslandIcon name={m.icon} size={17} />
-									</span>
+								<div className="ij-stamp-card__main">
+									<div className="ij-dash-kpi__top">
+										<span className="ij-stamp-no">{m.stampNo}</span>
+										<span className="ij-dash-kpi__kicker">{m.kicker}</span>
+									</div>
+									<div className="ij-dash-kpi__val">
+										{designPreview ? (
+											<strong>{m.value.toLocaleString("zh-CN")}</strong>
+										) : (
+											<CountUp end={m.value} isCounting duration={1.1} variant="island" size="middle" thousandsSeparator="," />
+										)}
+										{"prev" in m && m.prev !== undefined && <DeltaBadge current={m.value} previous={m.prev} />}
+									</div>
+									<div className="ij-dash-kpi__label">{m.label}</div>
+									<div className="ij-dash-kpi__note">{m.note}</div>
 								</div>
-								<div className="ij-dash-kpi__val">
-									{designPreview ? (
-										<strong>{m.value.toLocaleString("zh-CN")}</strong>
-									) : (
-										<CountUp end={m.value} isCounting duration={1.1} variant="island" size="middle" thousandsSeparator="," />
-									)}
-									{"prev" in m && m.prev !== undefined && <DeltaBadge current={m.value} previous={m.prev} />}
-								</div>
-								<div className="ij-dash-kpi__label">{m.label}</div>
-								<div className="ij-dash-kpi__note">{m.note}</div>
+								<img className="ij-stamp-sticker" src={m.art} alt="" loading="lazy" decoding="async" aria-hidden="true" />
 							</article>
 						))}
 					</section>
@@ -274,9 +274,9 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 					<Card key="trend" pattern="default" className="ij-widget-card ij-dash-panel" data-center-card="dashboard-trend">
 						<div className="ij-dash-panel__top">
 							<SectionHeader
-								kicker="TRAFFIC / SIGNAL"
-								title="访问脉冲"
-								desc={`近 ${days} 天每日浏览量与独立访客 · 按北京时间统计`}
+								kicker="ISLAND TIDE · PULSE"
+								title="海岛潮汐脉冲"
+								desc={`近 ${days} 天每日翻阅与登岛旅人曲线 · 按北京时间绘制`}
 								badge={
 									<Tag size="small" variant="soft" color="app-teal">
 										近 {days} 天
@@ -373,12 +373,12 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				return (
 					<Card key="rhythm" pattern="app-green" className="ij-widget-card ij-dash-panel" data-center-card="dashboard-rhythm">
 						<SectionHeader
-							kicker="OPERATIONS / RHYTHM"
-							title="创作与更新节奏"
-							desc="按本站文章、海岛日记与相册更新记录绘制的年度创作热力"
+							kicker="JOURNAL STAMP BOOK"
+							title="小岛集章手账簿"
+							desc="每写下一篇手账、日记或上传一组回忆，就在日历上盖一枚小绿章"
 							badge={
 								<Tag size="small" variant="solid" color="app-green">
-									持续更新中
+									持续盖章中
 								</Tag>
 							}
 						/>
@@ -395,9 +395,9 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				return (
 					<Card key="activity" pattern="default" className="ij-widget-card ij-dash-panel" data-center-card="dashboard-activity">
 						<SectionHeader
-							kicker="VISITOR / ACTIVITY"
-							title="访客活跃时间"
-							desc="看看大家通常在什么时候来到这座小岛"
+							kicker="DAY & NIGHT TIDE"
+							title="海岛昼夜潮汐"
+							desc="观察旅人们偏爱在晨光、午后、黄昏还是星夜登上这座小岛"
 							badge={
 								<Tag size="small" variant="soft" color="app-blue">
 									近 {days} 天

@@ -101,7 +101,8 @@ const FriendSiteCardWidget: React.FC<{ data: IslandSidebarData; title?: string }
 	return (
 		<div className="ij-tape-wrap">
 			<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
-			<Card pattern="app-yellow" className="ij-widget-card">
+			<Card pattern="app-yellow" className="ij-widget-card ij-has-sticker">
+				<img className="ij-corner-sticker" src="/images/island-stickers/friends-buddies.webp" alt="" loading="lazy" aria-hidden="true" />
 				<div className="ij-widget-head">
 					<span className="ij-widget-head-title">
 						<IslandIcon name="friends" size={18} />
@@ -446,7 +447,8 @@ export function renderIslandDedicatedWidget(
 		case "circle-stats": {
 			const bars = circle?.dailyCounts || [];
 			return (
-				<Card key={id} pattern="app-teal" className="ij-widget-card">
+				<Card key={id} pattern="app-teal" className="ij-widget-card ij-has-sticker">
+					<img className="ij-corner-sticker" src="/images/island-stickers/voyage-balloon.webp" alt="" loading="lazy" aria-hidden="true" />
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="rss" size={18} />
@@ -566,7 +568,8 @@ export function renderIslandDedicatedWidget(
 			const mins = Math.round((music?.totalDurationSec ?? 0) / 60);
 			const topCats = (music?.categories || []).slice(0, 4);
 			return (
-				<Card key={id} pattern="app-pink" className="ij-widget-card">
+				<Card key={id} pattern="app-pink" className="ij-widget-card ij-has-sticker">
+					<img className="ij-corner-sticker" src="/images/island-stickers/music-hedgehog.webp" alt="" loading="lazy" aria-hidden="true" />
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="music" size={18} />
@@ -699,7 +702,8 @@ export function renderIslandDedicatedWidget(
 		/* ================= 4. 技能树 5 卡 ================= */
 		case "skill-summary":
 			return (
-				<Card key={id} pattern="app-green" className="ij-widget-card">
+				<Card key={id} pattern="app-green" className="ij-widget-card ij-has-sticker">
+					<img className="ij-corner-sticker" src="/images/island-stickers/skills-coding.webp" alt="" loading="lazy" aria-hidden="true" />
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="skills" size={18} />
@@ -965,7 +969,8 @@ export function renderIslandDedicatedWidget(
 				{ name: "照片", value: analytics?.photoCount ?? 0, color: "#60a5fa" },
 			];
 			return (
-				<Card key={id} pattern="app-yellow" className="ij-widget-card">
+				<Card key={id} pattern="app-yellow" className="ij-widget-card ij-has-sticker">
+					<img className="ij-corner-sticker" src="/images/island-stickers/writing-book.webp" alt="" loading="lazy" aria-hidden="true" />
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="book" size={18} />
@@ -997,7 +1002,8 @@ export function renderIslandDedicatedWidget(
 			const hasReport = Boolean(analytics?.hasReport);
 			const weekTrend = (analytics?.trend || []).slice(-7);
 			return (
-				<Card key={id} pattern="app-orange" className="ij-widget-card">
+				<Card key={id} pattern="app-orange" className="ij-widget-card ij-has-sticker">
+					<img className="ij-corner-sticker" src="/images/island-stickers/coffee-welcome.webp" alt="" loading="lazy" aria-hidden="true" />
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="sun" size={18} />

@@ -376,7 +376,35 @@ export const IslandActivityHeatmap: React.FC<{
 		const bestDayVal = Math.max(0, ...dayTotals);
 		const bestDayIdx = bestDayVal > 0 ? dayTotals.indexOf(bestDayVal) : -1;
 		const nightPct = total > 0 ? `${Math.round((night / total) * 100)}%` : "—";
-		return { map, compactMap, highest, compactMax, total, peak, bestDayIdx, nightPct };
+
+		// Original Island Journal 4-period Day/Night Tide Breakdown (晨光/午后/黄昏/星夜)
+		const buckets = [
+			{ key: "morning", label: "晨光", range: "06-11h", color: "#f7cd67", count: 0 },
+			{ key: "afternoon", label: "午后", range: "12-17h", color: "#19c8b9", count: 0 },
+			{ key: "dusk", label: "黄昏", range: "18-21h", color: "#f8a6b2", count: 0 },
+			{ key: "night", label: "星夜", range: "22-05h", color: "#889df0", count: 0 },
+		];
+		for (const row of activity) {
+			if (row.hour >= 6 && row.hour <= 11) buckets[0].count += row.count;
+			else if (row.hour >= 12 && row.hour <= 17) buckets[1].count += row.count;
+			else if (row.hour >= 18 && row.hour <= 21) buckets[2].count += row.count;
+			else buckets[3].count += row.count;
+		}
+		const tides = buckets.map((b) => ({
+			...b,
+			pct: total > 0 ? Math.round((b.count / total) * 100) : 25,
+		}));
+		const topTide = tides.reduce((best, cur) => (cur.count > best.count ? cur : best), tides[0]);
+		const islandMood =
+			topTide.key === "morning"
+				? "晨光咖啡馆型小岛"
+				: topTide.key === "afternoon"
+					? "午后暖阳阅读型小岛"
+					: topTide.key === "dusk"
+						? "日落晚风散步型小岛"
+						: "星夜树洞倾听型小岛";
+
+		return { map, compactMap, highest, compactMax, total, peak, bestDayIdx, nightPct, tides, islandMood };
 	}, [activity]);
 
 	if (activity.length === 0) {
@@ -471,9 +499,36 @@ export const IslandActivityHeatmap: React.FC<{
 					</div>
 					<p className="ij-hm-readout">{hoverDetail || defaultNote}</p>
 				</div>
-				<div className="ij-dash-art ij-dash-art--activity" aria-hidden="true">
-					<span className="ij-dash-art__bubble">有你来，真好！ ♥</span>
-					<img src="/images/analytics/visitor-activity-character.png" alt="" loading="lazy" decoding="async" />
+				<div className="ij-dash-art ij-dash-art--sticker" aria-hidden="true">
+					<span className="ij-dash-art__bubble">白昼与星夜，<br />都有脚步轻轻经过 ★</span>
+					<img src="/images/island-stickers/night-star.webp" alt="" loading="lazy" decoding="async" />
+					<span className="ij-mood-stamp">{stats.islandMood}</span>
+				</div>
+			</div>
+
+			{/* Original Island Journal 4-Period Day/Night Tide Bar */}
+			<div className="ij-tide-box" aria-label="海岛四时访客潮汐分布">
+				<div className="ij-tide-box__head">
+					<strong>海岛四时潮汐</strong>
+					<span>晨光 · 午后 · 黄昏 · 星夜占比</span>
+				</div>
+				<div className="ij-tide-bar">
+					{stats.tides.map((t) => (
+						<span
+							key={t.key}
+							style={{ width: `${Math.max(6, t.pct)}%`, background: t.color }}
+							title={`${t.label} (${t.range}): ${t.pct}%`}
+						/>
+					))}
+				</div>
+				<div className="ij-tide-legend">
+					{stats.tides.map((t) => (
+						<span key={t.key} className="ij-tide-pill">
+							<i style={{ background: t.color }} />
+							<b>{t.label}</b>
+							<small>{t.pct}%</small>
+						</span>
+					))}
 				</div>
 			</div>
 
@@ -731,9 +786,10 @@ export const IslandRhythmHeatmap: React.FC<{
 						</div>
 					</div>
 				</div>
-				<div className="ij-dash-art ij-dash-art--rhythm" aria-hidden="true">
-					<span className="ij-dash-art__bubble">持续热爱，<br />一直在更新！♥</span>
-					<img src="/images/analytics/push-rhythm-character.png" alt="" loading="lazy" decoding="async" />
+				<div className="ij-dash-art ij-dash-art--sticker" aria-hidden="true">
+					<span className="ij-dash-art__bubble">一笔一划，<br />把灵感折成纸飞机 ✈</span>
+					<img src="/images/island-stickers/skills-coding.webp" alt="" loading="lazy" decoding="async" />
+					<span className="ij-mood-stamp">已收集 {computed.totalUpdates} 枚创作印章</span>
 				</div>
 			</div>
 
@@ -741,14 +797,14 @@ export const IslandRhythmHeatmap: React.FC<{
 				<div className="ij-rhythm-board__head">
 					<span className="ij-rhythm-board__title">
 						<IslandIcon name="feather" size={15} />
-						<strong>创作活动热力图</strong>
-						<small>每格代表一天，色块越深更新越密</small>
+						<strong>手账集章日历</strong>
+						<small>每格代表一天，色块越深代表落笔越勤</small>
 					</span>
-					<div className="ij-seg-tabs" role="group" aria-label="热力图展示粒度">
+					<div className="ij-seg-tabs" role="group" aria-label="印章日历粒度">
 						{(
 							[
-								["daily", "每日"],
-								["weekly", "每周"],
+								["daily", "日印"],
+								["weekly", "周印"],
 								["cumulative", "累计"],
 							] as const
 						).map(([k, lbl]) => (

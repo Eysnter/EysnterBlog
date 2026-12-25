@@ -1525,14 +1525,14 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	line-height: 1.5;
 }
 
-/* 4 Illustrated KPI Summary Cards (Aemeath x Island Stationery) */
+/* 4 Original Island Postage-Stamp KPI Cards (With Cute Hand-Drawn Stickers) */
 .ij-dash-kpi-grid {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
 	.ij-dash-kpi-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -1544,35 +1544,27 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	isolation: isolate;
 	overflow: hidden;
 	display: flex;
-	flex-direction: column;
+	align-items: flex-end;
 	justify-content: space-between;
-	min-height: 126px;
-	padding: 13px 14px;
-	border-radius: 20px;
-	border: 1.5px solid color-mix(in srgb, var(--ij-kpi-accent) 30%, var(--ij-border));
-	background: color-mix(in srgb, var(--ij-paper) 92%, var(--ij-kpi-accent) 8%);
-	box-shadow: var(--ij-shadow-card);
+	gap: 8px;
+	min-height: 124px;
+	padding: 13px 13px 12px 14px;
+	border-radius: 18px;
+	border: 2px dashed color-mix(in srgb, var(--ij-kpi-accent) 44%, var(--ij-border-strong));
+	background:
+		radial-gradient(circle at 86% 24%, color-mix(in srgb, var(--ij-kpi-accent) 14%, transparent), transparent 60%),
+		var(--ij-paper);
+	box-shadow:
+		inset 0 0 0 3px var(--ij-paper),
+		var(--ij-shadow-card);
 	transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .ij-dash-kpi:hover {
 	transform: translateY(-2px);
-	box-shadow: var(--ij-shadow-hover);
-}
-
-.ij-dash-kpi::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background-image: var(--ij-kpi-art);
-	background-size: auto 108%;
-	background-position: right -6px bottom -4px;
-	background-repeat: no-repeat;
-	opacity: 0.42;
-	mask-image: linear-gradient(108deg, transparent 22%, rgba(0, 0, 0, 0.85) 68%, #000 100%);
-	-webkit-mask-image: linear-gradient(108deg, transparent 22%, rgba(0, 0, 0, 0.85) 68%, #000 100%);
-	pointer-events: none;
+	box-shadow:
+		inset 0 0 0 3px var(--ij-paper),
+		var(--ij-shadow-hover);
 }
 
 .ij-dash-kpi--blue { --ij-kpi-accent: #5b8def; }
@@ -1580,29 +1572,55 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 .ij-dash-kpi--amber { --ij-kpi-accent: #f59e0b; }
 .ij-dash-kpi--pink { --ij-kpi-accent: #f472b6; }
 
+.ij-stamp-card__main {
+	min-width: 0;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	position: relative;
+	z-index: 2;
+}
+
+.ij-stamp-no {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--ij-kpi-accent) 16%, var(--ij-paper-warm));
+	color: var(--ij-kpi-accent);
+	font-size: 10px;
+	font-weight: 900;
+	letter-spacing: 0.06em;
+}
+
+.ij-stamp-sticker {
+	width: 68px;
+	height: 68px;
+	object-fit: contain;
+	flex-shrink: 0;
+	pointer-events: none;
+	filter: drop-shadow(0 3px 6px rgba(92, 68, 38, 0.14));
+	transform: rotate(3deg);
+	transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ij-dash-kpi:hover .ij-stamp-sticker {
+	transform: rotate(-5deg) scale(1.08);
+}
+
 .ij-dash-kpi__top {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 6px;
+	flex-wrap: wrap;
 }
 
 .ij-dash-kpi__kicker {
-	font-size: 10px;
+	font-size: 9.5px;
 	font-weight: 900;
-	letter-spacing: 0.12em;
-	color: var(--ij-kpi-accent);
-}
-
-.ij-dash-kpi__ico {
-	width: 28px;
-	height: 28px;
-	border-radius: 10px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	background: color-mix(in srgb, var(--ij-kpi-accent) 16%, var(--ij-paper));
-	color: var(--ij-kpi-accent);
+	letter-spacing: 0.1em;
+	color: var(--ij-ink-soft);
 }
 
 .ij-dash-kpi__val {
@@ -2271,21 +2289,28 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: flex-end;
-	padding-top: 20px;
+	justify-content: center;
+	gap: 6px;
+	padding: 10px 8px;
+	border-radius: 18px;
+	background: color-mix(in srgb, var(--ij-paper-warm) 78%, transparent);
+	border: 1.5px dashed var(--ij-border-strong);
 }
 
 .ij-dash-art img {
-	width: 146px;
-	max-width: 100%;
-	height: auto;
-	border-radius: 16px;
-	filter: drop-shadow(0 6px 14px rgba(92, 68, 38, 0.14));
+	width: 112px;
+	height: 112px;
+	object-fit: contain;
+	filter: drop-shadow(0 4px 10px rgba(92, 68, 38, 0.14));
+	transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ij-dash-art:hover img {
+	transform: translateY(-3px) rotate(-3deg);
 }
 
 .ij-dash-art__bubble {
 	position: relative;
-	margin-bottom: -10px;
 	z-index: 2;
 	padding: 5px 10px;
 	border-radius: 14px;
@@ -2295,7 +2320,120 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	font-weight: 800;
 	color: var(--ij-ink-strong);
 	text-align: center;
+	line-height: 1.45;
 	box-shadow: 0 3px 8px rgba(92, 68, 38, 0.08);
+}
+
+.ij-mood-stamp {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: var(--ij-mint-soft);
+	border: 1px dashed var(--ij-mint);
+	font-size: 10.5px;
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+}
+
+/* Original 4-Period Day/Night Tide Bar */
+.ij-tide-box {
+	margin-top: 14px;
+	padding: 11px 13px;
+	border-radius: 15px;
+	background: color-mix(in srgb, var(--ij-paper-warm) 74%, transparent);
+	border: 1px solid var(--ij-border);
+	display: grid;
+	gap: 8px;
+}
+
+.ij-tide-box__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.ij-tide-box__head strong {
+	font-size: 12.5px;
+	font-weight: 900;
+	color: var(--ij-ink-strong);
+}
+
+.ij-tide-box__head span {
+	font-size: 11px;
+	color: var(--ij-ink-soft);
+}
+
+.ij-tide-bar {
+	display: flex;
+	height: 11px;
+	border-radius: 999px;
+	overflow: hidden;
+	gap: 2px;
+	background: var(--ij-paper-deep);
+}
+
+.ij-tide-bar span {
+	height: 100%;
+	border-radius: 999px;
+	transition: width 0.3s ease;
+}
+
+.ij-tide-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+}
+
+.ij-tide-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11.5px;
+	color: var(--ij-ink);
+}
+
+.ij-tide-pill i {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+}
+
+.ij-tide-pill b {
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+}
+
+.ij-tide-pill small {
+	color: var(--ij-ink-soft);
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Cute Hand-Drawn Corner Sticker on Select Sidebar Widgets */
+.ij-has-sticker {
+	position: relative;
+	overflow: visible !important;
+}
+
+.ij-corner-sticker {
+	position: absolute;
+	top: -14px;
+	right: -8px;
+	width: 44px;
+	height: 44px;
+	object-fit: contain;
+	pointer-events: none;
+	z-index: 4;
+	transform: rotate(7deg);
+	filter: drop-shadow(0 3px 6px rgba(92, 68, 38, 0.16));
+	transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ij-has-sticker:hover .ij-corner-sticker {
+	transform: rotate(-6deg) scale(1.1);
 }
 
 /* Creation Rhythm Full & Compact */
