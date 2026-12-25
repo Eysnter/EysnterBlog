@@ -211,7 +211,10 @@ function isActive(link: (typeof links)[number]): boolean {
 		});
 		if (!document.documentElement.dataset.topAppBarNavBound) {
 			document.documentElement.dataset.topAppBarNavBound = "true";
-			document.addEventListener("swup:content:replace", syncTopAppBarNavigation);
+			document.addEventListener("swup:content:replace", () => {
+				syncTopAppBarNavigation();
+				loadTopAppBar();
+			});
 			document.addEventListener("swup:page:view", syncTopAppBarNavigation);
 			document.addEventListener("click", (event) => {
 				const insideNavigationGroup = event.composedPath().some(

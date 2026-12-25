@@ -11,13 +11,15 @@ import type {
 	IslandSidebarData,
 } from "@components/island-journal/types";
 import { navBarConfig } from "@/config/navBarConfig";
-import { profileConfig, siteConfig } from "@/config";
+import { expressiveCodeConfig, profileConfig, siteConfig } from "@/config";
 import { mergeAppearance, resolvePageWidgets, type PageWidgetScope } from "@utils/appearance";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { resolveImageAsset } from "@utils/asset-utils";
 import { resolveNavBarLinks } from "@utils/nav-utils";
 import { articleIndex, requestArticles, requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 import { getTagUrl, url } from "@utils/url-utils";
+import { visitEventKeys } from "@utils/visit-analytics-tracker";
 
 interface Props {
 	title?: string;
@@ -176,17 +178,23 @@ const pageTitle = title ? `${title} · ${siteName}` : siteName;
 const pageDescription = description || siteBio;
 const defaultMode = appearance.theme.defaultMode || "auto";
 const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
+const lightCodeTheme = appearance.article.codeLightTheme || expressiveCodeConfig.lightTheme || "github-light";
+const darkCodeTheme = appearance.article.codeDarkTheme || expressiveCodeConfig.darkTheme || "github-dark";
+const showLineNumbers = appearance.article.showLineNumbers !== false;
+const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !activeAppearancePreview();
+const analyticsPerf = analyticsEnabled && profile?.visitAnalytics?.performanceEnabled === true;
+const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnalytics?.eventKeys).join(",") : undefined;
 ---
 
 <!DOCTYPE html>
-<html lang="zh-CN" data-site-theme="island-journal">
+<html lang="zh-CN" data-site-theme="island-journal" data-show-line-numbers={showLineNumbers ? "true" : "false"}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{pageTitle}</title>
 		<meta name="description" content={pageDescription} />
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
-		<script is:inline define:vars={{ defaultMode }}>
+		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
 			(function () {
 				try {
 					var saved = localStorage.getItem("theme");
@@ -195,6 +203,7 @@ const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
 						mode === "dark" ||
 						(mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
 					document.documentElement.classList.toggle("dark", isDark);
+					document.documentElement.setAttribute("data-theme", isDark ? darkCodeTheme : lightCodeTheme);
 				} catch (e) {}
 			})();
 		</script>
@@ -209,6 +218,8 @@ const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
 			navLinks={navLinks}
 			searchablePosts={searchablePosts}
 			allowThemeSwitch={allowThemeSwitch}
+			lightCodeTheme={lightCodeTheme}
+			darkCodeTheme={darkCodeTheme}
 		/>
 
 		<div class="ij-stage">
@@ -216,7 +227,13 @@ const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
 				<IslandSideWidgets client:load side="left" data={sidebarData} />
 			</aside>
 
-			<main class="ij-col-main">
+			<main
+				id="swup-container"
+				class="ij-col-main"
+				data-visit-analytics={analyticsEnabled ? "true" : undefined}
+				data-visit-performance={analyticsPerf ? "true" : undefined}
+				data-visit-event-keys={analyticsEventKeys}
+			>
 				<slot />
 			</main>
 
@@ -237,5 +254,9 @@ const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
 			days={idx.stats.days}
 			allowThemeSwitch={allowThemeSwitch}
 		/>
+		<script>
+			import { bindVisitAnalytics } from "../utils/visit-analytics-tracker";
+			bindVisitAnalytics(window);
+		</script>
 	</body>
 </html>

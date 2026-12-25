@@ -10,6 +10,8 @@ interface IslandHeaderProps {
 	navLinks: IslandNavItem[];
 	searchablePosts: IslandPostSummary[];
 	allowThemeSwitch?: boolean;
+	lightCodeTheme?: string;
+	darkCodeTheme?: string;
 }
 
 const NOOK_APPS: { name: string; url: string; icon: ReturnType<typeof resolveNavIconName>; tint: string }[] = [
@@ -37,6 +39,8 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	navLinks,
 	searchablePosts,
 	allowThemeSwitch = true,
+	lightCodeTheme = "github-light",
+	darkCodeTheme = "github-dark",
 }) => {
 	const [openMenu, setOpenMenu] = useState<string | null>(null);
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -75,6 +79,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 		const next = !isDark;
 		setIsDark(next);
 		document.documentElement.classList.toggle("dark", next);
+		document.documentElement.setAttribute("data-theme", next ? darkCodeTheme : lightCodeTheme);
 		try {
 			localStorage.setItem("theme", next ? "dark" : "light");
 		} catch {}

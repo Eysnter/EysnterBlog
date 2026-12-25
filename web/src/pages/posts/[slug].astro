@@ -12,6 +12,7 @@ import Markdown from "@components/content/Markdown.astro";
 import Card from "@components/atoms/display/Card.svelte";
 import { mergeAppearance } from "@utils/appearance";
 import { formatInstantDateInSiteTimeZone } from "@utils/content-date";
+import { getCategoryUrl, getTagUrl } from "@utils/url-utils";
 import { buildPostNavigation, emptyNavigation } from "@utils/post-visibility";
 import { readArticles, requestArticles, requestProfile, unavailable, type Article } from "../../utils/preview";
 import { profileConfig } from "@/config";
@@ -116,6 +117,9 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      {showUpdatedDate && <span>· 更新 <time datetime={article.updated}>{updatedDay}</time></span>}
      <span>· {words} 字</span>
      <span>· 约 {readMinutes} 分钟</span>
+     {visitMetrics && (
+      <span>· 近30天浏览 {visitMetrics.pageviews} · 访客 {visitMetrics.visitors}</span>
+     )}
     </div>
     <IslandArticleHeaderActions
      client:load
@@ -131,14 +135,20 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
    {(article.category || article.tags.length > 0) && (
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
      {article.category && (
-      <span style="padding:3px 11px;border-radius:999px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-size:12px;font-weight:800;">
+      <a
+       href={getCategoryUrl(article.category)}
+       style="padding:3px 11px;border-radius:999px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-size:12px;font-weight:800;text-decoration:none;"
+      >
        {article.category}
-      </span>
+      </a>
      )}
      {article.tags.map((tag) => (
-      <span style="padding:3px 10px;border-radius:999px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);color:var(--ij-ink-soft);font-size:12px;font-weight:700;">
+      <a
+       href={getTagUrl(tag)}
+       style="padding:3px 10px;border-radius:999px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);color:var(--ij-ink-soft);font-size:12px;font-weight:700;text-decoration:none;"
+      >
        #{tag}
-      </span>
+      </a>
      ))}
     </div>
    )}
@@ -161,7 +171,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
     </div>
    )}
 
-   <div class="ij-prose custom-md" set:html={html} />
+   <Markdown class="ij-prose" indexable={false}><div set:html={html} /></Markdown>
 
    {appearance.article.licenseEnable && (
     <div style="margin-top:28px;padding:14px 18px;border-radius:18px;border:1.5px dashed var(--ij-border-strong);background:var(--ij-paper-warm);font-size:12.5px;color:var(--ij-ink-soft);display:grid;gap:4px;">
@@ -176,6 +186,39 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
        </a>
       </span>
      </div>
+    </div>
+   )}
+
+   {appearance.article.discoveryEnable && (relatedPosts.length > 0 || randomPosts.length > 0) && (
+    <div style="margin-top:24px;padding-top:20px;border-top:1.5px dashed var(--ij-border);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+     {relatedPosts.length > 0 && (
+      <div style="padding:14px 16px;border-radius:18px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);">
+       <div style="font-size:13.5px;font-weight:800;color:var(--ij-ink-strong);margin-bottom:10px;">相关手账推荐</div>
+       <ul style="margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:13px;">
+        {relatedPosts.map((p) => (
+         <li>
+          <a href={`/posts/${p.slug}/`} class="ij-marker-link" style="color:var(--ij-ink);font-weight:700;">
+           {p.title}
+          </a>
+         </li>
+        ))}
+       </ul>
+      </div>
+     )}
+     {randomPosts.length > 0 && (
+      <div style="padding:14px 16px;border-radius:18px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);">
+       <div style="font-size:13.5px;font-weight:800;color:var(--ij-ink-strong);margin-bottom:10px;">岛屿随便看看</div>
+       <ul style="margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:13px;">
+        {randomPosts.map((p) => (
+         <li>
+          <a href={`/posts/${p.slug}/`} class="ij-marker-link" style="color:var(--ij-ink);font-weight:700;">
+           {p.title}
+          </a>
+         </li>
+        ))}
+       </ul>
+      </div>
+     )}
     </div>
    )}
   </article>

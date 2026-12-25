@@ -66,6 +66,7 @@ if (siteTheme === "island-journal") {
 		pinned: Boolean(p.pinned),
 		image: resolveCover(p),
 		words: p.words || 0,
+		views: articleVisits.get(p.id)?.pageviews,
 	});
 	islandPosts = posts.slice(start, start + size).map(toSummary);
 	const pinnedOnly = posts.filter((p) => p.pinned);

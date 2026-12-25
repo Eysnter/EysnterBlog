@@ -50,7 +50,7 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 			<span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true"></span>
 			<article class="ij-article-sheet">
 				<h1 style="margin:0 0 14px;font-size:26px;font-weight:900;color:var(--ij-ink-strong);">{pageTitle}</h1>
-				<div class="ij-prose custom-md">
+				<Markdown class="ij-prose" indexable={false}>
 					{files.length ? files.map(file => (
 						<section>
 							<style is:inline set:html={file.css} />
@@ -65,7 +65,7 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 						· <a href="/pio/langcore/source/README.txt">播放器源码（AGPL）</a>
 						· <a href="/pio/langcore/source/banana-live2d-player-0.18.0.zip">源码下载</a>
 					</p>
-				</div>
+				</Markdown>
 			</article>
 		</div>
 	</IslandJournalLayout>

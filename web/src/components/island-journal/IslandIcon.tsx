@@ -41,7 +41,6 @@ import {
 	PinIcon,
 	PlayIcon,
 	PlaylistIcon,
-	ReceiptIcon,
 	ReplyIcon,
 	RssIcon,
 	SailboatIcon,

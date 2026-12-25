@@ -33,6 +33,79 @@ html[data-site-theme="island-journal"] {
 	--ij-marker-bg: linear-gradient(transparent 58%, rgba(247, 205, 103, 0.55) 58%, rgba(247, 205, 103, 0.55) 92%, transparent 92%);
 	--ij-code-bg: #f1ead8;
 	--ij-code-ink: #6a421e;
+
+	/* Semantic bridge tokens for Expressive Code & Shirone Markdown extension packs */
+	--codeblock-bg: #f5efe0;
+	--codeblock-topbar-bg: #ebe2cd;
+	--codeblock-selection: rgba(25, 200, 185, 0.22);
+	--surface: #fcfaf2;
+	--surface-container-lowest: #ffffff;
+	--surface-container-low: #f7f3df;
+	--surface-container: #f1ead8;
+	--surface-container-high: #e9dfc8;
+	--surface-container-highest: #dfd2b6;
+	--inverse-surface: #3d3428;
+	--inverse-on-surface: #fbf4e6;
+	--on-surface: #5c3b1c;
+	--on-surface-variant: #8c7a60;
+	--primary: #19c8b9;
+	--on-primary: #ffffff;
+	--primary-container: #d9f5f1;
+	--on-primary-container: #136860;
+	--secondary: #e59266;
+	--secondary-container: #fdebd8;
+	--on-secondary-container: #7a4220;
+	--tertiary: #b77dee;
+	--error: #e05a5a;
+	--outline: #c5b496;
+	--outline-variant: #dfd4be;
+	--line-divider: #e4dac5;
+	--inline-code-bg: #f1ead8;
+	--inline-code-color: #6a421e;
+	--license-block-bg: #f7f3df;
+	--admonitions-color-note: #5b8def;
+	--admonitions-color-tip: #19c8b9;
+	--admonitions-color-important: #9b7fe0;
+	--admonitions-color-warning: #e59266;
+	--admonitions-color-caution: #e05a5a;
+	--card-bg: #fcfaf2;
+	--btn-regular-bg: #f1ead8;
+	--btn-regular-bg-hover: #e8dec8;
+	--m3e-space-1: 0.25rem;
+	--m3e-space-2: 0.5rem;
+	--m3e-space-3: 0.75rem;
+	--m3e-space-4: 1rem;
+	--m3e-space-5: 1.25rem;
+	--m3e-space-6: 1.5rem;
+	--m3e-space-8: 2rem;
+	--m3e-space-10: 2.5rem;
+	--shape-corner-xs: 6px;
+	--shape-corner-s: 10px;
+	--shape-corner-m: 16px;
+	--shape-corner-l: 22px;
+	--shape-corner-xl: 28px;
+	--shape-corner-full: 9999px;
+	--m3e-font-mono-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--m3e-duration-short: 160ms;
+	--m3e-duration-medium: 260ms;
+	--m3e-duration-long: 400ms;
+	--m3e-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+	--m3e-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+	--m3e-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+	--m3e-elevation-0: none;
+	--m3e-elevation-1: 0 2px 6px rgba(92, 68, 38, 0.08);
+	--m3e-elevation-3: 0 8px 24px rgba(92, 68, 38, 0.14);
+	--m3e-type-body-large: 500 16px/1.75 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-body-medium: 500 14.5px/1.68 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-body-small: 500 12.5px/1.55 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-code: 500 13.5px/1.6 "JetBrains Mono", ui-monospace, monospace;
+	--m3e-type-label-large: 700 13.5px/1.3 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-label-medium: 700 12px/1.2 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-label-small: 700 11px/1.2 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-title-medium: 800 16px/1.4 Nunito, "Noto Sans SC", sans-serif;
+	--m3e-type-title-small: 800 14px/1.35 Nunito, "Noto Sans SC", sans-serif;
+	--code-collapse-preview-height: 22rem;
+	--scrollbar-bg: rgba(121, 79, 39, 0.24);
 }
 
 html[data-site-theme="island-journal"].dark {
@@ -74,6 +147,45 @@ html[data-site-theme="island-journal"].dark {
 	--ij-marker-bg: linear-gradient(transparent 58%, rgba(54, 216, 201, 0.32) 58%, rgba(54, 216, 201, 0.32) 92%, transparent 92%);
 	--ij-code-bg: #1f1c17;
 	--ij-code-ink: #f3d9a8;
+
+	/* Dark semantic bridge tokens for Expressive Code & Markdown extension packs */
+	--codeblock-bg: #1c1914;
+	--codeblock-topbar-bg: #26221b;
+	--codeblock-selection: rgba(54, 216, 201, 0.26);
+	--surface: #24211b;
+	--surface-container-lowest: #1c1914;
+	--surface-container-low: #2a261f;
+	--surface-container: #312c24;
+	--surface-container-high: #3b352b;
+	--surface-container-highest: #473f33;
+	--inverse-surface: #f3ead8;
+	--inverse-on-surface: #24211b;
+	--on-surface: #f3ead8;
+	--on-surface-variant: #c2b399;
+	--primary: #36d8c9;
+	--on-primary: #142826;
+	--primary-container: rgba(54, 216, 201, 0.18);
+	--on-primary-container: #9bf2e9;
+	--secondary: #f2a97e;
+	--secondary-container: rgba(242, 169, 126, 0.18);
+	--on-secondary-container: #ffd8be;
+	--tertiary: #cfb0fa;
+	--error: #f28282;
+	--outline: #6c5d47;
+	--outline-variant: #463d30;
+	--line-divider: #3d352a;
+	--inline-code-bg: #1f1c17;
+	--inline-code-color: #f3d9a8;
+	--license-block-bg: #2a261f;
+	--admonitions-color-note: #7ea8ff;
+	--admonitions-color-tip: #36d8c9;
+	--admonitions-color-important: #c1a3f5;
+	--admonitions-color-warning: #f5b971;
+	--admonitions-color-caution: #f28282;
+	--card-bg: #24211b;
+	--btn-regular-bg: #312c24;
+	--btn-regular-bg-hover: #3d362c;
+	--scrollbar-bg: rgba(243, 234, 216, 0.24);
 }
 
 html[data-site-theme="island-journal"],
@@ -156,9 +268,47 @@ html[data-site-theme="island-journal"].dark .ij-body [class*="animal-weekday"] {
 	color: var(--ij-ink-strong) !important;
 }
 
-html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input"] {
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input-wrapper-"],
+html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] [class*="animal-input-wrapper-"] {
 	background-color: var(--ij-paper-deep) !important;
 	border-color: var(--ij-border-strong) !important;
+	color: var(--ij-ink-strong) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input-wrapper-"] input,
+html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] [class*="animal-input-wrapper-"] input {
+	background: transparent !important;
+	border: none !important;
+	color: var(--ij-ink-strong) !important;
+}
+
+/* Complete dark mode overrides for Modal, Drawer, Tabs, Pagination, Table */
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-modalClipped-"],
+html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"],
+html[data-site-theme="island-journal"].dark [class*="animal-drawer-"] [class*="animal-panel-"],
+html[data-site-theme="island-journal"].dark [class*="animal-drawerPanel-"],
+html[data-site-theme="island-journal"].dark [class*="animal-tabs-"],
+html[data-site-theme="island-journal"].dark [class*="animal-tabList-"],
+html[data-site-theme="island-journal"].dark [class*="animal-wrapper-"] {
+	background-color: var(--ij-paper) !important;
+	border-color: var(--ij-border) !important;
+	color: var(--ij-ink) !important;
+}
+
+html[data-site-theme="island-journal"].dark [class*="animal-title-"],
+html[data-site-theme="island-journal"].dark [class*="animal-tabItem-"]:not([class*="animal-active-"]),
+html[data-site-theme="island-journal"].dark [class*="animal-pagination-"],
+html[data-site-theme="island-journal"].dark [class*="animal-item-"]:not([class*="animal-active-"]),
+html[data-site-theme="island-journal"].dark [class*="animal-close-"] {
+	color: var(--ij-ink) !important;
+}
+
+html[data-site-theme="island-journal"].dark [class*="animal-total-"] {
+	color: var(--ij-ink-soft) !important;
+}
+
+html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] input {
+	background-color: var(--ij-paper-deep) !important;
 	color: var(--ij-ink-strong) !important;
 }
 
@@ -404,6 +554,29 @@ html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input"] {
 	gap: 20px;
 }
 
+/* Mobile & Tablet: put main articles/content FIRST before sidebars */
+@media (max-width: 1023px) {
+	.ij-col-main {
+		order: -1;
+	}
+	.ij-header-bar {
+		padding: 6px 10px;
+		gap: 6px;
+		min-height: 54px;
+	}
+	.ij-brand {
+		font-size: 14.5px;
+		gap: 7px;
+	}
+	.ij-brand-badge {
+		width: 30px;
+		height: 30px;
+	}
+	.ij-footer-bar {
+		padding: 0 16px 56px;
+	}
+}
+
 /* ============================================================
  * Craft Paper Signatures: Washi Tape, Torn Paper, Marker Swipe
  * ============================================================ */
@@ -525,7 +698,7 @@ html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input"] {
 
 @media (max-width: 640px) {
 	.ij-featured-slide {
-		padding: 18px 46px 48px;
+		padding: 18px 46px 66px;
 	}
 }
 
@@ -848,12 +1021,43 @@ html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input"] {
 .ij-prose h1,
 .ij-prose h2,
 .ij-prose h3,
-.ij-prose h4 {
+.ij-prose h4,
+.ij-prose h5,
+.ij-prose h6 {
 	color: var(--ij-ink-strong);
 	font-weight: 800;
 	margin-top: 1.6em;
 	margin-bottom: 0.7em;
 	line-height: 1.35;
+	scroll-margin-top: 92px;
+}
+
+.ij-prose .anchor {
+	opacity: 0;
+	margin-left: 0.35em;
+	text-decoration: none !important;
+	transition: opacity 0.16s ease;
+}
+
+.ij-prose h1:hover .anchor,
+.ij-prose h2:hover .anchor,
+.ij-prose h3:hover .anchor,
+.ij-prose h4:hover .anchor {
+	opacity: 0.75;
+}
+
+.ij-prose .expressive-code {
+	margin: 1.25em 0;
+}
+
+.ij-prose .expressive-code .frame {
+	border: 1.5px solid var(--ij-border);
+	border-radius: 16px;
+	overflow: hidden;
+}
+
+html[data-site-theme="island-journal"][data-show-line-numbers="false"] .expressive-code .gutter {
+	display: none !important;
 }
 
 .ij-prose h2 {

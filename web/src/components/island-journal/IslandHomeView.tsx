@@ -170,11 +170,19 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 			{/* Ribbon Section Header */}
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
 				<Title variant="ribbon" size="middle" color="app-teal">
-					{activeCat ? `手账分类 · ${activeCat}` : currentPage === 1 ? "最新海岛手账" : `海岛手账 · 第 ${currentPage} 页`}
+					{activeCat ? `本页筛选 · ${activeCat}` : currentPage === 1 ? "最新海岛手账" : `海岛手账 · 第 ${currentPage} 页`}
 				</Title>
-				<span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ij-ink-soft)" }}>
-					共收录 {totalPosts} 篇公开手账
-				</span>
+				<div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, fontWeight: 700, color: "var(--ij-ink-soft)" }}>
+					{activeCat && (
+						<a
+							href={`/categories/?category=${encodeURIComponent(activeCat)}`}
+							style={{ color: "var(--ij-mint)", textDecoration: "underline" }}
+						>
+							查看「{activeCat}」全站文章 →
+						</a>
+					)}
+					<span>共收录 {totalPosts} 篇公开手账</span>
+				</div>
 			</div>
 
 			{/* 2-Column Patterned Article Grid */}
@@ -214,9 +222,11 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 											</Tag>
 										)}
 										{post.category && (
-											<Tag size="small" variant="soft" color="app-teal">
-												{post.category}
-											</Tag>
+											<a href={`/categories/?category=${encodeURIComponent(post.category)}`}>
+												<Tag size="small" variant="soft" color="app-teal">
+													{post.category}
+												</Tag>
+											</a>
 										)}
 									</div>
 									<span className="ij-post-date">
@@ -238,15 +248,23 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 								<div className="ij-post-footer">
 									<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
 										{post.tags.slice(0, 2).map((tag, tIdx) => (
-											<Tag key={tag} size="small" variant="outlined" color={TAG_COLORS[(idx + tIdx) % TAG_COLORS.length]}>
-												#{tag}
-											</Tag>
+											<a key={tag} href={`/tags/?tag=${encodeURIComponent(tag)}`}>
+												<Tag size="small" variant="outlined" color={TAG_COLORS[(idx + tIdx) % TAG_COLORS.length]}>
+													#{tag}
+												</Tag>
+											</a>
 										))}
 									</div>
 									<span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700 }}>
 										<span>{post.words || 0} 字</span>
 										<span>·</span>
 										<span>{readMin} 分钟</span>
+										{typeof post.views === "number" && (
+											<>
+												<span>·</span>
+												<span>{post.views} 浏览</span>
+											</>
+										)}
 									</span>
 								</div>
 							</Card>
