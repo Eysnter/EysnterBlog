@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, RotateCw, Sparkles } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Moon, Plus, RotateCcw, RotateCw, Sparkles, Sun } from 'lucide-react';
 import {
   DEFAULT_ISLAND_SETTINGS,
   type IslandAccentId,
@@ -26,46 +26,72 @@ const ACCENT_ITEMS: { id: IslandAccentId; name: string; swatch: string }[] = [
   { id: 'lavender', name: '薰衣草', swatch: '#8c72d6' },
 ];
 
-const DEVICE_WIDTHS = {
-  desktop: { w: 1366, h: 860 },
-  tablet: { w: 820, h: 1024 },
-  mobile: { w: 390, h: 844 },
-} as const;
+const isIslandMainBuiltIn = (id: string) =>
+  id.startsWith('friend-') ||
+  id.startsWith('circle-') ||
+  id.startsWith('music-') ||
+  id.startsWith('skill-') ||
+  id.startsWith('dash-');
+
+export type IslandCanvasStatus = 'busy' | 'ready' | 'error';
 
 export function StudioIslandCanvas({
   scope,
   device,
   dark,
+  onToggleDark,
+  zoom,
+  paperWidth,
+  paperHeight,
   layout,
   customWidgets,
   appearance,
   island,
   selectedWidgetId,
+  draggingId,
   onSelectWidget,
+  onOpenLibraryForCol,
+  onDropToCol,
+  onStatusChange,
+  onScaleChange,
 }: {
   scope: PageWidgetScope;
   device: 'desktop' | 'tablet' | 'mobile';
   dark: boolean;
+  onToggleDark: () => void;
+  zoom: string;
+  paperWidth: number;
+  paperHeight: number;
   layout: PageWidgetLayout;
   customWidgets: CustomWidgetDef[];
   appearance: Record<string, unknown>;
   island: IslandThemeSettings;
   selectedWidgetId: PageWidgetId | null;
+  draggingId: PageWidgetId | null;
   onSelectWidget: (id: PageWidgetId, el: HTMLElement) => void;
+  onOpenLibraryForCol: (col: 'left' | 'right', el: HTMLElement) => void;
+  onDropToCol: (e: DragEvent, col: 'left' | 'right') => void;
+  onStatusChange?: (status: IslandCanvasStatus) => void;
+  onScaleChange?: (scale: number) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const seqRef = useRef(0);
-  const [space, setSpace] = useState(720);
+  const [boxSize, setBoxSize] = useState({ w: 720, h: 520 });
   const [doc, setDoc] = useState('');
-  const [status, setStatus] = useState<'busy' | 'ready' | 'error'>('busy');
+  const [status, setStatus] = useState<IslandCanvasStatus>('busy');
   const [errMsg, setErrMsg] = useState('');
   const [retry, setRetry] = useState(0);
+  const [overCol, setOverCol] = useState<'left' | 'right' | null>(null);
 
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const sync = () => setSpace(Math.max(260, el.clientWidth - 20));
+    const sync = () => {
+      if (el.clientWidth > 2 && el.clientHeight > 2) {
+        setBoxSize({ w: Math.max(240, el.clientWidth - 20), h: Math.max(200, el.clientHeight - 20) });
+      }
+    };
     sync();
     const ro = new ResizeObserver(sync);
     ro.observe(el);
@@ -86,12 +112,21 @@ export function StudioIslandCanvas({
   );
 
   useEffect(() => {
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
+
+  useEffect(() => {
     const id = ++seqRef.current;
     const ac = new AbortController();
     let alive = true;
     if (!trustedPreviewOrigin(location.origin)) {
       setStatus('error');
       setErrMsg('当前后台来源不支持海岛真机画布预览。');
+      return;
+    }
+    if (!('credentialless' in HTMLIFrameElement.prototype)) {
+      setStatus('error');
+      setErrMsg('当前浏览器不支持无凭据预览，请使用 Chrome 或 Edge 打开后台。');
       return;
     }
     setStatus('busy');
@@ -163,98 +198,127 @@ export function StudioIslandCanvas({
     el.srcdoc = doc;
   }, [doc]);
 
-  const dim = DEVICE_WIDTHS[device];
-  const scale = Math.min(space / dim.w, 1);
+  const logicalW = Math.max(360, paperWidth);
+  const logicalH = Math.max(640, paperHeight);
+  const fitW = Math.min(boxSize.w / logicalW, 1);
+  const scale =
+    zoom === 'readable' || zoom === 'device'
+      ? fitW
+      : zoom === 'fit'
+        ? Math.min(fitW, boxSize.h / logicalH)
+        : Math.max(0.25, Math.min(1.25, Number(zoom) || fitW));
+
+  useEffect(() => {
+    onScaleChange?.(scale);
+  }, [scale, onScaleChange]);
+
+  const hasBuiltInDedicated =
+    layout.left.some((w) => isIslandMainBuiltIn(w.id)) || layout.right.some((w) => isIslandMainBuiltIn(w.id));
+
+  const renderColumnStrip = (col: 'left' | 'right', label: string, items: PageWidgetLayout['left']) => (
+    <div
+      className={'ws-island-col-strip' + (overCol === col ? ' is-over' : '')}
+      onDragOver={(e) => {
+        if (!draggingId) return;
+        e.preventDefault();
+        setOverCol(col);
+      }}
+      onDragLeave={() => setOverCol((prev) => (prev === col ? null : prev))}
+      onDrop={(e) => {
+        setOverCol(null);
+        onDropToCol(e, col);
+      }}
+    >
+      <span className="ws-island-col-badge">{label} ({items.length})</span>
+      {items.map((w) => {
+        const meta = resolveWidgetCatalogEntry(w.id, customWidgets);
+        const active = selectedWidgetId === w.id;
+        const builtIn = isIslandMainBuiltIn(w.id);
+        return (
+          <button
+            key={col + ':' + w.id}
+            type="button"
+            className={'ws-island-chip' + (active ? ' is-active' : '') + (builtIn ? ' is-builtin' : '')}
+            title={
+              builtIn
+                ? '此专页模块在海岛手账风中已直接内置于主栏卡片内，侧栏不再重复显示'
+                : `点击编辑「${w.customTitle || meta.name}」的位置、停靠与标题`
+            }
+            onClick={(e) => onSelectWidget(w.id, e.currentTarget)}
+          >
+            <span>{w.customTitle || meta.name}</span>
+            {builtIn && <small>主区内置</small>}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        className="ws-island-add-btn"
+        onClick={(e) => onOpenLibraryForCol(col, e.currentTarget)}
+        title={`向${label}添加组件`}
+      >
+        <Plus size={12} /> 添加
+      </button>
+    </div>
+  );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, background: '#f6f3e7' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          flexWrap: 'wrap',
-          padding: '8px 12px',
-          borderBottom: '1px solid #e4dac5',
-          background: '#fcfaf2',
-          color: '#5c3b1c',
-          fontSize: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+    <div className="ws-island-stage">
+      <div className="ws-island-bar">
+        <div className="ws-island-bar-head">
+          <strong className="ws-island-title">
             <Sparkles size={13} /> 海岛手账真机画布
           </strong>
-          <span style={{ opacity: 0.72 }}>
-            左栏 {layout.left.length} · 右栏 {layout.right.length}（点击下方组件可编辑位置与停靠）
+          <span className="ws-island-tip">
+            {hasBuiltInDedicated
+              ? '注：标注「主区内置」的专页模块在海岛风里已融入主栏视图，可继续向左右栏自由添加通用组件。'
+              : '支持从左侧「组件库」直接拖放到下方左栏/右栏，或点击卡片胶囊调整位置与停靠。'}
           </span>
+          <div className="ws-island-bar-actions">
+            <button
+              type="button"
+              className="ws-island-mode-btn"
+              onClick={onToggleDark}
+              title={dark ? '切换到日间暖纸预览' : '切换到暗夜木炭预览'}
+            >
+              {dark ? <Sun size={13} /> : <Moon size={13} />}
+              <span>{dark ? '暗夜预览' : '日间预览'}</span>
+            </button>
+            <button
+              type="button"
+              className="ws-island-mode-btn"
+              onClick={() => setRetry((n) => n + 1)}
+              title="重新同步海岛预览"
+            >
+              <RotateCw size={12} />
+            </button>
+          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {[...layout.left.map((w) => ({ ...w, col: '左' })), ...layout.right.map((w) => ({ ...w, col: '右' }))].map((w) => {
-            const meta = resolveWidgetCatalogEntry(w.id, customWidgets);
-            const active = selectedWidgetId === w.id;
-            return (
-              <button
-                key={w.col + ':' + w.id}
-                type="button"
-                onClick={(e) => onSelectWidget(w.id, e.currentTarget)}
-                style={{
-                  border: active ? '1.5px solid #19c8b9' : '1px solid #d9cdb6',
-                  background: active ? '#e6f9f6' : '#fffdf6',
-                  color: '#5c3b1c',
-                  borderRadius: 999,
-                  padding: '2px 9px',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {w.col}·{w.customTitle || meta.name}
-              </button>
-            );
-          })}
+        <div className="ws-island-cols">
+          {renderColumnStrip('left', '左栏', layout.left)}
+          {renderColumnStrip('right', '右栏', layout.right)}
         </div>
       </div>
 
-      <div
-        ref={boxRef}
-        style={{
-          flex: 1,
-          overflow: 'auto',
-          padding: 10,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
-      >
+      <div ref={boxRef} className="ws-viewport ws-island-viewport" data-device={device}>
         {status === 'error' && (
-          <div style={{ padding: 14, color: '#9f3349', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="ws-island-error" role="alert">
             <span>{errMsg}</span>
-            <button
-              type="button"
-              onClick={() => setRetry((n) => n + 1)}
-              style={{ border: '1px solid #d9c4cb', background: '#fff', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
+            <button type="button" onClick={() => setRetry((n) => n + 1)}>
               <RotateCw size={12} /> 重试
             </button>
           </div>
         )}
         {!doc && status === 'busy' && (
-          <div style={{ padding: 48, color: '#8a7a62', fontSize: 13 }}>正在同步渲染真实海岛手账页面…</div>
+          <div className="ws-island-loading">正在同步渲染真实海岛手账页面…</div>
         )}
         {doc && (
           <div
+            className="ws-island-frame-wrap"
             style={{
-              width: dim.w * scale,
-              height: dim.h * scale,
-              position: 'relative',
-              overflow: 'hidden',
-              borderRadius: 14,
-              border: '1px solid #dfd4be',
-              boxShadow: '0 8px 28px rgba(92, 68, 38, 0.12)',
+              width: logicalW * scale,
+              height: logicalH * scale,
               background: dark ? '#1a1814' : '#f6f3e7',
-              flexShrink: 0,
             }}
           >
             <iframe
@@ -264,8 +328,8 @@ export function StudioIslandCanvas({
               referrerPolicy="no-referrer"
               allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'"
               style={{
-                width: dim.w,
-                height: dim.h,
+                width: logicalW,
+                height: logicalH,
                 transform: `scale(${scale})`,
                 transformOrigin: '0 0',
                 border: 0,
@@ -293,45 +357,36 @@ export function StudioIslandInspector({
   const patch = (p: Partial<IslandThemeSettings>) => onChange({ ...cur, ...p });
 
   return (
-    <div style={{ display: 'grid', gap: 14, padding: '6px 2px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 13.5 }}>海岛手账风专属调节</strong>
+    <div className="ws-island-inspector">
+      <div className="ws-island-insp-head">
+        <strong>海岛手账风专属调节</strong>
         <button
           type="button"
           className="ws-action"
           onClick={() => onChange({ ...DEFAULT_ISLAND_SETTINGS })}
           title="仅恢复海岛风默认参数，不影响 Shirone"
-          style={{ padding: '4px 8px', fontSize: 11.5 }}
+          style={{ width: 'auto', padding: '4px 8px', fontSize: 11.5 }}
         >
           <RotateCcw size={12} /> 恢复默认
         </button>
       </div>
-      <p style={{ margin: 0, fontSize: 11.5, opacity: 0.75, lineHeight: 1.55 }}>
-        海岛风以暖奶油纸纹与粉彩卡片为核心，不套用 Shirone 单卡底图；在此可实时微调海岛主色、底纹与手账装饰。
+      <p className="ws-desc" style={{ margin: 0 }}>
+        海岛风以暖奶油纸纹与粉彩卡片为核心，不套用 Shirone 单卡底图；此处改动仅作用于样式二，实时同步到画布。
       </p>
 
       <div style={{ display: 'grid', gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 700 }}>主强调色</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ws-ink)' }}>主强调色</span>
+        <div className="ws-island-accent-grid">
           {ACCENT_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
+              className={'ws-island-accent-btn' + (cur.accent === item.id ? ' is-active' : '')}
               onClick={() => patch({ accent: item.id })}
               title={item.name}
-              style={{
-                border: cur.accent === item.id ? '2px solid #5c3b1c' : '1px solid #ddd6e5',
-                borderRadius: 10,
-                padding: '6px 2px',
-                background: '#fff',
-                cursor: 'pointer',
-                display: 'grid',
-                justifyItems: 'center',
-                gap: 4,
-              }}
             >
               <span style={{ width: 18, height: 18, borderRadius: '50%', background: item.swatch, display: 'block' }} />
-              <span style={{ fontSize: 10.5 }}>{item.name}</span>
+              <span>{item.name}</span>
             </button>
           ))}
         </div>
@@ -374,7 +429,7 @@ export function StudioIslandInspector({
           { key: 'showHomeCarousel' as const, label: '首页显示置顶文章轮播' },
           { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中' },
         ].map((item) => (
-          <label key={item.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+          <label key={item.key} className="ws-ctx-check" style={{ margin: 0 }}>
             <input
               type="checkbox"
               checked={cur[item.key]}

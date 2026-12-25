@@ -12,7 +12,7 @@ import WidgetCardBgEditor, { cardBgSummary } from './WidgetCardBgEditor';
 import CenterCardBackgroundPanel from './CenterCardBackgroundPanel';
 import {CENTER_CARD_CATALOG,centerCardBaseId,isCenterCardSelection,findDuplicateSideBackgrounds,type CenterCardSelectionId,type CenterCardBackgrounds,type CardBgPreset} from '../utils/pageWidgetsCatalog';
 import { CenterSectionsEditor, CustomWidgetInlineEditor, WidgetAppearanceTweaks, type DashboardSectionPref } from './WidgetStudioExtras';
-import { StudioIslandCanvas, StudioIslandInspector } from './StudioIslandPreview';
+import { StudioIslandCanvas, StudioIslandInspector, type IslandCanvasStatus } from './StudioIslandPreview';
 import { DEFAULT_ISLAND_SETTINGS, type IslandThemeSettings } from '../pages/Appearance';
 import './WidgetStudio.css';
 
@@ -40,7 +40,10 @@ const opposite=(col:Col):Col=>col==='left'?'right':'left';
 const automaticDevice=():Device=>window.innerWidth<=600?'mobile':window.matchMedia('(pointer:coarse)').matches&&window.innerWidth<=1024?'tablet':'desktop';
 export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,customWidgets=[],onCustomWidgetsChange,onSyncStyleToAllPages,onApplyBgToScope,centerConfig,appearance,island,onChangeIsland,renderQuick,renderContext,icon}:StudioProps) {
   const metaOf=(id:Id)=>resolveWidgetCatalogEntry(id,customWidgets);
-  const [canvasTheme,setCanvasTheme]=useState<'shirone'|'island-journal'>('shirone');
+  const [canvasTheme,setCanvasTheme]=useState<'shirone'|'island-journal'>(()=>appearance.theme.siteTheme==='island-journal'?'island-journal':'shirone');
+  const [islandDarkOverride,setIslandDarkOverride]=useState<boolean|null>(null);
+  const [islandStatus,setIslandStatus]=useState<IslandCanvasStatus>('busy');
+  const [islandScale,setIslandScale]=useState<number>(1);
   const effectiveIsland=island??appearance.island??DEFAULT_ISLAND_SETTINGS;
   const isIslandCanvas=canvasTheme==='island-journal';
   const [selected,setSelected]=useState<Id|null>(null);
@@ -50,10 +53,10 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const [osDark,setOsDark]=useState(()=>window.matchMedia('(prefers-color-scheme:dark)').matches);
   useEffect(()=>{const m=window.matchMedia('(prefers-color-scheme:dark)');const sync=()=>setOsDark(m.matches);m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[]);
   const defaultDark=appearance.theme.defaultMode==='dark'||(appearance.theme.defaultMode==='auto'&&osDark);
-  const dark=context==='center'&&centerSelected&&centerDark!==null?centerDark:defaultDark;
+  const dark=isIslandCanvas?(islandDarkOverride??defaultDark):(context==='center'&&centerSelected&&centerDark!==null?centerDark:defaultDark);
   const hasCenterCards=!!centerConfig&&CENTER_CARD_CATALOG.some(c=>c.scope===scope);
   const [column,setColumn]=useState<Col>('left'),[device,setDevice]=useState<Device>(automaticDevice),[panel,setPanel]=useState<Panel>('canvas');
-  const preview=useWidgetStudioPublicPreview(scope,{...appearance,customWidgets,pageWidgets:{[scope]:layout}},device,true,dark?'dark':'light');
+  const preview=useWidgetStudioPublicPreview(scope,{...appearance,customWidgets,pageWidgets:{[scope]:layout}},device,!isIslandCanvas,dark?'dark':'light');
   const [drag,setDrag]=useState<Id|null>(null),[drop,setDrop]=useState<{col:Col,index:number}|null>(null);
   const [zoom,setZoom]=useState('readable');
   const [browserSize,setBrowserSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
@@ -256,13 +259,15 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     {full&&<div className="ws-full-history" aria-label="全屏草稿操作">{fullscreenActions}</div>}
     <header className="ws-command" aria-label="画布工具">
       <div className="ws-command-start">{navigation}<span className="ws-tool-rule" aria-hidden="true"/>
-        <div className="ws-modes" role="group" aria-label="画布风格切换">
+        <div className="ws-modes ws-theme-switch" role="group" aria-label="画布风格切换">
           <button type="button" aria-pressed={!isIslandCanvas} onClick={()=>setCanvasTheme('shirone')}>Shirone</button>
           <button type="button" aria-pressed={isIslandCanvas} onClick={()=>setCanvasTheme('island-journal')}>海岛手账</button>
         </div>
         <button ref={libraryButton} type="button" className="ws-toggle ws-library-toggle" aria-label="组件库" aria-controls={base+'-library'} aria-expanded={panel==='library'} onClick={e=>panel==='library'?closePanel():showPanel('library',e.currentTarget)}><PanelLeftOpen size={16}/><span>组件库</span></button>
         <button ref={inspectorButton} type="button" className="ws-toggle ws-inspector-toggle" aria-label="组件属性" aria-controls={base+'-inspector'} aria-expanded={panel==='inspector'&&context==='widget'} onClick={e=>{if(panel==='inspector'&&context==='widget'){closePanel();return}setContext('widget');setCenterSelected(null);setCenterDark(null);if(!chosen)setSelected(ordered.left[0]?.id??ordered.right[0]?.id??null);showPanel('inspector',e.currentTarget)}}><SlidersHorizontal size={16}/><span>属性</span></button>
-        <div className="ws-context-tools">{(hasCenterCards||scope==='home'||scope==='dashboard')&&centerConfig&&<button type="button" aria-label="主栏模块" title="调整中央主栏模块顺序与显隐" className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context==='center'} onClick={e=>{if(panel==='inspector'&&context==='center')closePanel();else inspect('center',e.currentTarget)}}><LayoutGrid size={15}/><span>主栏</span></button>}{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</div>
+        <div className="ws-context-tools">{isIslandCanvas ? (
+          <button type="button" aria-label="海岛外观" title="调节海岛手账专属外观" className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context==='theme'} onClick={e=>{if(panel==='inspector'&&context==='theme')closePanel();else inspect('theme',e.currentTarget)}}><Palette size={15}/><span>海岛外观</span></button>
+        ) : (<>{(hasCenterCards||scope==='home'||scope==='dashboard')&&centerConfig&&<button type="button" aria-label="主栏模块" title="调整中央主栏模块顺序与显隐" className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context==='center'} onClick={e=>{if(panel==='inspector'&&context==='center')closePanel();else inspect('center',e.currentTarget)}}><LayoutGrid size={15}/><span>主栏</span></button>}{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</>)}</div>
         {narrow&&<details className="ws-preview-menu" ref={previewMenu}>
           <summary aria-label="预览设备与缩放" title="预览设备与缩放"><span>预览</span><ChevronDown size={14}/></summary>
           <div className="ws-preview-popup ws-preview-tools" aria-label="预览设置">{previewControls}</div>
@@ -281,12 +286,24 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
             scope={scope}
             device={device}
             dark={dark}
+            onToggleDark={() => setIslandDarkOverride(!(islandDarkOverride ?? defaultDark))}
+            zoom={zoom}
+            paperWidth={paperWidth}
+            paperHeight={paperHeight}
             layout={layout}
             customWidgets={customWidgets}
             appearance={appearance as unknown as Record<string, unknown>}
             island={effectiveIsland}
             selectedWidgetId={selected}
+            draggingId={drag}
             onSelectWidget={(id, trigger) => select(id, trigger)}
+            onOpenLibraryForCol={(c, trigger) => {
+              setColumn(c);
+              showPanel('library', trigger);
+            }}
+            onDropToCol={(e, c) => dropAt(e, c, ordered[c].length)}
+            onStatusChange={setIslandStatus}
+            onScaleChange={setIslandScale}
           />
         ) : (
         <div className="ws-viewport" ref={frame} onDragOverCapture={edgePan} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))stopPan()}} data-device={device} data-readable={readable} data-zoom-mode={zoom}><div className="ws-paper-window" data-content-focused={focused} style={{width:shownWidth}}><div className="ws-paper" data-logical-width={paperWidth} data-logical-height={paperHeight} data-special={special} data-main-side={mainSide} data-single={appearance.sidebar.arrangement==='single'&&!special} data-disabled={!appearance.sidebar.enable&&!special} data-design-theme={dark?'dark':'light'} style={{...geometry,width:paperWidth,zoom:scale}}
@@ -299,10 +316,10 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
               <PageContentPreview scope={scope} device={device} appearance={appearance} preview={preview} centerSelected={context==='center'?centerSelected:null} onCenterSelect={hasCenterCards?selectCenter:undefined}/>
             </div></div>{columnView('right')}<StudioWidgetLayer gridRef={gridRef} data={preview.data} enabled/></div></div></div></div></div>
         )}
-        {(!special&&(!appearance.sidebar.enable||appearance.sidebar.arrangement==='single'||device!=='desktop'))&&<div className="ws-breakpoint">{!appearance.sidebar.enable?'全站侧栏已关闭。':device==='desktop'?'当前为单栏布局，副栏不会展示。':'此宽度下正文优先显示，副栏按博客规则隐藏。'} {narrow?'可在组件库配置隐藏卡。':'隐藏的组件仍可通过组件库定位。'}</div>}<footer className="ws-proof"><span className="ws-preview-size"><select aria-label="预览视口尺寸" title="仅改变预览设备，不会保存到博客" value={preset[device]} onChange={e=>setPreset(p=>({...p,[device]:e.target.value}))}>
+        {(!isIslandCanvas&&!special&&(!appearance.sidebar.enable||appearance.sidebar.arrangement==='single'||device!=='desktop'))&&<div className="ws-breakpoint">{!appearance.sidebar.enable?'全站侧栏已关闭。':device==='desktop'?'当前为单栏布局，副栏不会展示。':'此宽度下正文优先显示，副栏按博客规则隐藏。'} {narrow?'可在组件库配置隐藏卡。':'隐藏的组件仍可通过组件库定位。'}</div>}<footer className="ws-proof"><span className="ws-preview-size"><select aria-label="预览视口尺寸" title="仅改变预览设备，不会保存到博客" value={preset[device]} onChange={e=>setPreset(p=>({...p,[device]:e.target.value}))}>
           <option value="auto">自动 · {device==='desktop'?'桌面':device==='tablet'?'平板':'手机'}视口</option>
           {deviceSizes[device].map(([w,h])=><option key={w} value={w+'x'+h}>{w} × {h}</option>)}
-        </select><span data-studio-dimensions="" title={focused?"自动适配：将页面有效内容铺满画布，逻辑分辨率不变。":"跟随分辨率：保留所选设备比例和博客自身边距，只缩放显示；原寸模式可以横向滚动。"}>{paperWidth} × {paperHeight}px · {Math.round(scale*100)}%{!narrow&&(zoom==='readable'?' · 自动适配':zoom==='device'?' · 跟随分辨率':'')}</span>{narrow&&device==='desktop'&&scale<.5&&<button type="button" className="ws-size-original" onClick={()=>setZoom('1')} title="桌面缩略预览，原寸可横向滚动">原寸</button>}</span><span role="status" title="设计草稿保存后才影响博客">{preview.status==='ready'?(narrow?'设计示例':'设计示例 · 未保存不影响博客'):preview.status==='loading'?'生成中…':narrow?'示例暂不可用':'设计示例暂不可用 · 可以继续调整布局'}</span></footer>
+        </select><span data-studio-dimensions="" title={focused?"自动适配：将页面有效内容铺满画布，逻辑分辨率不变。":"跟随分辨率：保留所选设备比例和博客自身边距，只缩放显示；原寸模式可以横向滚动。"}>{paperWidth} × {paperHeight}px · {Math.round((isIslandCanvas?islandScale:scale)*100)}%{!narrow&&(zoom==='readable'?' · 自动适配':zoom==='device'?' · 跟随分辨率':'')}</span>{narrow&&device==='desktop'&&(isIslandCanvas?islandScale:scale)<.5&&<button type="button" className="ws-size-original" onClick={()=>setZoom('1')} title="桌面缩略预览，原寸可横向滚动">原寸</button>}</span><span role="status" title="设计草稿保存后才影响博客">{isIslandCanvas?(islandStatus==='ready'?(narrow?'海岛真机预览':'海岛真机预览 · 未保存不影响博客'):islandStatus==='busy'?'同步海岛画布中…':'海岛预览暂不可用 · 仍可调整布局'):(preview.status==='ready'?(narrow?'设计示例':'设计示例 · 未保存不影响博客'):preview.status==='loading'?'生成中…':narrow?'示例暂不可用':'设计示例暂不可用 · 可以继续调整布局')}</span></footer>
       </section>
       {compactDrawers&&panel!=='canvas'&&<button type="button" tabIndex={-1} className="ws-panel-scrim" aria-label="返回画布" onClick={()=>closePanel()}/>}
       <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{isIslandCanvas&&context!=='widget'?'海岛手账设置':titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
@@ -316,8 +333,8 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
             <WidgetDefaultActions scope={scope} id={chosen.id}/>
             </>}
           </div>}]:[]),
-          ...(!isIslandCanvas?[{key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
-          {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>}]:[]),
+          ...(isIslandCanvas?[{key:'islandTitle',title:'卡片标题',summary:chosen.customTitle||'默认标题',content:<div className="ws-widget-group"><label className="ws-field">自定义卡片标题（留空使用默认）<input type="text" maxLength={40} value={chosen.customTitle??''} placeholder={chosenMeta.name} onChange={e=>changeItem({customTitle:e.target.value||undefined})}/></label></div>}]:[{key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
+          {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>}]),
           {key:'location',title:'本页位置',summary:names[col]+' · 第 '+(pos+1)+' 项',content:<div className="ws-widget-group">
             <div className="ws-widget-moves"><button type="button" aria-label="上移" disabled={pos<1} onClick={()=>place(chosen.id,col,pos-1,true)}><ArrowUp size={14}/>上移</button><button type="button" aria-label="下移" disabled={pos>=layout[col].length-1} onClick={()=>place(chosen.id,col,pos+2,true)}><ArrowDown size={14}/>下移</button><button type="button" aria-label={'移到'+names[opposite(col)]} onClick={()=>place(chosen.id,opposite(col),layout[opposite(col)].length)}><ArrowLeftRight size={14}/>移到{names[opposite(col)]}</button></div>
             <label className="ws-field">停靠方式<select aria-label="停靠方式" value={chosen.slot} onChange={e=>changeItem({slot:e.target.value as Item['slot']})}><option value="top">随页面滚动</option><option value="sticky">粘性停靠</option></select></label><WidgetSlotDefault scope={scope} id={chosen.id}/>

@@ -321,4 +321,39 @@
  /* The preview control must never overlap the other five controls even if
     a scope changes which primary controls are present. */
  .ws-command-start>.ws-preview-menu{grid-column:auto;grid-row:auto;min-width:0}
+ .ws-command-start>.ws-theme-switch{grid-column:1/-1;grid-row:auto;justify-self:start}
 }
+
+/* ============================================================
+ * Island Journal Dual-Theme Canvas & Inspector inside Studio
+ * ============================================================ */
+.ws-island-stage{display:flex;flex-direction:column;min-width:0}
+.ws-island-bar{display:grid;gap:7px;padding:8px 12px;border-bottom:1px solid var(--ws-border);background:var(--ws-bg);color:var(--ws-ink);font-size:12px}
+.ws-island-bar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ws-island-title{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ws-ink)}
+.ws-island-tip{font-size:11.5px;color:var(--ws-muted);flex:1;min-width:180px}
+.ws-island-bar-actions{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.ws-island-mode-btn{display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 9px;border-radius:8px;border:1px solid var(--ws-line);background:var(--bg-secondary,#f5f4f8);color:var(--ws-ink);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.ws-island-mode-btn:hover{border-color:var(--ws-accent);color:var(--ws-accent)}
+.ws-island-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px}
+.ws-island-col-strip{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 8px;border-radius:10px;border:1px dashed var(--ws-line);background:var(--bg-secondary,#f7f6fa);transition:border-color .15s,background .15s}
+.ws-island-col-strip.is-over{border-color:var(--ws-accent);background:color-mix(in srgb,var(--ws-accent) 10%,var(--ws-bg))}
+.ws-island-col-badge{font-size:11px;font-weight:700;color:var(--ws-muted);margin-right:2px}
+.ws-island-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-bg);color:var(--ws-ink);font:inherit;font-size:11.5px;font-weight:650;cursor:pointer}
+.ws-island-chip:hover{border-color:var(--ws-accent)}
+.ws-island-chip.is-active{border-color:var(--ws-accent);background:color-mix(in srgb,var(--ws-accent) 12%,var(--ws-bg));color:var(--ws-accent)}
+.ws-island-chip.is-builtin{opacity:.78;border-style:dashed}
+.ws-island-chip small{font-size:10px;font-weight:600;color:var(--ws-muted);padding-left:2px}
+.ws-island-add-btn{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;border:1px dashed var(--ws-accent);background:transparent;color:var(--ws-accent);font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.ws-island-add-btn:hover{background:color-mix(in srgb,var(--ws-accent) 10%,transparent)}
+.ws-island-viewport{display:flex;flex-direction:column;align-items:center;padding:10px;box-sizing:border-box}
+.ws-island-frame-wrap{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--ws-border);box-shadow:0 8px 26px rgba(35,28,48,.12);flex-shrink:0}
+.ws-island-loading{padding:48px 16px;color:var(--ws-muted);font-size:13px}
+.ws-island-error{display:flex;align-items:center;gap:8px;padding:12px 14px;color:#b23a52;font-size:12.5px}
+.ws-island-error button{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid var(--ws-line);background:var(--ws-bg);color:var(--ws-ink);cursor:pointer}
+.ws-island-inspector{display:grid;gap:12px;padding:4px 0}
+.ws-island-insp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ws-island-insp-head strong{font-size:13.5px;color:var(--ws-ink)}
+.ws-island-accent-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.ws-island-accent-btn{display:grid;justify-items:center;gap:4px;padding:6px 2px;border-radius:9px;border:1px solid var(--ws-line);background:var(--ws-bg);color:var(--ws-ink);font:inherit;font-size:10.5px;cursor:pointer}
+.ws-island-accent-btn.is-active{border:2px solid var(--ws-accent);font-weight:700}
