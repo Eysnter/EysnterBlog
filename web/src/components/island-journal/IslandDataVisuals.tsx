@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Chart, NoData, Tag, type ChartProps } from "animal-island-ui";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Chart, NoData, Tag, type ChartProps, type ChartTooltipContext } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import type { IslandRankRow } from "./types";
 
@@ -63,23 +63,89 @@ export const DeltaBadge: React.FC<{
 	);
 };
 
+const TooltipBridge: React.FC<{
+	ctx: ChartTooltipContext;
+	onSync: (next: ChartTooltipContext | null) => void;
+}> = ({ ctx, onSync }) => {
+	const key = `${ctx.name}|${ctx.locked ? 1 : 0}|${ctx.items.map((i) => `${i.seriesName}:${i.formattedValue}:${i.percentage ?? ""}`).join(",")}`;
+	useEffect(() => {
+		onSync(ctx);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [key, onSync]);
+	useEffect(() => () => onSync(null), [onSync]);
+	return null;
+};
+
 export const IslandChartBox: React.FC<
 	ChartProps & {
 		compact?: boolean;
 		isPreview?: boolean;
 	}
-> = ({ compact = false, isPreview = false, colors = ISLAND_PALETTE, height, className, ...rest }) => {
-	const resolvedHeight = Math.max(180, height ?? (compact ? 185 : 260));
+> = ({ compact = false, isPreview = false, colors = ISLAND_PALETTE, height, className, type = "column", ...rest }) => {
+	const [dockedCtx, setDockedCtx] = useState<ChartTooltipContext | null>(null);
+	const handleSync = useCallback((next: ChartTooltipContext | null) => {
+		setDockedCtx(next);
+	}, []);
+
+	const isSingleDial = type === "gauge" || type === "arcbar";
+	const useDockedReadout = compact && !isPreview && !isSingleDial && rest.tooltip !== false;
+	const resolvedHeight = Math.max(180, height ?? (compact ? 184 : 260));
+
+	const resolvedTooltip = useMemo(() => {
+		if (isPreview) return false;
+		if (compact && isSingleDial) return false;
+		if (useDockedReadout) {
+			return {
+				trigger: "axis" as const,
+				crosshair: true,
+				showPercentage: true,
+				render: (ctx: ChartTooltipContext) => <TooltipBridge ctx={ctx} onSync={handleSync} />,
+			};
+		}
+		return rest.tooltip ?? true;
+	}, [isPreview, compact, isSingleDial, useDockedReadout, handleSync, rest.tooltip]);
+
+	const primaryItem = dockedCtx?.items?.[0];
+	const extraItems = dockedCtx?.items?.slice(1, 2) ?? [];
+
 	return (
-		<div className={`ij-chart-shell ${compact ? "is-compact" : ""} ${className || ""}`.trim()}>
+		<div className={`ij-chart-shell ${compact ? "is-compact" : ""} ${useDockedReadout ? "is-docked-tip" : ""} ${className || ""}`.trim()}>
 			<Chart
 				{...rest}
+				type={type}
 				colors={colors}
 				height={resolvedHeight}
 				animated={!isPreview}
 				entryDuration={isPreview ? 0 : 700}
-				tooltip={isPreview ? false : rest.tooltip ?? true}
+				tooltip={resolvedTooltip}
 			/>
+			{useDockedReadout && (
+				<div className={`ij-chart-readout ${dockedCtx ? "is-active" : ""} ${dockedCtx?.locked ? "is-locked" : ""}`} aria-live="polite">
+					{dockedCtx && primaryItem ? (
+						<>
+							<span className="ij-chart-readout__left">
+								<i className="ij-chart-readout__dot" style={{ background: primaryItem.color }} aria-hidden="true" />
+								<strong className="ij-chart-readout__name">{dockedCtx.name}</strong>
+								{dockedCtx.locked && <span className="ij-chart-readout__lock">已锁定</span>}
+							</span>
+							<span className="ij-chart-readout__vals">
+								<strong>{primaryItem.formattedValue}</strong>
+								{primaryItem.percentage !== undefined && (
+									<small>{Math.round(primaryItem.percentage)}%</small>
+								)}
+								{extraItems.map((ex) => (
+									<span key={ex.seriesName} className="ij-chart-readout__extra">
+										<i className="ij-chart-readout__dot" style={{ background: ex.color }} aria-hidden="true" />
+										<b>{ex.formattedValue}</b>
+									</span>
+								))}
+							</span>
+						</>
+					) : (
+						<span className="ij-chart-readout__idle">悬停图形查看明细 · 点击可锁定</span>
+					)}
+				</div>
+			)}
 		</div>
 	);
 };
