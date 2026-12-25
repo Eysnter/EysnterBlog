@@ -1,0 +1,231 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { section, type PublicBillsPayload } from "@utils/sections";
+
+const fallback: PublicBillsPayload = {
+	items: [],
+	summary: { count: 0, yearly_recurring: 0, monthly_avg: 0, one_time_total: 0, total_spent: 0, categories: [] },
+};
+const payload = await section("bills").catch(() => fallback);
+const { items, summary } = payload;
+
+const CAT_COLORS: Record<string, string> = {
+	server: "#7c5cbf",
+	domain: "#ec4899",
+	storage: "#10b981",
+	cdn: "#3b82f6",
+	ai: "#f59e0b",
+	other: "#64748b",
+};
+const CYCLE_TEXT: Record<string, string> = {
+	yearly: "按年续费",
+	monthly: "按月续费",
+	one_time: "一次性投入",
+};
+
+const totalForChart = Math.max(1, summary.categories.reduce((acc, c) => acc + c.amount, 0));
+const radius = 52;
+const circ = 2 * Math.PI * radius;
+let offset = 0;
+const slices = summary.categories.map((cat) => {
+	const pct = cat.amount / totalForChart;
+	const dash = pct * circ;
+	const slice = { ...cat, pct: Math.round(pct * 100), dash, offset, color: CAT_COLORS[cat.category] || "#7c5cbf" };
+	offset += dash;
+	return slice;
+});
+
+function daysUntil(dateStr?: string): number | null {
+	if (!dateStr) return null;
+	const ms = Date.parse(`${dateStr}T00:00:00`);
+	if (!Number.isFinite(ms)) return null;
+	return Math.ceil((ms - Date.now()) / 86400000);
+}
+---
+
+<MainGridLayout title="建站账单" description="公开透明的博客域名、服务器、图床与创作工具运维成本账本" page="bills">
+	<div class="bl-page">
+		<header class="m3-card bl-hero">
+			<div class="bl-kicker">EYSNTER / TRANSPARENT LEDGER</div>
+			<h1>建站透明账单</h1>
+			<p>用爱发电的小站也要把每一笔域名、服务器与图床开销记得明明白白。</p>
+			<div class="bl-kpis">
+				<div class="bl-kpi">
+					<span>年化固定运维</span>
+					<strong>¥ {summary.yearly_recurring.toFixed(2)}</strong>
+				</div>
+				<div class="bl-kpi">
+					<span>折合月均开销</span>
+					<strong>¥ {summary.monthly_avg.toFixed(2)}</strong>
+				</div>
+				<div class="bl-kpi">
+					<span>一次性投入</span>
+					<strong>¥ {summary.one_time_total.toFixed(2)}</strong>
+				</div>
+				<div class="bl-kpi">
+					<span>公开账目</span>
+					<strong>{summary.count} 项</strong>
+				</div>
+			</div>
+		</header>
+
+		{slices.length > 0 && (
+			<section class="m3-card bl-breakdown">
+				<div class="bl-donut-wrap">
+					<svg viewBox="0 0 140 140" class="bl-donut" aria-hidden="true">
+						<circle cx="70" cy="70" r={radius} fill="none" stroke="color-mix(in srgb, var(--on-surface) 8%, transparent)" stroke-width="18" />
+						{slices.map((s) => (
+							<circle
+								cx="70"
+								cy="70"
+								r={radius}
+								fill="none"
+								stroke={s.color}
+								stroke-width="18"
+								stroke-dasharray={`${s.dash.toFixed(2)} ${(circ - s.dash).toFixed(2)}`}
+								stroke-dashoffset={(-s.offset).toFixed(2)}
+							/>
+						))}
+					</svg>
+					<div class="bl-donut-center">
+						<span>总支出</span>
+						<strong>¥{summary.total_spent.toFixed(0)}</strong>
+					</div>
+				</div>
+				<div class="bl-bars">
+					<h2>支出构成</h2>
+					{slices.map((s) => (
+						<div class="bl-bar-row">
+							<div class="bl-bar-head">
+								<span><i style={`background:${s.color}`}></i>{s.label}</span>
+								<strong>¥ {s.amount.toFixed(2)} <em>({s.pct}%)</em></strong>
+							</div>
+							<div class="bl-track"><span style={`width:${s.pct}%;background:${s.color}`}></span></div>
+						</div>
+					))}
+				</div>
+			</section>
+		)}
+
+		<section class="bl-list">
+			{items.length === 0 ? (
+				<div class="m3-card bl-empty">暂无公开账单记录，可在后台「建站账单」中录入。</div>
+			) : (
+				items.map((item) => {
+					const due = daysUntil(item.next_due_date);
+					const color = CAT_COLORS[item.category] || "#7c5cbf";
+					return (
+						<article class="m3-card bl-item">
+							<div class="bl-item__left">
+								<div class="bl-item__title-row">
+									<span class="bl-dot" style={`background:${color}`}></span>
+									<h3>{item.name}</h3>
+									<span class="bl-pill">{item.category_label}</span>
+									<span class="bl-pill bl-pill--soft">{CYCLE_TEXT[item.billing_cycle] || item.billing_cycle}</span>
+								</div>
+								{item.note && <p class="bl-note">{item.note}</p>}
+								<div class="bl-meta">
+									{item.provider && <span>服务商：{item.provider}</span>}
+									{item.paid_date && <span>支付日期：{item.paid_date}</span>}
+									{due !== null && (
+										<span class={due <= 30 ? "bl-due-soon" : ""}>
+											{due >= 0 ? `距续费还有 ${due} 天` : `已过期 ${Math.abs(due)} 天`}
+										</span>
+									)}
+								</div>
+							</div>
+							<div class="bl-item__price">
+								<strong>¥ {item.amount.toFixed(2)}</strong>
+								{item.billing_cycle === "monthly" && <small>年化 ¥ {item.annualized.toFixed(2)}</small>}
+							</div>
+						</article>
+					);
+				})
+			)}
+		</section>
+	</div>
+</MainGridLayout>
+
+<style>
+	.bl-page { display: grid; gap: 1rem; }
+	.bl-hero, .bl-breakdown, .bl-item, .bl-empty {
+		background: var(--card-bg);
+		border-radius: var(--shape-corner-l);
+	}
+	.bl-hero { padding: 1.5rem; display: grid; gap: 0.7rem; }
+	.bl-kicker { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; color: var(--primary); }
+	.bl-hero h1 { margin: 0; font-size: 1.65rem; color: var(--on-surface); }
+	.bl-hero p { margin: 0; font-size: 0.92rem; color: var(--on-surface-variant); }
+	.bl-kpis {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+		gap: 0.7rem;
+		margin-top: 0.25rem;
+	}
+	.bl-kpi {
+		padding: 0.8rem 0.95rem;
+		border-radius: 0.95rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		display: grid;
+		gap: 0.2rem;
+	}
+	.bl-kpi span { font-size: 0.75rem; color: var(--on-surface-variant); }
+	.bl-kpi strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; color: var(--on-surface); }
+	.bl-breakdown {
+		padding: 1.35rem 1.5rem;
+		display: grid;
+		grid-template-columns: 155px minmax(0, 1fr);
+		gap: 1.4rem;
+		align-items: center;
+	}
+	@media (max-width: 640px) {
+		.bl-breakdown { grid-template-columns: 1fr; justify-items: center; }
+		.bl-bars { width: 100%; }
+	}
+	.bl-donut-wrap { position: relative; width: 140px; height: 140px; display: grid; place-items: center; }
+	.bl-donut { width: 100%; height: 100%; transform: rotate(-90deg); }
+	.bl-donut-center { position: absolute; text-align: center; display: grid; }
+	.bl-donut-center span { font-size: 0.7rem; color: var(--on-surface-variant); }
+	.bl-donut-center strong { font-size: 1.12rem; color: var(--on-surface); font-variant-numeric: tabular-nums; }
+	.bl-bars { display: grid; gap: 0.65rem; }
+	.bl-bars h2 { margin: 0 0 0.2rem; font-size: 1rem; color: var(--on-surface); }
+	.bl-bar-row { display: grid; gap: 0.25rem; }
+	.bl-bar-head { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--on-surface); }
+	.bl-bar-head span { display: inline-flex; align-items: center; gap: 0.4rem; }
+	.bl-bar-head i { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+	.bl-bar-head em { font-style: normal; color: var(--on-surface-variant); font-weight: 500; }
+	.bl-track { height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--on-surface) 8%, transparent); overflow: hidden; }
+	.bl-track span { display: block; height: 100%; border-radius: inherit; }
+	.bl-list { display: grid; gap: 0.75rem; }
+	.bl-item {
+		padding: 1.1rem 1.3rem;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	.bl-item__left { display: grid; gap: 0.35rem; min-width: 0; }
+	.bl-item__title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+	.bl-dot { width: 9px; height: 9px; border-radius: 999px; flex: none; }
+	.bl-item__title-row h3 { margin: 0; font-size: 1.02rem; color: var(--on-surface); }
+	.bl-pill {
+		font-size: 0.72rem;
+		font-weight: 600;
+		padding: 0.14rem 0.52rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+	}
+	.bl-pill--soft { background: color-mix(in srgb, var(--on-surface) 7%, transparent); color: var(--on-surface-variant); }
+	.bl-note { margin: 0; font-size: 0.85rem; color: var(--on-surface-variant); }
+	.bl-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.76rem; color: var(--on-surface-variant); }
+	.bl-due-soon { color: #d97706; font-weight: 600; }
+	.bl-item__price { text-align: right; display: grid; gap: 0.12rem; }
+	.bl-item__price strong { font-size: 1.25rem; color: var(--primary); font-variant-numeric: tabular-nums; }
+	.bl-item__price small { font-size: 0.72rem; color: var(--on-surface-variant); }
+	.bl-empty { padding: 2rem; text-align: center; color: var(--on-surface-variant); }
+</style>

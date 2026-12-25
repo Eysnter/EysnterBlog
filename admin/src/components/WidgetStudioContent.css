@@ -66,3 +66,12 @@
 .ws-paper:has(> .wsp-wallpaper-anchor)>.ws-site-inner :is(.wsp-nav,.wsp-main-card,.wsp-post-card,.wsp-card:not([data-preview-render=ssr])){background-color:color-mix(in srgb,var(--wsp-bg,#fff) var(--wsp-wallpaper-card-alpha,60%),transparent)}
 /* Banner cards overlap the bottom edge by the original 3.5rem; fullscreen home starts after its full hero. */
 .wsp-page-header[data-wallpaper-mode=banner]:has(.wsp-banner){margin-bottom:-3.5rem}.wsp-page-header[data-wallpaper-mode=fullscreen][data-fullscreen-layout=classic]:has(.wsp-banner[data-home=false]){margin-bottom:-3.5rem}
+
+.wsp-card[data-wbg-mode="transparent"]{background:transparent!important;}
+.wsp-card[data-wbg-mode="gradient"]::before{background:var(--wsp-wbg-grad)!important;}
+
+/* New center paint is prepared out of flow at the exact active width; the
+ * previously rendered frame owns layout until the replacement is measured. */
+.wsp-center-stack{position:relative;width:100%;min-width:0}
+.wsp-center-staging{position:absolute;inset:0 auto auto 0;width:100%;display:block;border:0;visibility:hidden;pointer-events:none;background:transparent;overflow:auto}
+

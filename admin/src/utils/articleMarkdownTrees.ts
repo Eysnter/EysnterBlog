@@ -30,7 +30,7 @@ function textTree(value:string,startLine?:number):Entry[]{const rows:{depth:numb
  const e=entry(source);if(startLine&&Number.isSafeInteger(startLine+index)&&startLine+index<=300001)e.source={dataSourceStart:startLine+index,dataSourceEnd:startLine+index};if(e.name)rows.push({depth,e})
  }const minimum=Math.min(...rows.map(r=>r.depth)),roots:Entry[]=[],stack:Entry[]=[];
  for(const {depth:original,e} of rows){const d=Math.min(original-minimum,stack.length,24);if(d===0)roots.push(e);else{stack[d-1].children.push(e);stack[d-1].directory=true}stack[d]=e;stack.length=d+1}return roots}
-function icon(name:string,dir:boolean){const ext=name.split('.').pop()?.toLowerCase();return el('span','md-preview-tree-icon m3-file-tree__icon',[t(dir?'▣':ext==='ts'||ext==='js'?'◈':ext==='json'?'{}':'▪')],{ariaHidden:'true'})}
+function icon(name:string,dir:boolean){const ext=name.split('.').pop()?.toLowerCase();return el('span','md-preview-tree-icon m3-file-tree__icon',[t(dir?'▣':ext==='ts'||ext==='js'?'◈':ext==='json'?'{}':'▪')],{ariaHidden:'true',dataTreeKind:dir?'directory':'file',...(!dir&&ext&&/^[a-z0-9]{1,12}$/.test(ext)?{dataTreeExtension:ext}:{})})}
 const indicator=(blank=false)=>el('span','m3-disclosure__indicator'+(blank?' m3-disclosure__indicator--spacer':''),blank?[]:[t('▸')],{ariaHidden:'true'});
 function disclosure(summary:Hast[],content:Hast[],cls:string,row:string,branch:string,open:boolean){return el('details','m3-disclosure '+cls,[el('summary','m3-disclosure__summary '+row,[indicator(),...summary]),el('div','m3-disclosure__content '+branch,content)],open?{open:true}:{})}
 function fileList(entries:Entry[],level=1):Hast{return el('ul',level===1?'m3-file-tree__root':'m3-file-tree__children',entries.map(e=>{
@@ -53,9 +53,10 @@ function codeTree(node:TreeMarkdownNode):TreeMarkdownNode|null{
  const files=readFiles(node.children||[]);if(!files.length||node.children?.some(n=>n.type!=='code'&&!n.data?.directiveLabel)||node.children?.filter(n=>n.type==='code').length!==files.length)return null;
  const meta=node.attributes||{},entryPath=str(meta.entry).replace(/\\/g,'/').replace(/^\.?\//,'').trim();
  const active=(entryPath?files.find(f=>f.path===entryPath||f.path.endsWith('/'+entryPath)||f.name===entryPath):files.find(f=>f.active))?.index??0;
+ const rawHeight=str(meta.height),hm=rawHeight.match(/^(\d+(?:\.\d{1,2})?)(px|rem)$/),height=hm&&Number(hm[1])*(hm[2]==='rem'?16:1)>=288&&Number(hm[1])*(hm[2]==='rem'?16:1)<=960?rawHeight:'';
  const title=str(meta.title).slice(0,200)||'代码文件';
  const panels=files.map(f=>el('div','m3-code-tree__panel',[el('pre','',[el('code',/^[-+\w]+$/.test(f.lang)?'language-'+f.lang:'',[t(f.value)],{dataPreviewMeta:f.meta})])],{dataFilePath:String(f.index),...f.source,...(f.index===active?{}:{hidden:true})}));
- return wrap('m3-code-tree not-prose',[el('div','m3-code-tree__header',[el('div','m3-code-tree__header-start',[icon('',true),el('span','m3-code-tree__title',[t(title)])])]),el('div','m3-code-tree__body',[el('nav','m3-code-tree__nav',[navList(navTree(files),active)],{ariaLabel:'文件目录'}),el('div','m3-code-tree__content',panels,{role:'region',ariaLabel:'文件内容'})])],{dataIconMode:meta.icon==='simple'?'simple':'colored',ariaLabel:title})
+ return wrap('m3-code-tree not-prose',[el('div','m3-code-tree__header',[el('div','m3-code-tree__header-start',[icon('',true),el('span','m3-code-tree__title',[t(title)])])]),el('div','m3-code-tree__body',[el('nav','m3-code-tree__nav',[navList(navTree(files),active)],{ariaLabel:'文件目录'}),el('div','m3-code-tree__content',panels,{role:'region',ariaLabel:'文件内容'})])],{dataIconMode:meta.icon==='simple'?'simple':'colored',ariaLabel:title,...(height?{dataStudioTreeHeight:height}:{})})
 }
 /** Only handles inline file tree syntax. Caller uses original safe static
  * fallback for unsupported imports, malformed or mixed content. */

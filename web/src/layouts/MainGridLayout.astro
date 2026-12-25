@@ -1,5 +1,8 @@
 ---
 import {requestProfile} from "@utils/preview";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import {centerCardBackgroundCss} from "@utils/widget-card-bg";
+import { visitEventKeys } from "@utils/visit-analytics-tracker";
 import { buildLiveSidebarConfig, mergeAppearance } from "@utils/appearance";
 const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
@@ -30,6 +33,7 @@ import type { SidebarPage } from "@/types/sidebarConfig";
 import Layout from "./Layout.astro";
 
 interface Props {
+ centerCardInstances?: readonly string[];
 	title?: string;
 	banner?: string;
 	ogImage?: string;
@@ -113,6 +117,9 @@ const hasTocWidget =
                 <CategoryBar currentPostCategory={postCategory}></CategoryBar>
                 <main
                     id="swup-container"
+                    data-visit-analytics={liveProfile?.visitAnalytics?.enabled === true && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
+                    data-visit-performance={liveProfile?.visitAnalytics?.enabled === true && liveProfile?.visitAnalytics?.performanceEnabled === true && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
+                    data-visit-event-keys={liveProfile?.visitAnalytics?.enabled === true && !activeAppearancePreview() && page !== "notFound" ? visitEventKeys(liveProfile.visitAnalytics.eventKeys).join(",") : undefined}
                     data-current-post-category={postCategory || ""}
                     data-current-page={page}
                     data-article-entrance={page === "post" ? appearance.article.entranceMotion : undefined}
@@ -126,6 +133,7 @@ const hasTocWidget =
                         <!-- the overflow-hidden here prevent long text break the layout-->
                         <!-- make id different from windows.swup global property -->
                         <slot></slot>
+                        {Object.keys(appearance.layout.centerCardBackgrounds).length>0 && <style is:inline set:html={centerCardBackgroundCss(appearance.layout.centerCardBackgrounds,page || "default",Astro.props.centerCardInstances)} />}
                         <div class="footer col-span-2 onload-animation hidden lg:block">
                             <Footer></Footer>
                         </div>
@@ -274,6 +282,236 @@ const hasTocWidget =
 		box-shadow: 0 8px 26px -14px rgba(15, 23, 42, 0.14);
 		border: 1px solid var(--wc3-accent-bg);
 	}
+
+	/* ==================== 页面组件卡片独立背景（纯色 / 渐变 / Aemeath 同款柔雾插画） ==================== */
+	:is(
+		[data-widget-bg] > .m3-card,
+		[data-widget-bg] > widget-layout > .m3-card,
+		[data-widget-bg] > .wc3-card,
+		[data-widget-bg] > .wpc-card,
+		[data-widget-bg] > .card-base,
+		[data-widget-bg] > friend-site-copy > .wc3-card,
+		[data-widget-bg] > astro-island > .wc3-card,
+		[data-widget-bg] > div > .wc3-card,
+		[data-widget-bg] > div > .m3-card,
+		[data-widget-bg] > div > widget-layout > .m3-card
+	) {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+	}
+
+	:is(
+		[data-widget-bg="color"] > .m3-card,
+		[data-widget-bg="color"] > widget-layout > .m3-card,
+		[data-widget-bg="color"] > .wc3-card,
+		[data-widget-bg="color"] > .wpc-card,
+		[data-widget-bg="color"] > .card-base,
+		[data-widget-bg="color"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="color"] > astro-island > .wc3-card,
+		[data-widget-bg="color"] > div > .wc3-card,
+		[data-widget-bg="color"] > div > .m3-card,
+		[data-widget-bg="color"] > div > widget-layout > .m3-card
+	) {
+		--m3-card-bg: color-mix(in srgb, var(--wbg-color) var(--wbg-alpha, 92%), var(--card-bg));
+		background: color-mix(in srgb, var(--wbg-color) var(--wbg-alpha, 92%), var(--card-bg)) !important;
+	}
+
+	:is(
+		[data-widget-bg="gradient"] > .m3-card,
+		[data-widget-bg="gradient"] > widget-layout > .m3-card,
+		[data-widget-bg="gradient"] > .wc3-card,
+		[data-widget-bg="gradient"] > .wpc-card,
+		[data-widget-bg="gradient"] > .card-base,
+		[data-widget-bg="gradient"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="gradient"] > astro-island > .wc3-card,
+		[data-widget-bg="gradient"] > div > .wc3-card,
+		[data-widget-bg="gradient"] > div > .m3-card,
+		[data-widget-bg="gradient"] > div > widget-layout > .m3-card
+	)::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background: var(--wbg-grad-light);
+		opacity: var(--wbg-opacity, 0.95);
+	}
+
+	:root.dark :is(
+		[data-widget-bg="gradient"] > .m3-card,
+		[data-widget-bg="gradient"] > widget-layout > .m3-card,
+		[data-widget-bg="gradient"] > .wc3-card,
+		[data-widget-bg="gradient"] > .wpc-card,
+		[data-widget-bg="gradient"] > .card-base,
+		[data-widget-bg="gradient"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="gradient"] > astro-island > .wc3-card,
+		[data-widget-bg="gradient"] > div > .wc3-card,
+		[data-widget-bg="gradient"] > div > .m3-card,
+		[data-widget-bg="gradient"] > div > widget-layout > .m3-card
+	)::before {
+		background: var(--wbg-grad-dark);
+	}
+
+	:is(
+		[data-widget-bg="gradient"] > .m3-card,
+		[data-widget-bg="gradient"] > widget-layout > .m3-card,
+		[data-widget-bg="gradient"] > .wc3-card,
+		[data-widget-bg="gradient"] > .wpc-card,
+		[data-widget-bg="gradient"] > .card-base,
+		[data-widget-bg="gradient"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="gradient"] > astro-island > .wc3-card,
+		[data-widget-bg="gradient"] > div > .wc3-card,
+		[data-widget-bg="gradient"] > div > .m3-card,
+		[data-widget-bg="gradient"] > div > widget-layout > .m3-card
+	) > * {
+		position: relative;
+		z-index: 1;
+	}
+
+	:is(
+		[data-widget-bg="image"] > .m3-card,
+		[data-widget-bg="image"] > widget-layout > .m3-card,
+		[data-widget-bg="image"] > .wc3-card,
+		[data-widget-bg="image"] > .wpc-card,
+		[data-widget-bg="image"] > .card-base,
+		[data-widget-bg="image"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"] > astro-island > .wc3-card,
+		[data-widget-bg="image"] > div > .wc3-card,
+		[data-widget-bg="image"] > div > .m3-card,
+		[data-widget-bg="image"] > div > widget-layout > .m3-card
+	)::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background-image: var(--wbg-image);
+		background-repeat: no-repeat;
+		background-size: cover;
+		background-position: right center;
+		opacity: var(--wbg-opacity, 0.88);
+	}
+
+	:is(
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > .wpc-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > .card-base,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > astro-island > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > div > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > div > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="right"] > div > widget-layout > .m3-card
+	)::after {
+		background-position: right center;
+		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.42) 48%, rgba(0, 0, 0, 1) 100%);
+		mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.42) 48%, rgba(0, 0, 0, 1) 100%);
+	}
+
+	:is(
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .wpc-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .card-base,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > astro-island > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .wpc-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .card-base,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > astro-island > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > widget-layout > .m3-card
+	)::after {
+		background-position: center center;
+	}
+
+	:is(
+		[data-widget-bg="image"] > .m3-card,
+		[data-widget-bg="image"] > widget-layout > .m3-card,
+		[data-widget-bg="image"] > .wc3-card,
+		[data-widget-bg="image"] > .wpc-card,
+		[data-widget-bg="image"] > .card-base,
+		[data-widget-bg="image"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"] > astro-island > .wc3-card,
+		[data-widget-bg="image"] > div > .wc3-card,
+		[data-widget-bg="image"] > div > .m3-card,
+		[data-widget-bg="image"] > div > widget-layout > .m3-card
+	)::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		pointer-events: none;
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--card-bg) clamp(0%, calc(var(--wbg-veil-pct, 72%) + 18%), 98%), transparent) 0%,
+			color-mix(in srgb, var(--card-bg) var(--wbg-veil-pct, 72%), transparent) 54%,
+			color-mix(in srgb, var(--card-bg) calc(var(--wbg-veil-pct, 72%) * 0.28), transparent) 100%
+		);
+	}
+
+	:is(
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .wpc-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > .card-base,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > astro-island > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="center"] > div > widget-layout > .m3-card
+	)::before {
+		background: color-mix(in srgb, var(--card-bg) var(--wbg-veil-pct, 72%), transparent);
+	}
+
+	:is(
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > widget-layout > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .wpc-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > .card-base,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > astro-island > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > .wc3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > .m3-card,
+		[data-widget-bg="image"][data-widget-bg-pos="cover"] > div > widget-layout > .m3-card
+	)::before {
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--card-bg) calc(var(--wbg-veil-pct, 72%) * 0.78), transparent) 0%,
+			color-mix(in srgb, var(--card-bg) calc(var(--wbg-veil-pct, 72%) * 0.45), transparent) 100%
+		);
+	}
+
+	:is(
+		[data-widget-bg="image"] > .m3-card,
+		[data-widget-bg="image"] > widget-layout > .m3-card,
+		[data-widget-bg="image"] > .wc3-card,
+		[data-widget-bg="image"] > .wpc-card,
+		[data-widget-bg="image"] > .card-base,
+		[data-widget-bg="image"] > friend-site-copy > .wc3-card,
+		[data-widget-bg="image"] > astro-island > .wc3-card,
+		[data-widget-bg="image"] > div > .wc3-card,
+		[data-widget-bg="image"] > div > .m3-card,
+		[data-widget-bg="image"] > div > widget-layout > .m3-card
+	) > * {
+		position: relative;
+		z-index: 2;
+	}
 	@media (max-width: 1120px) {
 		.wc3-grid {
 			grid-template-columns: calc(var(--sidebar-width, 17.5rem) - 2rem) minmax(0, 1fr);
@@ -289,6 +527,72 @@ const hasTocWidget =
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
+
+	/* ==================== 单卡设备级显隐 & 表面质感 & 折叠微调 ==================== */
+	@media (min-width: 1024px) {
+		[data-hide-desktop="true"] { display: none !important; }
+	}
+	@media (min-width: 768px) and (max-width: 1023.98px) {
+		[data-hide-tablet="true"] { display: none !important; }
+	}
+	@media (max-width: 767.98px) {
+		[data-hide-mobile="true"] { display: none !important; }
+	}
+
+	:is([data-widget-surface="glass"] > .m3-card, [data-widget-surface="glass"] > widget-layout > .m3-card, [data-widget-surface="glass"] > .wc3-card, [data-widget-surface="glass"] > div > .wc3-card) {
+		background: color-mix(in srgb, var(--card-bg) 72%, transparent) !important;
+		backdrop-filter: blur(14px) saturate(1.3);
+		-webkit-backdrop-filter: blur(14px) saturate(1.3);
+		border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent) !important;
+	}
+	:is([data-widget-surface="borderless"] > .m3-card, [data-widget-surface="borderless"] > widget-layout > .m3-card, [data-widget-surface="borderless"] > .wc3-card, [data-widget-surface="borderless"] > div > .wc3-card) {
+		border: none !important;
+		box-shadow: none !important;
+	}
+	:is([data-widget-surface="flat"] > .m3-card, [data-widget-surface="flat"] > widget-layout > .m3-card, [data-widget-surface="flat"] > .wc3-card, [data-widget-surface="flat"] > div > .wc3-card) {
+		box-shadow: none !important;
+		background: color-mix(in srgb, var(--primary) 6%, var(--card-bg)) !important;
+	}
+	[data-widget-collapsed="true"] .collapse-wrapper,
+	[data-widget-collapsed="true"] .wc3-card > :not(:first-child) {
+		display: none !important;
+	}
+	[data-widget-default-collapsed="true"] .widget-layout__header,
+	[data-widget-default-collapsed="true"] .wc3-card > :first-child {
+		cursor: pointer;
+	}
+
+  :is([data-widget-bg="transparent"] > .m3-card,[data-widget-bg="transparent"] > widget-layout > .m3-card,[data-widget-bg="transparent"] > .wc3-card,[data-widget-bg="transparent"] > .wpc-card,[data-widget-bg="transparent"] > .card-base,[data-widget-bg="transparent"] > friend-site-copy > .wc3-card,[data-widget-bg="transparent"] > astro-island > .wc3-card,[data-widget-bg="transparent"] > div > .wc3-card,[data-widget-bg="transparent"] > div > .m3-card,[data-widget-bg="transparent"] > div > widget-layout > .m3-card) {background:transparent!important;--m3-card-bg:transparent;}
+  :is([data-widget-bg="inherit"] > .m3-card,[data-widget-bg="inherit"] > widget-layout > .m3-card,[data-widget-bg="inherit"] > .wc3-card,[data-widget-bg="inherit"] > .wpc-card,[data-widget-bg="inherit"] > .card-base,[data-widget-bg="inherit"] > friend-site-copy > .wc3-card,[data-widget-bg="inherit"] > astro-island > .wc3-card,[data-widget-bg="inherit"] > div > .wc3-card,[data-widget-bg="inherit"] > div > .m3-card,[data-widget-bg="inherit"] > div > widget-layout > .m3-card) {background:var(--card-bg)!important;}
+  :is([data-widget-bg="image"] > .m3-card,[data-widget-bg="image"] > widget-layout > .m3-card,[data-widget-bg="image"] > .wc3-card,[data-widget-bg="image"] > .wpc-card,[data-widget-bg="image"] > .card-base,[data-widget-bg="image"] > friend-site-copy > .wc3-card,[data-widget-bg="image"] > astro-island > .wc3-card,[data-widget-bg="image"] > div > .wc3-card,[data-widget-bg="image"] > div > .m3-card,[data-widget-bg="image"] > div > widget-layout > .m3-card)::after {background-position:var(--wbg-position,right center)!important;background-size:var(--wbg-size,cover)!important;filter:blur(var(--wbg-blur,0px));}
+  :is([data-widget-bg="image"][data-widget-bg-pos="left"] > .m3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > widget-layout > .m3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > .wc3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > .wpc-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > .card-base,[data-widget-bg="image"][data-widget-bg-pos="left"] > friend-site-copy > .wc3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > astro-island > .wc3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > div > .wc3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > div > .m3-card,[data-widget-bg="image"][data-widget-bg-pos="left"] > div > widget-layout > .m3-card)::after {mask-image:linear-gradient(270deg,transparent,#000);-webkit-mask-image:linear-gradient(270deg,transparent,#000);}
+  @media(max-width:599px){:is([data-widget-bg-mobile-hide="true"] > .m3-card,[data-widget-bg-mobile-hide="true"] > widget-layout > .m3-card,[data-widget-bg-mobile-hide="true"] > .wc3-card,[data-widget-bg-mobile-hide="true"] > .wpc-card,[data-widget-bg-mobile-hide="true"] > .card-base,[data-widget-bg-mobile-hide="true"] > friend-site-copy > .wc3-card,[data-widget-bg-mobile-hide="true"] > astro-island > .wc3-card,[data-widget-bg-mobile-hide="true"] > div > .wc3-card,[data-widget-bg-mobile-hide="true"] > div > .m3-card,[data-widget-bg-mobile-hide="true"] > div > widget-layout > .m3-card)::before,:is([data-widget-bg-mobile-hide="true"] > .m3-card,[data-widget-bg-mobile-hide="true"] > widget-layout > .m3-card,[data-widget-bg-mobile-hide="true"] > .wc3-card,[data-widget-bg-mobile-hide="true"] > .wpc-card,[data-widget-bg-mobile-hide="true"] > .card-base,[data-widget-bg-mobile-hide="true"] > friend-site-copy > .wc3-card,[data-widget-bg-mobile-hide="true"] > astro-island > .wc3-card,[data-widget-bg-mobile-hide="true"] > div > .wc3-card,[data-widget-bg-mobile-hide="true"] > div > .m3-card,[data-widget-bg-mobile-hide="true"] > div > widget-layout > .m3-card)::after{display:none!important;}}
 </style>
+
+<script>
+	function applyWidgetHostEnhancements() {
+		document.querySelectorAll<HTMLElement>("[data-widget-custom-title]").forEach((host) => {
+			const custom = host.dataset.widgetCustomTitle?.trim();
+			if (!custom) return;
+			const titleEl = host.querySelector<HTMLElement>(
+				".widget-layout__header span, .wc3-card h3, .wc3-card [class$='-widget-title'], .wc3-card [class$='-side-title']",
+			);
+			if (titleEl && titleEl.textContent !== custom) {
+				titleEl.textContent = custom;
+			}
+		});
+		document.querySelectorAll<HTMLElement>("[data-widget-default-collapsed='true']").forEach((host) => {
+			if (host.dataset.collapseBound === "true") return;
+			host.dataset.collapseBound = "true";
+			host.dataset.widgetCollapsed = "true";
+			const header = host.querySelector<HTMLElement>(".widget-layout__header, .wc3-card > :first-child");
+			header?.addEventListener("click", () => {
+				host.dataset.widgetCollapsed = host.dataset.widgetCollapsed === "true" ? "false" : "true";
+			});
+		});
+	}
+	applyWidgetHostEnhancements();
+	document.addEventListener("swup:content:replace", applyWidgetHostEnhancements);
+</script>
 
 </Layout>

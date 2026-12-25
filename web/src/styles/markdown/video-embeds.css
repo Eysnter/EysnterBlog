@@ -1,0 +1,120 @@
+/* Centered embed spacing and radius inspired by Firefly-hyde, MIT:
+ * Copyright (c) 2024 saicaca; Copyright (c) 2025 CuteLeaf.
+ * See docs/licenses/Firefly-hyde-MIT.txt. Player behavior is unchanged. */
+:is(.m3-acfun, .m3-artplayer, .m3-bilibili, .m3-youtube) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 1.25rem auto;
+  color: var(--on-surface);
+}
+
+:is(.m3-acfun__stage, .m3-bilibili__stage, .m3-youtube__stage),
+.m3-artplayer__video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface-container-high);
+  border-radius: 0.75rem;
+}
+
+:is(.m3-acfun__stage, .m3-bilibili__stage, .m3-youtube__stage) {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.m3-artplayer__video {
+  height: auto;
+  object-fit: contain;
+}
+
+/* The generic Markdown iframe spacing belongs outside the embed, not inside
+ * its 16:9 stage; preserve the stage bounds after facade activation. */
+.custom-md :is(.m3-acfun__player, .m3-bilibili__player, .m3-youtube__player),
+:is(.m3-acfun__player, .m3-bilibili__player, .m3-youtube__player) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+:is(.m3-acfun__play, .m3-bilibili__play, .m3-youtube__play) {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  cursor: pointer;
+  place-items: center;
+  background: var(--primary);
+  border: 0;
+  border-radius: 50%;
+  color: var(--on-primary);
+}
+
+:is(.m3-acfun__play, .m3-bilibili__play, .m3-youtube__play):disabled {
+  cursor: wait;
+  opacity: 0;
+  pointer-events: none;
+}
+
+:is(.m3-acfun__play-icon, .m3-bilibili__play-icon, .m3-youtube__play-icon) {
+  display: block;
+  width: 0;
+  height: 0;
+  margin-inline-start: 0.2rem;
+  border-block: 0.45rem solid transparent;
+  border-inline-start: 0.7rem solid currentcolor;
+}
+
+:is(.m3-acfun__caption, .m3-artplayer__caption, .m3-bilibili__caption, .m3-youtube__caption) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.125rem 0;
+  color: var(--on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+:is(.m3-acfun__title, .m3-artplayer__title, .m3-bilibili__title, .m3-youtube__title) {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font-weight: 500;
+}
+
+:is(.m3-acfun__source, .m3-artplayer__source, .m3-bilibili__source, .m3-youtube__source) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 0.25rem;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: none;
+}
+
+:is(.m3-acfun__source, .m3-artplayer__source, .m3-bilibili__source, .m3-youtube__source):hover {
+  text-decoration: underline;
+}
+
+:is(.m3-acfun__play, .m3-bilibili__play, .m3-youtube__play,
+.m3-acfun__source, .m3-artplayer__source, .m3-bilibili__source, .m3-youtube__source):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}

@@ -5,7 +5,7 @@ import { POST_CARD_MIN_WIDTH, postListConfig } from "@/config/postListConfig";
 import type { PostCardWidth } from "@/types/postListConfig";
 import PostCard from "./PostCard.astro";
 
-const { page, layout } = Astro.props;
+const { page, layout, articleVisits } = Astro.props;
 
 let delay = 0;
 const interval = 50;
@@ -56,6 +56,7 @@ const cardMetaStyle: "shirone" | "bottom-text" | "top-text" =
                 draft={entry.data.draft}
                 coverCategoryBadgeMode={coverCategoryBadgeMode}
                 cardMetaStyle={cardMetaStyle}
+                visitMetrics={entry.id.startsWith("article-")?articleVisits?.get(Number(entry.id.slice(8))):undefined}
                 class:list="onload-animation"
                 style={`animation-delay: calc(var(--content-delay) + ${delay++ * interval}ms);`}
             ></PostCard>
@@ -117,6 +118,7 @@ activate-post-grid()
 	if (!el) return;
 	let m;
 	try { m = localStorage.getItem("post-list-mode"); } catch { return; }
+	if (m === "grid-2" || m === "grid-3") m = "grid";
 	if (m !== "list" && m !== "grid") return;
 	if (m !== el.getAttribute("data-layout-mode")) {
 		el.classList.remove("m3e-post-list--list", "m3e-post-list--grid");

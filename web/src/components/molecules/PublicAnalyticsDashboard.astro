@@ -1,0 +1,500 @@
+---
+import AnalyticsMetricGrid from "./AnalyticsMetricGrid.astro";
+import AnalyticsTrend from "./AnalyticsTrend.astro";
+import AnalyticsRhythm from "./AnalyticsRhythm.astro";
+import AnalyticsActivity from "./AnalyticsActivity.astro";
+import AnalyticsDonutCard from "./AnalyticsDonutCard.astro";
+import AnalyticsRegionMap from "./AnalyticsRegionMap.astro";
+import AnalyticsRanking from "./AnalyticsRanking.astro";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import type { DashboardState, DashboardDays } from "@utils/public-analytics-dashboard";
+import { DEFAULT_DASHBOARD_SECTIONS, type DashboardSectionPref } from "@utils/appearance";
+
+interface Props {
+	state: DashboardState;
+	days: DashboardDays;
+	avatar?: string;
+	contentActivity?: string[];
+	articleCount?: number;
+	diaryCount?: number;
+	sideWidgetIds?: string[];
+	sections?: DashboardSectionPref[];
+}
+
+const {
+	state,
+	days,
+	contentActivity = [],
+	articleCount = 0,
+	diaryCount = 0,
+	sideWidgetIds = [],
+	sections = DEFAULT_DASHBOARD_SECTIONS,
+} = Astro.props;
+
+const report = state.kind === "ready" || state.kind === "demo" ? state.report : null;
+const sideSet = new Set(sideWidgetIds);
+const showRegionInCenter = !sideSet.has("dash-regions");
+const showSourcesInCenter = !sideSet.has("dash-sources");
+const showDevicesInCenter = !sideSet.has("dash-devices");
+const showBrowsersInCenter = !sideSet.has("dash-browsers");
+
+// Fallback timestamps from active trend days if content_activity is empty
+const rhythmTimestamps =
+	contentActivity.length > 0
+		? contentActivity
+		: (report?.trend ?? [])
+				.filter((r) => r.pageviews > 0)
+				.map((r) => `${r.date}T12:00:00Z`);
+
+const articleRows =
+	report?.articles.map((row) => ({ name: row.title, count: row.pageviews, href: row.path })) ?? [];
+
+const statusKind = state.kind === "demo" ? "local" : report ? "online" : "offline";
+const statusText =
+	state.kind === "demo"
+		? "设计示例 · 合成数据"
+		: report
+			? "在线 · 公开汇总"
+			: state.kind === "disabled"
+				? "尚未公开详细统计"
+				: state.kind === "preview"
+					? "预览模式"
+					: "暂不可用";
+---
+
+<div class="public-analytics ae-page" data-public-analytics-state={state.kind} data-ae-dashboard>
+	<header class="wc3-card analytics-hero ae-hero" data-center-card="dashboard-hero">
+		<div class="ae-hero__grid">
+			<div class="ae-hero__copy">
+				<div class="ae-hero__kicker">
+					<span class="ae-hero__dot" aria-hidden="true"></span>
+					<span>EYSNTER / PUBLIC TELEMETRY</span>
+				</div>
+				<h1>站点统计</h1>
+				<p class="ae-hero__lead">
+					这里展示的是本站的整体趋势与创作节奏，不记录任何可识别个人身份的信息。
+				</p>
+				<div class="ae-hero__notes">
+					<span><WitchIcon name="mdi:lock-open-outline" class="w-4 h-4" />公开只读</span>
+					<span><WitchIcon name="mdi:calendar-today-outline" class="w-4 h-4" />按北京时间汇总</span>
+					{report && report.online !== null && (
+						<span><WitchIcon name="mdi:account-group-outline" class="w-4 h-4" />实时在线 {report.online} 人</span>
+					)}
+				</div>
+			</div>
+
+			<div class="ae-hero__meta">
+				<div class="ae-status-pill" data-state={statusKind} role="status" aria-live="polite">
+					<i></i>
+					<span>{statusText}</span>
+				</div>
+				<div class="ae-hero__stamp">
+					<span>DATA SOURCE</span>
+					<strong>Eysnter Analytics</strong>
+					<small>
+						{report?.through
+							? `截至 ${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(report.through))}`
+							: "公开匿名统计 · 刷新可重播"}
+					</small>
+				</div>
+			</div>
+		</div>
+
+		<div class="ae-hero__rail" aria-hidden="true">
+			<span>EYSNTER / 2026</span>
+			<span></span>
+			<span>MEASURE WHAT MATTERS</span>
+		</div>
+	</header>
+
+	{report ? (
+		<>
+			{sections.filter((sec) => sec.visible).map((sec) => (
+				<>
+					{sec.id === "metrics" && <AnalyticsMetricGrid report={report} />}
+					{sec.id === "trend" && <AnalyticsTrend report={report} days={days} />}
+					{sec.id === "rhythm" && (
+						<AnalyticsRhythm
+							timestamps={rhythmTimestamps}
+							articleCount={articleCount}
+							diaryCount={diaryCount}
+						/>
+					)}
+					{sec.id === "activity" && <AnalyticsActivity report={report} />}
+					{sec.id === "donuts" && (showDevicesInCenter || showBrowsersInCenter || showSourcesInCenter) && (
+						<div class="ae-companion-grid">
+							{showDevicesInCenter && (
+								<AnalyticsDonutCard
+									kicker="VISITORS / DEVICES"
+									title="设备分布"
+									subtitle={`近 ${report.days} 天 · 浏览量构成`}
+									centerIcon="mdi:devices"
+									items={report.devices}
+									palette="device"
+								/>
+							)}
+							{showBrowsersInCenter && (
+								<AnalyticsDonutCard
+									kicker="VISITORS / BROWSERS"
+									title="浏览器偏好"
+									subtitle={`近 ${report.days} 天 · 浏览量构成`}
+									centerIcon="mdi:web"
+									items={report.browsers}
+									palette="browser"
+								/>
+							)}
+							{showSourcesInCenter && (
+								<AnalyticsDonutCard
+									kicker="TRAFFIC / SOURCES"
+									title="流量来源"
+									subtitle={`近 ${report.days} 天 · 来源渠道分布`}
+									centerLabel="来源浏览"
+									items={report.sources}
+									palette="source"
+								/>
+							)}
+						</div>
+					)}
+					{sec.id === "map" && showRegionInCenter && (
+						<AnalyticsRegionMap
+							items={report.countries}
+							geoAvailable={report.geoAvailable}
+							days={report.days}
+						/>
+					)}
+				</>
+			))}
+
+			{report.articlePublicEnabled && articleRows.length > 0 && (
+				<AnalyticsRanking
+					title="热门文章"
+					subtitle={`近 ${report.days} 天 · 公开文章点击阅读`}
+					items={articleRows}
+					color="#866de8"
+				/>
+			)}
+
+			<footer class="wc3-card ae-footer" data-center-card="dashboard-footer">
+				<div>
+					<span class="ae-footer__eyebrow">A SMALL PUBLIC RECORD</span>
+					<strong>谢谢你来过，也谢谢你愿意留下几秒钟。</strong>
+					<p class="ae-footer__note">
+						{state.kind === "demo"
+							? "此处均为设计示例，不代表真实访客。"
+							: "访客为按自然日去重的匿名估计，数据保留 90 天；少量访客的分布及实时人数不会公开。"}
+					</p>
+				</div>
+				<a class="ae-footer__link" href="/about/">
+					回到关于我
+					<WitchIcon name="mdi:arrow-top-right" class="w-4 h-4" />
+				</a>
+			</footer>
+		</>
+	) : (
+		<section class="wc3-card analytics-empty" data-center-card="dashboard-empty">
+			<WitchIcon name="mdi:monitor-dashboard" class="w-10 h-10" />
+			<h2>
+				{state.kind === "disabled"
+					? "站点暂未公开详细统计"
+					: state.kind === "preview"
+						? "预览不读取真实访客统计"
+						: "统计数据暂时不可用"}
+			</h2>
+			<p>本站会在站主开启公开仪表盘后展示真实的匿名汇总数据。</p>
+		</section>
+	)}
+</div>
+
+<script>
+	(() => {
+		const fmt = new Intl.NumberFormat("zh-CN");
+		const animateCounts = () => {
+			const nodes = [...document.querySelectorAll<HTMLElement>("[data-ae-count]")];
+			if (!nodes.length) return;
+			const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+			if (reduced) {
+				nodes.forEach((el) => {
+					const target = Number(el.dataset.aeCount) || 0;
+					el.textContent = fmt.format(target);
+				});
+				return;
+			}
+			const start = performance.now();
+			const dur = 1150;
+			const tick = (now: number) => {
+				const p = Math.min(1, (now - start) / dur);
+				const eased = 1 - Math.pow(1 - p, 3);
+				nodes.forEach((el) => {
+					const target = Number(el.dataset.aeCount) || 0;
+					el.textContent = fmt.format(Math.round(target * eased));
+				});
+				if (p < 1) requestAnimationFrame(tick);
+				else {
+					nodes.forEach((el) => {
+						const target = Number(el.dataset.aeCount) || 0;
+						el.textContent = fmt.format(target);
+					});
+				}
+			};
+			requestAnimationFrame(tick);
+		};
+		animateCounts();
+		window.addEventListener("eysnter-analytics-replay", animateCounts);
+		document.addEventListener("astro:page-load", animateCounts);
+		document.addEventListener("swup:contentReplaced", animateCounts);
+	})();
+</script>
+
+<style>
+	.ae-page {
+		--ae-blue: #2d7cff;
+		--ae-mint: #1fae9a;
+		--ae-gold: #e5a83c;
+		--ae-violet: #866de8;
+		container-type: inline-size;
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+		color: var(--on-surface);
+	}
+	:global(.dark) .ae-page {
+		--ae-blue: #6ea7ff;
+		--ae-mint: #55d4bf;
+		--ae-gold: #f3c46c;
+		--ae-violet: #b0a0ff;
+	}
+
+	.ae-hero {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		padding: clamp(1.15rem, 2.2vw, 1.65rem);
+		border: 1px solid color-mix(in srgb, var(--ae-blue) 22%, var(--outline-variant));
+		background:
+			linear-gradient(90deg, rgb(255 255 255 / 96%) 0%, rgb(255 255 255 / 90%) 32%, rgb(255 255 255 / 48%) 64%, rgb(255 255 255 / 12%) 100%),
+			url("/images/analytics/analytics-hero.png") center right / cover no-repeat !important;
+		box-shadow: 0 1.1rem 2.8rem rgb(35 77 130 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.65);
+	}
+	:global(.dark) .ae-hero {
+		background:
+			linear-gradient(90deg, rgb(17 25 42 / 95%) 0%, rgb(17 25 42 / 86%) 32%, rgb(17 25 42 / 48%) 66%, rgb(17 25 42 / 18%) 100%),
+			url("/images/analytics/analytics-hero.png") center right / cover no-repeat !important;
+		box-shadow: 0 1rem 2.6rem rgb(0 0 0 / 0.34), inset 0 1px 0 rgb(255 255 255 / 0.08);
+	}
+	.ae-hero::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		top: -5rem;
+		right: -3rem;
+		width: 24rem;
+		height: 14rem;
+		border: 1px solid color-mix(in srgb, var(--ae-blue) 24%, transparent);
+		border-radius: 50%;
+		transform: rotate(-14deg);
+		box-shadow: 0 0 0 1.4rem color-mix(in srgb, var(--ae-blue) 4%, transparent);
+		pointer-events: none;
+	}
+	.ae-hero__grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 1.15rem;
+		align-items: end;
+	}
+	.ae-hero__kicker {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.48rem;
+		color: var(--ae-blue);
+		font-size: 0.68rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-hero__dot {
+		width: 0.48rem;
+		height: 0.48rem;
+		border-radius: 50%;
+		background: currentColor;
+		box-shadow: 0 0 0 0.26rem color-mix(in srgb, currentColor 16%, transparent);
+	}
+	.ae-hero h1 {
+		margin: 0;
+		font-size: clamp(1.65rem, 3.6cqw, 2.55rem);
+		font-weight: 860;
+		letter-spacing: -0.03em;
+		line-height: 1.08;
+		color: var(--on-surface);
+	}
+	.ae-hero__lead {
+		max-width: 38ch;
+		margin: 0.58rem 0 0;
+		font-size: 0.86rem;
+		line-height: 1.55;
+		color: var(--on-surface-variant);
+	}
+	.ae-hero__notes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.95rem;
+		margin-top: 0.78rem;
+		font-size: 0.7rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-hero__notes span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.32rem;
+	}
+	.ae-hero__notes :global(svg) { color: var(--ae-blue); }
+
+	.ae-hero__meta {
+		display: grid;
+		justify-items: end;
+		gap: 0.65rem;
+	}
+	.ae-status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.38rem 0.72rem;
+		border-radius: 999px;
+		font-size: 0.72rem;
+		font-weight: 800;
+		backdrop-filter: blur(8px);
+		border: 1px solid color-mix(in srgb, var(--ae-mint) 36%, transparent);
+		background: color-mix(in srgb, var(--ae-mint) 14%, var(--card-bg, #fff));
+		color: var(--ae-mint);
+	}
+	.ae-status-pill[data-state="local"] {
+		border-color: color-mix(in srgb, var(--ae-gold) 40%, transparent);
+		background: color-mix(in srgb, var(--ae-gold) 15%, var(--card-bg, #fff));
+		color: var(--ae-gold);
+	}
+	.ae-status-pill[data-state="offline"] {
+		border-color: color-mix(in srgb, #d46a55 40%, transparent);
+		background: color-mix(in srgb, #d46a55 14%, var(--card-bg, #fff));
+		color: #d46a55;
+	}
+	.ae-status-pill i {
+		width: 0.46rem;
+		height: 0.46rem;
+		border-radius: 50%;
+		background: currentColor;
+	}
+	.ae-hero__stamp {
+		text-align: right;
+		padding: 0.45rem 0.7rem;
+		border-radius: 0.72rem;
+		background: color-mix(in srgb, var(--card-bg, #fff) 72%, transparent);
+		backdrop-filter: blur(10px);
+	}
+	.ae-hero__stamp span,
+	.ae-hero__stamp small {
+		display: block;
+		font-size: 0.62rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-hero__stamp span {
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-hero__stamp strong {
+		display: block;
+		margin: 0.16rem 0;
+		font-size: 0.88rem;
+		font-weight: 840;
+		color: var(--on-surface);
+	}
+	.ae-hero__rail {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 0.8rem;
+		margin-top: 1.05rem;
+		font-size: 0.6rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		color: var(--on-surface-variant);
+		opacity: 0.78;
+	}
+	.ae-hero__rail span:nth-child(2) {
+		height: 1px;
+		background: color-mix(in srgb, var(--outline-variant) 70%, transparent);
+	}
+
+	.ae-companion-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+	}
+
+	.ae-footer {
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 1.1rem 1.35rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+	}
+	.ae-footer__eyebrow {
+		display: block;
+		margin-bottom: 0.25rem;
+		color: var(--ae-blue);
+		font-size: 0.62rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-footer strong {
+		display: block;
+		font-size: 0.92rem;
+		font-weight: 820;
+		color: var(--on-surface);
+	}
+	.ae-footer__note {
+		margin: 0.26rem 0 0;
+		font-size: 0.68rem;
+		color: var(--on-surface-variant);
+		line-height: 1.5;
+	}
+	.ae-footer__link {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 0.28rem;
+		padding: 0.45rem 0.85rem;
+		border-radius: 999px;
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 10%, transparent);
+		font-size: 0.76rem;
+		font-weight: 800;
+		text-decoration: none;
+		transition: transform 180ms ease, background-color 180ms ease;
+	}
+	.ae-footer__link:hover {
+		transform: translateY(-1px);
+		background: color-mix(in srgb, var(--ae-blue) 18%, transparent);
+	}
+
+	.analytics-empty {
+		display: grid;
+		justify-items: center;
+		text-align: center;
+		padding: 2.2rem 1.2rem;
+		gap: 0.65rem;
+		border: 1px dashed var(--outline-variant);
+	}
+	.analytics-empty :global(svg) { color: var(--ae-blue); }
+	.analytics-empty h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+	.analytics-empty p { margin: 0; font-size: 0.8rem; color: var(--on-surface-variant); }
+
+	@container (max-width: 640px) {
+		.ae-hero__grid { grid-template-columns: 1fr; }
+		.ae-hero__meta { justify-items: start; grid-template-columns: auto 1fr; align-items: center; }
+		.ae-hero__stamp { text-align: left; }
+		.ae-companion-grid { grid-template-columns: 1fr; }
+		.ae-footer { flex-direction: column; align-items: flex-start; }
+	}
+</style>

@@ -1,0 +1,194 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+import { mergeAppearance, rewritePublicAssetUrl } from "@utils/appearance";
+import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
+import { requestProfile } from "@utils/preview";
+import type { CustomWidgetId } from "@utils/page-widgets";
+
+interface Props {
+	id: CustomWidgetId;
+	class?: string;
+	style?: string;
+}
+
+const { id, class: className, style } = Astro.props;
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const def = appearance.customWidgets.find((w) => w.id === id);
+
+const renderedMd =
+	def && def.kind === "markdown" && def.content
+		? await renderMarkdownWithBreaks(def.content).catch(() => null)
+		: null;
+
+const linkRows =
+	def && def.kind === "links"
+		? def.content
+				.split(/\r?\n/)
+				.map((line) => line.trim())
+				.filter(Boolean)
+				.map((line) => {
+					const [label, href] = line.split("|").map((s) => s.trim());
+					return { label: label || href || "", href: href || "/" };
+				})
+				.filter((r) => r.label && /^(?:https?:\/\/|\/)/i.test(r.href))
+		: [];
+
+const posterUrl = def?.imageUrl ? rewritePublicAssetUrl(def.imageUrl) : "";
+const countdownDays = (() => {
+	if (!def || def.kind !== "countdown" || !def.targetDate) return null;
+	const target = new Date(`${def.targetDate}T00:00:00`).getTime();
+	if (!Number.isFinite(target)) return null;
+	return Math.ceil((target - Date.now()) / 86400000);
+})();
+---
+
+{def && (
+	<WidgetLayout name={def.name} id={def.id.replace(":", "-")} class={className} style={style}>
+		<div class="cfw-body">
+			{def.kind === "poster" && posterUrl && (
+				<div class="cfw-poster">
+					<img src={posterUrl} alt={def.name} loading="lazy" />
+				</div>
+			)}
+
+			{def.kind === "countdown" && def.targetDate && (
+				<div class="cfw-countdown" data-countdown-date={def.targetDate}>
+					<span class="cfw-cd-tag">{countdownDays !== null && countdownDays >= 0 ? "距离目标还有" : "已走过"}</span>
+					<strong class="cfw-cd-num">{countdownDays !== null ? Math.abs(countdownDays) : 0}<em>天</em></strong>
+					<span class="cfw-cd-date">目标日期：{def.targetDate}</span>
+				</div>
+			)}
+
+			{def.kind === "links" && linkRows.length > 0 && (
+				<ul class="cfw-links">
+					{linkRows.map((row) => (
+						<li>
+							<a
+								href={row.href}
+								target={/^https?:\/\//i.test(row.href) ? "_blank" : undefined}
+								rel={/^https?:\/\//i.test(row.href) ? "noopener noreferrer" : undefined}
+							>
+								<span>{row.label}</span>
+								<span aria-hidden="true">↗</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			)}
+
+			{def.kind === "markdown" && renderedMd ? (
+				<div class="cfw-md custom-md" set:html={renderedMd.html} />
+			) : def.kind !== "links" && def.content ? (
+				<p class="cfw-text">{def.content}</p>
+			) : null}
+
+			{def.linkUrl && (
+				<a
+					class="cfw-cta"
+					href={def.linkUrl}
+					target={/^https?:\/\//i.test(def.linkUrl) ? "_blank" : undefined}
+					rel={/^https?:\/\//i.test(def.linkUrl) ? "noopener noreferrer" : undefined}
+				>
+					{def.linkText || "查看详情"} →
+				</a>
+			)}
+		</div>
+	</WidgetLayout>
+)}
+
+<style>
+	.cfw-body {
+		display: grid;
+		gap: 0.65rem;
+	}
+	.cfw-poster {
+		border-radius: 0.85rem;
+		overflow: hidden;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 40%, transparent);
+	}
+	.cfw-poster img {
+		display: block;
+		width: 100%;
+		height: auto;
+		object-fit: cover;
+	}
+	.cfw-countdown {
+		display: grid;
+		justify-items: center;
+		gap: 0.2rem;
+		padding: 0.85rem 0.7rem;
+		border-radius: 0.9rem;
+		background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 13%, transparent), color-mix(in srgb, var(--primary) 4%, transparent));
+	}
+	.cfw-cd-tag {
+		font-size: 0.74rem;
+		color: var(--on-surface-variant);
+	}
+	.cfw-cd-num {
+		font-size: 1.95rem;
+		line-height: 1.1;
+		color: var(--primary);
+		font-variant-numeric: tabular-nums;
+	}
+	.cfw-cd-num em {
+		font-style: normal;
+		font-size: 0.82rem;
+		margin-left: 0.2rem;
+		color: var(--on-surface-variant);
+	}
+	.cfw-cd-date {
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+	}
+	.cfw-links {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.cfw-links a {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.48rem 0.72rem;
+		border-radius: 0.7rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		color: var(--on-surface);
+		font-size: 0.84rem;
+		font-weight: 500;
+		text-decoration: none;
+		transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+	}
+	.cfw-links a:hover {
+		background: var(--primary);
+		color: var(--on-primary);
+		transform: translateX(3px);
+	}
+	.cfw-text,
+	.cfw-md {
+		margin: 0;
+		font-size: 0.85rem;
+		line-height: 1.65;
+		color: var(--on-surface-variant);
+		white-space: pre-wrap;
+	}
+	.cfw-cta {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.45rem 0.85rem;
+		border-radius: 0.75rem;
+		background: var(--primary);
+		color: var(--on-primary);
+		font-size: 0.82rem;
+		font-weight: 600;
+		text-decoration: none;
+		transition: opacity 0.18s ease, transform 0.18s ease;
+	}
+	.cfw-cta:hover {
+		opacity: 0.92;
+		transform: translateY(-1px);
+	}
+</style>

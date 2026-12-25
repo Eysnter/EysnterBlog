@@ -43,11 +43,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  BUILTIN_LAYOUT_PRESETS,
   DEFAULT_PAGE_WIDGETS,
   PAGE_SCOPE_LIST,
   WIDGET_CATALOG_MAP,
   WIDGET_CATALOG,
   getAvailableWidgetsForScope,
+  normalizeAdminPageWidgets,
+  type CustomWidgetDef,
   type PageWidgetId,
   type PageWidgetItem,
   type PageWidgetScope,
@@ -59,6 +62,9 @@ import './PageWidgetsManager.css';
 
 interface PageWidgetsManagerProps {
   value: PageWidgetsConfig;
+  customWidgets?: CustomWidgetDef[];
+  onCustomWidgetsChange?: (next: CustomWidgetDef[]) => void;
+  centerConfig?: StudioProps['centerConfig'];
   fullscreenActions?:StudioProps['fullscreenActions'];
   appearance:StudioProps['appearance'];
   renderQuick:StudioProps['renderQuick'];
@@ -109,6 +115,9 @@ function renderWidgetIcon(key: string, size = 16) {
 
 export default function PageWidgetsManager({
   value,
+  customWidgets = [],
+  onCustomWidgetsChange,
+  centerConfig,
   appearance, renderQuick, renderContext, fullscreenActions,
   onConfigure,
   onChange,
@@ -141,8 +150,8 @@ export default function PageWidgetsManager({
 
   const updateCurrentLayout = (updater: (prev: { left: PageWidgetItem[]; right: PageWidgetItem[] }) => { left: PageWidgetItem[]; right: PageWidgetItem[] }) => {
     const nextScopeLayout = updater({
-      left: currentLayout.left.map((x) => ({ ...x })),
-      right: currentLayout.right.map((x) => ({ ...x })),
+      left: currentLayout.left.map((x) => ({ ...x, ...(x.cardBg ? { cardBg: { ...x.cardBg } } : {}) })),
+      right: currentLayout.right.map((x) => ({ ...x, ...(x.cardBg ? { cardBg: { ...x.cardBg } } : {}) })),
     });
     onChange({
       ...value,
@@ -308,6 +317,86 @@ export default function PageWidgetsManager({
       });
   }, [activeScope, pickerFilter, pickerQuery]);
 
+  const handleApplyPreset = async (presetId: string) => {
+    const preset = BUILTIN_LAYOUT_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    if (!await confirmation.request({
+      title: `应用布局方案「${preset.name}」？`,
+      message: preset.desc,
+      detail: '将更新各页面的组件编排草稿（支持撤销），点击保存配置后才正式生效。',
+      confirmText: '应用方案',
+      cancelText: '取消',
+    })) return;
+    onChange(preset.build());
+    onNotify?.(`已应用「${preset.name}」布局方案草稿`);
+  };
+
+  const handleExportWidgetsJson = () => {
+    const blob = new Blob([JSON.stringify({ pageWidgets: value, customWidgets }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `eysnter-page-widgets-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify?.('已导出页面组件布局 JSON');
+  };
+
+  const handleImportWidgetsJson = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      const rawPw = parsed.pageWidgets || parsed;
+      onChange(normalizeAdminPageWidgets(rawPw));
+      if (Array.isArray(parsed.customWidgets) && onCustomWidgetsChange) {
+        onCustomWidgetsChange(parsed.customWidgets as CustomWidgetDef[]);
+      }
+      onNotify?.('已导入页面组件布局草稿，点击保存后生效');
+    } catch {
+      onNotify?.('导入失败：JSON 文件格式无效');
+    }
+  };
+
+  const handleSyncStyleToAllPages = (widgetId: PageWidgetId, sourceItem: PageWidgetItem) => {
+    const next = {} as PageWidgetsConfig;
+    let touched = 0;
+    for (const s of PAGE_SCOPE_LIST) {
+      const lay = value[s.key] || DEFAULT_PAGE_WIDGETS[s.key];
+      const syncArr = (arr: PageWidgetItem[]) =>
+        arr.map((w) => {
+          if (w.id !== widgetId) return { ...w };
+          touched++;
+          const updated: PageWidgetItem = { ...w };
+          if (sourceItem.cardBg) updated.cardBg = { ...sourceItem.cardBg };
+          else delete updated.cardBg;
+          if (sourceItem.surfaceStyle) updated.surfaceStyle = sourceItem.surfaceStyle;
+          else delete updated.surfaceStyle;
+          return updated;
+        });
+      next[s.key] = { left: syncArr(lay.left), right: syncArr(lay.right) };
+    }
+    onChange(next);
+    onNotify?.(`已将该卡片的背景与质感同步到全站 ${touched} 处同名组件`);
+  };
+
+  const handleApplyBgToScope = async (cardBg: PageWidgetItem['cardBg']) => {
+    if(!await confirmation.request({title:'应用到本页全部左右栏？',message:'仅复制当前侧栏卡片的背景到本页其他左右栏组件，中央主栏不会改变。',confirmText:'确认应用左右栏',cancelText:'取消'}))return;
+    const applyArr = (arr: PageWidgetItem[]) =>
+      arr.map((w) => {
+        const nextItem: PageWidgetItem = { ...w };
+        if (cardBg) nextItem.cardBg = { ...cardBg };
+        else delete nextItem.cardBg;
+        return nextItem;
+      });
+    onChange({
+      ...value,
+      [activeScope]: {
+        left: applyArr(currentLayout.left),
+        right: applyArr(currentLayout.right),
+      },
+    });
+    onNotify?.(`已将当前背景风格批量应用到「${scopeMeta.label}」全部左右栏卡片`);
+  };
+
   const navigation = (
     <div className="pwm-navigation">
       <label className="pwm-scope-select-wrap" title={scopeMeta.routeHint}>
@@ -339,6 +428,26 @@ export default function PageWidgetsManager({
               )}
             </select>
           </label>
+          <label className="pwm-copy-wrap">
+            <Sparkles size={13} aria-hidden="true" />
+            <select className="pwm-copy-select" value="" aria-label="一键切换布局预设方案"
+              onChange={e=>{
+                if(e.target.value)void handleApplyPreset(e.target.value);
+                e.currentTarget.closest('details')?.removeAttribute('open');
+              }}>
+              <option value="">切换布局方案预设...</option>
+              {BUILTIN_LAYOUT_PRESETS.map(p=>
+                <option key={p.id} value={p.id}>{p.name}</option>
+              )}
+            </select>
+          </label>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+            <button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn" onClick={handleExportWidgetsJson}>导出布局</button>
+            <label className="wc-btn wc-btn-secondary pwm-reset-btn" style={{cursor:'pointer',justifyContent:'center'}}>
+              导入布局
+              <input type="file" accept=".json,application/json" style={{display:'none'}} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void handleImportWidgetsJson(f);e.currentTarget.closest('details')?.removeAttribute('open')}}/>
+            </label>
+          </div>
           <button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn"
             onClick={e=>{void handleResetScope();e.currentTarget.closest('details')?.removeAttribute('open')}}>
             <RotateCcw size={13} aria-hidden="true"/> 恢复本页布局
@@ -353,7 +462,7 @@ export default function PageWidgetsManager({
       {confirmation.dialog}
       {mode==='list' && <div className="pwm-list-navigation">{navigation}</div>}
       {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
-      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} appearance={appearance} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
+      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={centerConfig} appearance={appearance} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
         {(['left', 'right'] as const).map((colKey) => {
           const items = currentLayout[colKey] || [];
           const isLeft = colKey === 'left';
@@ -435,6 +544,9 @@ export default function PageWidgetsManager({
                             </span>
                             <strong className="pwm-compact-name">{meta?.name || item.id}</strong>
                             {isDedicated && <span className="pwm-tag pwm-tag-ded">{meta?.categoryLabel}</span>}
+                            {item.cardBg && item.cardBg.mode !== 'default' && (
+                              <span className="pwm-tag" title="已配置独立卡片背景">背景</span>
+                            )}
                           </div>
 
                           <div className="pwm-compact-right">

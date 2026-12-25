@@ -1,0 +1,348 @@
+---
+import type { RichFriendItem } from "@utils/sections";
+
+interface Props {
+	friends: RichFriendItem[];
+}
+
+const { friends } = Astro.props;
+const payload = friends.map((f) => ({
+	id: String(f.id ?? ""),
+	title: f.title,
+	desc: f.desc || "欢迎来访这个精彩的小站～",
+	url: f.siteurl,
+	avatar: f.imgurl || "",
+}));
+---
+
+<div class="fsp-modal" id="fsp-portal-modal" hidden data-portal-friends={JSON.stringify(payload)}>
+	<div class="fsp-backdrop" data-fsp-close></div>
+	<div class="fsp-dialog" role="dialog" aria-modal="true" aria-label="星轨传送门">
+		<button type="button" class="fsp-close" data-fsp-close aria-label="关闭传送门">✕</button>
+		<div class="fsp-astrolabe" aria-hidden="true">
+			<span class="fsp-ring fsp-ring--1"></span>
+			<span class="fsp-ring fsp-ring--2"></span>
+			<img class="fsp-avatar" id="fsp-avatar" src="" alt="" />
+		</div>
+		<span class="fsp-kicker">STARLIGHT WARP GATE</span>
+		<h3 class="fsp-title" id="fsp-title">正在校准星轨坐标…</h3>
+		<p class="fsp-desc" id="fsp-desc"></p>
+		<div class="fsp-status" id="fsp-status"></div>
+		<div class="fsp-actions">
+			<button type="button" class="fsp-btn fsp-btn--ghost" id="fsp-reroll">换一颗星 ↻</button>
+			<a class="fsp-btn fsp-btn--warp" id="fsp-go" href="#" target="_blank" rel="noopener noreferrer">启动跃迁 →</a>
+		</div>
+	</div>
+</div>
+
+<style is:global>
+	.fr-latency-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.28rem;
+		font-size: 0.68rem;
+		font-weight: 600;
+		padding: 0.1rem 0.45rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--on-surface) 7%, transparent);
+		color: var(--on-surface-variant);
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
+	}
+	.fr-latency-pill::before {
+		content: "";
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: #94a3b8;
+	}
+	.fr-latency-pill[data-health="online"] {
+		background: rgba(16, 185, 129, 0.13);
+		color: #059669;
+	}
+	.fr-latency-pill[data-health="online"]::before {
+		background: #10b981;
+		box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+	}
+	.fr-latency-pill[data-health="slow"] {
+		background: rgba(245, 158, 11, 0.14);
+		color: #d97706;
+	}
+	.fr-latency-pill[data-health="slow"]::before {
+		background: #f59e0b;
+	}
+	.fr-card-name-row {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-width: 0;
+	}
+</style>
+
+<style>
+	.fsp-modal {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+	}
+	.fsp-modal[hidden] {
+		display: none;
+	}
+	.fsp-backdrop {
+		position: absolute;
+		inset: 0;
+		background: rgba(16, 12, 28, 0.56);
+		backdrop-filter: blur(8px);
+	}
+	.fsp-dialog {
+		position: relative;
+		width: min(25rem, 100%);
+		padding: 1.8rem 1.5rem 1.5rem;
+		border-radius: 1.45rem;
+		background: var(--card-bg);
+		border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+		box-shadow: 0 24px 64px -20px rgba(15, 23, 42, 0.42);
+		text-align: center;
+		display: grid;
+		justify-items: center;
+		gap: 0.55rem;
+		animation: fspPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	@keyframes fspPop {
+		from { opacity: 0; transform: scale(0.92) translateY(10px); }
+		to { opacity: 1; transform: scale(1) translateY(0); }
+	}
+	.fsp-close {
+		position: absolute;
+		top: 0.75rem;
+		right: 0.8rem;
+		border: 0;
+		background: color-mix(in srgb, var(--on-surface) 7%, transparent);
+		color: var(--on-surface-variant);
+		width: 2rem;
+		height: 2rem;
+		border-radius: 999px;
+		cursor: pointer;
+	}
+	.fsp-astrolabe {
+		position: relative;
+		width: 6.2rem;
+		height: 6.2rem;
+		display: grid;
+		place-items: center;
+		margin-bottom: 0.25rem;
+	}
+	.fsp-ring {
+		position: absolute;
+		inset: 0;
+		border-radius: 999px;
+		border: 2px dashed color-mix(in srgb, var(--primary) 48%, transparent);
+		animation: fspSpin 14s linear infinite;
+	}
+	.fsp-ring--2 {
+		inset: 8px;
+		border-style: solid;
+		border-color: color-mix(in srgb, var(--primary) 26%, transparent) transparent color-mix(in srgb, var(--primary) 65%, transparent) transparent;
+		animation-direction: reverse;
+		animation-duration: 7s;
+	}
+	@keyframes fspSpin {
+		to { transform: rotate(360deg); }
+	}
+	.fsp-avatar {
+		width: 3.9rem;
+		height: 3.9rem;
+		border-radius: 999px;
+		object-fit: cover;
+		border: 2px solid var(--card-bg);
+		box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.3);
+		background: color-mix(in srgb, var(--primary) 14%, transparent);
+	}
+	.fsp-kicker {
+		font-size: 0.68rem;
+		font-weight: 800;
+		letter-spacing: 0.16em;
+		color: var(--primary);
+	}
+	.fsp-title {
+		margin: 0;
+		font-size: 1.2rem;
+		color: var(--on-surface);
+	}
+	.fsp-desc {
+		margin: 0;
+		font-size: 0.84rem;
+		line-height: 1.55;
+		color: var(--on-surface-variant);
+		max-width: 21rem;
+	}
+	.fsp-status {
+		font-size: 0.76rem;
+		color: var(--primary);
+		min-height: 1.1rem;
+	}
+	.fsp-actions {
+		display: flex;
+		gap: 0.65rem;
+		margin-top: 0.45rem;
+		width: 100%;
+	}
+	.fsp-btn {
+		flex: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.62rem 0.9rem;
+		border-radius: 0.85rem;
+		font: inherit;
+		font-size: 0.86rem;
+		font-weight: 600;
+		text-decoration: none;
+		cursor: pointer;
+		border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+	}
+	.fsp-btn--ghost {
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+		color: var(--primary);
+	}
+	.fsp-btn--warp {
+		background: var(--primary);
+		color: var(--on-primary);
+		border-color: var(--primary);
+	}
+</style>
+
+<script>
+	interface PortalFriend {
+		id: string;
+		title: string;
+		desc: string;
+		url: string;
+		avatar: string;
+	}
+	interface HealthEntry {
+		status: "online" | "slow" | "offline";
+		latency_ms: number | null;
+	}
+
+	function initFriendPortalAndHealth() {
+		// Clean up any stale teleported portal when navigating away/back
+		const allPortals = Array.from(document.querySelectorAll<HTMLElement>("#fsp-portal-modal"));
+		if (allPortals.length > 1) {
+			for (let i = 0; i < allPortals.length - 1; i++) allPortals[i].remove();
+		}
+		const modal = document.getElementById("fsp-portal-modal") as HTMLElement | null;
+		if (!modal || modal.dataset.portalBound === "true") return;
+		modal.dataset.portalBound = "true";
+		if (modal.parentElement !== document.body) {
+			document.body.appendChild(modal);
+		}
+
+		let friends: PortalFriend[] = [];
+		try {
+			friends = JSON.parse(modal.dataset.portalFriends || "[]");
+		} catch {
+			friends = [];
+		}
+		let healthMap: Record<string, HealthEntry> = {};
+
+		const paintHealth = () => {
+			document.querySelectorAll<HTMLElement>("[data-friend-latency]").forEach((pill) => {
+				const fid = pill.dataset.friendLatency || "";
+				const info = healthMap[fid];
+				if (!info) return;
+				pill.dataset.health = info.status;
+				if (info.status === "online" && info.latency_ms) {
+					pill.textContent = `${info.latency_ms}ms`;
+					pill.title = `连通正常 · 延迟 ${info.latency_ms}ms`;
+				} else if (info.status === "slow") {
+					pill.textContent = info.latency_ms ? `${(info.latency_ms / 1000).toFixed(1)}s` : "较慢";
+					pill.title = "响应较慢或有限流保护";
+				} else {
+					pill.textContent = "离线";
+					pill.title = "探针暂未连通该站点";
+				}
+			});
+		};
+
+		const loadHealth = async (refresh = false) => {
+			try {
+				const res = await fetch(`/api/friends-health${refresh ? "?refresh=1" : ""}`);
+				if (!res.ok) return;
+				const data = await res.json();
+				if (data && typeof data.items === "object") {
+					healthMap = data.items;
+					paintHealth();
+				}
+			} catch {
+				// ignore probe errors
+			}
+		};
+
+		// Trigger background latency probe once on Friends page
+		if (!document.documentElement.hasAttribute("data-appearance-preview")) {
+			void loadHealth(false);
+		}
+
+		const probeBtn = document.getElementById("fr-probe-health-btn");
+		probeBtn?.addEventListener("click", () => {
+			if (probeBtn) probeBtn.textContent = "测速中…";
+			void loadHealth(true).finally(() => {
+				if (probeBtn) probeBtn.textContent = "测速探针";
+			});
+		});
+
+		const avatarEl = document.getElementById("fsp-avatar") as HTMLImageElement | null;
+		const titleEl = document.getElementById("fsp-title");
+		const descEl = document.getElementById("fsp-desc");
+		const statusEl = document.getElementById("fsp-status");
+		const goEl = document.getElementById("fsp-go") as HTMLAnchorElement | null;
+		const rerollBtn = document.getElementById("fsp-reroll");
+
+		let lastIdx = -1;
+		const pickFriend = () => {
+			if (!friends.length) return;
+			let idx = Math.floor(Math.random() * friends.length);
+			if (friends.length > 1 && idx === lastIdx) idx = (idx + 1) % friends.length;
+			lastIdx = idx;
+			const f = friends[idx];
+			if (avatarEl) {
+				avatarEl.src = f.avatar || "/favicon.ico";
+				avatarEl.alt = f.title;
+			}
+			if (titleEl) titleEl.textContent = f.title;
+			if (descEl) descEl.textContent = f.desc;
+			if (goEl) goEl.href = f.url;
+			if (statusEl) {
+				const h = healthMap[f.id];
+				statusEl.textContent = h?.status === "online" && h.latency_ms
+					? `星轨畅通 · 当前延迟 ${h.latency_ms}ms`
+					: h?.status === "slow"
+						? "星轨微弱 · 响应稍慢"
+						: "星轨坐标已锁定 · 随时可以跃迁";
+			}
+		};
+
+		const openPortal = () => {
+			if (!friends.length) return;
+			pickFriend();
+			modal.hidden = false;
+		};
+		const closePortal = () => {
+			modal.hidden = true;
+		};
+
+		document.getElementById("fr-star-portal-btn")?.addEventListener("click", openPortal);
+		rerollBtn?.addEventListener("click", pickFriend);
+		modal.querySelectorAll("[data-fsp-close]").forEach((el) => el.addEventListener("click", closePortal));
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && !modal.hidden) closePortal();
+		});
+	}
+
+	initFriendPortalAndHealth();
+	document.addEventListener("swup:content:replace", initFriendPortalAndHealth);
+</script>

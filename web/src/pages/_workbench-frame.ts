@@ -1,10 +1,9 @@
 import type { APIRoute } from "astro";
 import { randomBytes } from "node:crypto";
+import { workbenchIngress } from "../utils/workbench-ingress";
 
 export const prerender = false;
 
-const HOSTS = new Set(["127.0.0.1", "localhost"]);
-const LOCAL_ADDRESS = /^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/;
 const noStore = {
  "Cache-Control": "private, no-store, max-age=0",
  "Content-Type": "text/html; charset=utf-8",
@@ -109,20 +108,11 @@ function broker(parentOrigin: string, frontOrigin: string, nonce: string): strin
 
 export const GET: APIRoute = ({ request, url, clientAddress }) => {
  const headers = new Headers(noStore);
- // Astro's Node adapter may normalize context.url to localhost even when the
- // browser sent 127.0.0.1. Bind CSP and the exact parent origin to the actual
- // direct HTTP Host, never to a forwarding header or arbitrary hostname.
- const host = request.headers.get("host")?.match(/^(127\.0\.0\.1|localhost):(13471|13513)$/);
- // Only the local development frontend (and the isolated staging port).
- // Forwarding headers and credential-bearing requests never bootstrap.
- if (!host || process.env.BLOG_PUBLIC_ORIGIN || url.protocol !== "http:" || !HOSTS.has(url.hostname) ||
-     !["13471", "13513"].includes(url.port) || url.search ||
-     !LOCAL_ADDRESS.test(clientAddress || "") ||
-     ["forwarded","x-forwarded-for","x-forwarded-host","authorization","cookie"].some(name => request.headers.has(name))) {
-  return new Response("Not found", { status: 404, headers });
- }
- const frontOrigin = "http://" + host[1] + ":13471";
- const parentOrigin = "http://" + host[1] + ":15173";
+ // The canonical production origin is explicitly enabled by environment;
+ // local development retains strict loopback and expected host/port.
+ const ingress = workbenchIngress(request, url, clientAddress || "", process.env, "broker");
+ if (!ingress) return new Response("Not found", { status: 404, headers });
+ const {frontOrigin, parentOrigin} = ingress;
  const nonce = randomBytes(24).toString("hex");
  const policy = [
   "default-src 'none'",

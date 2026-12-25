@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const fs=require('node:fs');const ts=require('typescript');
+const {JSDOM}=require('jsdom');
+const dom=new JSDOM('<body><main id="root" style="backdrop-filter:blur(8px)"><button id="trigger">Trigger</button></main></body>',{url:'http://localhost'});
+Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+const {act,createElement}=require('react');const {createRoot}=require('react-dom/client');
+const moduleExports={};
+const output=ts.transpileModule(fs.readFileSync('src/components/Modal.tsx','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+new Function('require','exports',output)(name=>name.endsWith('.css')?{}:require(name),moduleExports);
+const {ConfirmModal,PromptModal}=moduleExports;
+test('confirm modal portals above filtered scroll containers and focuses cancel safely',async()=>{
+ const host=document.createElement('div');document.querySelector('main').append(host);const root=createRoot(host);
+ let confirmed=0,cancelled=0;
+ const trigger=document.querySelector('#trigger');trigger.focus();
+ await act(async()=>root.render(createElement(ConfirmModal,{isOpen:true,title:'Delete',message:'Delete?',confirmText:'Yes',cancelText:'No',variant:'danger',onConfirm:()=>confirmed++,onCancel:()=>cancelled++})));
+ const dialog=document.querySelector('.modal-dialog');
+ assert.equal(dialog.parentElement.parentElement,document.body);
+ assert.equal(dialog.getAttribute('role'),'alertdialog');
+ assert.equal(dialog.getAttribute('aria-modal'),'true');
+ assert.equal(document.activeElement.textContent,'No');
+ document.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ assert.equal(cancelled,1);assert.equal(confirmed,0);
+ await act(async()=>root.unmount());assert.equal(document.activeElement,trigger);
+});
+test('prompt modal uses fullscreen host and focuses input, explicitly confirms value',async()=>{
+ const host=document.createElement('div');document.querySelector('main').append(host);const root=createRoot(host);
+ const fullscreen=document.createElement('div');document.body.append(fullscreen);Object.defineProperty(document,'fullscreenElement',{configurable:true,value:fullscreen});
+ let value=null;
+ await act(async()=>root.render(createElement(PromptModal,{isOpen:true,title:'Archive',message:'reason',defaultValue:'Sample',onConfirm:v=>value=v,onCancel:()=>{}})));
+ const dialog=document.querySelector('.modal-dialog');assert.equal(dialog.parentElement.parentElement,fullscreen);
+ assert.equal(document.activeElement.tagName,'INPUT');
+ await act(async()=>dialog.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
+ assert.equal(value,'Sample');await act(async()=>root.unmount());
+ Object.defineProperty(document,'fullscreenElement',{configurable:true,value:null});fullscreen.remove();
+});

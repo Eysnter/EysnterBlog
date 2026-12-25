@@ -23,8 +23,14 @@
 
 ## 背景壁纸布局参考
 
-横幅、全屏 classic/hero 与覆盖透明的布局及默认参数参考 Firefly-hyde (https://github.com/Seasir-Hyde/Firefly-hyde)，基于项目现有 Shirone 壁纸组件独立适配。上游 MIT License，Copyright (c) 2024 saicaca；Copyright (c) 2025 CuteLeaf。保留许可全文见 [Firefly-hyde MIT license](./docs/licenses/Firefly-hyde-MIT.txt)。未引入上游壁纸、视频或其他素材。
+横幅、全屏 classic/hero 与覆盖透明的布局及默认参数参考 Firefly-hyde (https://github.com/Seasir-Hyde/Firefly-hyde)，基于项目现有 Shirone 壁纸组件独立适配。上游 MIT License，Copyright (c) 2024 saicaca；Copyright (c) 2025 CuteLeaf。保留许可全文见 [Firefly-hyde MIT license](./docs/licenses/Firefly-hyde-MIT.txt)。未引入上游壁纸、视频或其他素材。 文章视频外观亦参考其 `src/styles/markdown-extend.styl` 的居中、0.75rem 圆角、1.25rem 上下间距及最大宽度 100% 的 iframe 规则；四种视频语法和播放器行为仍为本项目已有实现。
 
 ## 设计预览品牌图标
 
 部分社交品牌图标在设计预览中以 SVG 内联渲染，来源为 [Font Awesome Brands](https://github.com/FortAwesome/Font-Awesome)（Dave Gandy / Fonticons，图标数据由 `@iconify-json/fa7-brands` 提供），许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。图标路径几何未修改；仅适配 SVG 的展示尺寸及当前颜色。品牌商标权不因该图标许可转移。
+
+## 原生访问统计
+
+浏览器路由监听与明确事件标记的部分实现适配自 [Umami v3.5.1](https://github.com/umami-software/umami/tree/4ec811d74d063710dc8f1785b629e8f02fe2c92b)，MIT，Copyright (c) 2022 Umami Software, Inc.；保留 [完整许可证](./docs/licenses/Umami-MIT.txt) 和 [确切源码及改动说明](./docs/licenses/Umami-tracker-notice.md)。不使用上游服务器或仪表盘代码，不向 Umami 服务传输访客数据。
+
+独立可选性能指标使用官方 [web-vitals 5.1.0 标准模块](./web/src/vendor/web-vitals/README.md)，Apache-2.0，保留 [完整许可证](./web/src/vendor/web-vitals/LICENSE)；仅初次真实文档加载时按开关采集有限数值，不启用 attribution 版本或第三方服务。

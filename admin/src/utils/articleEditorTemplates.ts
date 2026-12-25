@@ -92,15 +92,53 @@ export function articleTemplate(command:string,option?:string,selected=''):Artic
   const body=selectedOr(selected,'在这里填写需要读者留意的内容。'),d=directive(body);
   return located(d+type+'['+ADMONITIONS[type]+']\n',body,'\n'+d);
  }
+ if(command==='math-block'){
+  const body=selectedOr(selected,'\\frac{a}{b} = c');
+  if(/^\s*\$\$/m.test(body))return undefined;
+  return located('$$\n',body,'\n$$');
+ }
  if(command==='mermaid'){
-  const body=selectedOr(selected,'flowchart TD\n    A[开始] --> B[处理内容]\n    B --> C[完成]');
+  const diagrams:Record<string,string>={
+   flowchart:'flowchart TD\n    A[开始] --> B[处理内容]\n    B --> C[完成]',
+   sequence:'sequenceDiagram\n    participant U as 用户\n    participant S as 服务\n    U->>S: 请求\n    S-->>U: 响应',
+   class:'classDiagram\n    class User {\n        +String name\n    }',
+   state:'stateDiagram-v2\n    [*] --> 待处理\n    待处理 --> 已完成',
+   er:'erDiagram\n    USER ||--o{ POST : writes',
+   pie:'pie title 分类统计\n    "分类一" : 60\n    "分类二" : 40',
+   gantt:'gantt\n    title 项目计划\n    dateFormat YYYY-MM-DD\n    section 开发\n    任务 :2026-01-01, 3d',
+   mindmap:'mindmap\n  root((主题))\n    分支一\n    分支二'
+  };
+  const body=selectedOr(selected,diagrams[option||'flowchart']||diagrams.flowchart);
   const f=fence(body);return located(f+'mermaid\n',body,'\n'+f);
  }
  if(command==='grid'){
-  // This syntax renders a real gallery when the author supplies Markdown images.
-  // Do not create a URL or initiate a request on the author's behalf.
-  if(!selected.trim())return undefined;
-  const d=directive(selected);return located(d+'grid{columns="2"}\n\n',selected,'\n\n'+d)
+  if(!option&&!selected.trim())return undefined;
+  let columns=2,aspect='',fit='';
+  try{if(option){const o=JSON.parse(option);if(Number.isInteger(o.columns)&&o.columns>=1&&o.columns<=6)columns=o.columns;if(['1/1','4/3','3/4','16/9','9/16','auto'].includes(o.aspect))aspect=o.aspect;if(['cover','contain'].includes(o.fit))fit=o.fit}}catch{return undefined}
+  const body=selectedOr(selected,'![图片说明一]()\n![图片说明二]()');
+  const d=directive(body);
+  return located(d+'grid{columns="'+columns+'"'+(aspect?' aspect="'+aspect+'"':'')+(fit?' fit="'+fit+'"':'')+'}\n\n',body,'\n\n'+d);
+ }
+ const video:Record<string,{key:string;placeholder:string;valid:(value:string)=>boolean;part?:string}>={
+  bilibili:{key:'bvid',placeholder:'VIDEO_ID',valid:v=>/^BV[1-9A-HJ-NP-Za-km-z]{10}$/.test(v),part:' p=1'},
+  youtube:{key:'id',placeholder:'VIDEO_ID',valid:v=>/^[A-Za-z0-9_-]{11}$/.test(v)},
+  acfun:{key:'acid',placeholder:'VIDEO_ID',valid:v=>/^ac[1-9]\d*$/i.test(v)},
+  artplayer:{key:'src',placeholder:'VIDEO_URL',valid:v=>{
+   if(!/^[^\s"<>\r\n{}\\]{1,1000}$/.test(v))return false;
+   if(/^\/(?!\/)/.test(v))return v.length>1;
+   try{const u=new URL(v);return /^https:\/\//i.test(v)&&u.protocol==='https:'&&!u.username&&!u.password&&!!u.hostname;}catch{return false}
+  }}
+ };
+ if(Object.hasOwn(video,command)){
+  const m=video[command],value=selected.trim();
+  if(value&&(value.length>1000||!m.valid(value)))return undefined;
+  return located('::'+command+'{'+m.key+'="',value||m.placeholder,'" title="示例"'+(m.part||'')+' preload="auto"}');
+ }
+ const media:Record<string,{key:string;placeholder:string;prefix?:string}>={github:{key:'repo',placeholder:'owner/repository'},'audio-reader':{key:'src',placeholder:'填写音频地址',prefix:':audio-reader[播放音频]'}};
+ if(Object.hasOwn(media,command)){
+  const m=media[command],body=selected.trim()||m.placeholder;
+  if(selected&&(!/^[^"<>\r\n{}\\]{1,1000}$/.test(body)|| (m.key==='src'&&!/^(?:https:\/\/|\/(?!\/))/.test(body)) || (m.key!=='src'&&!/^[A-Za-z0-9_./-]+$/.test(body))))return undefined;
+  return located((m.prefix||'::'+command)+'{'+m.key+'="',body,'"}');
  }
  if(command==='table') {
   const body=selectedOr(selected,'第一行内容'),text='| 标题一 | 标题二 |\n| --- | --- |\n| '+body.replace(/[|\n]/g,' ')+' | 示例 |';
@@ -108,3 +146,5 @@ export function articleTemplate(command:string,option?:string,selected=''):Artic
  }
  return undefined;
 }
+
+

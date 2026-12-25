@@ -7,6 +7,7 @@ export interface SidebarWidgetConfig {
     | 'series'
     | 'tags'
     | 'stats'
+    | 'visit-stats'
     | 'calendar'
     | 'toc';
   enable: boolean;
@@ -256,6 +257,7 @@ export const WIDGET_LABELS: Record<SidebarWidgetConfig['type'], { name: string; 
   series: { name: '系列合集', desc: '文章系列归组列表', collapsible: true },
   tags: { name: '标签云', desc: '热门文章标签胶囊', collapsible: true },
   stats: { name: '站点统计', desc: '文章数、总字数、已运行天数' },
+  'visit-stats': { name: '访问统计', desc: '近30日公开访问汇总' },
   calendar: { name: '文章日历', desc: '按月展示文章发布活跃度' },
   toc: { name: '文章目录 (TOC)', desc: '文章详情页吸顶大纲定位' },
 };
@@ -379,7 +381,7 @@ export function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | unde
       mobileImages: Array.isArray(s.banner?.mobileImages) ? s.banner!.mobileImages : [],
       homeSubtitles: Array.isArray(s.banner?.homeSubtitles) ? s.banner!.homeSubtitles : [],
     },
-    layout: { ...DEFAULT_SETTINGS.layout, ...(s.layout || {}) },
+    layout: { ...DEFAULT_SETTINGS.layout, ...(s.layout || {}), listMode: ["grid", "grid-2", "grid-3"].includes(String(s.layout?.listMode)) ? "grid" : "list" },
     sidebar: {
       ...DEFAULT_SETTINGS.sidebar,
       ...(s.sidebar || {}),

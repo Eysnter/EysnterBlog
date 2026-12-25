@@ -1,5 +1,7 @@
 ---
 import { getImage } from "astro:assets";
+import { articleCenterCardInstance } from "@utils/card-instance-id";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 /**
  * 文章卡片（消费 blog/PostCard 原子）。
  * 只负责取数转 props：封面解析、日期格式化、分类/标签 URL、字数/时长文案。
@@ -8,6 +10,7 @@ import type { CollectionEntry } from "astro:content";
 import { render } from "astro:content";
 import path from "node:path";
 import PostCard from "@components/atoms/blog/PostCard.astro";
+import type { ArticleVisitMetrics } from "@utils/article-visit-metrics";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { formatDateToYYYYMMDD } from "@utils/date-utils";
@@ -16,6 +19,7 @@ import { getProjectImageLoader } from "@utils/project-images";
 import { getCategoryUrl, getDir, getTagUrl } from "@utils/url-utils";
 
 interface Props {
+ visitMetrics?:ArticleVisitMetrics;
 	class?: string;
 	entry: CollectionEntry<"posts">;
 	title: string;
@@ -33,6 +37,7 @@ interface Props {
 	style: string;
 }
 const {
+	visitMetrics,
 	entry,
 	title,
 	url,
@@ -137,6 +142,7 @@ const excerpt =
 ---
 
 <PostCard
+  centerCardInstance={articleCenterCardInstance(entry.data as unknown as Record<string,unknown>,activeAppearancePreview()?.purpose==="design")}
 	class={className}
 	style={style}
 	href={url}
@@ -155,6 +161,8 @@ const excerpt =
 	category={categoryLink}
 	tags={tagLinks}
 	wordCount={wordCount}
+ visitMetrics={isEncrypted?undefined:visitMetrics}
+ visitEvent={!isEncrypted&&/^article-[1-9]\d{0,9}$/.test(entry.id)?"article_open":undefined}
 	coverCategoryBadgeMode={coverCategoryBadgeMode}
 	cardMetaStyle={cardMetaStyle}
 />

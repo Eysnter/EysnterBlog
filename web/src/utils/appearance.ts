@@ -1,19 +1,50 @@
 import { sidebarConfig as defaultSidebarConfig } from "@/config/sidebarConfig";
 import type { McSpec, McStyle } from "@utils/mc-types";
-import type { PostCardWidth, PostListCoverSide, PostListMode } from "@/types/postListConfig";
+import { normalizePostListMode, type PostCardWidth, type PostListCoverSide, type PostListMode } from "@/types/postListConfig";
 import type { SidebarColumn, SidebarConfig, SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
 import type { TexturePreset } from "@/types/textureConfig";
 import {
 	clonePageWidgetsConfig,
 	DEFAULT_PAGE_WIDGETS,
 	mergePageWidgets,
+	isAnalyticsRankWidget,
 	REGULAR_DEFAULT_PAGES,
+	sanitizeCustomWidgets,
+  sanitizeCenterCardBackgrounds,
+  type CenterCardBackgrounds,
+	type CustomWidgetDef,
 	type PageWidgetItem,
 	type PageWidgetLayout,
 	type PageWidgetScope,
 	type PageWidgetsConfig,
 } from "@utils/page-widgets";
-export type { PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
+export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
+
+export type SiteSkinPreset = "default" | "sakura-story" | "starlight-neon" | "qinglan-scroll" | "sunset-amber" | "minimal-paper";
+export type ParticleStyle = "sakura" | "stardust" | "snow" | "firefly";
+export type ParticleDensity = "low" | "medium" | "high";
+export type DashboardSectionId = "metrics" | "trend" | "rhythm" | "activity" | "donuts" | "map";
+
+export interface DashboardSectionPref {
+	id: DashboardSectionId;
+	visible: boolean;
+}
+
+export interface CalendarMilestone {
+	month: number;
+	day: number;
+	label: string;
+	emoji?: string;
+}
+
+export const DEFAULT_DASHBOARD_SECTIONS: DashboardSectionPref[] = [
+	{ id: "metrics", visible: true },
+	{ id: "trend", visible: true },
+	{ id: "rhythm", visible: true },
+	{ id: "activity", visible: true },
+	{ id: "donuts", visible: true },
+	{ id: "map", visible: true },
+];
 
 export type AppearanceMode = "light" | "dark" | "auto";
 export type GlobalCoverDisplay = "follow" | "hide" | "show";
@@ -74,6 +105,7 @@ export interface AppearanceSettings {
 		texturePreset: TexturePreset;
 		textureOpacity: number;
 		textureMotion: boolean;
+		skinPreset: SiteSkinPreset;
 	};
 	banner: {
 		desktopImages: string[];
@@ -115,6 +147,9 @@ export interface AppearanceSettings {
 		showTitleAccentBar: boolean;
 		brandIconMode: BrandIconMode;
 		brandCustomIcon: string;
+		showCategoryBar: boolean;
+		dashboardSections: DashboardSectionPref[];
+    centerCardBackgrounds: CenterCardBackgrounds;
 	};
 	sidebar: {
 		enable: boolean;
@@ -200,7 +235,21 @@ export interface AppearanceSettings {
 			texture: boolean;
 		};
 		customCss: string;
+		particles: {
+			enable: boolean;
+			style: ParticleStyle;
+			density: ParticleDensity;
+		};
+		calendarMilestones: CalendarMilestone[];
+		greetingSignature: string;
+		comments: {
+			enable: boolean;
+			requireModeration: boolean;
+			guestbookWelcome: string;
+			blockedKeywords: string;
+		};
 	};
+	customWidgets: CustomWidgetDef[];
 	pageWidgets: PageWidgetsConfig;
 }
 
@@ -222,6 +271,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		texturePreset: "starlight",
 		textureOpacity: 0.12,
 		textureMotion: true,
+		skinPreset: "default",
 	},
 	banner: {
 		desktopImages: [],
@@ -263,6 +313,9 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showTitleAccentBar: true,
 		brandIconMode: "accent",
 		brandCustomIcon: "",
+		showCategoryBar: true,
+		centerCardBackgrounds: {},
+    dashboardSections: DEFAULT_DASHBOARD_SECTIONS.map((s) => ({ ...s })),
 	},
 	sidebar: {
 		enable: true,
@@ -357,7 +410,23 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 			texture: true,
 		},
 		customCss: "",
+		particles: {
+			enable: true,
+			style: "sakura",
+			density: "low",
+		},
+		calendarMilestones: [
+			{ month: 3, day: 20, label: "博客建站纪念日", emoji: "🎂" },
+		],
+		greetingSignature: "",
+		comments: {
+			enable: true,
+			requireModeration: false,
+			guestbookWelcome: "欢迎来到 Eysnter 的星光留言板！无论路过打卡、交流技术、推荐好歌，还是想交换友链，都可以留下一句脚印 ✨",
+			blockedKeywords: "",
+		},
 	},
+	customWidgets: [],
 	pageWidgets: clonePageWidgetsConfig(DEFAULT_PAGE_WIDGETS),
 };
 
@@ -370,7 +439,7 @@ const VALID_TEXTURES = new Set<string>([
 	"none", "starlight", "cyber-dots", "topography", "geometric", "sakura",
 ]);
 const VALID_WIDGET_TYPES = new Set<string>([
-	"profile", "music", "announcement", "categories", "series", "tags", "stats", "calendar", "toc",
+	"profile", "music", "announcement", "categories", "series", "tags", "stats", "visit-stats", "calendar", "toc",
 ]);
 
 function clamp(v: unknown, min: number, max: number, fallback: number): number {
@@ -469,6 +538,16 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: DEFAULT_APPEARANCE.theme.texturePreset) as TexturePreset,
 			textureOpacity: Number(clamp(t.textureOpacity, 0.02, 0.4, DEFAULT_APPEARANCE.theme.textureOpacity).toFixed(2)),
 			textureMotion: asBool(t.textureMotion, DEFAULT_APPEARANCE.theme.textureMotion),
+			skinPreset: ([
+				"default",
+				"sakura-story",
+				"starlight-neon",
+				"qinglan-scroll",
+				"sunset-amber",
+				"minimal-paper",
+			].includes(asStr(t.skinPreset))
+				? asStr(t.skinPreset)
+				: "default") as SiteSkinPreset,
 		},
 		banner: {
 			desktopImages: asStrArray(b.desktopImages).map(rewritePublicAssetUrl).filter(Boolean),
@@ -500,7 +579,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				? asStr(l.progressStyle)
 				: DEFAULT_APPEARANCE.layout.progressStyle) as "dual" | "single" | "none",
 			pageSize: Math.round(clamp(l.pageSize, 3, 30, DEFAULT_APPEARANCE.layout.pageSize)),
-			listMode: l.listMode === "grid" ? "grid" : "list",
+			listMode: normalizePostListMode(l.listMode) ?? "list",
 			coverPosition: l.coverPosition === "left" ? "left" : "right",
 			cardWidth: (["compact", "regular", "relaxed"].includes(asStr(l.cardWidth))
 				? asStr(l.cardWidth)
@@ -543,6 +622,27 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				? asStr(l.brandIconMode)
 				: DEFAULT_APPEARANCE.layout.brandIconMode) as BrandIconMode,
 			brandCustomIcon: rewritePublicAssetUrl(asStr(l.brandCustomIcon, "")),
+			showCategoryBar: asBool(l.showCategoryBar, true),
+      centerCardBackgrounds: sanitizeCenterCardBackgrounds(l.centerCardBackgrounds),
+      dashboardSections: (() => {
+				const allowed: DashboardSectionId[] = ["metrics", "trend", "rhythm", "activity", "donuts", "map"];
+				const out: DashboardSectionPref[] = [];
+				const seen = new Set<string>();
+				if (Array.isArray(l.dashboardSections)) {
+					for (const entry of l.dashboardSections) {
+						if (!entry || typeof entry !== "object") continue;
+						const rec = entry as Record<string, unknown>;
+						const id = asStr(rec.id) as DashboardSectionId;
+						if (!allowed.includes(id) || seen.has(id)) continue;
+						seen.add(id);
+						out.push({ id, visible: rec.visible !== false });
+					}
+				}
+				for (const id of allowed) {
+					if (!seen.has(id)) out.push({ id, visible: true });
+				}
+				return out;
+			})(),
 		},
 		sidebar: {
 			enable: asBool(s.enable, DEFAULT_APPEARANCE.sidebar.enable),
@@ -679,7 +779,50 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				texture: asBool(vp.texture, true),
 			},
 			customCss: asStr(e.customCss, ""),
+			particles: (() => {
+				const p = e.particles && typeof e.particles === "object" ? (e.particles as Record<string, unknown>) : {};
+				return {
+					enable: asBool(p.enable, DEFAULT_APPEARANCE.extras.particles.enable),
+					style: (["sakura", "stardust", "snow", "firefly"].includes(asStr(p.style))
+						? asStr(p.style)
+						: "sakura") as ParticleStyle,
+					density: (["low", "medium", "high"].includes(asStr(p.density))
+						? asStr(p.density)
+						: "low") as ParticleDensity,
+				};
+			})(),
+			calendarMilestones: (() => {
+				if (!Array.isArray(e.calendarMilestones)) {
+					return DEFAULT_APPEARANCE.extras.calendarMilestones.map((m) => ({ ...m }));
+				}
+				const out: CalendarMilestone[] = [];
+				for (const entry of e.calendarMilestones.slice(0, 20)) {
+					if (!entry || typeof entry !== "object") continue;
+					const rec = entry as Record<string, unknown>;
+					const month = Math.round(clamp(rec.month, 1, 12, 0));
+					const day = Math.round(clamp(rec.day, 1, 31, 0));
+					const label = asStr(rec.label, "").trim().slice(0, 32);
+					const emoji = asStr(rec.emoji, "✨").trim().slice(0, 6);
+					if (month >= 1 && day >= 1 && label) {
+						out.push({ month, day, label, ...(emoji ? { emoji } : {}) });
+					}
+				}
+				return out;
+			})(),
+			greetingSignature: asStr(e.greetingSignature, "").trim().slice(0, 140),
+			comments: (() => {
+				const c = e.comments && typeof e.comments === "object" ? (e.comments as Record<string, unknown>) : {};
+				return {
+					enable: asBool(c.enable, DEFAULT_APPEARANCE.extras.comments.enable),
+					requireModeration: asBool(c.requireModeration, DEFAULT_APPEARANCE.extras.comments.requireModeration),
+					guestbookWelcome:
+						asStr(c.guestbookWelcome, DEFAULT_APPEARANCE.extras.comments.guestbookWelcome).trim() ||
+						DEFAULT_APPEARANCE.extras.comments.guestbookWelcome,
+					blockedKeywords: asStr(c.blockedKeywords, "").trim().slice(0, 1000),
+				};
+			})(),
 		},
+		customWidgets: sanitizeCustomWidgets((raw as Record<string, unknown> | null)?.customWidgets),
 		pageWidgets: mergePageWidgets(
 			(raw as Record<string, unknown> | null)?.pageWidgets,
 			mergedWidgets,
@@ -724,10 +867,19 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 					item.id === "categories" ||
 					item.id === "series" ||
 					item.id === "tags" ||
-					item.id === "latest-moments"
+					item.id === "latest-moments" ||
+					item.id === "recent-comments" ||
+					isAnalyticsRankWidget(item.id)
 						? (item.collapseAfter ?? (base as { collapseAfter?: number } | undefined)?.collapseAfter)
 						: undefined;
-				const key = `${item.id}|${column}|${item.slot}|${collapseVal ?? ""}|${idx}`;
+				const optSig = JSON.stringify([
+					item.cardBg || "",
+					item.visibility || "",
+					item.customTitle || "",
+					item.defaultCollapsed || false,
+					item.surfaceStyle || "",
+				]);
+				const key = `${item.id}|${column}|${item.slot}|${collapseVal ?? ""}|${idx}|${optSig}`;
 				const existing = byKey.get(key);
 				if (existing) {
 					for (const p of pages) {
@@ -745,6 +897,21 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 				};
 				if (typeof collapseVal === "number") {
 					next.collapseAfter = collapseVal;
+				}
+				if (item.cardBg) {
+					next.cardBg = { ...item.cardBg };
+				}
+				if (item.visibility) {
+					next.visibility = { ...item.visibility };
+				}
+				if (item.customTitle) {
+					next.customTitle = item.customTitle;
+				}
+				if (item.defaultCollapsed) {
+					next.defaultCollapsed = true;
+				}
+				if (item.surfaceStyle && item.surfaceStyle !== "default") {
+					next.surfaceStyle = item.surfaceStyle;
 				}
 				const record = { key, widget: next as unknown as SidebarWidget, pages: [...pages] };
 				byKey.set(key, record);
@@ -1104,6 +1271,9 @@ export function buildAppearanceCss(a: AppearanceSettings, resolvedPageWidth?: st
 	}
 	if (!a.layout.showTitleAccentBar) {
 		blocks.push(`.m3-blog-postcard__title .m3-accent-bar { display: none !important; }`);
+	}
+	if (!a.layout.showCategoryBar) {
+		blocks.push(`.m3-catbar { display: none !important; }`);
 	}
 	if (overrideMono) {
 		blocks.push(`pre, code, kbd, samp, .expressive-code, .expressive-code * { font-family: var(--m3e-font-mono-family) !important; }`);

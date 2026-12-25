@@ -8,6 +8,7 @@ import { section } from "@utils/sections";
 import { getShellStylesheetHref } from "@utils/shell-stylesheets";
 import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
 import { musicTracks } from "@/data/music";
+import { availableMusicOptions } from "@utils/music/default-local-assets";
 import type { TrackDescriptor } from "@/types/musicConfig";
 import type { MusicWidget } from "@/types/sidebarConfig";
 import MusicSidebarClient from "./MusicSidebarClient.svelte";
@@ -59,18 +60,19 @@ const configuredTracks =
 const configuredCovers = new Map(
 	configuredTracks.map((track) => [track.id.trim(), track.cover] as const),
 );
-const optimizedOptions = options
+const availableOptions = liveTracks.length > 0 ? options : availableMusicOptions(options);
+const optimizedOptions = availableOptions
 	? liveTracks.length > 0
 		? {
-				...options,
+				...availableOptions,
 				provider: "local" as const,
 				playlist: liveTracks,
                 ...(design ? { meting: undefined, autoplay: false } : {}),
 			}
 		: {
-				...options,
+				...availableOptions,
 				playlist: await Promise.all(
-					options.playlist.map(async (track) => {
+					availableOptions.playlist.map(async (track) => {
 						const configuredCover = configuredCovers.get(track.id) ?? track.cover;
 						if (!configuredCover) return track;
 						const asset = await resolveImageAsset(configuredCover);
@@ -102,7 +104,7 @@ const optimizedOptions = options
 				),
 			}
 	: null;
-const musicStylesheetHref = options
+const musicStylesheetHref = optimizedOptions
 	? await getShellStylesheetHref("music-sidebar")
 	: null;
 const labels = {

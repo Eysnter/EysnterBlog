@@ -8,10 +8,13 @@ import Chip from "@components/atoms/action/Chip.astro";
 interface Props {
 	tags: { name: string; href: string }[];
 	smartPack?: boolean;
+	primaryTags?: {name:string;href:string}[];
+	spareTags?: {name:string;href:string}[];
 	class?: string;
 }
 
-const { tags = [], smartPack = false, class: className } = Astro.props;
+const { tags = [], smartPack = false, primaryTags = tags, spareTags = [], class: className } = Astro.props;
+const primaryOrder = new Map(primaryTags.map((tag,i)=>[tag.href,i]));
 ---
 
 <div class:list={["m3-blog-taglist flex flex-wrap gap-2", className]} data-smart-pack={smartPack ? "true" : "false"}>
@@ -19,81 +22,43 @@ const { tags = [], smartPack = false, class: className } = Astro.props;
 		<Chip
 			href={t.href}
 			variant="tonal"
+			class={primaryOrder.has(t.href) ? "tag-pack-primary-"+primaryOrder.get(t.href) : "tag-pack-spare"}
 			
 		>{t.name}</Chip>
 	))}
+	{smartPack && <template data-tag-pack-spares>{spareTags.map(t=><Chip href={t.href} variant="tonal" class="tag-pack-spare">{t.name}</Chip>)}</template>}
 </div>
 
 <script>
-	// 客户端精确像素重排：按浏览器实际渲染出的芯片宽度（适配任意字体/字号/侧栏宽度），
-	// 自动用较短标签补齐每行右侧空位，消除难看的大片留白。
-	function packTagListsExact() {
-		const lists = document.querySelectorAll<HTMLElement>('.m3-blog-taglist[data-smart-pack="true"]');
-		lists.forEach((list) => {
-			const capacity = Math.floor(list.clientWidth);
-			if (capacity < 120) return;
-			const chips = Array.from(list.children).filter(
-				(el): el is HTMLElement => el instanceof HTMLElement,
-			);
-			if (chips.length < 3) return;
-			const gap = Number.parseFloat(getComputedStyle(list).columnGap || "8") || 8;
-			const items = chips
-				.map((el) => ({
-					el,
-					w: Math.ceil(el.getBoundingClientRect().width),
-					used: false,
-				}))
-				// 先按宽度从宽到窄排序，让宽标签优先匹配短标签组合成满行，避免宽标签扎堆留白
-				.sort((a, b) => b.w - a.w);
-
-			const ordered: HTMLElement[] = [];
-			while (ordered.length < items.length) {
-				const firstIdx = items.findIndex((it) => !it.used);
-				if (firstIdx < 0) break;
-				items[firstIdx].used = true;
-				ordered.push(items[firstIdx].el);
-				let rem = capacity - items[firstIdx].w;
-
-				while (rem >= 36) {
-					let bestIdx = -1;
-					let bestScore = -1;
-					for (let i = 0; i < items.length; i++) {
-						if (items[i].used) continue;
-						const needed = items[i].w + gap;
-						if (needed > rem) continue;
-						const after = rem - needed;
-						const tightBonus = after <= 24 ? 320 - after : 0;
-						const roomBonus = after >= 66 ? 140 : 0;
-						const score = tightBonus + roomBonus + items[i].w * 0.45;
-						if (score > bestScore) {
-							bestScore = score;
-							bestIdx = i;
-						}
-					}
-					if (bestIdx < 0) break;
-					items[bestIdx].used = true;
-					ordered.push(items[bestIdx].el);
-					rem -= items[bestIdx].w + gap;
-				}
-			}
-
-			// 仅当顺序确实优化时才更新 DOM
-			const changed = ordered.some((el, idx) => el !== chips[idx]);
-			if (changed) {
-				const frag = document.createDocumentFragment();
-				ordered.forEach((el) => frag.appendChild(el));
-				list.appendChild(frag);
-			}
-		});
-	}
-
-	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", packTagListsExact);
-	} else {
-		packTagListsExact();
-	}
-	if (document.fonts?.ready) {
-		document.fonts.ready.then(packTagListsExact).catch(() => {});
-	}
-	document.addEventListener("swup:content:replace", packTagListsExact);
+ import {fillTagRows} from "@utils/tag-gap-pack";
+ function packTagListsExact() {
+  for(const list of document.querySelectorAll<HTMLElement>('.m3-blog-taglist[data-smart-pack="true"]')){
+   const capacity=Math.floor(list.clientWidth);
+   const spare=list.querySelector<HTMLTemplateElement>('template[data-tag-pack-spares]');
+   if(capacity<120||!spare)continue;
+   const visible=Array.from(list.children).filter((el):el is HTMLElement=>el instanceof HTMLElement&&el.matches('.m3-chip'));
+   const primary=visible.filter(el=>Array.from(el.classList).some(cls=>cls.startsWith("tag-pack-primary-"))).sort((a,b)=>priority(a)-priority(b));
+   if(!primary.length)continue;
+   const pool=[...visible.filter(el=>el.classList.contains("tag-pack-spare")),...Array.from(spare.content.children).filter((el):el is HTMLElement=>el instanceof HTMLElement)];
+   const measuring=document.createElement("div");
+   measuring.style.cssText="position:absolute;visibility:hidden;pointer-events:none;display:flex;width:max-content;max-width:none;white-space:nowrap";
+   measuring.setAttribute("aria-hidden","true");measuring.inert=true;
+   list.appendChild(measuring);
+   for(const el of pool)measuring.appendChild(el);
+   const scale=list.getBoundingClientRect().width/list.offsetWidth||1;
+   const measure=(el:HTMLElement)=>({item:el,width:Math.ceil(el.getBoundingClientRect().width/scale)});
+   const gap=Number.parseFloat(getComputedStyle(list).columnGap)||8;
+   const next=fillTagRows(primary.map(measure),pool.map(measure),capacity,gap).flat();
+   const chosen=new Set(next);
+   const fragment=document.createDocumentFragment();for(const el of next)fragment.appendChild(el);
+   list.insertBefore(fragment,spare);
+   for(const el of pool)if(!chosen.has(el))spare.content.appendChild(el);
+   measuring.remove();
+  }
+ }
+ function priority(el:HTMLElement){const m=Array.from(el.classList).find(c=>c.startsWith("tag-pack-primary-"));return Number(m?.slice("tag-pack-primary-".length))||0}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",packTagListsExact);else packTagListsExact();
+ document.fonts?.ready.then(packTagListsExact).catch(()=>{});
+ document.addEventListener("swup:content:replace",packTagListsExact);
+ let resizeTimer:number; window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=window.setTimeout(packTagListsExact,100)});
 </script>

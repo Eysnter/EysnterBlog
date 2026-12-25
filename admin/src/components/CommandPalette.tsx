@@ -16,7 +16,7 @@ import {
   Image,
   Tv,
   Music2,
-  Gamepad2,
+  MessageSquare,
   CalendarClock,
   Info,
   Settings,
@@ -189,11 +189,11 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
       action: () => runAndClose(() => navigate('/music')),
     },
     {
-      id: 'nav-games',
-      title: '游戏库 (Games)',
+      id: 'nav-comments',
+      title: '评论与留言 (Comments)',
       category: '页面导航',
-      icon: Gamepad2,
-      action: () => runAndClose(() => navigate('/games')),
+      icon: MessageSquare,
+      action: () => runAndClose(() => navigate('/comments')),
     },
     // 系统
     {

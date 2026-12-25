@@ -1,0 +1,92 @@
+/* ============================================================
+   BloomTasks 双层磁吸光环鼠标样式（仅 Cozy 模式 + 桌面精细指针）
+   ============================================================ */
+
+/* Never suppress a usable pointer without the live overlay. Both the
+   native and image-cursor modes take precedence over the decorative ring. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)),
+  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body,
+  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body *:not(iframe) {
+    cursor: none !important;
+  }
+  html[data-admin-mode='cozy'][data-cozy-cursor-visible] iframe { cursor: auto !important; }
+}
+.cozy-cursor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+/* Cross-origin/sandboxed iframe hover may not dispatch pointerout in the host.
+   CSS restores the system pointer even when no parent event is delivered. */
+.cozy-cursor-layer:not(.is-visible),
+html:has(iframe:hover) .cozy-cursor-layer { visibility: hidden; }
+
+
+.cozy-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--cozy-cursor-color, #e57fa6);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99999;
+  opacity: 0;
+  will-change: transform, width, height, background-color;
+  transition:
+    opacity 0.18s ease,
+    width 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.cozy-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cozy-cursor-color, #e57fa6);
+  pointer-events: none;
+  z-index: 100000;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 0.18s ease, width 0.14s ease, height 0.14s ease;
+}
+
+.cozy-cursor-layer.is-visible .cozy-cursor-ring,
+.cozy-cursor-layer.is-visible .cozy-cursor-dot {
+  opacity: 1;
+}
+
+.cozy-cursor-ring.is-hover {
+  width: 42px;
+  height: 42px;
+  background: var(--cozy-cursor-halo, rgba(244, 175, 200, 0.18));
+  border-color: var(--cozy-cursor-color, #e57fa6);
+}
+
+.cozy-cursor-ring.is-down {
+  width: 19px;
+  height: 19px;
+  background: var(--cozy-cursor-halo, rgba(244, 175, 200, 0.26));
+}
+
+.cozy-cursor-dot.is-down {
+  width: 8px;
+  height: 8px;
+}
+
+@media (pointer: coarse) {
+  .cozy-cursor-ring,
+  .cozy-cursor-dot {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) { .cozy-cursor-ring, .cozy-cursor-dot { transition: none; } }

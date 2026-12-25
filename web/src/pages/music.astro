@@ -11,6 +11,8 @@ import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
+import {cardInstanceId} from "@utils/card-instance-id";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 
@@ -60,7 +62,7 @@ const initialTrack = items[0]?.tracks?.[0] ?? null;
 const recentFive = allTracks.slice(0, 5);
 ---
 
-<MainGridLayout title={title} description="像网易云一样浏览歌单与最近播放" page="music">
+<MainGridLayout title={title} description="像网易云一样浏览歌单与最近播放" page="music" centerCardInstances={design?[]:items.map(row=>cardInstanceId("music-playlist-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid wm-page ${gridMod}`.trim()} id="wm-root" data-track-label={i18n(I18nKey.musicCount)} data-active-pl="0">
 		<!-- 左栏（由后台「页面组件」动态驱动） -->
 		{musicWidgets.left.length > 0 && (
@@ -71,7 +73,7 @@ const recentFive = allTracks.slice(0, 5);
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "music-overview" && (
 							<section class="wc3-card">
 								<h3 class="wm-side-title">音乐概览</h3>
@@ -198,7 +200,7 @@ const recentFive = allTracks.slice(0, 5);
 
 		<!-- 中栏：音乐馆头部 + 推荐歌单 + 当前选中歌单曲目列表 -->
 		<div class="wc3-col wc3-center">
-			<section class="wc3-card wm-header-card">
+			<section class="wc3-card wm-header-card" data-center-card="music-header">
 				<div class="wm-header-top">
 					<div>
 						<h1 class="wm-h1"><span class="wm-bar"></span>{i18n(I18nKey.musicHeading)}</h1>
@@ -227,7 +229,7 @@ const recentFive = allTracks.slice(0, 5);
 			) : (
 				<>
 					<!-- 推荐歌单 -->
-					<section class="wc3-card">
+					<section class="wc3-card" data-center-card="music-playlists">
 						<div class="wm-sec-head">
 							<div>
 								<h2 class="wm-sec-title">
@@ -241,7 +243,7 @@ const recentFive = allTracks.slice(0, 5);
 							{items.map((lib, idx) => (
 								<button
 									type="button"
-									class={`wm-pl-card ${idx === 0 ? "is-active" : ""}`}
+									class={`wm-pl-card ${idx === 0 ? "is-active" : ""}`} data-center-card="music-playlist-card" data-center-card-instance={design?undefined:cardInstanceId("music-playlist-card",lib.id)}
 									data-wm-pl={idx}
 									data-wm-pl-title={lib.title}
 								>
@@ -262,7 +264,7 @@ const recentFive = allTracks.slice(0, 5);
 					</section>
 
 					<!-- 当前歌单曲目列表（仅展示选中的那一个歌单） -->
-					<section class="wc3-card">
+					<section class="wc3-card" data-center-card="music-tracks">
 						<div class="wm-sec-head">
 							<div>
 								<h2 class="wm-sec-title">
@@ -330,7 +332,7 @@ const recentFive = allTracks.slice(0, 5);
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "music-overview" && (
 							<section class="wc3-card">
 								<h3 class="wm-side-title">音乐概览</h3>

@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { dirname, basename, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,4 +68,78 @@ export function inlineAppearancePreviewFonts(html:string,maxLength:number):strin
   const href=tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
   return href&&inlined.has(href)?"":tag;
  });
+}
+
+/** Opt in only when the canonical HTTPS deployment serves the exact same
+ * shipped public font assets with anonymous CORS. Local/other setups retain
+ * the self-contained inline fallback. No draft data enters the asset cache.
+ */
+export function previewFontDelivery(frontOrigin:string,env:Readonly<Record<string,string|undefined>>):"public"|"inline"{
+ return frontOrigin==="https://blog.eysnter.cn"&&env.BLOG_PUBLIC_ORIGIN===frontOrigin&&
+  env.BLOG_WORKBENCH_PARENT_ORIGIN==="https://admin.eysnter.cn"&&env.BLOG_WORKBENCH_EXTERNAL_FONTS==="1"?"public":"inline";
+}
+const publicFontChecks=new Map<string,boolean>();
+function verifiedPublicFont(path:string):boolean{
+ if(!isGeneratedFont(path)&&!packagedFonts.has(path))return false;
+ const root=clientRoot();if(!root)return false;
+ const key=root+"|"+path;
+ const cached=publicFontChecks.get(key);if(cached!==undefined)return cached;
+ let valid=false;
+ try{
+  const local=realpathSync(join(root,path.slice(1)));
+  const allowedDir=realpathSync(join(root,isGeneratedFont(path)?"_astro/fonts":"fonts"));
+  const stats=statSync(local);
+  if(local.startsWith(allowedDir+sep)&&allowedDir.startsWith(root+sep)&&dirname(local)===allowedDir&&stats.isFile()&&stats.size>=8&&stats.size<=MAX_FONT_BYTES){
+   const fd=openSync(local,"r");
+   try{
+    const header=Buffer.alloc(4);
+    if(readSync(fd,header,0,4,0)===4)valid=path.endsWith(".woff2")?header.toString("ascii")==="wOF2":header.readUInt32BE(0)===0x00010000;
+   }finally{closeSync(fd)}
+  }
+ }catch{}
+ if(publicFontChecks.size>=64)publicFontChecks.clear();
+ publicFontChecks.set(key,valid);return valid;
+}
+
+/** Absolute URLs remain correct in opaque srcdoc whose inherited parent CSP
+ * blocks a cross-origin <base>. Rewrite only verified shipped fonts, never
+ * arbitrary CSS, uploads, remote sources or draft content. */
+export function absoluteAppearancePreviewFonts(html:string,verify:(path:string)=>boolean=verifiedPublicFont):string{
+ const allowed=(path:string)=>(isGeneratedFont(path)||packagedFonts.has(path))&&verify(path);
+ const origin="https://blog.eysnter.cn";
+ const absolute=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,style=>style.replace(/@font-face\s*\{[^}]*\}/gi,face=>face.replace(/url\(\s*(["']?)(\/(?:_astro\/fonts|fonts)\/[a-zA-Z0-9_.-]+)\1\s*\)/gi,(match,_quote:string,path:string)=>allowed(path)?'url("'+origin+path+'")':match)));
+ return absolute.replace(/<link\b[^>]*>/gi,tag=>{
+  if(!/\bas\s*=\s*["']?font\b/i.test(tag)||!/\brel\s*=\s*["']?preload\b/i.test(tag))return tag;
+  return tag.replace(/\bhref\s*=\s*(["'])([^"']+)\1/i,(match,quote:string,path:string)=>allowed(path)?"href="+quote+origin+path+quote:match);
+ });
+}
+/** Workbench design canvas loads only verified, shipped public fonts via a
+ * narrowly scoped anonymous asset route. Family/weight/unicode-range remain. */
+export function workbenchAppearancePreviewFonts(html:string,frontOrigin:string):string{
+ const rewrite=(path:string)=>verifiedPublicFont(path)?frontOrigin+"/fonts/workbench/"+(isGeneratedFont(path)?"generated/":"packaged/")+basename(path)+"/":null;
+ const result=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,style=>style.replace(/@font-face\s*\{[^}]*\}/gi,face=>face.replace(/url\(\s*(["']?)(\/(?:_astro\/fonts|fonts)\/[a-zA-Z0-9_.-]+)\1\s*\)/gi,(match,_quote:string,path:string)=>{const href=rewrite(path);return href?'url("'+href+'")':match})));
+ return result.replace(/<link\b[^>]*>/gi,tag=>/\bas\s*=\s*["']?font\b/i.test(tag)?tag.replace(/\bhref\s*=\s*(["'])([^"']+)\1/i,(match,quote:string,path:string)=>{const href=rewrite(path);return href?"href="+quote+href+quote:match}):tag);
+}
+export function serveWorkbenchFont(pathname:string,method:string):Response|null{
+ if(!pathname.startsWith("/fonts/workbench/"))return null;
+ const unavailable=()=>new Response("Not found",{status:404,headers:{"Cache-Control":"no-store"}});
+ if(method!=="GET"&&method!=="HEAD")return unavailable();
+ const m=/^\/fonts\/workbench\/(generated|packaged)\/([a-zA-Z0-9_.-]+)\/?$/.exec(pathname);
+ if(!m)return unavailable();
+ const path=(m[1]==="generated"?"/_astro/fonts/":"/fonts/")+m[2];
+ if(!verifiedPublicFont(path))return unavailable();
+ try{
+  const root=clientRoot();if(!root)return unavailable();
+  const bytes=readFileSync(join(root,path.slice(1)));
+  const headers={"Access-Control-Allow-Origin":"*","Cross-Origin-Resource-Policy":"cross-origin","Content-Type":path.endsWith(".woff2")?"font/woff2":"font/ttf","Cache-Control":m[1]==="generated"?"public, max-age=31536000, immutable":"public, max-age=86400","Content-Length":String(bytes.length),"X-Content-Type-Options":"nosniff"};
+  return new Response(method==="HEAD"?null:new Uint8Array(bytes),{headers});
+ }catch{return unavailable()}
+}
+
+/** The design consumer never executes SSR scripts, nor hydrates Astro islands.
+ * Keep rendered markup/styles and skip transporting redundant hydration data. */
+export function compactDesignPreviewHtml(html:string):string{
+ return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")
+ .replace(/<astro-island\b[^>]*>/gi,tag=>tag.replace(/\s+(?:props|component-url|renderer-url|component-export|opts|client|uid|ssr)(?:=(?:"[^"]*"|'[^']*'))?(?=\s|>)/gi,""))
+ .replace(/<link\b[^>]*>/gi,tag=>/\brel\s*=\s*["']?stylesheet(?:["'\s>])/i.test(tag)?tag:"");
 }

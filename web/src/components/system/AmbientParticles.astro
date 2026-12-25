@@ -1,0 +1,199 @@
+---
+import type { ParticleDensity, ParticleStyle } from "@utils/appearance";
+
+interface Props {
+	enable: boolean;
+	style: ParticleStyle;
+	density: ParticleDensity;
+}
+
+const { enable, style, density } = Astro.props;
+---
+
+{enable && (
+	<canvas
+		id="eysnter-ambient-particles"
+		class="ambient-particles-canvas"
+		aria-hidden="true"
+		data-particle-style={style}
+		data-particle-density={density}
+	></canvas>
+)}
+
+<style>
+	.ambient-particles-canvas {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		pointer-events: none;
+		z-index: 24;
+	}
+	:global(html.motion-reduced) .ambient-particles-canvas {
+		display: none !important;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ambient-particles-canvas {
+			display: none !important;
+		}
+	}
+</style>
+
+<script>
+	interface Particle {
+		x: number;
+		y: number;
+		vx: number;
+		vy: number;
+		size: number;
+		angle: number;
+		spin: number;
+		phase: number;
+		alpha: number;
+		hueShift: number;
+	}
+
+	function bootAmbientParticles() {
+		const canvas = document.getElementById("eysnter-ambient-particles") as HTMLCanvasElement | null;
+		if (!canvas || canvas.dataset.mounted === "true") return;
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (document.documentElement.classList.contains("motion-reduced")) return;
+		canvas.dataset.mounted = "true";
+
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+
+		const style = canvas.dataset.particleStyle || "sakura";
+		const density = canvas.dataset.particleDensity || "low";
+		const baseCount = density === "high" ? 40 : density === "medium" ? 24 : 13;
+		const count = window.innerWidth < 768 ? Math.max(8, Math.round(baseCount * 0.6)) : baseCount;
+
+		let width = 0;
+		let height = 0;
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+		const resize = () => {
+			width = window.innerWidth;
+			height = window.innerHeight;
+			canvas.width = Math.floor(width * dpr);
+			canvas.height = Math.floor(height * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		};
+		resize();
+		window.addEventListener("resize", resize, { passive: true });
+
+		const spawn = (randomY: boolean): Particle => {
+			const upward = style === "stardust" || style === "firefly";
+			return {
+				x: Math.random() * width,
+				y: randomY ? Math.random() * height : upward ? height + 18 : -18,
+				vx: (Math.random() - 0.5) * (style === "sakura" ? 0.85 : 0.45),
+				vy: upward
+					? -(0.22 + Math.random() * 0.48)
+					: style === "snow"
+						? 0.45 + Math.random() * 0.75
+						: 0.55 + Math.random() * 0.85,
+				size:
+					style === "sakura"
+						? 6 + Math.random() * 6
+						: style === "snow"
+							? 2.2 + Math.random() * 3.4
+							: 2 + Math.random() * 3.2,
+				angle: Math.random() * Math.PI * 2,
+				spin: (Math.random() - 0.5) * 0.028,
+				phase: Math.random() * Math.PI * 2,
+				alpha: 0.35 + Math.random() * 0.45,
+				hueShift: Math.random() * 24 - 12,
+			};
+		};
+
+		const items: Particle[] = Array.from({ length: count }, () => spawn(true));
+		let tick = 0;
+
+		const drawSakura = (p: Particle) => {
+			ctx.save();
+			ctx.translate(p.x, p.y);
+			ctx.rotate(p.angle);
+			const dark = document.documentElement.classList.contains("dark");
+			ctx.fillStyle = dark
+				? `hsla(${340 + p.hueShift}, 82%, 82%, ${p.alpha * 0.82})`
+				: `hsla(${342 + p.hueShift}, 88%, 84%, ${p.alpha})`;
+			ctx.beginPath();
+			const s = p.size;
+			ctx.moveTo(0, -s * 0.7);
+			ctx.bezierCurveTo(s * 0.8, -s * 0.9, s * 0.95, s * 0.25, 0, s * 0.85);
+			ctx.bezierCurveTo(-s * 0.95, s * 0.25, -s * 0.8, -s * 0.9, 0, -s * 0.7);
+			ctx.fill();
+			ctx.restore();
+		};
+
+		const drawStardust = (p: Particle) => {
+			const pulse = 0.45 + 0.55 * Math.sin(tick * 0.03 + p.phase);
+			const r = p.size * (0.75 + 0.35 * pulse);
+			ctx.save();
+			ctx.translate(p.x, p.y);
+			ctx.fillStyle = `hsla(${275 + p.hueShift}, 85%, 76%, ${p.alpha * pulse})`;
+			ctx.beginPath();
+			ctx.moveTo(0, -r * 1.9);
+			ctx.quadraticCurveTo(r * 0.28, -r * 0.28, r * 1.9, 0);
+			ctx.quadraticCurveTo(r * 0.28, r * 0.28, 0, r * 1.9);
+			ctx.quadraticCurveTo(-r * 0.28, r * 0.28, -r * 1.9, 0);
+			ctx.quadraticCurveTo(-r * 0.28, -r * 0.28, 0, -r * 1.9);
+			ctx.fill();
+			ctx.restore();
+		};
+
+		const drawSnow = (p: Particle) => {
+			const dark = document.documentElement.classList.contains("dark");
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+			ctx.fillStyle = dark
+				? `rgba(235, 246, 255, ${p.alpha * 0.8})`
+				: `rgba(198, 224, 248, ${p.alpha * 0.9})`;
+			ctx.fill();
+		};
+
+		const drawFirefly = (p: Particle) => {
+			const pulse = 0.35 + 0.65 * Math.sin(tick * 0.04 + p.phase);
+			const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.4);
+			g.addColorStop(0, `hsla(${152 + p.hueShift}, 90%, 72%, ${p.alpha * pulse})`);
+			g.addColorStop(1, "rgba(255, 255, 255, 0)");
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.size * 3.4, 0, Math.PI * 2);
+			ctx.fill();
+		};
+
+		const step = () => {
+			requestAnimationFrame(step);
+			if (document.hidden || document.documentElement.classList.contains("motion-reduced")) return;
+			tick++;
+			ctx.clearRect(0, 0, width, height);
+			const upward = style === "stardust" || style === "firefly";
+
+			for (let i = 0; i < items.length; i++) {
+				const p = items[i];
+				p.x += p.vx + Math.sin(tick * 0.015 + p.phase) * 0.35;
+				p.y += p.vy;
+				p.angle += p.spin;
+
+				if (upward ? p.y < -24 : p.y > height + 24) {
+					items[i] = spawn(false);
+				} else if (p.x < -28) {
+					p.x = width + 22;
+				} else if (p.x > width + 28) {
+					p.x = -22;
+				}
+
+				if (style === "sakura") drawSakura(p);
+				else if (style === "stardust") drawStardust(p);
+				else if (style === "snow") drawSnow(p);
+				else drawFirefly(p);
+			}
+		};
+
+		step();
+	}
+
+	bootAmbientParticles();
+</script>

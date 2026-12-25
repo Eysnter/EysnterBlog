@@ -9,13 +9,18 @@ export interface AdminBranding {
   pageTitle: string;
   loginSubtitle: string;
   siteIcon?: string | null;
+  profileImage?: string | null;
 }
 
+export const DEFAULT_SITE_NAME = 'Eysnter Blog';
+export const DEFAULT_PROFILE_IMAGE = '/images/default-profile.png';
+
 export const DEFAULT_ADMIN_BRANDING: AdminBranding = {
-  brandName: 'Eysnter',
-  pageTitle: 'Eysnter 博客后台管理系统',
+  brandName: DEFAULT_SITE_NAME,
+  pageTitle: 'Eysnter Blog 博客后台管理系统',
   loginSubtitle: 'Eysnter Blog · 管理你的内容与世界',
   siteIcon: null,
+  profileImage: null,
 };
 
 export const ADMIN_BRANDING_EVENT = 'admin-branding-updated';
@@ -32,7 +37,9 @@ export function extractAdminBranding(rawConfig: Record<string, unknown> | null |
   const brandName =
     typeof admin.brandName === 'string' && admin.brandName.trim()
       ? admin.brandName.trim()
-      : DEFAULT_ADMIN_BRANDING.brandName;
+      : typeof rawConfig?.site_name === 'string' && rawConfig.site_name.trim()
+        ? rawConfig.site_name.trim()
+        : DEFAULT_ADMIN_BRANDING.brandName;
   const pageTitle =
     typeof admin.pageTitle === 'string' && admin.pageTitle.trim()
       ? admin.pageTitle.trim()
@@ -40,12 +47,13 @@ export function extractAdminBranding(rawConfig: Record<string, unknown> | null |
   const loginSubtitle =
     typeof admin.loginSubtitle === 'string' && admin.loginSubtitle.trim()
       ? admin.loginSubtitle.trim()
-      : `${brandName} Blog · 管理你的内容与世界`;
+      : `${/\bBlog$/i.test(brandName) ? brandName : brandName + ' Blog'} · 管理你的内容与世界`;
   const siteIcon =
     typeof rawConfig?.site_icon === 'string' && rawConfig.site_icon.trim()
       ? rawConfig.site_icon.trim()
       : null;
-  return { brandName, pageTitle, loginSubtitle, siteIcon };
+  const profileImage = typeof rawConfig?.profile_image === 'string' && rawConfig.profile_image.trim() ? rawConfig.profile_image.trim() : null;
+  return { brandName, pageTitle, loginSubtitle, siteIcon, profileImage };
 }
 
 export function broadcastAdminBranding(next: Partial<AdminBranding>): void {

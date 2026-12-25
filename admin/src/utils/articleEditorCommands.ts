@@ -1,5 +1,5 @@
 /** Pure, browser-independent Markdown textarea commands. No save or network side effects. */
-export type ArticleEditorCommand='bold'|'italic'|'strike'|'underline'|'wavy'|'highlight'|'clear'|'heading'|'quote'|'unordered'|'ordered'|'task'|'indent'|'outdent'|'link'|'image'|'table'|'hr'|'color'|'background';
+export type ArticleEditorCommand='bold'|'italic'|'strike'|'underline'|'wavy'|'highlight'|'clear'|'heading'|'quote'|'unordered'|'ordered'|'task'|'indent'|'outdent'|'link'|'image'|'table'|'hr'|'color'|'background'|'semantic-marker'|'math-inline'|'spoiler'|'abbreviation'|'annotation';
 export type ArticleEditorSelection={start:number;end:number;direction?:'forward'|'backward'|'none'};
 export type ArticleEditorEdit=ArticleEditorSelection & {value:string};
 
@@ -126,6 +126,31 @@ function block(value:string,s:ArticleEditorSelection,markdown:string,a=0,b=markd
 export function applyArticleEditorCommand(value:string,selection:ArticleEditorSelection,command:ArticleEditorCommand|string,option?:string):ArticleEditorEdit{
  const s=normalize(value,selection);
  switch(command){
+  case 'semantic-marker':{
+   const variant=option||'primary';if(!['primary','secondary','tertiary','error','tip'].includes(variant))return result(value,s);
+   const picked=value.slice(s.start,s.end);if(/[\r\n]/.test(picked))return result(value,s);
+   const existing=value.slice(s.end).match(/^==(?:\{\.(primary|secondary|tertiary|error|tip)\})?/);
+   if(value.slice(s.start-2,s.start)==='=='&&existing){
+    const close='=={.'+variant+'}';
+    if(existing[0]===close)return replace(value,{...s,start:s.start-2,end:s.end+existing[0].length},picked);
+    return replace(value,{...s,start:s.start-2,end:s.end+existing[0].length},'=='+picked+close,2,2+picked.length);
+   }
+   return wrap(value,s,'==','=={.'+variant+'}','高亮文字');
+  }
+  case 'math-inline':{const picked=value.slice(s.start,s.end);return /[\r\n]/.test(picked)?result(value,s):wrap(value,s,'$','$','x^2+y^2=z^2')}
+  case 'spoiler':{const picked=value.slice(s.start,s.end);return /[\]\r\n]/.test(picked)?result(value,s):wrap(value,s,':spoiler[',']','需要隐藏的内容')}
+  case 'abbreviation':case 'annotation':{
+   const picked=value.slice(s.start,s.end),annotation=command==='annotation';
+   if((!annotation&&/[\[\]\r\n]/.test(picked))||picked.length>1000)return result(value,s);
+   let label=annotation?'note':picked||'TERM',i=1;
+   if(!annotation&&value.includes('*['+label+']:'))return result(value,s);
+   while(annotation&&value.includes('[+'+label+']'))label='note-'+(++i);
+   const eol=value.includes('\r\n')?'\r\n':'\n',text=annotation?(picked?picked+' ':'')+'[+'+label+']':label;
+   const body=value.slice(0,s.start)+text+value.slice(s.end);
+   const prefix=(body.endsWith(eol+eol)?'':body.endsWith(eol)?eol:eol+eol)+(annotation?'[+'+label+']:'+(option==='rich'?eol+'  ':' '):'*['+label+']: ');
+   const description=annotation?(option==='rich'?'**补充说明**'+eol+eol+'  - 第一项'+eol+'  - 第二项':'填写注释内容'):'填写术语全称';
+   return {value:body+prefix+description,start:body.length+prefix.length,end:body.length+prefix.length+description.length,direction:s.direction};
+  }
   case 'bold':return wrap(value,s,'**','**','加粗文字');
   case 'italic':return wrap(value,s,'*','*','斜体文字');
   case 'strike':return wrap(value,s,'~~','~~','删除线文字');
@@ -146,3 +171,4 @@ export function applyArticleEditorCommand(value:string,selection:ArticleEditorSe
   default:return result(value,s);
  }
 }
+

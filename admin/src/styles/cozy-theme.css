@@ -1,0 +1,527 @@
+/* =====================================================================
+   Eysnter Cozy Admin Theme v2 (BloomTasks × Animal Crossing × Ember & Bean)
+   - 轻盈玻璃纸面 + 柔和呼吸光晕背景
+   - 紧凑去臃肿的单选胶囊、柔色细滑块、精致 36x20 开关
+   - 零系统 Emoji、100% 矢量清晰图标 + BloomTasks 双环磁吸光标
+   ===================================================================== */
+
+/* ---- 1. 樱花轻氧 (BloomTasks Pastel · 默认) ---- */
+[data-admin-mode='cozy'],
+[data-admin-mode='cozy'][data-cozy-palette='peach'] {
+  --cozy-desk: #fff9fb;
+  --cozy-paper: rgba(255, 255, 255, 0.78);
+  --cozy-paper-solid: #ffffff;
+  --cozy-paper-alt: rgba(255, 243, 246, 0.72);
+  --cozy-surface-muted: rgba(244, 175, 200, 0.13);
+  --cozy-topbar-bg: rgba(255, 255, 255, 0.76);
+
+  --cozy-blob-1: #f8bbd9;
+  --cozy-blob-2: #dcccf7;
+  --cozy-blob-3: #d8eeff;
+
+  --cozy-ink: #3f3a44;
+  --cozy-ink-muted: #696271;
+  --cozy-ink-soft: #9e97a6;
+
+  --cozy-border: rgba(244, 175, 200, 0.34);
+  --cozy-border-strong: rgba(235, 148, 182, 0.56);
+  --cozy-shadow: rgba(244, 175, 200, 0.14);
+  --cozy-shadow-lg: rgba(226, 138, 172, 0.22);
+
+  --cozy-accent: #e57fa6;
+  --cozy-accent-2: #b99ae6;
+  --cozy-accent-deep: #c95d87;
+  --cozy-accent-soft: rgba(244, 175, 200, 0.24);
+  --cozy-cursor-color: #e57fa6;
+  --cozy-cursor-halo: rgba(244, 175, 200, 0.2);
+
+  --cozy-sky-bg: #e1f1ff;
+  --cozy-sky-fg: #3b7bb5;
+  --cozy-mint-bg: #dcf4e4;
+  --cozy-mint-fg: #3a7c4f;
+  --cozy-peach-bg: #ffe3cf;
+  --cozy-peach-fg: #b56c38;
+  --cozy-lav-bg: #ebe1fb;
+  --cozy-lav-fg: #6e50a5;
+
+  --cozy-track: rgba(229, 127, 166, 0.18);
+  --cozy-switch-off: rgba(138, 132, 148, 0.26);
+
+  /* 映射全站既有设计令牌 */
+  --bg-page: var(--cozy-desk);
+  --bg-page-start: var(--cozy-desk);
+  --bg-page-end: var(--cozy-desk);
+  --bg-card: var(--cozy-paper);
+  --bg-card-raised: var(--cozy-paper);
+  --bg-card-glass: var(--cozy-paper);
+  --bg-inset: var(--cozy-paper);
+  --bg-modal-glass: var(--cozy-paper-solid);
+  --bento-bg: var(--cozy-paper);
+  --glass-bg: var(--cozy-paper);
+  --bg-hover: var(--cozy-surface-muted);
+  --bg-active: var(--cozy-accent-soft);
+  --bg-tag: var(--cozy-accent-soft);
+  --bg-code: var(--cozy-paper-alt);
+
+  --text-primary: var(--cozy-ink);
+  --text-secondary: var(--cozy-ink-muted);
+  --text-tertiary: var(--cozy-ink-soft);
+
+  --border: var(--cozy-border);
+  --hairline: var(--cozy-border);
+  --glass-border: var(--cozy-border);
+  --border-inset: var(--cozy-border);
+  --bento-border: var(--cozy-border);
+
+  --primary-50: var(--cozy-accent-soft);
+  --primary-100: var(--cozy-accent-soft);
+  --primary-400: var(--cozy-accent);
+  --primary-500: var(--cozy-accent);
+  --primary-600: var(--cozy-accent-deep);
+  --primary-700: var(--cozy-accent-deep);
+  --secondary: var(--cozy-accent-2);
+  --gradient-primary: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  --gradient-primary-br: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  --ring: rgba(229, 127, 166, 0.24);
+
+  --shadow-sm: 0 3px 10px var(--cozy-shadow);
+  --shadow-md: 0 8px 26px var(--cozy-shadow);
+  --shadow-lg: 0 14px 36px var(--cozy-shadow-lg);
+  --shadow-xl: 0 18px 42px var(--cozy-shadow-lg);
+}
+
+/* ---- 2. 奶油拿铁 (Ember & Bean 暖咖奶油) ---- */
+[data-admin-mode='cozy'][data-cozy-palette='latte'] {
+  --cozy-desk: #fbf7f0;
+  --cozy-paper: rgba(255, 253, 249, 0.82);
+  --cozy-paper-solid: #fffdf9;
+  --cozy-paper-alt: rgba(248, 240, 229, 0.76);
+  --cozy-surface-muted: rgba(206, 146, 104, 0.13);
+  --cozy-topbar-bg: rgba(255, 253, 249, 0.82);
+
+  --cozy-blob-1: #f4d3b6;
+  --cozy-blob-2: #e9d9c8;
+  --cozy-blob-3: #d9ebd9;
+
+  --cozy-ink: #3c2f28;
+  --cozy-ink-muted: #7c685c;
+  --cozy-ink-soft: #a18d80;
+
+  --cozy-border: rgba(206, 174, 146, 0.36);
+  --cozy-border-strong: rgba(190, 146, 110, 0.56);
+  --cozy-shadow: rgba(138, 96, 62, 0.1);
+  --cozy-shadow-lg: rgba(120, 82, 50, 0.16);
+
+  --cozy-accent: #cc8055;
+  --cozy-accent-2: #e0a56b;
+  --cozy-accent-deep: #ad6239;
+  --cozy-accent-soft: rgba(204, 128, 85, 0.18);
+  --cozy-cursor-color: #cc8055;
+  --cozy-cursor-halo: rgba(204, 128, 85, 0.18);
+  --cozy-track: rgba(204, 128, 85, 0.2);
+  --ring: rgba(204, 128, 85, 0.24);
+}
+
+/* ---- 3. 森屿薄荷 (Animal Crossing 清新森屿) ---- */
+[data-admin-mode='cozy'][data-cozy-palette='mint'] {
+  --cozy-desk: #f4faf5;
+  --cozy-paper: rgba(255, 255, 255, 0.8);
+  --cozy-paper-solid: #ffffff;
+  --cozy-paper-alt: rgba(235, 247, 239, 0.78);
+  --cozy-surface-muted: rgba(94, 176, 126, 0.13);
+  --cozy-topbar-bg: rgba(255, 255, 255, 0.8);
+
+  --cozy-blob-1: #bfe4cb;
+  --cozy-blob-2: #d8eeff;
+  --cozy-blob-3: #f7e9b8;
+
+  --cozy-ink: #273930;
+  --cozy-ink-muted: #5c7567;
+  --cozy-ink-soft: #859e90;
+
+  --cozy-border: rgba(126, 190, 152, 0.36);
+  --cozy-border-strong: rgba(88, 166, 120, 0.55);
+  --cozy-shadow: rgba(62, 134, 92, 0.1);
+  --cozy-shadow-lg: rgba(52, 118, 80, 0.16);
+
+  --cozy-accent: #52a475;
+  --cozy-accent-2: #62b8a8;
+  --cozy-accent-deep: #39845a;
+  --cozy-accent-soft: rgba(82, 164, 117, 0.18);
+  --cozy-cursor-color: #52a475;
+  --cozy-cursor-halo: rgba(82, 164, 117, 0.18);
+  --cozy-track: rgba(82, 164, 117, 0.2);
+  --ring: rgba(82, 164, 117, 0.24);
+}
+
+/* ---- 4. 暗夜星纱 (BloomTasks Warm Charcoal Dark) ---- */
+[data-admin-mode='cozy'][data-theme='dark'] {
+  --cozy-desk: #141317;
+  --cozy-paper: rgba(28, 27, 32, 0.78);
+  --cozy-paper-solid: #1e1d22;
+  --cozy-paper-alt: rgba(38, 36, 44, 0.74);
+  --cozy-surface-muted: rgba(255, 255, 255, 0.06);
+  --cozy-topbar-bg: rgba(26, 25, 30, 0.82);
+
+  --cozy-ink: #ebe8f0;
+  --cozy-ink-muted: #a49fb0;
+  --cozy-ink-soft: #7b7687;
+
+  --cozy-border: rgba(255, 255, 255, 0.09);
+  --cozy-border-strong: rgba(255, 255, 255, 0.18);
+  --cozy-shadow: rgba(0, 0, 0, 0.32);
+  --cozy-shadow-lg: rgba(0, 0, 0, 0.48);
+
+  --cozy-sky-bg: rgba(59, 123, 181, 0.22);
+  --cozy-sky-fg: #8bbbe5;
+  --cozy-mint-bg: rgba(58, 124, 79, 0.24);
+  --cozy-mint-fg: #8acf9c;
+  --cozy-peach-bg: rgba(181, 108, 56, 0.24);
+  --cozy-peach-fg: #f2aa77;
+  --cozy-lav-bg: rgba(110, 80, 165, 0.26);
+  --cozy-lav-fg: #c1a8f0;
+
+  --cozy-track: rgba(255, 255, 255, 0.14);
+  --cozy-switch-off: rgba(255, 255, 255, 0.18);
+}
+
+/* ---- 5. 背景层由 CozyShell 的 BloomTasks 漂浮柔光团承担，关闭旧壁纸 ---- */
+[data-admin-mode='cozy'] body::before,
+[data-admin-mode='cozy'] body::after {
+  background: var(--cozy-desk) !important;
+  background-image: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* ---- 6. 轻盈玻璃卡片与页面头 ---- */
+[data-admin-mode='cozy'] .wc-page {
+  display: grid;
+  gap: 14px;
+}
+
+[data-admin-mode='cozy'] .wc-page-header {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--cozy-paper);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--cozy-border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 0;
+}
+
+[data-admin-mode='cozy'] .wc-accent-bar {
+  width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--cozy-accent), var(--cozy-accent-2));
+}
+
+[data-admin-mode='cozy'] .wc-page-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+[data-admin-mode='cozy'] .wc-page-subtitle {
+  font-size: 0.8rem;
+  color: var(--cozy-ink-muted);
+}
+
+[data-admin-mode='cozy'] .wc-card,
+[data-admin-mode='cozy'] .bento-card,
+[data-admin-mode='cozy'] .settings-card,
+[data-admin-mode='cozy'] .card {
+  background: color-mix(in srgb, var(--cozy-paper-solid) calc(var(--admin-card-alpha, .84) * 100%), transparent) !important;
+  backdrop-filter: blur(var(--admin-card-blur, 12px)) !important;
+  -webkit-backdrop-filter: blur(var(--admin-card-blur, 12px)) !important;
+  border: 1px solid var(--cozy-border) !important;
+  border-radius: var(--admin-radius-lg, 16px) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* ---- 7. 轻巧优雅按钮（BloomTasks 柔粉渐变胶囊 + 细边次按钮） ---- */
+[data-admin-mode='cozy'] .wc-btn,
+[data-admin-mode='cozy'] .btn-primary,
+[data-admin-mode='cozy'] .btn-secondary {
+  height: 34px;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  gap: 6px !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
+}
+
+[data-admin-mode='cozy'] .wc-btn-primary,
+[data-admin-mode='cozy'] .btn-primary {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2)) !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 4px 14px var(--cozy-shadow-lg) !important;
+}
+
+[data-admin-mode='cozy'] .wc-btn-primary:hover:not(:disabled),
+[data-admin-mode='cozy'] .btn-primary:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 7px 18px var(--cozy-shadow-lg) !important;
+}
+
+[data-admin-mode='cozy'] .wc-btn-primary:active:not(:disabled),
+[data-admin-mode='cozy'] .btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+[data-admin-mode='cozy'] .wc-btn-secondary,
+[data-admin-mode='cozy'] .btn-secondary {
+  background: var(--cozy-paper) !important;
+  color: var(--cozy-ink) !important;
+  border: 1px solid var(--cozy-border-strong) !important;
+  box-shadow: none !important;
+}
+
+[data-admin-mode='cozy'] .wc-btn-secondary:hover:not(:disabled),
+[data-admin-mode='cozy'] .btn-secondary:hover:not(:disabled) {
+  background: var(--cozy-accent-soft) !important;
+  border-color: var(--cozy-accent) !important;
+  color: var(--cozy-accent-deep) !important;
+}
+
+/* ---- 8. 全面瘦身去臃肿：单选胶囊 / 开关 / 滑块 / 选项卡片 ---- */
+
+/* 8.1 Segmented 单选按钮组：严禁拉满全屏，紧凑自适应文字宽度 */
+[data-admin-mode='cozy'] .admin-style-seg {
+  display: inline-flex !important;
+  flex-wrap: wrap;
+  width: fit-content !important;
+  max-width: 100%;
+  gap: 4px !important;
+  padding: 3px !important;
+  border-radius: 999px !important;
+  background: var(--cozy-surface-muted) !important;
+  border: 1px solid var(--cozy-border) !important;
+}
+
+[data-admin-mode='cozy'] .admin-style-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--cozy-ink-muted) !important;
+  background: transparent;
+}
+
+[data-admin-mode='cozy'] .admin-style-seg-btn:hover {
+  color: var(--cozy-ink) !important;
+}
+
+[data-admin-mode='cozy'] .admin-style-seg-btn.active {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2)) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 10px var(--cozy-shadow-lg) !important;
+}
+
+/* 8.2 开关行与 Toggle 开关本体：紧凑精致 36x20（彻底消除又大又肥的紫开关） */
+[data-admin-mode='cozy'] .appearance-switch-row,
+[data-admin-mode='cozy'] .admin-style-toggle-row {
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
+  background: var(--cozy-paper-alt) !important;
+  border: 1px solid var(--cozy-border) !important;
+  gap: 10px !important;
+  min-height: 44px;
+}
+
+[data-admin-mode='cozy'] .appearance-switch-info strong,
+[data-admin-mode='cozy'] .admin-style-toggle-row strong {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--cozy-ink) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-switch-info span,
+[data-admin-mode='cozy'] .admin-style-toggle-row span {
+  font-size: 11.5px !important;
+  color: var(--cozy-ink-muted) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-toggle,
+[data-admin-mode='cozy'] .admin-style-switch {
+  width: 36px !important;
+  height: 20px !important;
+  border-radius: 999px !important;
+  background: var(--cozy-switch-off) !important;
+  border: none !important;
+  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-toggle.on,
+[data-admin-mode='cozy'] .admin-style-switch.on {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2)) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-toggle::after,
+[data-admin-mode='cozy'] .admin-style-switch::after {
+  top: 3px !important;
+  left: 3px !important;
+  width: 14px !important;
+  height: 14px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-toggle.on::after,
+[data-admin-mode='cozy'] .admin-style-switch.on::after {
+  transform: translateX(16px) !important;
+}
+
+/* 8.3 Range 滑块：彻底告别又黑又粗的系统黑条，换上 BloomTasks 纤细柔色轨道 */
+[data-admin-mode='cozy'] input[type='range']:not(.appearance-hue-slider) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  background: var(--cozy-track) !important;
+  border: none !important;
+  padding: 0 !important;
+  outline: none !important;
+}
+
+[data-admin-mode='cozy'] input[type='range']:not(.appearance-hue-slider)::-webkit-slider-thumb {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 15px !important;
+  height: 15px !important;
+  border-radius: 50% !important;
+  background: var(--cozy-accent) !important;
+  border: 2.5px solid #fff !important;
+  box-shadow: 0 2px 6px var(--cozy-shadow-lg) !important;
+  transition: transform 0.14s ease !important;
+}
+
+[data-admin-mode='cozy'] input[type='range']:not(.appearance-hue-slider)::-webkit-slider-thumb:hover {
+  transform: scale(1.22);
+}
+
+[data-admin-mode='cozy'] input[type='range']:not(.appearance-hue-slider)::-moz-range-thumb {
+  width: 15px !important;
+  height: 15px !important;
+  border-radius: 50% !important;
+  background: var(--cozy-accent) !important;
+  border: 2.5px solid #fff !important;
+  box-shadow: 0 2px 6px var(--cozy-shadow-lg) !important;
+}
+
+/* 8.4 Appearance 表单分区 & 选项卡片瘦身紧凑排版 */
+[data-admin-mode='cozy'] .appearance-section {
+  padding: 16px 18px !important;
+  gap: 12px !important;
+}
+
+[data-admin-mode='cozy'] .appearance-grid-2 {
+  gap: 10px 14px !important;
+}
+
+[data-admin-mode='cozy'] .appearance-choice-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)) !important;
+  gap: 8px !important;
+}
+
+[data-admin-mode='cozy'] .appearance-choice-card {
+  padding: 8px 11px !important;
+  border-radius: 12px !important;
+  background: var(--cozy-paper-alt) !important;
+  border: 1px solid var(--cozy-border) !important;
+  color: var(--cozy-ink) !important;
+}
+
+[data-admin-mode='cozy'] .appearance-choice-card.active {
+  border-color: var(--cozy-accent) !important;
+  background: var(--cozy-accent-soft) !important;
+  color: var(--cozy-accent-deep) !important;
+  box-shadow: 0 0 0 2px var(--ring) !important;
+}
+
+/* 8.5 轻柔输入框与下拉框 */
+[data-admin-mode='cozy'] input[type='text'],
+[data-admin-mode='cozy'] input[type='email'],
+[data-admin-mode='cozy'] input[type='url'],
+[data-admin-mode='cozy'] input[type='number'],
+[data-admin-mode='cozy'] input[type='password'],
+[data-admin-mode='cozy'] input[type='date'],
+[data-admin-mode='cozy'] input[type='search'],
+[data-admin-mode='cozy'] textarea,
+[data-admin-mode='cozy'] select {
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink) !important;
+  border: 1px solid var(--cozy-border) !important;
+  border-radius: 11px !important;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+[data-admin-mode='cozy'] input:focus,
+[data-admin-mode='cozy'] textarea:focus,
+[data-admin-mode='cozy'] select:focus {
+  background: var(--cozy-paper-solid) !important;
+  border-color: var(--cozy-accent) !important;
+  box-shadow: 0 0 0 3px var(--ring) !important;
+}
+
+/* 8.6 弹窗 / Toast / 表格 / 纸片空状态 */
+[data-admin-mode='cozy'] .toast-item,
+[data-admin-mode='cozy'] .wc-toast {
+  border-radius: 16px !important;
+  border: 1px solid var(--cozy-border-strong) !important;
+  background: var(--cozy-paper-solid) !important;
+  color: var(--cozy-ink) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+[data-admin-mode='cozy'] .wc-modal,
+[data-admin-mode='cozy'] .modal-content,
+[data-admin-mode='cozy'] .cmd-modal {
+  border-radius: 22px !important;
+  border: 1px solid var(--cozy-border-strong) !important;
+  background: var(--cozy-paper-solid) !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+[data-admin-mode='cozy'] .wc-empty,
+[data-admin-mode='cozy'] .empty-state {
+  border: 1.5px dashed var(--cozy-border-strong) !important;
+  border-radius: 16px !important;
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink-muted) !important;
+}
+
+[data-admin-mode='cozy'] table th {
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink-muted) !important;
+  border-bottom: 1px solid var(--cozy-border) !important;
+  font-size: 12.5px;
+}
+
+[data-admin-mode='cozy'] table td {
+  border-bottom: 1px solid var(--cozy-border) !important;
+  color: var(--cozy-ink);
+}
+
+/* 保护文章编辑器与组件工作台内部精确定位 */
+[data-admin-mode='cozy'] [data-article-workbench] input,
+[data-admin-mode='cozy'] [data-article-workbench] textarea {
+  box-shadow: none !important;
+}
+
+[data-admin-mode='cozy']:not([data-theme='dark']) .wc-btn-primary,
+[data-admin-mode='cozy']:not([data-theme='dark']) .btn-primary {
+  background: var(--cozy-accent-deep) !important; color: #fff !important;
+  box-shadow: 0 3px 7px var(--cozy-shadow) !important;
+}
+[data-admin-mode='cozy'] .wc-btn:focus-visible { outline: 2px solid var(--cozy-accent-deep); outline-offset: 2px; }
+[data-admin-density='compact'] .wc-page { gap: 10px; }
+[data-admin-density='compact'] .wc-card-header { padding-block: 12px; }
+[data-admin-density='compact'] .wc-card-body { padding-block: 12px; }

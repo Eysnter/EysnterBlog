@@ -27,6 +27,9 @@ function loadRuntime(): Promise<CursorModule> {
 export async function previewAdminCursor(extras: CursorExtras) {
  const seq=++revision;
  const options={preset:normalizeCursorPreset(extras.cursorPreset),size:normalizeCursorSize(extras.cursorSize),customUrl:typeof extras.cursorCustomUrl==='string'?extras.cursorCustomUrl:''};
+ // A chosen site cursor applies in login, normal views, and fullscreen. Native fallback is
+ // immediately available while an image loads, instead of being overridden by a Cozy overlay.
+ document.documentElement.dataset.adminCursorMode=options.preset==='default'?'native':'image';
  if(options.preset==='default'&&!runtime&&!(window as CursorWindow).__eysnterCursorRuntime)return;
  try {
   const player=await loadRuntime();
@@ -39,7 +42,10 @@ export async function initAdminCursor() {
   const res=await fetch(API_BASE_URL+'/api/v1/site-config/public',{cache:'no-store'});
   if(!res.ok)return;
   const data=await res.json();
-  if(seq===revision)await previewAdminCursor(data?.appearance_settings?.extras||{});
+  const extras=data?.appearance_settings?.extras;
+  // Legacy/new Cozy installations with no cursor preference keep the decorative ring.
+  // Explicit default means the system pointer, not another custom cursor.
+  if(seq===revision&&extras&&typeof extras.cursorPreset==='string'&&allowed.includes(extras.cursorPreset))await previewAdminCursor(extras);
  }catch{}
 }
 

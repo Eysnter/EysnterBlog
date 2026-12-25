@@ -43,6 +43,9 @@ export type SidebarPage =
 	| "albums" // 相册
 	| "music" // 音乐馆
 	| "dashboard" // 站点仪表盘
+	| "changelog" // 建站更新日志
+	| "bills" // 建站透明账单
+	| "guestbook" // 星光留言板
 	| "about" // 关于
 	| "categories" // 分类索引
 	| "tags" // 标签索引
@@ -177,6 +180,40 @@ export interface QuoteWidget {
 	pages?: SidebarPage[];
 }
 
+export interface TimeProgressWidget {
+	type: "time-progress";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	pages?: SidebarPage[];
+}
+
+export interface GreetingCardWidget {
+	type: "greeting-card";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	pages?: SidebarPage[];
+}
+
+export interface RecentCommentsWidget {
+	type: "recent-comments";
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	/** 展示最新评论条数，默认 4 */
+	collapseAfter?: number;
+	pages?: SidebarPage[];
+}
+
+export interface CustomSidebarWidget {
+	type: import("@utils/page-widgets").CustomWidgetId;
+	enable: boolean;
+	slot: SidebarWidgetSlot;
+	column?: SidebarColumn;
+	pages?: SidebarPage[];
+}
+
 /** Cross-page card configured by the page-widget layout, not the legacy sidebar catalogue. */
 export interface DedicatedSidebarWidget {
  type: import("@utils/page-widgets").DedicatedWidgetId;
@@ -193,12 +230,26 @@ export type SidebarWidget =
 	| SeriesWidget
 	| AnnouncementWidget
 	| StatsWidget
+	| (Omit<StatsWidget, "type"> & {type:"visit-stats"})
 	| CalendarWidget
 	| TocWidget
 	| MusicWidget
 	| LatestMomentsWidget
 	| WeatherWidgetConfig
-	| QuoteWidget;
+	| QuoteWidget
+	| TimeProgressWidget
+	| GreetingCardWidget
+	| RecentCommentsWidget
+	| CustomSidebarWidget
+	| never;
+
+export type SidebarWidgetWithBg = SidebarWidget & {
+	cardBg?: import("@utils/page-widgets").WidgetCardBg;
+	visibility?: import("@utils/page-widgets").WidgetVisibility;
+	customTitle?: string;
+	defaultCollapsed?: boolean;
+	surfaceStyle?: import("@utils/page-widgets").WidgetSurfaceStyle;
+};
 
 /**
  * 侧栏整体配置。components 渲染顺序 = 数组顺序，top 恒排在 sticky 之前。
@@ -210,5 +261,5 @@ export interface SidebarConfig {
 	arrangement: SidebarArrangement;
 	/** 主栏物理侧，默认 left */
 	side: SidebarSide;
-	components: SidebarWidget[];
+	components: SidebarWidgetWithBg[];
 }

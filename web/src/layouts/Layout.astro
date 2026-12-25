@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import Snackbar from "@components/atoms/overlay/Snackbar.svelte";
 import ConfigCarrier from "@components/system/ConfigCarrier.astro";
+import AmbientParticles from "@components/system/AmbientParticles.astro";
 import UmamiRuntime from "@components/system/UmamiRuntime.astro";
 import {
 	buildAppearanceCss,
@@ -134,7 +135,10 @@ const defaultTexturePreset = appearance.theme.texturePreset;
 const defaultTextureOpacity = appearance.theme.textureOpacity;
 const textureEnabled = appearance.theme.textureEnable;
 const textureStylesheetHref = await getShellStylesheetHref("textures");
-const umamiOptions = resolveUmamiOptions(umamiConfig);
+// Native collection replaces, rather than combines with, the optional legacy
+// external Umami integration. Explicit legacy configuration remains intact.
+const umamiOptions = liveProfile?.visitAnalytics?.enabled === true || activeAppearancePreview()
+ ? null : resolveUmamiOptions(umamiConfig);
 
 const hasDesktopBanner =
 	appearance.banner.desktopImages.length > 0 ||
@@ -355,6 +359,13 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 			></div>
 		)}
 		<Snackbar client:only="svelte"></Snackbar>
+		{!activeAppearancePreview() && (
+			<AmbientParticles
+				enable={appearance.extras.particles.enable}
+				style={appearance.extras.particles.style}
+				density={appearance.extras.particles.density}
+			/>
+		)}
 		<slot />
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>
 	</body>
@@ -629,4 +640,9 @@ const syncPostList = () => {
 };
 document.addEventListener("swup:content:replace", syncPostList);
 syncPostList();
+</script>
+
+<script>
+import { bindVisitAnalytics } from "../utils/visit-analytics-tracker";
+bindVisitAnalytics(window);
 </script>

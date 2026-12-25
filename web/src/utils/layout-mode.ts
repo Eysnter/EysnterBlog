@@ -11,7 +11,7 @@
  */
 
 import { postListConfig } from "@/config/postListConfig";
-import type { PostListMode } from "@/types/postListConfig";
+import { normalizePostListMode, type PostListMode } from "@/types/postListConfig";
 import { packMasonry } from "./masonry";
 import { flipFromRect, prefersReducedMotion } from "./motion";
 import { readPreference, writePreference } from "./preferences-storage";
@@ -32,14 +32,15 @@ export function defaultMode(): PostListMode {
 		typeof document !== "undefined"
 			? document.getElementById("config-carrier")?.dataset.layoutMode
 			: undefined;
-	if (raw === "list" || raw === "grid") return raw;
+	const normalized = normalizePostListMode(raw);
+	if (normalized) return normalized;
 	return postListConfig.layout.mode;
 }
 
 /** 访客偏好：localStorage 无有效值时回退站点默认 */
 export function getStoredMode(): PostListMode {
 	const value = readPreference(MODE_KEY);
-	return value === "list" || value === "grid" ? value : defaultMode();
+	return normalizePostListMode(value) ?? defaultMode();
 }
 
 export function storeMode(mode: PostListMode): void {

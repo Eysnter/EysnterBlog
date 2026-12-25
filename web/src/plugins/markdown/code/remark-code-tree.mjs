@@ -182,12 +182,12 @@ function matchCodeTreeImport(node) {
 	return null;
 }
 
-export function remarkCodeTree() {
+export function remarkCodeTree({ allowDirectoryImports = true } = {}) {
 	return (tree) => {
 		// 1. Transform @[code-tree ...](dir) paragraphs
 		visit(tree, "paragraph", (node, index, parent) => {
 			const matched = matchCodeTreeImport(node);
-			if (matched) {
+			if (matched && allowDirectoryImports) {
 				const { attrs, dir } = matched;
 				const parsedAttrs = parseCodeTreeFenceMeta(attrs);
 				const codeBlocks = scanLocalDirectory(dir);
@@ -207,7 +207,7 @@ export function remarkCodeTree() {
 		visit(tree, (node, index, parent) => {
 			if (node.type === "leafDirective" && node.name === "code-tree") {
 				const dir = node.attributes?.dir;
-				const codeBlocks = dir ? scanLocalDirectory(dir) : [];
+				const codeBlocks = dir && allowDirectoryImports ? scanLocalDirectory(dir) : [];
 				const directiveNode = {
 					type: "containerDirective",
 					name: "code-tree",
@@ -224,7 +224,7 @@ export function remarkCodeTree() {
 		visit(tree, (node) => {
 			if (node.type === "containerDirective" && node.name === "code-tree") {
 				if (
-					node.attributes?.dir &&
+					allowDirectoryImports && node.attributes?.dir &&
 					(!Array.isArray(node.children) || node.children.length === 0)
 				) {
 					node.children = scanLocalDirectory(node.attributes.dir);
@@ -264,6 +264,7 @@ export function remarkCodeTree() {
 				}
 
 				node.attributes = node.attributes || {};
+                if (!allowDirectoryImports) delete node.attributes.dir;
 				node.attributes.files = JSON.stringify(files);
 				node.data = node.data || {};
 				node.data.hName = "code-tree";

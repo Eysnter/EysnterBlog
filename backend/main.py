@@ -36,6 +36,10 @@ async def lifespan(app: FastAPI):
     """应用启动和关闭时的事件处理器"""
     # 使用统一的初始化服务执行所有初始化操作
     await init_service.initialize_all()
+    from app.services.visit_analytics import ensure_schema, install_collector_access_filter
+    from app.core.database import engine
+    ensure_schema(engine)
+    install_collector_access_filter()
 
     # 现在日志系统已初始化，创建日志记录器
     logger = get_logger("main")
@@ -153,3 +157,4 @@ if __name__ == "__main__":
         log_config=None,  # 关闭 uvicorn 的默认日志配置
         access_log=False,  # 关闭 access 日志，我们会通过中间件处理
     )
+

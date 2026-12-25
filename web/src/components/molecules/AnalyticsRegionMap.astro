@@ -1,0 +1,329 @@
+---
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import type { Rank } from "@utils/public-analytics-dashboard";
+
+interface Props {
+	items: Rank[];
+	geoAvailable?: boolean;
+	days?: number;
+	limit?: number;
+	compact?: boolean;
+}
+
+const { items = [], geoAvailable = true, days = 30, limit = 5, compact = false } = Astro.props;
+const positive = items.filter((r) => r.count > 0);
+const total = positive.reduce((s, r) => s + r.count, 0);
+const topRows = positive.slice(0, Math.max(1, Math.min(12, Math.round(limit))));
+const hasChina = positive.some((r) => /中国|china|cn|北京|上海|广东|浙江|江苏|四川|湖北|湖南|河南|山东|福建|陕西|安徽|重庆|天津/i.test(r.name));
+const chinaRatio = total > 0
+	? positive
+			.filter((r) => /中国|china|cn|北京|上海|广东|浙江|江苏|四川|湖北|湖南|河南|山东|福建|陕西|安徽|重庆|天津/i.test(r.name))
+			.reduce((s, r) => s + r.count, 0) / total
+	: 0;
+
+const pct = (n: number) => `${((n / Math.max(1, total)) * 100).toFixed(1)}%`;
+
+const provinceCodes: Record<string, { code: string; xy: [number, number] }> = {
+	北京: { code: "BJ", xy: [751, 309] },
+	上海: { code: "SH", xy: [864, 565] },
+	广东: { code: "GD", xy: [724, 768] },
+	浙江: { code: "ZJ", xy: [842, 650] },
+	江苏: { code: "JS", xy: [824, 531] },
+	四川: { code: "SC", xy: [526, 561] },
+	湖北: { code: "HB", xy: [689, 597] },
+	山东: { code: "SD", xy: [805, 413] },
+	福建: { code: "FJ", xy: [830, 741] },
+	河南: { code: "HA", xy: [701, 508] },
+	陕西: { code: "SN", xy: [616, 470] },
+	湖南: { code: "HN", xy: [672, 685] },
+	安徽: { code: "AH", xy: [770, 564] },
+	重庆: { code: "CQ", xy: [652, 625] },
+	天津: { code: "TJ", xy: [776, 328] },
+	河北: { code: "HE", xy: [721, 356] },
+	辽宁: { code: "LN", xy: [807, 278] },
+	吉林: { code: "JL", xy: [850, 218] },
+	黑龙江: { code: "HL", xy: [870, 158] },
+	云南: { code: "YN", xy: [428, 705] },
+	广西: { code: "GX", xy: [576, 750] },
+	贵州: { code: "GZ", xy: [579, 666] },
+	江西: { code: "JX", xy: [763, 694] },
+	山西: { code: "SX", xy: [651, 400] },
+	甘肃: { code: "GS", xy: [518, 380] },
+	内蒙古: { code: "NM", xy: [662, 246] },
+	新疆: { code: "XJ", xy: [108, 328] },
+	西藏: { code: "XZ", xy: [302, 522] },
+	青海: { code: "QH", xy: [424, 424] },
+	宁夏: { code: "NX", xy: [593, 387] },
+	海南: { code: "HI", xy: [661, 828] },
+};
+
+const matchedProvinces = topRows
+	.map((r, i) => {
+		const key = Object.keys(provinceCodes).find((k) => r.name.includes(k));
+		return key ? { ...provinceCodes[key], label: r.name, count: r.count, rank: i + 1 } : null;
+	})
+	.filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+const mapSource = "/images/analytics/china-blank-province-map.svg";
+const allCodes = Object.values(provinceCodes).map((v) => v.code);
+---
+
+<section class:list={["wc3-card", "ae-region-card", compact && "is-compact"]} data-ae-region data-center-card={compact?undefined:"dashboard-region"}>
+	<header class="ae-region-head">
+		<div>
+			<p class="ae-kicker">VISITORS / MAP</p>
+			<h2>访客地域分布</h2>
+			<p class="ae-sub">粗粒度匿名汇总 · 不展示个人位置</p>
+		</div>
+		<span class="ae-region-ico" aria-hidden="true">
+			<WitchIcon name="mdi:map-outline" class="w-5 h-5" />
+		</span>
+	</header>
+
+	<div class="ae-region-body">
+		<div class="ae-region-map-wrap">
+			<div class="ae-region-map" role="img" aria-label="访客地域轮廓示意地图">
+				<img
+					class="ae-region-base-img"
+					src={mapSource}
+					alt="中国地图轮廓"
+					loading="eager"
+					decoding="async"
+				/>
+				<svg class="ae-region-overlay" viewBox="0 0 1000 850" aria-hidden="true">
+					<g>
+						{allCodes.map((code) => (
+							<use
+								href={`${mapSource}#p${code}`}
+								class:list={["ae-map-prov", hasChina && "is-lit"]}
+								style={hasChina ? `--lit-alpha:${Math.max(0.24, Math.min(0.68, chinaRatio * 0.72)).toFixed(2)}` : undefined}
+							/>
+						))}
+					</g>
+					<g>
+						{matchedProvinces.map((p) => (
+							<>
+								<use href={`${mapSource}#p${p.code}`} class="ae-map-hot" data-region-name={p.label} />
+								<circle cx={p.xy[0]} cy={p.xy[1]} r="9" class="ae-map-dot" data-region-name={p.label} />
+							</>
+						))}
+					</g>
+					{hasChina && matchedProvinces.length === 0 && (
+						<g class="ae-map-pulse-dots">
+							<circle cx="751" cy="309" r="10" />
+							<circle cx="864" cy="565" r="11" />
+							<circle cx="724" cy="768" r="10" />
+							<circle cx="526" cy="561" r="8" />
+						</g>
+					)}
+				</svg>
+			</div>
+		</div>
+
+		<div class="ae-region-ranking">
+			<p>TOP {topRows.length || 5} 地域</p>
+			{topRows.length === 0 ? (
+				<div class="ae-region-empty">
+					{geoAvailable ? "暂无足够的地域访问数据" : "当前未配置离线地域库"}
+				</div>
+			) : (
+				<ol class="rank-body ae-region-list">
+					{topRows.map((row, idx) => (
+						<li class="ae-region-item" data-region-item={row.name}>
+							<i>{String(idx + 1).padStart(2, "0")}</i>
+							<span title={row.name}>{row.name}</span>
+							<strong>{pct(row.count)}</strong>
+						</li>
+					))}
+				</ol>
+			)}
+		</div>
+	</div>
+
+	<footer class="ae-region-foot">
+		<span>按近 {days} 天访客匿名聚合</span>
+		{total > 0 && <strong>{total.toLocaleString("zh-CN")} 次</strong>}
+	</footer>
+</section>
+
+<style>
+	.ae-region-card {
+		--ae-blue: #2d7cff;
+		display: grid;
+		gap: 0.65rem;
+		padding: 1rem 1.05rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+		min-width: 0;
+		overflow: hidden;
+	}
+	:global(.dark) .ae-region-card { --ae-blue: #6ea7ff; }
+	.ae-region-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.ae-kicker {
+		margin: 0 0 0.24rem;
+		color: var(--ae-blue);
+		font-size: 0.56rem;
+		font-weight: 800;
+		letter-spacing: 0.11em;
+	}
+	.ae-region-head h2 {
+		margin: 0;
+		font-size: 0.94rem;
+		font-weight: 830;
+		color: var(--on-surface);
+	}
+	.ae-sub {
+		margin: 0.18rem 0 0;
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-region-ico {
+		color: var(--ae-blue);
+		opacity: 0.78;
+	}
+	.ae-region-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1.15fr) minmax(6.6rem, 0.85fr);
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.ae-region-map {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 1000 / 850;
+		border-radius: 0.6rem;
+		overflow: hidden;
+	}
+	.ae-region-base-img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		opacity: 0.22;
+		filter: sepia(0.18) saturate(1.15) hue-rotate(178deg);
+	}
+	.ae-region-overlay {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.ae-map-prov {
+		fill: #eaf3fd;
+		stroke: #89b2e4;
+		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
+		transition: fill 240ms ease;
+	}
+	.ae-map-prov.is-lit {
+		fill: color-mix(in srgb, var(--ae-blue) calc(var(--lit-alpha, 0.32) * 58%), #eef6ff);
+	}
+	:global(.dark) .ae-map-prov {
+		fill: #1e2d42;
+		stroke: #4972a6;
+	}
+	:global(.dark) .ae-map-prov.is-lit {
+		fill: color-mix(in srgb, #6ea7ff 32%, #1d2d44);
+	}
+	.ae-map-hot {
+		fill: var(--ae-blue);
+		stroke: #ffffff;
+		stroke-width: 1.4;
+		vector-effect: non-scaling-stroke;
+		opacity: 0.86;
+	}
+	.ae-map-dot,
+	.ae-map-pulse-dots circle {
+		fill: var(--ae-blue);
+		stroke: var(--card-bg, #fff);
+		stroke-width: 3.5;
+		opacity: 0.92;
+	}
+	.ae-map-pulse-dots circle {
+		animation: ae-map-dot-pulse 2.2s ease-in-out infinite;
+	}
+	.ae-map-pulse-dots circle:nth-child(2) { animation-delay: 0.5s; }
+	.ae-map-pulse-dots circle:nth-child(3) { animation-delay: 1s; }
+	.ae-map-pulse-dots circle:nth-child(4) { animation-delay: 1.4s; }
+	@keyframes ae-map-dot-pulse {
+		0%, 100% { opacity: 0.55; }
+		50% { opacity: 1; }
+	}
+
+	.ae-region-ranking > p {
+		margin: 0 0 0.4rem;
+		font-size: 0.56rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		color: var(--on-surface-variant);
+	}
+	.ae-region-list {
+		display: grid;
+		gap: 0.34rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.ae-region-item {
+		display: grid;
+		grid-template-columns: 1.05rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.32rem;
+		padding: 0.22rem 0.28rem;
+		border-radius: 0.45rem;
+		font-size: 0.68rem;
+		transition: transform 180ms ease, background-color 180ms ease;
+	}
+	.ae-region-item:hover {
+		transform: translateY(-1px);
+		background: color-mix(in srgb, var(--ae-blue) 10%, var(--card-bg, #fff));
+	}
+	.ae-region-item i {
+		width: 1rem;
+		height: 1rem;
+		display: grid;
+		place-items: center;
+		border-radius: 0.28rem;
+		font-style: normal;
+		font-size: 0.52rem;
+		font-weight: 800;
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 13%, var(--card-bg, #fff));
+	}
+	.ae-region-item span {
+		color: var(--on-surface-variant);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-region-item strong {
+		color: var(--on-surface);
+		font-size: 0.64rem;
+		font-weight: 820;
+		font-variant-numeric: tabular-nums;
+	}
+	.ae-region-empty {
+		font-size: 0.68rem;
+		color: var(--on-surface-variant);
+		line-height: 1.45;
+	}
+	.ae-region-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 0.48rem;
+		border-top: 1px solid color-mix(in srgb, var(--outline-variant) 42%, transparent);
+		font-size: 0.6rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-region-foot strong {
+		color: var(--ae-blue);
+		font-weight: 800;
+	}
+	.is-compact { padding: 0.9rem; }
+	.is-compact .ae-region-body { grid-template-columns: 1fr; }
+</style>

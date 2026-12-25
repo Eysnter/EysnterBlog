@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {trustedPreviewOrigin} from './previewOriginPolicy';
 
 type OriginInfo=Pick<Location,'protocol'|'hostname'|'port'|'origin'>;
 const hex=/^[a-f0-9]{32,64}$/;
@@ -10,10 +11,13 @@ const maxDocument=9_000_000;
  * on the authenticated admin origin or for an arbitrary deployment URL.
  */
 export function trustedWorkbenchOrigin(location:OriginInfo,supported:boolean,dpr:number,width:number,coarse:boolean):string|null{
- if(!supported||!Number.isFinite(dpr)||dpr<=1.2||(!coarse&&width>1024))return null;
- if(location.protocol!=='http:'||location.port!=='15173'||!['127.0.0.1','localhost'].includes(location.hostname))return null;
- const admin='http://'+location.hostname+':15173',front='http://'+location.hostname+':13471';
- return location.origin===admin&&front!==location.origin?front:null;
+ if(!supported||!Number.isFinite(dpr)||dpr<=0||!Number.isFinite(width)||width<=0)return null;
+ const front=trustedPreviewOrigin(location.origin);
+ if(!front||front===location.origin)return null;
+ try{const parsed=new URL(location.origin);if(parsed.protocol!==location.protocol||parsed.hostname!==location.hostname||parsed.port!==location.port)return null;}catch{return null}
+ // Production's strict parent CSP requires the isolated public broker at every DPI.
+ if(location.origin==='https://admin.eysnter.cn')return front;
+ return dpr>1.2&&(coarse||width<=1024)?front:null;
 }
 function preference(){
  if(typeof window==='undefined'||typeof HTMLIFrameElement==='undefined')return null;

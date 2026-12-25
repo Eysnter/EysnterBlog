@@ -12,8 +12,13 @@ import Icon from "@iconify/svelte";
 import type { BlogMetaLink } from "./PostMeta.astro";
 import PostMeta from "./PostMeta.astro";
 import TagBadge from "./TagBadge.astro";
+import ArticleVisitLabel from "./ArticleVisitLabel.astro";
+import type {ArticleVisitMetrics} from "@utils/article-visit-metrics";
 
 interface Props {
+ centerCardInstance?:string;
+ visitMetrics?:ArticleVisitMetrics;
+ visitEvent?:"article_open";
 	href: string;
 	title: string;
 	description?: string;
@@ -40,6 +45,9 @@ interface Props {
 }
 
 const {
+  centerCardInstance,
+	visitMetrics,
+ visitEvent,
 	href,
 	title,
 	description,
@@ -80,7 +88,7 @@ const titleLabel =
 	stateLabels.length > 0 ? `${title}, ${stateLabels.join(", ")}` : title;
 ---
 
-<article
+<article data-center-card="home-post-card" data-center-card-instance={centerCardInstance}
 	class:list={[
 		"m3-blog-postcard",
 		{
@@ -94,6 +102,7 @@ const titleLabel =
 	<div class="m3-blog-postcard__body">
 		<a
 			class="m3-blog-postcard__title"
+   data-visit-event={visitEvent}
 			href={href}
 			aria-label={titleLabel}
 		>
@@ -131,6 +140,7 @@ const titleLabel =
 				category={category}
 				tags={tags}
 				{wordCount}
+    visitMetrics={encrypted?undefined:visitMetrics}
 				hideUpdate
 				hideTags
 			/>
@@ -142,10 +152,11 @@ const titleLabel =
 					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
 				)}
 				{wordCount && <span>{wordCount}</span>}
+    <ArticleVisitLabel metrics={encrypted?undefined:visitMetrics} compact/>
 			</div>
 		)}
 		{description && (
-			<a class="m3-blog-postcard__desc" href={href}>
+			<a class="m3-blog-postcard__desc" href={href} data-visit-event={visitEvent}>
 				{description}
 			</a>
 		)}
@@ -163,11 +174,12 @@ const titleLabel =
 					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
 				)}
 				{wordCount && <span>{wordCount}</span>}
+    <ArticleVisitLabel metrics={encrypted?undefined:visitMetrics} compact/>
 			</div>
 		)}
 	</div>
 	{hasCover ? (
-		<a class="m3-blog-postcard__cover" href={href} aria-label={title}>
+		<a class="m3-blog-postcard__cover" href={href} data-visit-event={visitEvent} aria-label={title}>
 			<span class="m3-blog-postcard__cover-loading" aria-hidden="true"></span>
 			<picture>
 				{imageAvifSrcset && <source type="image/avif" srcset={imageAvifSrcset} sizes={imageSizes} />}
@@ -190,7 +202,7 @@ const titleLabel =
 			</span>
 		</a>
 	) : (
-		<a class="m3-blog-postcard__enter" href={href} aria-label={title}>
+		<a class="m3-blog-postcard__enter" href={href} data-visit-event={visitEvent} aria-label={title}>
 			<Icon icon="material-symbols:chevron-right-rounded" />
 		</a>
 	)}

@@ -1,0 +1,32 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+import MetaIcon from "@components/atoms/display/MetaIcon.astro";
+import {readVisitStats} from "@utils/public-visit-stats";
+const state=await readVisitStats(Astro.request);
+const totals=state.kind==="ready"||state.kind==="demo"?state.totals:null;
+const fmt=(n:number)=>n.toLocaleString("zh-CN",{maximumFractionDigits:0});
+const duration=(n:number)=>Math.floor(Math.round(n)/60)>0?Math.floor(Math.round(n)/60)+" 分 "+Math.round(n)%60+" 秒":Math.round(n)+" 秒";
+const rows=totals?[
+ {icon:"material-symbols:visibility-outline-rounded",label:"浏览量（PV）",value:fmt(totals.pageviews)},
+ {icon:"material-symbols:group-outline-rounded",label:"匿名访客估计",value:fmt(totals.visitors)},
+ {icon:"material-symbols:analytics-outline-rounded",label:"访问会话",value:fmt(totals.sessions)},
+ {icon:"material-symbols:timer-outline-rounded",label:"平均停留",value:duration(totals.averageDuration)},
+]:[];
+---
+<WidgetLayout name="访问统计" id="visit-stats">
+ <div class="visit-stats" data-visit-stats-state={state.kind}>
+  {totals?<><p class="visit-stats-note">{state.kind==="demo"?"设计示例 · 非真实访客数据":"最近 30 日 · 北京时间"}</p><ul class="visit-stats-rows">
+  {rows.map(row=><li class="visit-stats-row"><MetaIcon icon={row.icon}/><span>{row.label}</span><span class="visit-stats-rule" aria-hidden="true"></span><strong>{row.value}</strong></li>)}
+  </ul><p class="visit-stats-note">访客为匿名日估计；会话为连续访问，非实名人数。</p>
+  {state.kind==="ready"&&totals.through&&<p class="visit-stats-note">统计截至 <time datetime={totals.through}>{totals.through.slice(0,10)}</time></p>}</>:<p class="visit-stats-note">{state.kind==="disabled"?"站点尚未公开访问统计":state.kind==="preview"?"预览不读取实际访问数据":"访问统计暂不可用"}</p>}
+ {state.kind==="ready"&&<a class="visit-stats-link" href="/dashboard/">查看站点统计 →</a>}
+ </div>
+</WidgetLayout>
+<style>
+.visit-stats{min-width:0}.visit-stats-link{display:block;margin-top:.5rem;font-size:.76rem;color:var(--primary);text-align:right}
+.visit-stats-rows{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.55rem}
+.visit-stats-row{display:flex;align-items:center;gap:.5rem;min-width:0;color:var(--on-surface-variant);font-size:.84rem}
+.visit-stats-rule{flex:1;min-width:.3rem;border-bottom:1px dotted var(--outline-variant)}
+.visit-stats-row strong{color:var(--on-surface);font-variant-numeric:tabular-nums;white-space:nowrap}
+.visit-stats-note{font-size:.75rem;line-height:1.5;color:var(--on-surface-variant);overflow-wrap:anywhere;margin:.25rem 0}
+</style>

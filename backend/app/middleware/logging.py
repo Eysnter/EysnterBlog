@@ -13,6 +13,8 @@ class LoggingMiddleware(BaseHTTPMiddleware):
     """请求日志中间件"""
 
     async def dispatch(self, request: Request, call_next):
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+            return await call_next(request)
         start_time = time.time()
         client_ip = request.client.host if request.client else "unknown"
 
@@ -54,3 +56,4 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         response.headers["X-Process-Time"] = str(process_time)
 
         return response
+

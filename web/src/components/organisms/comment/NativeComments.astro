@@ -1,0 +1,1028 @@
+---
+interface Props {
+	pageKey: string;
+	pageTitle: string;
+	heading?: string;
+	placeholder?: string;
+	enabled?: boolean;
+	requireModeration?: boolean;
+	designPreview?: boolean;
+}
+
+const {
+	pageKey,
+	pageTitle,
+	heading = "星语评论区",
+	placeholder = "留下你的想法、问题或一句问候吧～ 支持快捷心情标签与表情插入 ✨",
+	enabled = true,
+	requireModeration = false,
+	designPreview = false,
+} = Astro.props;
+
+const MOODS = [
+	{ key: "", emoji: "🪄", label: "智能识别" },
+	{ key: "greeting", emoji: "✨", label: "来访打卡" },
+	{ key: "thanks", emoji: "❤️", label: "表达感谢" },
+	{ key: "question", emoji: "💡", label: "提问求助" },
+	{ key: "discuss", emoji: "💬", label: "交流讨论" },
+	{ key: "friend", emoji: "🤝", label: "友链互动" },
+	{ key: "cheer", emoji: "🌟", label: "疯狂打call" },
+];
+
+const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "❤️", "🎉", "🚀", "🌸", "👍", "☕"];
+---
+
+<section
+	id="native-comments"
+	class="nc-wrap m3-card"
+	data-nc-root
+	data-page-key={pageKey}
+	data-page-title={pageTitle}
+	data-enabled={enabled ? "true" : "false"}
+	data-require-moderation={requireModeration ? "true" : "false"}
+	data-design={designPreview ? "true" : "false"}
+>
+	<header class="nc-head">
+		<div class="nc-head__title">
+			<span class="nc-accent" aria-hidden="true"></span>
+			<h2>{heading}</h2>
+			<span class="nc-count" data-nc-count>0</span>
+		</div>
+		<div class="nc-head__hint">
+			{requireModeration ? "站主已开启先审后发 · 保护友好氛围" : "原生 MySQL 评论 · 即刻留痕"}
+		</div>
+	</header>
+
+	{!enabled ? (
+		<div class="nc-closed">评论区当前已由站主暂时关闭，感谢你的来访。</div>
+	) : (
+		<>
+			<form class="nc-composer" data-nc-form novalidate>
+				<input type="text" name="hp" tabindex="-1" autocomplete="off" class="nc-hp" aria-hidden="true" />
+
+				<div class="nc-reply-banner" data-nc-reply-banner hidden>
+					<span>正在回复 <strong data-nc-reply-name></strong></span>
+					<button type="button" data-nc-cancel-reply>取消回复</button>
+				</div>
+
+				<div class="nc-visitor-grid">
+					<label class="nc-field">
+						<span>昵称 <em>*</em></span>
+						<input type="text" name="nickname" maxlength="40" placeholder="怎么称呼你？" required />
+					</label>
+					<label class="nc-field">
+						<span>邮箱 <small>选填 · QQ 邮箱自动匹配头像</small></span>
+						<input type="email" name="email" maxlength="100" placeholder="123456@qq.com（绝不公开）" />
+					</label>
+					<label class="nc-field">
+						<span>个人主页 <small>选填</small></span>
+						<input type="url" name="website" maxlength="200" placeholder="https://example.com" />
+					</label>
+				</div>
+
+				<div class="nc-mood-bar" role="group" aria-label="心情或意图标签">
+					{MOODS.map((m, idx) => (
+						<button
+							type="button"
+							class:list={["nc-mood-pill", { "is-active": idx === 0 }]}
+							data-nc-mood={m.key}
+						>
+							<span>{m.emoji}</span>
+							<span>{m.label}</span>
+						</button>
+					))}
+				</div>
+
+				<div class="nc-editor-box">
+					<textarea
+						name="content"
+						rows="4"
+						maxlength="1500"
+						placeholder={placeholder}
+						required
+					></textarea>
+					<div class="nc-toolbar">
+						<div class="nc-emojis" aria-label="快捷表情">
+							{QUICK_EMOJIS.map((em) => (
+								<button type="button" class="nc-emoji-btn" data-nc-emoji={em} title={`插入 ${em}`}>
+									{em}
+								</button>
+							))}
+						</div>
+						<div class="nc-submit-row">
+							<span class="nc-char" data-nc-char>0 / 1500</span>
+							<button type="submit" class="nc-submit" data-nc-submit>
+								发送评论
+							</button>
+						</div>
+					</div>
+				</div>
+
+				<div class="nc-overlay" data-nc-overlay hidden role="status" aria-live="polite">
+					<div class="nc-overlay__card" data-nc-overlay-card>
+						<div class="nc-overlay__icon" data-nc-overlay-icon></div>
+						<div class="nc-overlay__title" data-nc-overlay-title></div>
+						<div class="nc-overlay__desc" data-nc-overlay-desc></div>
+						<button type="button" class="nc-overlay__close" data-nc-overlay-close hidden>我知道了</button>
+					</div>
+				</div>
+			</form>
+
+			<div class="nc-list" data-nc-list>
+				{designPreview ? (
+					<div class="nc-empty">预览模式：这里将实时呈现访客评论与嵌套回复。</div>
+				) : (
+					<div class="nc-loading">正在加载评论…</div>
+				)}
+			</div>
+		</>
+	)}
+</section>
+
+<style>
+	.nc-wrap {
+		margin-top: 1.25rem;
+		padding: 1.35rem 1.5rem;
+		border-radius: var(--shape-corner-l);
+		background: var(--card-bg);
+		display: grid;
+		gap: 1.1rem;
+	}
+	.nc-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 42%, transparent);
+	}
+	.nc-head__title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+	.nc-accent {
+		width: 4px;
+		height: 1.15rem;
+		border-radius: 999px;
+		background: var(--primary);
+	}
+	.nc-head__title h2 {
+		margin: 0;
+		font-size: 1.12rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+	.nc-count {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.6rem;
+		height: 1.35rem;
+		padding: 0 0.45rem;
+		border-radius: 999px;
+		font-size: 0.75rem;
+		font-weight: 700;
+		background: color-mix(in srgb, var(--primary) 14%, transparent);
+		color: var(--primary);
+		font-variant-numeric: tabular-nums;
+	}
+	.nc-head__hint {
+		font-size: 0.76rem;
+		color: var(--on-surface-variant);
+	}
+	.nc-closed {
+		padding: 1.4rem;
+		text-align: center;
+		font-size: 0.9rem;
+		color: var(--on-surface-variant);
+		border-radius: var(--shape-corner-m);
+		background: color-mix(in srgb, var(--on-surface) 4%, transparent);
+	}
+	.nc-composer {
+		position: relative;
+		display: grid;
+		gap: 0.78rem;
+		padding: 1rem;
+		border-radius: var(--shape-corner-m);
+		background: color-mix(in srgb, var(--surface-container-low, var(--card-bg)) 72%, transparent);
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 45%, transparent);
+		overflow: hidden;
+	}
+	.nc-hp {
+		position: absolute;
+		left: -9999px;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.nc-reply-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding: 0.45rem 0.75rem;
+		border-radius: 0.65rem;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+		font-size: 0.82rem;
+	}
+	.nc-reply-banner[hidden] {
+		display: none;
+	}
+	.nc-reply-banner button {
+		border: none;
+		background: color-mix(in srgb, var(--primary) 18%, transparent);
+		color: var(--primary);
+		border-radius: 999px;
+		padding: 0.16rem 0.58rem;
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+	.nc-visitor-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+	@media (max-width: 720px) {
+		.nc-visitor-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+	.nc-field {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.nc-field span {
+		font-size: 0.76rem;
+		font-weight: 600;
+		color: var(--on-surface-variant);
+		display: flex;
+		align-items: baseline;
+		gap: 0.28rem;
+		flex-wrap: wrap;
+	}
+	.nc-field em {
+		font-style: normal;
+		color: #e11d48;
+	}
+	.nc-field small {
+		font-weight: 400;
+		font-size: 0.7rem;
+		opacity: 0.82;
+	}
+	.nc-field input {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 0.5rem 0.72rem;
+		border-radius: 0.65rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+		background: var(--card-bg);
+		color: var(--on-surface);
+		font: inherit;
+		font-size: 0.85rem;
+		transition: border-color 0.18s ease, box-shadow 0.18s ease;
+	}
+	.nc-field input:focus {
+		outline: none;
+		border-color: var(--primary);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+	}
+	.nc-mood-bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.nc-mood-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.28rem;
+		padding: 0.26rem 0.66rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 52%, transparent);
+		background: var(--card-bg);
+		color: var(--on-surface-variant);
+		font: inherit;
+		font-size: 0.76rem;
+		cursor: pointer;
+		transition: all 0.16s ease;
+	}
+	.nc-mood-pill:hover {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+	.nc-mood-pill.is-active {
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--on-primary);
+		font-weight: 600;
+	}
+	.nc-editor-box {
+		display: grid;
+		gap: 0.55rem;
+	}
+	.nc-editor-box textarea {
+		width: 100%;
+		box-sizing: border-box;
+		min-height: 96px;
+		resize: vertical;
+		padding: 0.75rem 0.85rem;
+		border-radius: 0.78rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+		background: var(--card-bg);
+		color: var(--on-surface);
+		font: inherit;
+		font-size: 0.9rem;
+		line-height: 1.65;
+		transition: border-color 0.18s ease, box-shadow 0.18s ease;
+	}
+	.nc-editor-box textarea:focus {
+		outline: none;
+		border-color: var(--primary);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+	}
+	.nc-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.55rem;
+	}
+	.nc-emojis {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.28rem;
+	}
+	.nc-emoji-btn {
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 42%, transparent);
+		background: var(--card-bg);
+		color: var(--on-surface-variant);
+		border-radius: 0.5rem;
+		padding: 0.2rem 0.48rem;
+		font-size: 0.76rem;
+		cursor: pointer;
+		transition: all 0.14s ease;
+	}
+	.nc-emoji-btn:hover {
+		border-color: var(--primary);
+		color: var(--primary);
+		transform: translateY(-1px);
+	}
+	.nc-submit-row {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.65rem;
+		margin-left: auto;
+	}
+	.nc-char {
+		font-size: 0.74rem;
+		color: var(--on-surface-variant);
+		font-variant-numeric: tabular-nums;
+	}
+	.nc-submit {
+		border: none;
+		border-radius: 999px;
+		padding: 0.48rem 1.2rem;
+		background: var(--primary);
+		color: var(--on-primary);
+		font: inherit;
+		font-size: 0.86rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: transform 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+	}
+	.nc-submit:hover:not(:disabled) {
+		filter: brightness(1.06);
+		transform: translateY(-1px);
+	}
+	.nc-submit:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	/* 丝滑提交审核状态遮罩（原创 Eysnter 星语风） */
+	.nc-overlay {
+		position: absolute;
+		inset: 0;
+		z-index: 5;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		background: color-mix(in srgb, var(--card-bg) 82%, transparent);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+		animation: ncFadeIn 0.2s ease;
+	}
+	.nc-overlay[hidden] {
+		display: none;
+	}
+	.nc-overlay__card {
+		display: grid;
+		justify-items: center;
+		text-align: center;
+		gap: 0.45rem;
+		max-width: 24rem;
+		padding: 1.25rem 1.5rem;
+		border-radius: 1rem;
+		background: var(--card-bg);
+		border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+		box-shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.28);
+	}
+	.nc-overlay__icon {
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 999px;
+		display: grid;
+		place-items: center;
+		font-size: 1.2rem;
+		background: color-mix(in srgb, var(--primary) 14%, transparent);
+		color: var(--primary);
+	}
+	.nc-overlay__card[data-state="loading"] .nc-overlay__icon {
+		animation: ncPulse 1.1s ease-in-out infinite;
+	}
+	.nc-overlay__card[data-state="approved"] .nc-overlay__icon {
+		background: rgba(16, 185, 129, 0.16);
+		color: #059669;
+	}
+	.nc-overlay__card[data-state="pending"] .nc-overlay__icon {
+		background: rgba(245, 158, 11, 0.16);
+		color: #d97706;
+	}
+	.nc-overlay__card[data-state="rejected"] .nc-overlay__icon {
+		background: rgba(244, 63, 94, 0.15);
+		color: #e11d48;
+	}
+	.nc-overlay__title {
+		font-size: 0.96rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+	.nc-overlay__desc {
+		font-size: 0.82rem;
+		line-height: 1.55;
+		color: var(--on-surface-variant);
+	}
+	.nc-overlay__close {
+		margin-top: 0.2rem;
+		border: none;
+		border-radius: 999px;
+		padding: 0.34rem 0.95rem;
+		background: var(--primary);
+		color: var(--on-primary);
+		font: inherit;
+		font-size: 0.8rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.nc-overlay__close[hidden] {
+		display: none;
+	}
+
+	@keyframes ncFadeIn {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@keyframes ncPulse {
+		0%, 100% { transform: scale(1); }
+		50% { transform: scale(1.08); }
+	}
+
+	.nc-list {
+		display: grid;
+		gap: 0.85rem;
+	}
+	.nc-loading,
+	.nc-empty {
+		padding: 1.8rem 1rem;
+		text-align: center;
+		font-size: 0.88rem;
+		color: var(--on-surface-variant);
+		border-radius: var(--shape-corner-m);
+		background: color-mix(in srgb, var(--on-surface) 3.5%, transparent);
+	}
+
+	/* 动态生成的评论卡片使用 :global 样式 */
+	.nc-list :global(.nc-item) {
+		display: grid;
+		grid-template-columns: 2.5rem minmax(0, 1fr);
+		gap: 0.78rem;
+		padding: 0.95rem 1.05rem;
+		border-radius: 0.95rem;
+		background: color-mix(in srgb, var(--surface-container-low, var(--card-bg)) 68%, transparent);
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 36%, transparent);
+		transition: border-color 0.18s ease;
+	}
+	.nc-list :global(.nc-item:hover) {
+		border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+	}
+	.nc-list :global(.nc-item.is-pinned) {
+		border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+		background: color-mix(in srgb, var(--primary) 5%, var(--card-bg));
+	}
+	.nc-list :global(.nc-avatar) {
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 999px;
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		font-weight: 700;
+		font-size: 0.95rem;
+		color: #fff;
+		flex-shrink: 0;
+		border: 2px solid color-mix(in srgb, var(--primary) 20%, transparent);
+	}
+	.nc-list :global(.nc-avatar img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+	.nc-list :global(.nc-main) {
+		min-width: 0;
+		display: grid;
+		gap: 0.42rem;
+	}
+	.nc-list :global(.nc-meta) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.8rem;
+	}
+	.nc-list :global(.nc-name) {
+		font-weight: 700;
+		font-size: 0.9rem;
+		color: var(--on-surface);
+		text-decoration: none;
+	}
+	.nc-list :global(a.nc-name:hover) {
+		color: var(--primary);
+		text-decoration: underline;
+	}
+	.nc-list :global(.nc-badge) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.18rem;
+		padding: 0.08rem 0.46rem;
+		border-radius: 999px;
+		font-size: 0.69rem;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+	.nc-list :global(.nc-badge--owner) {
+		background: var(--primary);
+		color: var(--on-primary);
+	}
+	.nc-list :global(.nc-badge--pin) {
+		background: rgba(139, 92, 246, 0.16);
+		color: #7c3aed;
+	}
+	.nc-list :global(.nc-badge--mood) {
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+	}
+	.nc-list :global(.nc-ua) {
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+		opacity: 0.76;
+	}
+	.nc-list :global(.nc-time) {
+		margin-left: auto;
+		font-size: 0.74rem;
+		color: var(--on-surface-variant);
+		font-variant-numeric: tabular-nums;
+	}
+	.nc-list :global(.nc-content) {
+		margin: 0;
+		font-size: 0.9rem;
+		line-height: 1.68;
+		color: var(--on-surface);
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+	.nc-list :global(.nc-reply-at) {
+		color: var(--primary);
+		font-weight: 600;
+		margin-right: 0.35rem;
+	}
+	.nc-list :global(.nc-actions) {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding-top: 0.12rem;
+	}
+	.nc-list :global(.nc-act-btn) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.24rem;
+		border: none;
+		background: transparent;
+		color: var(--on-surface-variant);
+		font: inherit;
+		font-size: 0.76rem;
+		padding: 0.18rem 0.48rem;
+		border-radius: 999px;
+		cursor: pointer;
+		transition: background-color 0.15s ease, color 0.15s ease;
+	}
+	.nc-list :global(.nc-act-btn:hover) {
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+	}
+	.nc-list :global(.nc-act-btn.is-liked) {
+		color: #e11d48;
+		background: rgba(244, 63, 94, 0.11);
+		font-weight: 600;
+	}
+	.nc-list :global(.nc-children) {
+		margin-top: 0.5rem;
+		padding-left: 0.85rem;
+		border-left: 2px solid color-mix(in srgb, var(--primary) 26%, transparent);
+		display: grid;
+		gap: 0.62rem;
+	}
+	.nc-list :global(.nc-child) {
+		display: grid;
+		grid-template-columns: 1.95rem minmax(0, 1fr);
+		gap: 0.6rem;
+		padding: 0.68rem 0.8rem;
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--card-bg) 82%, transparent);
+	}
+	.nc-list :global(.nc-child .nc-avatar) {
+		width: 1.95rem;
+		height: 1.95rem;
+		font-size: 0.78rem;
+	}
+</style>
+
+<script>
+	interface PublicComment {
+		id: number;
+		page_key: string;
+		page_title: string;
+		parent_id: number | null;
+		reply_to_nickname: string;
+		nickname: string;
+		website: string;
+		avatar_url: string;
+		content: string;
+		mood_tag: string;
+		mood_label: string;
+		mood_emoji: string;
+		is_owner: boolean;
+		is_pinned: boolean;
+		likes: number;
+		ua_label: string;
+		created_at: string;
+		replies?: PublicComment[];
+	}
+
+	const STORAGE_KEY = "eysnter_comment_visitor_v1";
+	const LIKED_KEY = "eysnter_comment_liked_v1";
+	const AVATAR_GRADIENTS = [
+		"linear-gradient(135deg,#ec4899,#8b5cf6)",
+		"linear-gradient(135deg,#6366f1,#06b6d4)",
+		"linear-gradient(135deg,#f59e0b,#ef4444)",
+		"linear-gradient(135deg,#10b981,#14b8a6)",
+		"linear-gradient(135deg,#a855f7,#ec4899)",
+		"linear-gradient(135deg,#3b82f6,#6366f1)",
+	];
+
+	function hashStr(s: string): number {
+		let h = 0;
+		for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+		return h;
+	}
+
+	function escapeHtml(str: string): string {
+		return str
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;")
+			.replace(/'/g, "&#39;");
+	}
+
+	function formatTime(iso: string): string {
+		if (!iso) return "刚刚";
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return iso.replace("T", " ").slice(0, 16);
+		const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+		if (diffSec < 60 && diffSec >= 0) return "刚刚";
+		if (diffSec < 3600 && diffSec > 0) return `${Math.floor(diffSec / 60)} 分钟前`;
+		if (diffSec < 86400 && diffSec > 0) return `${Math.floor(diffSec / 3600)} 小时前`;
+		const pad = (n: number) => String(n).padStart(2, "0");
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	}
+
+	function getLikedSet(): Set<number> {
+		try {
+			const raw = JSON.parse(localStorage.getItem(LIKED_KEY) || "[]");
+			return new Set(Array.isArray(raw) ? raw.map(Number).filter(Boolean) : []);
+		} catch {
+			return new Set();
+		}
+	}
+
+	function saveLikedSet(set: Set<number>): void {
+		try {
+			localStorage.setItem(LIKED_KEY, JSON.stringify(Array.from(set).slice(-200)));
+		} catch {
+			// ignore storage quota errors
+		}
+	}
+
+	function renderAvatar(c: PublicComment): string {
+		const initial = escapeHtml((c.nickname || "?").trim().slice(0, 1).toUpperCase());
+		const bg = AVATAR_GRADIENTS[hashStr(c.nickname || "eysnter") % AVATAR_GRADIENTS.length];
+		if (c.avatar_url) {
+			return `<div class="nc-avatar" style="background:${bg}"><img src="${escapeHtml(c.avatar_url)}" alt="${escapeHtml(c.nickname)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /></div>`;
+		}
+		return `<div class="nc-avatar" style="background:${bg}">${initial}</div>`;
+	}
+
+	function renderNode(c: PublicComment, likedSet: Set<number>, isChild = false): string {
+		const safeName = escapeHtml(c.nickname);
+		const nameHtml = c.website
+			? `<a class="nc-name" href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer nofollow">${safeName}</a>`
+			: `<span class="nc-name">${safeName}</span>`;
+		const ownerBadge = c.is_owner ? `<span class="nc-badge nc-badge--owner">站主</span>` : "";
+		const pinBadge = c.is_pinned ? `<span class="nc-badge nc-badge--pin">★ 置顶</span>` : "";
+		const moodBadge = c.mood_label
+			? `<span class="nc-badge nc-badge--mood">${escapeHtml(c.mood_emoji || "💬")} ${escapeHtml(c.mood_label)}</span>`
+			: "";
+		const uaHtml = c.ua_label ? `<span class="nc-ua">${escapeHtml(c.ua_label)}</span>` : "";
+		const replyAt = isChild && c.reply_to_nickname
+			? `<span class="nc-reply-at">@${escapeHtml(c.reply_to_nickname)}</span>`
+			: "";
+		const liked = likedSet.has(c.id);
+		const childrenHtml =
+			!isChild && c.replies && c.replies.length > 0
+				? `<div class="nc-children">${c.replies.map((r) => renderNode(r, likedSet, true)).join("")}</div>`
+				: "";
+
+		return `
+			<article id="comment-${c.id}" class="${isChild ? "nc-child" : `nc-item${c.is_pinned ? " is-pinned" : ""}`}" data-comment-id="${c.id}">
+				${renderAvatar(c)}
+				<div class="nc-main">
+					<div class="nc-meta">
+						${nameHtml}${ownerBadge}${pinBadge}${moodBadge}${uaHtml}
+						<time class="nc-time" datetime="${escapeHtml(c.created_at)}">${escapeHtml(formatTime(c.created_at))}</time>
+					</div>
+					<p class="nc-content">${replyAt}${escapeHtml(c.content)}</p>
+					<div class="nc-actions">
+						<button type="button" class="nc-act-btn${liked ? " is-liked" : ""}" data-nc-like="${c.id}">
+							<span>${liked ? "❤️" : "🤍"}</span>
+							<span data-nc-like-count>${c.likes || 0}</span>
+						</button>
+						<button type="button" class="nc-act-btn" data-nc-reply="${c.id}" data-nc-reply-nick="${safeName}">
+							↩ 回复
+						</button>
+					</div>
+					${childrenHtml}
+				</div>
+			</article>
+		`;
+	}
+
+	function initNativeComments() {
+		for (const root of document.querySelectorAll<HTMLElement>("[data-nc-root]")) {
+			if (root.dataset.bound === "true") continue;
+			root.dataset.bound = "true";
+			if (root.dataset.enabled !== "true" || root.dataset.design === "true") continue;
+
+			const pageKey = root.dataset.pageKey || "";
+			const pageTitle = root.dataset.pageTitle || "";
+			const form = root.querySelector<HTMLFormElement>("[data-nc-form]");
+			const listEl = root.querySelector<HTMLElement>("[data-nc-list]");
+			const countEl = root.querySelector<HTMLElement>("[data-nc-count]");
+			const replyBanner = root.querySelector<HTMLElement>("[data-nc-reply-banner]");
+			const replyNameEl = root.querySelector<HTMLElement>("[data-nc-reply-name]");
+			const cancelReplyBtn = root.querySelector<HTMLButtonElement>("[data-nc-cancel-reply]");
+			const charEl = root.querySelector<HTMLElement>("[data-nc-char]");
+			const submitBtn = root.querySelector<HTMLButtonElement>("[data-nc-submit]");
+			const overlay = root.querySelector<HTMLElement>("[data-nc-overlay]");
+			const overlayCard = root.querySelector<HTMLElement>("[data-nc-overlay-card]");
+			const overlayIcon = root.querySelector<HTMLElement>("[data-nc-overlay-icon]");
+			const overlayTitle = root.querySelector<HTMLElement>("[data-nc-overlay-title]");
+			const overlayDesc = root.querySelector<HTMLElement>("[data-nc-overlay-desc]");
+			const overlayClose = root.querySelector<HTMLButtonElement>("[data-nc-overlay-close]");
+
+			if (!form || !listEl) continue;
+			const nickInput = form.querySelector<HTMLInputElement>('input[name="nickname"]');
+			const emailInput = form.querySelector<HTMLInputElement>('input[name="email"]');
+			const siteInput = form.querySelector<HTMLInputElement>('input[name="website"]');
+			const hpInput = form.querySelector<HTMLInputElement>('input[name="hp"]');
+			const contentInput = form.querySelector<HTMLTextAreaElement>('textarea[name="content"]');
+
+			// 恢复上次填写的访客资料
+			try {
+				const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+				if (nickInput && saved.nickname) nickInput.value = saved.nickname;
+				if (emailInput && saved.email) emailInput.value = saved.email;
+				if (siteInput && saved.website) siteInput.value = saved.website;
+			} catch {
+				// ignore
+			}
+
+			let activeMood = "";
+			let replyToId: number | null = null;
+			let overlayTimer: number | null = null;
+
+			const showOverlay = (state: "loading" | "approved" | "pending" | "rejected", title: string, desc: string, autoCloseMs = 0) => {
+				if (!overlay || !overlayCard || !overlayIcon || !overlayTitle || !overlayDesc || !overlayClose) return;
+				if (overlayTimer) {
+					window.clearTimeout(overlayTimer);
+					overlayTimer = null;
+				}
+				const iconMap = { loading: "⏳", approved: "✨", pending: "📬", rejected: "⚠️" };
+				overlayCard.dataset.state = state;
+				overlayIcon.textContent = iconMap[state];
+				overlayTitle.textContent = title;
+				overlayDesc.textContent = desc;
+				overlayClose.hidden = state === "loading";
+				overlay.hidden = false;
+				if (autoCloseMs > 0) {
+					overlayTimer = window.setTimeout(() => {
+						overlay.hidden = true;
+					}, autoCloseMs);
+				}
+			};
+
+			overlayClose?.addEventListener("click", () => {
+				if (overlay) overlay.hidden = true;
+			});
+
+			form.querySelectorAll<HTMLButtonElement>("[data-nc-mood]").forEach((btn) => {
+				btn.addEventListener("click", () => {
+					activeMood = btn.dataset.ncMood || "";
+					form.querySelectorAll<HTMLButtonElement>("[data-nc-mood]").forEach((b) =>
+						b.classList.toggle("is-active", b === btn),
+					);
+				});
+			});
+
+			form.querySelectorAll<HTMLButtonElement>("[data-nc-emoji]").forEach((btn) => {
+				btn.addEventListener("click", () => {
+					if (!contentInput) return;
+					const em = btn.dataset.ncEmoji || "";
+					const start = contentInput.selectionStart ?? contentInput.value.length;
+					const end = contentInput.selectionEnd ?? contentInput.value.length;
+					contentInput.value = `${contentInput.value.slice(0, start)}${em}${contentInput.value.slice(end)}`;
+					const nextPos = start + em.length;
+					contentInput.focus();
+					contentInput.setSelectionRange(nextPos, nextPos);
+					if (charEl) charEl.textContent = `${contentInput.value.length} / 1500`;
+				});
+			});
+
+			contentInput?.addEventListener("input", () => {
+				if (charEl) charEl.textContent = `${contentInput.value.length} / 1500`;
+			});
+
+			const clearReply = () => {
+				replyToId = null;
+				if (replyBanner) replyBanner.hidden = true;
+			};
+			cancelReplyBtn?.addEventListener("click", clearReply);
+
+			const loadComments = async () => {
+				try {
+					const res = await fetch(`/api/comments/?page_key=${encodeURIComponent(pageKey)}`, { cache: "no-store" });
+					if (!res.ok) throw new Error("load failed");
+					const data = (await res.json()) as { enabled?: boolean; total?: number; items?: PublicComment[] };
+					const items = Array.isArray(data.items) ? data.items : [];
+					if (countEl) countEl.textContent = String(data.total ?? items.length);
+					if (!items.length) {
+						listEl.innerHTML = `<div class="nc-empty">还没有人留下脚印，来抢第一个沙发吧 ✨</div>`;
+						return;
+					}
+					const likedSet = getLikedSet();
+					listEl.innerHTML = items.map((c) => renderNode(c, likedSet, false)).join("");
+					if (window.location.hash.startsWith("#comment-")) {
+						const target = root.querySelector<HTMLElement>(window.location.hash);
+						target?.scrollIntoView({ behavior: "smooth", block: "center" });
+					}
+				} catch {
+					listEl.innerHTML = `<div class="nc-empty">评论加载失败，请刷新重试。</div>`;
+				}
+			};
+
+			listEl.addEventListener("click", async (e) => {
+				const target = e.target as HTMLElement;
+				const replyBtn = target.closest<HTMLButtonElement>("[data-nc-reply]");
+				if (replyBtn) {
+					replyToId = Number(replyBtn.dataset.ncReply) || null;
+					if (replyNameEl) replyNameEl.textContent = replyBtn.dataset.ncReplyNick || "";
+					if (replyBanner) replyBanner.hidden = !replyToId;
+					contentInput?.focus();
+					form.scrollIntoView({ behavior: "smooth", block: "center" });
+					return;
+				}
+				const likeBtn = target.closest<HTMLButtonElement>("[data-nc-like]");
+				if (likeBtn) {
+					const id = Number(likeBtn.dataset.ncLike);
+					if (!id || likeBtn.dataset.busy === "1") return;
+					likeBtn.dataset.busy = "1";
+					try {
+						const res = await fetch("/api/comments-like/", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({ id }),
+						});
+						if (res.ok) {
+							const data = (await res.json()) as { likes?: number };
+							const likedSet = getLikedSet();
+							likedSet.add(id);
+							saveLikedSet(likedSet);
+							likeBtn.classList.add("is-liked");
+							const heart = likeBtn.querySelector("span:first-child");
+							const countSpan = likeBtn.querySelector<HTMLElement>("[data-nc-like-count]");
+							if (heart) heart.textContent = "❤️";
+							if (countSpan && typeof data.likes === "number") countSpan.textContent = String(data.likes);
+						}
+					} finally {
+						delete likeBtn.dataset.busy;
+					}
+				}
+			});
+
+			form.addEventListener("submit", async (e) => {
+				e.preventDefault();
+				const nickname = (nickInput?.value || "").trim();
+				const email = (emailInput?.value || "").trim();
+				const website = (siteInput?.value || "").trim();
+				const content = (contentInput?.value || "").trim();
+				if (!nickname) {
+					showOverlay("rejected", "请先填写昵称", "留下一个称呼，大家才认识你哦～");
+					nickInput?.focus();
+					return;
+				}
+				if (content.length < 2) {
+					showOverlay("rejected", "内容再多写一点吧", "评论内容请至少输入 2 个字符。");
+					contentInput?.focus();
+					return;
+				}
+				if (submitBtn) submitBtn.disabled = true;
+				showOverlay("loading", "正在核验与投递评论…", "请稍候片刻，星语正在飞向小站数据库 ✨");
+
+				try {
+					const res = await fetch("/api/comments/", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							page_key: pageKey,
+							page_title: pageTitle,
+							nickname,
+							email,
+							website,
+							content,
+							mood_tag: activeMood,
+							reply_to_id: replyToId,
+							hp: hpInput?.value || "",
+						}),
+					});
+					const payload = (await res.json().catch(() => ({}))) as {
+						status?: string;
+						message?: string;
+						detail?: string;
+					};
+					if (!res.ok) {
+						showOverlay("rejected", "未能发布评论", payload.detail || "提交被拒绝，请检查内容后再试。");
+						return;
+					}
+
+					try {
+						localStorage.setItem(STORAGE_KEY, JSON.stringify({ nickname, email, website }));
+					} catch {
+						// ignore
+					}
+					if (contentInput) contentInput.value = "";
+					if (charEl) charEl.textContent = "0 / 1500";
+					clearReply();
+
+					if (payload.status === "pending") {
+						showOverlay("pending", "评论已收到，等待审核", payload.message || "站主审核通过后就会出现在页面中。", 3200);
+					} else {
+						showOverlay("approved", "评论发布成功", payload.message || "感谢你的星语留痕 ✨", 1700);
+						await loadComments();
+					}
+				} catch {
+					showOverlay("rejected", "网络连接异常", "评论投递超时，请稍后再试。");
+				} finally {
+					if (submitBtn) submitBtn.disabled = false;
+				}
+			});
+
+			loadComments();
+		}
+	}
+
+	initNativeComments();
+	document.addEventListener("swup:content:replace", initNativeComments);
+</script>

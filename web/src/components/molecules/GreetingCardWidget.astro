@@ -1,0 +1,161 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { getCurrentSolarTermContext, getDayObservance } from "@utils/lunar-solar";
+import { requestProfile } from "@utils/preview";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+
+const { class: className, style } = Astro.props;
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const customSig = appearance.extras.greetingSignature || "";
+const milestones = appearance.extras.calendarMilestones || [];
+
+const now = new Date();
+const solarCtx = getCurrentSolarTermContext(now);
+const obs = getDayObservance(now.getFullYear(), now.getMonth() + 1, now.getDate(), milestones);
+const specialTag = obs.milestone
+	? `${obs.milestone.emoji} ${obs.milestone.label}`
+	: obs.festival
+		? `🏮 ${obs.festival}`
+		: obs.solarTerm
+			? `🌿 今日${obs.solarTerm}`
+			: `✦ ${solarCtx.current}`;
+---
+
+<WidgetLayout name="星语问候" id="greeting-card" class={className} style={style}>
+	<div class="sg-card" data-star-greeting data-custom-sig={customSig}>
+		<div class="sg-top">
+			<span class="sg-orb" data-sg-icon aria-hidden="true">✨</span>
+			<div class="sg-meta">
+				<strong class="sg-hello" data-sg-title>你好呀，远道而来的旅人</strong>
+				<span class="sg-badge">{specialTag}</span>
+			</div>
+		</div>
+		<p class="sg-msg" data-sg-msg>
+			{customSig || solarCtx.hint + "，慢慢翻阅字里行间的微光吧。"}
+		</p>
+		<div class="sg-footer">
+			<span class="sg-lunar" data-sg-clock>{obs.lunarText ? `农历${obs.lunarText}` : "星光在线"}</span>
+			<button type="button" class="sg-next-btn" data-sg-shuffle>换一句星语 ↻</button>
+		</div>
+	</div>
+</WidgetLayout>
+
+<style>
+	.sg-card {
+		display: grid;
+		gap: 0.7rem;
+	}
+	.sg-top {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+	}
+	.sg-orb {
+		width: 2.55rem;
+		height: 2.55rem;
+		border-radius: 0.85rem;
+		display: grid;
+		place-items: center;
+		font-size: 1.25rem;
+		background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, transparent), color-mix(in srgb, var(--primary) 6%, transparent));
+		flex: none;
+	}
+	.sg-meta {
+		display: grid;
+		gap: 0.22rem;
+		min-width: 0;
+	}
+	.sg-hello {
+		font-size: 0.94rem;
+		line-height: 1.3;
+		color: var(--on-surface);
+	}
+	.sg-badge {
+		width: fit-content;
+		font-size: 0.72rem;
+		font-weight: 600;
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+	}
+	.sg-msg {
+		margin: 0;
+		font-size: 0.83rem;
+		line-height: 1.65;
+		color: var(--on-surface-variant);
+	}
+	.sg-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-top: 0.45rem;
+		border-top: 1px dashed color-mix(in srgb, var(--outline-variant) 55%, transparent);
+	}
+	.sg-lunar {
+		font-size: 0.74rem;
+		color: var(--on-surface-variant);
+	}
+	.sg-next-btn {
+		border: 0;
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		color: var(--primary);
+		font: inherit;
+		font-size: 0.74rem;
+		font-weight: 600;
+		padding: 0.2rem 0.55rem;
+		border-radius: 999px;
+		cursor: pointer;
+		transition: background-color 0.18s ease, transform 0.18s ease;
+	}
+	.sg-next-btn:hover {
+		background: var(--primary);
+		color: var(--on-primary);
+		transform: translateY(-1px);
+	}
+</style>
+
+<script>
+	const SLOTS = [
+		{ start: 0, end: 5, icon: "🌌", title: "夜深了，星海依旧亮着", lines: ["熬夜写代码或看文章的话，记得早点休息呀。", "凌晨的屏幕微光里，藏着最安静的灵感。"] },
+		{ start: 5, end: 9, icon: "🌅", title: "早安！晨光正好", lines: ["新的一天开始了，喝杯温水开启今日份探索吧。", "清晨的思路最清澈，愿今天一切顺遂。"] },
+		{ start: 9, end: 12, icon: "☀️", title: "上午好，元气满满", lines: ["专注做一件喜欢的小事，就是很棒的上午。", "翻翻最近的新笔记，也许会遇见意想不到的收获。"] },
+		{ start: 12, end: 14, icon: "🍱", title: "午安，记得好好吃饭", lines: ["再忙也要按时吃午饭、眯一会儿呀。", "午间小憩十分钟，下午效率翻倍。"] },
+		{ start: 14, end: 18, icon: "🌤️", title: "午后漫光，你好呀", lines: ["来杯茶或咖啡，慢慢逛逛博客的各个角落吧。", "午后最适合听一首音乐馆里的歌，读一段温柔的文字。"] },
+		{ start: 18, end: 22, icon: "🌇", title: "晚上好，暮色温柔", lines: ["辛苦了一整天，在这里放松一下心情吧。", "晚风与灯火都恰到好处，欢迎随时回来小坐。"] },
+		{ start: 22, end: 24, icon: "🌙", title: "晚安前的小憩时光", lines: ["给今天画上一个轻盈的句号，明天继续发光。", "夜色渐浓，愿你今夜好梦。"] },
+	];
+
+	function initStarGreetings() {
+		const h = new Date().getHours();
+		const slot = SLOTS.find((s) => h >= s.start && h < s.end) || SLOTS[4];
+		const pool = SLOTS.flatMap((s) => s.lines);
+		for (const root of document.querySelectorAll<HTMLElement>("[data-star-greeting]")) {
+			if (root.dataset.sgBound === "true") continue;
+			root.dataset.sgBound = "true";
+			const iconEl = root.querySelector("[data-sg-icon]");
+			const titleEl = root.querySelector("[data-sg-title]");
+			const msgEl = root.querySelector("[data-sg-msg]");
+			const btn = root.querySelector<HTMLButtonElement>("[data-sg-shuffle]");
+			if (iconEl) iconEl.textContent = slot.icon;
+			if (titleEl) titleEl.textContent = slot.title;
+			if (msgEl && !root.dataset.customSig) {
+				msgEl.textContent = slot.lines[new Date().getDate() % slot.lines.length];
+			}
+			let idx = Math.floor(Math.random() * pool.length);
+			btn?.addEventListener("click", () => {
+				idx = (idx + 1) % pool.length;
+				if (msgEl) msgEl.textContent = pool[idx];
+			});
+		}
+	}
+	initStarGreetings();
+	document.addEventListener("swup:content:replace", initStarGreetings);
+</script>

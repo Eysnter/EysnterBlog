@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { Upload, Plus, Search, Calendar, FileText, FolderTree, Globe, Lock, Download, Archive, Trash2, Pencil, ChevronDown, Loader2, X, Pin, ArrowUpToLine, GripVertical } from 'lucide-react';
+import { Upload, Plus, Search, Calendar, FileText, FolderTree, Globe, Lock, Download, Archive, Trash2, Pencil, Loader2, X, Pin, ArrowUpToLine, GripVertical, MoreHorizontal, List, LayoutGrid, Tags } from 'lucide-react';
 import { MdService } from '../services';
 import { API_BASE_URL, getAuthToken } from '../config/api';
 import type { MDFile } from '../services/models/MDFile';
-import type { MDFileList } from '../services/models/MDFileList';
+import { listAdminArticles, type ArticleListStatus, type ArticleListSort, type ArticleListStats, type ArticleListOptions } from '../services/articleListApi';
+import { canReorderArticles, mergeArticleTags, runArticleBatch } from '../utils/articleListActions';
 import { useToast } from '../components/useToast';
 import { ConfirmModal, PromptModal } from '../components/Modal';
 import './MDFiles.css';
@@ -16,7 +18,44 @@ export default function MDFiles() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
-  const [showPublicOnly, setShowPublicOnly] = useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(false);
+  const [status, setStatus] = useState<ArticleListStatus>('all');
+  const [category,setCategory]=useState('');
+  const [subcategory,setSubcategory]=useState('');
+  const [tag,setTag]=useState('');
+  const [year,setYear]=useState('');
+  const [dateFrom,setDateFrom]=useState('');
+  const [dateTo,setDateTo]=useState('');
+  const [pinned,setPinned]=useState(false);
+  const [sort,setSort]=useState<ArticleListSort>('default');
+  const [stats,setStats]=useState<ArticleListStats>();
+  const [options,setOptions]=useState<ArticleListOptions>();
+  const [mode,setMode]=useState<'compact'|'cards'>(()=>{try{return localStorage.getItem('article-list-view-v1')==='cards'?'cards':'compact'}catch{return 'compact'}});
+  const [menuId,setMenuId]=useState<number|null>(null);
+  const [menuPlacement,setMenuPlacement]=useState<{left:number;top?:number;bottom?:number;maxHeight:number;width:number}>();
+  const closeRowMenu=()=>{const id=menuId;setMenuId(null);if(id!==null)document.getElementById('article-more-'+id)?.focus({preventScroll:true})};
+  const openRowMenu=(id:number,anchor:HTMLElement)=>{
+    if(menuId===id){setMenuId(null);return;}
+    const rect=anchor.getBoundingClientRect(),width=Math.min(window.innerWidth-16,window.innerWidth<=540?155:172),below=window.innerHeight-rect.bottom-12,above=rect.top-12;
+    const upward=below<340&&above>below;
+    setMenuPlacement({left:Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8)),...(upward?{bottom:window.innerHeight-rect.top+4}:{top:rect.bottom+4}),maxHeight:Math.max(60,upward?above:below),width});
+    setMenuId(id);
+  };
+  const [renameFile,setRenameFile]=useState<MDFile|null>(null);
+  const [renameBusy,setRenameBusy]=useState(false);
+  const [batchKind,setBatchKind]=useState<'category'|'tags'|null>(null);
+  const [batchValue,setBatchValue]=useState('');
+  const [batchSub,setBatchSub]=useState('');
+  const [batchTagMode,setBatchTagMode]=useState<'add'|'replace'>('add');
+  const [batchConfirm,setBatchConfirm]=useState<'public'|'private'|'category'|'tags'|null>(null);
+  const [batchArchive,setBatchArchive]=useState(false);
+  const [failedIds,setFailedIds]=useState<number[]>([]);
+  const [loadError,setLoadError]=useState(false);
+  const preserveSelectionOnClamp=useRef(false);
+  const batchFailedRef=useRef<number[]>([]);
+  const batchLock=useRef(false);
+  const listRequest=useRef<AbortController|null>(null);
+  const reorderAllowed=canReorderArticles({search,category,subcategory,tag,status,sort,year:year?Number(year):undefined,date_from:dateFrom,date_to:dateTo,pinned:pinned?true:undefined});
   const [uploading, setUploading] = useState(false);
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [uploadTitle, setUploadTitle] = useState('');
@@ -40,64 +79,37 @@ export default function MDFiles() {
   const toast = useToast();
   const limit = 20;
 
-  const [showSearchToolbar, setShowSearchToolbar] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // 翻页时回到列表顶部，并清空跨页选择（避免选中了别页看不见的文章还批量操作）
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setSelectedIds([]);
-  }, [page]);
-
-  // 搜索 / 筛选变化时回到第一页，并清空选择
-  useEffect(() => {
-    setPage(1);
-    setSelectedIds([]);
-  }, [search, showPublicOnly]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setShowSearchToolbar((prev) => {
-          const next = !prev;
-          if (next) {
-            setTimeout(() => searchInputRef.current?.focus(), 50);
-          }
-          return next;
-        });
-      } else if (e.key === 'Escape' && showSearchToolbar) {
-        setShowSearchToolbar(false);
-      }
+  useEffect(()=>{if(!preserveSelectionOnClamp.current){setSelectedIds([]);setFailedIds([]);setBatchKind(null)}preserveSelectionOnClamp.current=false;setMenuId(null);window.scrollTo({top:0,behavior:'auto'});},[page]);
+  useEffect(()=>{setPage(1);setSelectedIds([]);setFailedIds([]);setBatchKind(null);setMenuId(null)},[search,status,category,subcategory,tag,year,dateFrom,dateTo,pinned,sort]);
+  useEffect(()=>{try{localStorage.setItem('article-list-view-v1',mode)}catch{}},[mode]);
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();searchInputRef.current?.focus();}
+      if(e.key==='Escape'&&menuId!==null){e.preventDefault();setMenuId(null);document.getElementById('article-more-'+menuId)?.focus();}
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSearchToolbar]);
+    const outside=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest('.article-row-menu,.article-row-menu-panel'))setMenuId(null)};
+    const closeOnViewportChange=(event:Event)=>{if(!(event.target instanceof Element)||!event.target.closest('.article-row-menu-panel'))setMenuId(null)};
+    window.addEventListener('keydown',onKey);document.addEventListener('pointerdown',outside);
+    if(menuId!==null){document.querySelector<HTMLElement>('.article-row-menu-portal button:not([disabled])')?.focus({preventScroll:true});window.addEventListener('resize',closeOnViewportChange);document.addEventListener('scroll',closeOnViewportChange,true);}
+    return()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',closeOnViewportChange);document.removeEventListener('scroll',closeOnViewportChange,true)};
+  },[menuId]);
 
   const loadFiles = useCallback(async () => {
-    setLoading(true);
+    listRequest.current?.abort();const controller=new AbortController();listRequest.current=controller;
+    setLoading(true);setLoadError(false);
     try {
-      const skip = (page - 1) * limit;
-      let response: MDFileList;
-
-      if (showPublicOnly) {
-        response = await MdService.listPublicMdFilesApiV1MdFilesPublicGet(skip, limit, search || undefined);
-      } else {
-        response = await MdService.listMdFilesApiV1MdFilesGet(skip, limit, search || undefined, undefined);
-      }
-      setFiles(response.files || []);
-      setTotal(response.total || 0);
+      const response = await listAdminArticles({skip:(page-1)*limit,limit,search:search.trim()||undefined,status,category:category||undefined,subcategory:subcategory||undefined,tag:tag||undefined,sort,pinned:pinned?true:undefined,year:year?Number(year):undefined,date_from:dateFrom||undefined,date_to:dateTo||undefined},controller.signal);
+      if(controller.signal.aborted)return;
+      setFiles(response.files||[]);setTotal(response.total||0);setStats(response.stats);setOptions(response.options);
+      const lastPage=Math.max(1,Math.ceil((response.total||0)/limit));if(page>lastPage){preserveSelectionOnClamp.current=batchLock.current&&batchFailedRef.current.length>0;setPage(lastPage);}
     } catch (error) {
-      console.error('加载文件失败:', error);
-      toast.error('加载文件失败，请重试');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, showPublicOnly, toast]);
+      if(!controller.signal.aborted){setLoadError(true);console.error('加载文章失败:',error);toast.error('加载文章失败，请重试');}
+    } finally {if(!controller.signal.aborted)setLoading(false);}
+  }, [page,search,status,category,subcategory,tag,sort,pinned,year,dateFrom,dateTo,toast]);
 
-  useEffect(() => {
-    loadFiles();
-  }, [loadFiles]);
+  useEffect(()=>{void loadFiles();return()=>listRequest.current?.abort()},[loadFiles]);
 
   const confirmDelete = async () => {
     if (!deleteTargetId) return;
@@ -185,9 +197,9 @@ export default function MDFiles() {
    * 3. 滚动过程中实时命中更新目标文章高亮框。
    */
   const handleRowPointerDown = (e: React.PointerEvent<HTMLDivElement>, file: MDFile) => {
-    if (search || e.button !== 0 || reorderingId !== null) return;
+    if (!reorderAllowed || batchProcessing || e.button !== 0 || reorderingId !== null) return;
     const targetEl = e.target as HTMLElement | null;
-    if (targetEl?.closest('a, button, input, label, select, textarea')) return;
+    if (targetEl?.closest('a, button, input, label, select, textarea, summary')) return;
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -306,6 +318,7 @@ export default function MDFiles() {
     }
   };
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFailedIds([]);
     if (e.target.checked) {
       setSelectedIds(files.map((f) => f.id));
     } else {
@@ -314,49 +327,60 @@ export default function MDFiles() {
   };
 
   const handleToggleSelect = (id: number) => {
+    setFailedIds(prev=>prev.filter(x=>x!==id));
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
   };
 
-  const handleBatchPublish = async (is_public: boolean) => {
-    if (selectedIds.length === 0) return;
-    setBatchProcessing(true);
+  const executeBatch=async(action:(id:number)=>Promise<unknown>,label:string)=>{
+    if(batchLock.current||!selectedIds.length)return;
+    batchLock.current=true;setBatchProcessing(true);
+    const ids=[...selectedIds];
     try {
-      await Promise.all(
-        selectedIds.map((id) =>
-          MdService.updateMdFileApiV1MdFilesFileIdPut(id, { is_public })
-        )
-      );
-      toast.success(`已批量修改 ${selectedIds.length} 篇文章发布状态`);
-      setSelectedIds([]);
-      loadFiles();
-    } catch (e) {
-      console.error(e);
-      toast.error('批量更新状态失败');
-    } finally {
-      setBatchProcessing(false);
+      const result=await runArticleBatch(ids,action);
+      batchFailedRef.current=result.failed;setSelectedIds(result.failed);setFailedIds(result.failed);if(!result.failed.length)setBatchKind(null);
+      if(result.failed.length)toast.warning(`${label}：成功 ${result.succeeded.length} 篇，失败 ${result.failed.length} 篇，已保留失败项供重试`);
+      else toast.success(`${label}：成功 ${result.succeeded.length} 篇`);
+      await loadFiles();
+    } finally {batchLock.current=false;setBatchProcessing(false)}
+  };
+  const handleBatchPublish=(is_public:boolean)=>executeBatch(id=>MdService.updateMdFileApiV1MdFilesFileIdPut(id,{is_public}),is_public?'批量公开':'批量私密');
+  const confirmBatchDelete=()=>{setBatchDeleteConfirm(false);void executeBatch(id=>MdService.deleteMdFileApiV1MdFilesFileIdDelete(id),'批量删除')};
+  const applyBatchMetadata=async()=>{
+    if(batchKind==='category'){
+      const value=batchValue.trim(),sub=batchSub.trim();
+      if(!value&&sub){toast.warning('请先填写一级分类');return;}
+      await executeBatch(id=>MdService.updateMdFileApiV1MdFilesFileIdPut(id,{category:value||null,subcategory:sub||null}),'批量分类');
+    }else if(batchKind==='tags'){
+      const entered=batchValue.trim(),tagMode=batchTagMode;
+      if(!entered&&tagMode==='add'){toast.warning('请输入新增标签');return;}
+      await executeBatch(async id=>{
+        const previous=tagMode==='add'?await MdService.getMdFileApiV1MdFilesFileIdGet(id):null;
+        return MdService.updateMdFileApiV1MdFilesFileIdPut(id,{tags:mergeArticleTags(previous?.tags,entered,tagMode)||null});
+      },tagMode==='add'?'批量追加标签':'批量替换标签');
     }
   };
-
-  const confirmBatchDelete = async () => {
-    if (selectedIds.length === 0) return;
-    setBatchProcessing(true);
-    try {
-      await Promise.all(
-        selectedIds.map((id) => MdService.deleteMdFileApiV1MdFilesFileIdDelete(id))
-      );
-      toast.success(`已成功批量删除 ${selectedIds.length} 篇文章`);
-      setSelectedIds([]);
-      loadFiles();
-    } catch (e) {
-      console.error(e);
-      toast.error('批量删除失败');
-    } finally {
-      setBatchProcessing(false);
-      setBatchDeleteConfirm(false);
-    }
+  const renameArticle=async(value:string)=>{
+    const file=renameFile,title=value.trim();if(!file||renameBusy)return;
+    if(!title||title.length>200){toast.warning('请输入 1–200 字标题');return}
+    if(title===file.title){setRenameFile(null);return}
+    setRenameBusy(true);
+    try{await MdService.updateMdFileApiV1MdFilesFileIdPut(file.id,{title});setRenameFile(null);toast.success('标题已更新');await loadFiles()}
+    catch{toast.error('标题修改失败，请重试')}finally{setRenameBusy(false)}
   };
+  const openBatchEditor=(kind:'category'|'tags')=>{setBatchKind(kind);setBatchValue('');setBatchSub('');setBatchTagMode('add')};
+  const clearFilters=()=>{setSearch('');setStatus('all');setCategory('');setSubcategory('');setTag('');setYear('');setDateFrom('');setDateTo('');setPinned(false);setSort('default')};
+  const filterDisabled=batchProcessing;
+  const extraFilterCount=[subcategory,tag,year,dateFrom,dateTo].filter(Boolean).length;
+  const visibleSelected=files.filter(f=>selectedIds.includes(f.id)).length;
+  const summaryItems:[string,number|undefined,()=>void,boolean][]=[
+    ['全部',stats?.total,()=>{setStatus('all');setPinned(false)},status==='all'&&!pinned],
+    ['已设公开',stats?.public,()=>{setStatus('public');setPinned(false)},status==='public'&&!pinned],
+    ['私有',stats?.private,()=>{setStatus('private');setPinned(false)},status==='private'&&!pinned],
+    ['草稿（私有且未定日期）',stats?.draft,()=>{setStatus('draft');setPinned(false)},status==='draft'&&!pinned],
+    ['置顶',stats?.pinned,()=>{setStatus('all');setPinned(true)},pinned],
+  ];
 
   const handleTogglePublic = async (id: number) => {
     try {
@@ -452,13 +476,6 @@ export default function MDFiles() {
           </div>
         </div>
         <div className="wc-page-actions">
-          <button
-            type="button"
-            className={`wc-btn ${showSearchToolbar ? 'wc-btn-primary' : 'wc-btn-secondary'}`}
-            onClick={() => setShowSearchToolbar(!showSearchToolbar)}
-          >
-            <Search size={14} /> 查找 (Ctrl+F)
-          </button>
           <button type="button" className="wc-btn wc-btn-secondary" onClick={() => setShowUploadForm(!showUploadForm)}>
             <Upload size={14} /> {showUploadForm ? '取消' : '上传文件'}
           </button>
@@ -468,12 +485,8 @@ export default function MDFiles() {
         </div>
       </div>
 
-      <div className="wc-panel md-upload-panel">
-        <button type="button" className={`wc-panel-header${showUploadForm ? ' open' : ''}`} onClick={() => setShowUploadForm(!showUploadForm)}>
-          <span className="md-upload-panel-title"><Upload size={16} /> 上传 MD 文件</span>
-          <ChevronDown size={16} className="wc-panel-toggle" />
-        </button>
-        {showUploadForm && (
+      {showUploadForm && <div className="wc-panel md-upload-panel">
+          <h2 className="article-upload-heading">上传 Markdown 文件</h2>
           <div className="wc-panel-body">
             <form className="wc-form" onSubmit={handleUpload}>
               <div className="wc-field">
@@ -507,51 +520,47 @@ export default function MDFiles() {
               </div>
             </form>
           </div>
-        )}
-      </div>
+      </div>}
 
-      {showSearchToolbar && (
-        <div className="wc-toolbar animated-toolbar">
-          <div className="wc-search">
-            <Search size={15} className="wc-search-icon" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="wc-search-input"
-              placeholder="搜索文章... (按 Esc 关闭)"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <label className="wc-check">
-            <input
-              type="checkbox"
-              checked={files.length > 0 && selectedIds.length === files.length}
-              onChange={handleSelectAll}
-            />
-            全选本页
-          </label>
-          <label className="wc-check">
-            <input type="checkbox" checked={showPublicOnly} onChange={(e) => setShowPublicOnly(e.target.checked)} />
-            仅公开
-          </label>
-          <button
-            type="button"
-            className="wc-icon-btn"
-            onClick={() => setShowSearchToolbar(false)}
-            title="关闭搜索栏"
-          >
-            <X size={15} />
-          </button>
+      <div className="article-list-summary" aria-label="文章状态统计">
+        {summaryItems.map(([label,count,action,active])=><button key={label} type="button" className={`article-summary-item ${active?'active':''}`} disabled={filterDisabled} aria-pressed={active} aria-label={label} title={label} onClick={action}><span className="article-summary-full">{label}</span><span className="article-summary-short" aria-hidden="true">{label.startsWith('草稿')?'草稿':label}</span><strong>{count??'—'}</strong></button>)}
+      </div>
+      <section className="article-filter-panel" aria-label="文章筛选">
+        <div className="article-filter-primary" data-mobile-expanded={advancedOpen}>
+          <div className="wc-search article-search"><Search size={16} className="wc-search-icon"/><input ref={searchInputRef} className="wc-search-input" aria-label="搜索文章" placeholder="搜索文章标题或标签 (Ctrl+F)" value={search} disabled={filterDisabled} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" className="wc-icon-btn" aria-label="清除搜索" onClick={()=>setSearch('')} disabled={filterDisabled}><X size={15}/></button>}</div>
+          <label className="article-filter-field article-primary-category"><span>一级分类</span><select className="wc-input" aria-label="一级分类" value={category} disabled={filterDisabled} onChange={e=>{setCategory(e.target.value);setSubcategory('')}}><option value="">全部分类</option>{options?.categories.map(c=><option key={c.name}>{c.name}</option>)}</select></label>
+          <label className="article-filter-field article-primary-sort"><span>排序</span><select className="wc-input" aria-label="排序" value={sort} disabled={filterDisabled} onChange={e=>setSort(e.target.value as ArticleListSort)}><option value="default">默认（置顶与手动）</option><option value="published-desc">发布日期 · 新到旧</option><option value="published-asc">发布日期 · 旧到新</option><option value="created-desc">创建时间 · 新到旧</option><option value="created-asc">创建时间 · 旧到新</option><option value="updated-desc">更新时间 · 新到旧</option><option value="updated-asc">更新时间 · 旧到新</option></select></label>
+          <div className="article-view-switch" role="group" aria-label="文章列表视图"><button className={mode==='compact'?'active':''} type="button" aria-pressed={mode==='compact'} onClick={()=>setMode('compact')}><List size={16}/> 列表</button><button className={mode==='cards'?'active':''} type="button" aria-pressed={mode==='cards'} onClick={()=>setMode('cards')}><LayoutGrid size={16}/> 卡片</button></div>
+          <button type="button" className="wc-btn wc-btn-secondary article-more-filters" aria-expanded={advancedOpen} aria-controls="article-advanced-filters" onClick={()=>setAdvancedOpen(!advancedOpen)}>{advancedOpen?'收起筛选':'更多筛选'}{extraFilterCount>0&&`（${extraFilterCount}）`}</button>
+          <button type="button" className="wc-btn wc-btn-secondary article-clear-filters" onClick={clearFilters} disabled={filterDisabled||reorderAllowed}>清除筛选</button>
         </div>
-      )}
+        <div className="article-filter-secondary" id="article-advanced-filters" hidden={!advancedOpen}>
+
+          <label className="article-filter-field"><span>二级分类</span><select className="wc-input" aria-label="二级分类" value={subcategory} disabled={filterDisabled} onChange={e=>setSubcategory(e.target.value)}><option value="">全部子分类</option>{[...new Set((options?.categories||[]).filter(c=>!category||c.name===category).flatMap(c=>c.subcategories))].map(c=><option key={c}>{c}</option>)}</select></label>
+          <label className="article-filter-field"><span>标签</span><select className="wc-input" aria-label="标签" value={tag} disabled={filterDisabled} onChange={e=>setTag(e.target.value)}><option value="">全部标签</option>{options?.tags.map(t=><option key={t}>{t}</option>)}</select></label>
+          <label className="article-filter-field"><span>年份</span><select className="wc-input" aria-label="年份" value={year} disabled={filterDisabled} onChange={e=>setYear(e.target.value)}><option value="">全部年份</option>{options?.years.map(y=><option key={y}>{y}</option>)}</select></label>
+          <label className="article-filter-field article-date-filter"><span>开始日期</span><input className="wc-input" aria-label="开始日期" type="date" value={dateFrom} max={dateTo||undefined} disabled={filterDisabled} onChange={e=>setDateFrom(e.target.value)}/></label>
+          <label className="article-filter-field article-date-filter"><span>结束日期</span><input className="wc-input" aria-label="结束日期" type="date" value={dateTo} min={dateFrom||undefined} disabled={filterDisabled} onChange={e=>setDateTo(e.target.value)}/></label>
+
+        </div>
+      </section>
+      <div className="article-selection-bar">
+        <label className="wc-check"><input type="checkbox" checked={files.length>0&&visibleSelected===files.length} onChange={handleSelectAll} disabled={loading||loadError||batchProcessing}/> 全选本页</label>
+        <span>{selectedIds.length?`已选择 ${selectedIds.length} 篇`:`当前结果 ${total} 篇`}</span>
+        <span className="article-sort-hint">{status==='draft'?'草稿：私有且未定发布日期；':''}{reorderAllowed?'可拖动调整文章顺序':'筛选或按时间排序时不可拖动'}</span>
+        {selectedIds.length>0&&<button className="wc-btn wc-btn-ghost" disabled={batchProcessing} onClick={()=>{setSelectedIds([]);setFailedIds([]);setBatchKind(null)}}>取消选择</button>}
+      </div>
+      {selectedIds.length>0&&<section className="article-batch-bar" aria-label="批量操作">
+        <div className="article-batch-actions"><strong>{batchProcessing?'正在处理…':`批量操作 · ${selectedIds.length} 篇`}</strong><button className="wc-btn wc-btn-secondary" disabled={batchProcessing} onClick={()=>openBatchEditor('category')}><FolderTree size={14}/> 分类</button><button className="wc-btn wc-btn-secondary" disabled={batchProcessing} onClick={()=>openBatchEditor('tags')}><Tags size={14}/> 标签</button><button className="wc-btn wc-btn-secondary" disabled={batchProcessing} onClick={()=>setBatchConfirm('public')}><Globe size={14}/> 批量公开</button><button className="wc-btn wc-btn-secondary" disabled={batchProcessing} onClick={()=>setBatchConfirm('private')}><Lock size={14}/> 批量私密</button><button className="wc-btn wc-btn-secondary" disabled={batchProcessing} onClick={()=>setBatchArchive(true)}><Archive size={14}/> 归档</button><button className="wc-btn wc-btn-danger" disabled={batchProcessing} onClick={()=>setBatchDeleteConfirm(true)}><Trash2 size={14}/> 批量删除</button></div>
+        {failedIds.length>0&&<p className="article-batch-failed" role="status">上次操作失败 {failedIds.length} 篇（编号 {failedIds.join('、')}），已保留失败项。请核对后重试。</p>}
+        {batchKind&&<div className="article-batch-form"><strong>{batchKind==='category'?'替换分类（留空则清除）':'设置标签'}</strong>{batchKind==='category'?<><label>一级分类<input className="wc-input" maxLength={100} value={batchValue} onChange={e=>setBatchValue(e.target.value)} list="article-batch-categories" disabled={batchProcessing}/><datalist id="article-batch-categories">{options?.categories.map(c=><option key={c.name} value={c.name}/>)}</datalist></label><label>二级分类<input className="wc-input" maxLength={100} value={batchSub} onChange={e=>setBatchSub(e.target.value)} disabled={batchProcessing}/></label></>:<><label>处理方式<select className="wc-input" value={batchTagMode} onChange={e=>setBatchTagMode(e.target.value as 'add'|'replace')} disabled={batchProcessing}><option value="add">追加（保留原标签）</option><option value="replace">替换（空值清除全部标签）</option></select></label><label>标签（逗号分隔）<input className="wc-input" maxLength={1000} value={batchValue} onChange={e=>setBatchValue(e.target.value)} disabled={batchProcessing}/></label></>}<button className="wc-btn wc-btn-primary" disabled={batchProcessing||(batchKind==='category'&&!batchValue.trim()&&!!batchSub.trim())||(batchKind==='tags'&&batchTagMode==='add'&&!batchValue.trim())} onClick={()=>setBatchConfirm(batchKind)}>应用到已选文章</button><button className="wc-btn wc-btn-ghost" disabled={batchProcessing} onClick={()=>setBatchKind(null)}>取消</button></div>}
+      </section>}
 
       {loading ? (
         <div className="wc-loading"><Loader2 size={18} className="wc-spinner" /> 加载中...</div>
-      ) : (
+      ) : loadError ? <div className="wc-empty"><p>文章列表加载失败</p><button type="button" className="wc-btn wc-btn-secondary" onClick={()=>void loadFiles()}>重新加载</button></div> : (
         <>
-          <div className="wc-list">
+          <div className={`wc-list article-list article-list-${mode}`}>
             {files.length === 0 ? (
               <div className="wc-empty">
                 <div className="wc-empty-icon"><FileText size={24} strokeWidth={1.5} /></div>
@@ -560,27 +569,27 @@ export default function MDFiles() {
             ) : (
               files.map((file) => {
                 const isPinned = Boolean(file.pinned);
-                const busy = reorderingId === file.id;
+                const busy = reorderingId === file.id || batchProcessing;
                 return (
                 <div
                   key={file.id}
                   data-file-row-id={file.id}
                   onPointerDown={(e) => handleRowPointerDown(e, file)}
-                  className={`wc-list-row ${selectedIds.includes(file.id) ? 'row-selected' : ''}`}
+                  className={`wc-list-row ${isPinned?'article-row-pinned':''} ${selectedIds.includes(file.id) ? 'row-selected' : ''} ${menuId===file.id?'article-row-open':''}`}
                   style={{
                     outline: dragOverId === file.id ? '2px dashed var(--primary-500, #ec4899)' : undefined,
                     outlineOffset: dragOverId === file.id ? '-2px' : undefined,
                     opacity: draggedId === file.id ? 0.45 : 1,
-                    cursor: search ? undefined : draggedId === file.id ? 'grabbing' : 'grab',
+                    cursor: !reorderAllowed ? undefined : draggedId === file.id ? 'grabbing' : 'grab',
                   }}
                 >
                   <span
-                    title={search ? '清空搜索后可拖拽排序' : '拖拽调整文章顺序'}
+                    title={!reorderAllowed ? '清空搜索后可拖拽排序' : '拖拽调整文章顺序'}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      cursor: search ? 'default' : 'grab',
-                      opacity: search ? 0.25 : 0.55,
+                      cursor: !reorderAllowed ? 'default' : 'grab',
+                      opacity: !reorderAllowed ? 0.25 : 0.55,
                       paddingRight: '0.2rem',
                     }}
                   >
@@ -590,7 +599,7 @@ export default function MDFiles() {
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(file.id)}
-                      onChange={() => handleToggleSelect(file.id)}
+                      aria-label={`选择 ${file.title}`} disabled={batchProcessing} onChange={() => handleToggleSelect(file.id)}
                     />
                   </label>
                   <div className="wc-list-row-main">
@@ -603,10 +612,13 @@ export default function MDFiles() {
                           <Pin size={10} /> 置顶
                         </span>
                       )}
-                      <span>{file.title}</span>
+                      <Link to={`/md-files/${file.id}/edit`} className="article-row-title-link">{file.title}</Link>
                     </h3>
-                    <p className="wc-list-row-desc">{file.description || '无描述'}</p>
-                    <div className="wc-list-row-meta">
+                    <p className="wc-list-row-desc article-row-description">{file.description || '无描述'}</p>
+                    <div className="wc-list-row-meta" title={`${file.published||new Date(file.created_at).toLocaleDateString()} · ${file.word_count} 字 · ${[file.category,file.subcategory].filter(Boolean).join(' / ')||'未分类'} · ${file.is_public?'公开':'私有'}`}>
+                      <span className={file.is_public ? 'wc-badge wc-badge-success' : 'wc-badge wc-badge-muted'} title={file.is_public?'已设为公开权限；实际前台显示还取决于日期和保护状态':file.published?'私有文章':'私有且未定发布日期的草稿'}>
+                        {file.is_public ? <><Globe size={10} /> 已设公开</> : <><Lock size={10} /> {file.published?'私有':'草稿'}</>}
+                      </span>
                       <span><Calendar size={12} /> {file.published || new Date(file.created_at).toLocaleDateString()}</span>
                       <span><FileText size={12} /> {file.word_count} 字</span>
                       {file.category && (
@@ -614,35 +626,29 @@ export default function MDFiles() {
                           <FolderTree size={12} /> {file.category}{file.subcategory ? ` › ${file.subcategory}` : ''}
                         </span>
                       )}
-                      <span className={file.is_public ? 'wc-badge wc-badge-success' : 'wc-badge wc-badge-muted'}>
-                        {file.is_public ? <><Globe size={10} /> 公开</> : <><Lock size={10} /> 私有</>}
-                      </span>
                     </div>
                     {file.tags && (
-                      <div className="wc-tag-row">
-                        {file.tags.split(',').map((tag, i) => (
+                      <div className="wc-tag-row" title={file.tags}>
+                        {file.tags.split(/[,，;；]/).filter(t=>t.trim()).map((tag, i) => (
                           <span key={i} className="wc-tag">{tag.trim()}</span>
                         ))}
                       </div>
                     )}
                   </div>
-                  <div className="wc-list-row-actions">
-                    <button
-                      type="button"
-                      className="wc-icon-btn"
-                      disabled={busy}
-                      onClick={() => handleMoveToTop(file)}
-                      title={isPinned ? '移至置顶最前' : '移至最前（紧随置顶之后优先显示）'}
-                    >
-                      <ArrowUpToLine size={15} />
-                    </button>
-                    <Link to={`/md-files/${file.id}/edit`} className="wc-icon-btn" title="编辑"><Pencil size={15} /></Link>
-                    <button type="button" className="wc-icon-btn" onClick={() => handleDownload(file.id)} title="下载"><Download size={15} /></button>
-                    <button type="button" className="wc-icon-btn" onClick={() => handleTogglePublic(file.id)} title={file.is_public ? '设为私有' : '设为公开'}>
-                      {file.is_public ? <Lock size={15} /> : <Globe size={15} />}
-                    </button>
-                    <button type="button" className="wc-icon-btn" onClick={() => setArchiveTargetId(file.id)} title="归档"><Archive size={15} /></button>
-                    <button type="button" className="wc-icon-btn wc-icon-btn-danger" onClick={() => setDeleteTargetId(file.id)} title="删除"><Trash2 size={15} /></button>
+                  <div className="wc-list-row-actions article-row-actions">
+                    <Link to={`/md-files/${file.id}/edit`} className="wc-btn wc-btn-secondary article-edit-link" title="编辑" aria-label={`编辑 ${file.title}`}><Pencil size={14}/><span>编辑</span></Link>
+                    <div className="article-row-menu">
+                      <button id={`article-more-${file.id}`} type="button" className="wc-icon-btn" disabled={busy} aria-label={`${file.title} 更多操作`} aria-expanded={menuId===file.id} onClick={e=>openRowMenu(file.id,e.currentTarget)} title="更多操作"><MoreHorizontal size={18}/></button>
+                      {menuId===file.id&&menuPlacement&&createPortal(<div className="article-row-menu-panel article-row-menu-portal" style={menuPlacement} role="group" aria-label="文章操作" onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==document.getElementById('article-more-'+file.id))setMenuId(null)}}>
+                        <button type="button" onClick={()=>{closeRowMenu();setRenameFile(file)}}><Pencil size={14}/> 修改标题</button>
+                        <button type="button" disabled={!reorderAllowed||busy} onClick={()=>{closeRowMenu();void handleMoveToTop(file)}}><ArrowUpToLine size={14}/> 移到最前</button>
+                        <button type="button" onClick={()=>{closeRowMenu();void MdService.updateMdFileApiV1MdFilesFileIdPut(file.id,{pinned:!isPinned}).then(()=>{toast.success('置顶状态已更新');void loadFiles()}).catch(()=>toast.error('置顶操作失败'))}}><Pin size={14}/>{isPinned?'取消置顶':'设为置顶'}</button>
+                        <button type="button" onClick={()=>{closeRowMenu();void handleDownload(file.id)}}><Download size={14}/> 下载 Markdown</button>
+                        <button type="button" onClick={()=>{closeRowMenu();if(file.is_public||window.confirm('确认公开此文章？'))void handleTogglePublic(file.id)}}>{file.is_public?<Lock size={14}/>:<Globe size={14}/>} {file.is_public?'设为私有':'设为公开'}</button>
+                        <button type="button" onClick={()=>{closeRowMenu();setArchiveTargetId(file.id)}}><Archive size={14}/> 归档</button>
+                        <button type="button" className="article-menu-danger" title="删除" onClick={()=>{closeRowMenu();setDeleteTargetId(file.id)}}><Trash2 size={14}/> 删除</button>
+                      </div>,document.fullscreenElement||document.body)}
+                    </div>
                   </div>
                 </div>
                 );
@@ -691,7 +697,7 @@ export default function MDFiles() {
                   <button
                     type="button"
                     className="wc-pagination-btn"
-                    disabled={page === 1}
+                    disabled={batchProcessing || page === 1}
                     onClick={() => setPage(page - 1)}
                   >
                     上一页
@@ -704,7 +710,7 @@ export default function MDFiles() {
                         key={p}
                         type="button"
                         className={`wc-pagination-btn ${p === page ? 'active' : ''}`}
-                        onClick={() => setPage(p)}
+                        disabled={batchProcessing} onClick={() => setPage(p)}
                       >
                         {p}
                       </button>
@@ -713,7 +719,7 @@ export default function MDFiles() {
                   <button
                     type="button"
                     className="wc-pagination-btn"
-                    disabled={page >= totalPages}
+                    disabled={batchProcessing || page >= totalPages}
                     onClick={() => setPage(page + 1)}
                   >
                     下一页
@@ -726,44 +732,9 @@ export default function MDFiles() {
       )}
 
       {/* 底部多选批量操作悬浮玻璃岛 */}
-      {selectedIds.length > 0 && (
-        <div className="batch-floating-island">
-          <span className="batch-count">已选中 {selectedIds.length} 篇文章</span>
-          <div className="batch-actions-btn-group">
-            <button
-              type="button"
-              className="wc-btn wc-btn-secondary"
-              onClick={() => handleBatchPublish(true)}
-              disabled={batchProcessing}
-            >
-              <Globe size={14} /> 批量公开
-            </button>
-            <button
-              type="button"
-              className="wc-btn wc-btn-secondary"
-              onClick={() => handleBatchPublish(false)}
-              disabled={batchProcessing}
-            >
-              <Lock size={14} /> 批量私有
-            </button>
-            <button
-              type="button"
-              className="wc-btn wc-btn-danger"
-              onClick={() => setBatchDeleteConfirm(true)}
-              disabled={batchProcessing}
-            >
-              <Trash2 size={14} /> 批量删除
-            </button>
-            <button
-              type="button"
-              className="wc-btn wc-btn-ghost"
-              onClick={() => setSelectedIds([])}
-            >
-              取消选择
-            </button>
-          </div>
-        </div>
-      )}
+      <ConfirmModal isOpen={batchConfirm!==null} title="确认批量操作" message={batchConfirm==='public'?`确认将 ${selectedIds.length} 篇文章设为公开？`:batchConfirm==='private'?`确认将 ${selectedIds.length} 篇文章设为私有？`:batchConfirm==='category'?`确认替换 ${selectedIds.length} 篇文章的分类？原分类将被覆盖。`:`确认对 ${selectedIds.length} 篇文章${batchTagMode==='add'?'追加':'替换'}标签？`} onCancel={()=>setBatchConfirm(null)} onConfirm={()=>{const action=batchConfirm;setBatchConfirm(null);if(action==='public'||action==='private')void handleBatchPublish(action==='public');else if(action)void applyBatchMetadata()}}/>
+      <PromptModal isOpen={batchArchive} title="批量归档" message={`将 ${selectedIds.length} 篇文章归档，可填写归档原因（选填）。`} onConfirm={reason=>{setBatchArchive(false);void executeBatch(id=>MdService.archiveMdFileApiV1MdFilesFileIdArchivePost(id,reason),'批量归档')}} onCancel={()=>setBatchArchive(false)}/>
+      <PromptModal isOpen={renameFile!==null} title="修改文章标题" message="仅修改文章标题，不改变正文内容。" defaultValue={renameFile?.title} onConfirm={renameArticle} onCancel={()=>{if(!renameBusy)setRenameFile(null)}}/>
 
       {/* 批量删除确认弹窗 */}
       <ConfirmModal

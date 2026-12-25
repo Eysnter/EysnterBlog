@@ -15,6 +15,7 @@ import {defaultKeymap} from '@codemirror/commands';
 import {tags} from '@lezer/highlight';
 import {articleSourceSmartInput} from './articleSourceSmartInput';
 import {articleSourceViewEnhancements,resolveVisibleSourceLine,unfoldArticleSource} from './articleSourceViewEnhancements';
+import {articleDslTokens} from '../utils/articleDslTokens';
 import './ArticleMarkdownSourceEditor.css';
 
 export type ArticleSourceDirection='forward'|'backward'|'none';
@@ -87,6 +88,7 @@ function fenceDecorations(view:EditorView):DecorationSet {
   for(let number=from;number<=to;number++){
    if(seen.has(number))continue;seen.add(number);const line=view.state.doc.line(number);
    if(line.length>5000)continue;
+   for(const token of articleDslTokens(line.text,pos=>inCode(line.from+pos)))marks.push(Decoration.mark({class:"cm-article-dsl-"+token.kind}).range(line.from+token.from,line.from+token.to));
    // Site's extended marker syntax: decorate as literal authored text only.
    for(const match of line.text.matchAll(/==([^=\n]+)==(?:\{\.(primary|secondary|tertiary|error|tip)\})?/g)){
     const pos=line.from+(match.index??0);if(inCode(pos)||inCode(pos+2))continue;
@@ -211,3 +213,4 @@ const ArticleMarkdownSourceEditor=forwardRef<ArticleSourceHandle,ArticleSourceEd
  return <div ref={host} className="article-markdown-source-editor"/>;
 });
 export default ArticleMarkdownSourceEditor;
+

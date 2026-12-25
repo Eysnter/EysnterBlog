@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1 import visit_analytics, visit_analytics_advanced
 
 from app.api.v1 import (
     admin,
@@ -33,6 +34,8 @@ from app.api.v1 import (
 from app.core.config import settings as _settings
 
 api_router = APIRouter()
+api_router.include_router(visit_analytics.router, prefix="/visit-analytics")
+api_router.include_router(visit_analytics_advanced.router, prefix="/visit-analytics")
 
 # api_router.include_router(texts.router, prefix="/texts", tags=["文本"])//废弃
 api_router.include_router(auth.router, prefix="/auth", tags=["认证"])
@@ -85,3 +88,5 @@ if _settings.ENVIRONMENT.lower() != "production":
     api_router.include_router(
         test_exceptions.router, prefix="/test-exceptions", tags=["异常处理测试"]
     )
+
+

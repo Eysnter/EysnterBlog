@@ -22,9 +22,26 @@ from app.services.link import LinkService
 from app.services.public_dashboard import public_dashboard
 from app.models.project_info import ProjectInfo
 from app.models.resource_link import ResourceLink
+from app.models.site_bill import SiteBill
+from app.models.site_changelog import SiteChangelog
+from app.models.site_comment import SiteComment
 from app.models.skill import Skill
 from app.models.sponsor import Sponsor
 from app.models.timeline import Timeline
+from app.api.v1.bills import summarize_bills
+from app.api.v1.changelogs import serialize_changelog
+from app.services.friend_health import probe_friends_health
+from app.services.comment_service import (
+    check_like_once,
+    check_rate_limit,
+    detect_mood_tag,
+    hash_ip,
+    parse_ua_label,
+    read_comment_settings,
+    resolve_avatar,
+    sanitize_website,
+    serialize_public_comment,
+)
 from app.services.minio_service import minio_service
 
 router = APIRouter(prefix="/public")
@@ -279,6 +296,147 @@ def check_friend_apply_status(
     }
 
 
+@router.get("/friends/health")
+async def public_friends_health(refresh: bool = Query(default=False), db: Session = Depends(get_db)):
+    return await probe_friends_health(db, force_refresh=refresh)
+
+
+@router.get("/comments/recent")
+def public_recent_comments(limit: int = Query(default=6, ge=1, le=20), db: Session = Depends(get_db)):
+    cfg = read_comment_settings(db)
+    if not cfg["enable"]:
+        return {"enabled": False, "items": []}
+    rows = (
+        db.query(SiteComment)
+        .filter(SiteComment.status == "approved")
+        .order_by(SiteComment.created_at.desc(), SiteComment.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return {"enabled": True, "items": [serialize_public_comment(r) for r in rows]}
+
+
+@router.get("/comments")
+def public_list_comments(page_key: str = Query(..., min_length=1, max_length=120), db: Session = Depends(get_db)):
+    cfg = read_comment_settings(db)
+    if not cfg["enable"]:
+        return {"enabled": False, "require_moderation": cfg["requireModeration"], "total": 0, "items": []}
+    rows = (
+        db.query(SiteComment)
+        .filter(SiteComment.page_key == page_key.strip(), SiteComment.status == "approved")
+        .order_by(SiteComment.is_pinned.desc(), SiteComment.created_at.desc(), SiteComment.id.desc())
+        .limit(300)
+        .all()
+    )
+    roots = [r for r in rows if r.parent_id is None]
+    child_map: dict[int, list[SiteComment]] = {}
+    for r in rows:
+        if r.parent_id is not None:
+            child_map.setdefault(r.parent_id, []).append(r)
+    items = []
+    for root in roots:
+        children = sorted(child_map.get(root.id, []), key=lambda x: (x.created_at or 0, x.id))
+        items.append(serialize_public_comment(root, [serialize_public_comment(c) for c in children]))
+    return {
+        "enabled": True,
+        "require_moderation": cfg["requireModeration"],
+        "welcome": cfg["guestbookWelcome"],
+        "total": len(rows),
+        "items": items,
+    }
+
+
+@router.post("/comments")
+async def public_create_comment(request: Request, db: Session = Depends(get_db)):
+    cfg = read_comment_settings(db)
+    if not cfg["enable"]:
+        raise HTTPException(status_code=403, detail="评论功能当前已关闭")
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="请求体必须是有效的 JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="请求格式无效")
+
+    if str(body.get("hp") or "").strip():
+        raise HTTPException(status_code=400, detail="检测到异常提交")
+
+    page_key = str(body.get("page_key") or "").strip()[:120]
+    page_title = str(body.get("page_title") or "").strip()[:160]
+    nickname = str(body.get("nickname") or "").strip()[:60]
+    email = str(body.get("email") or "").strip()[:120]
+    website = sanitize_website(str(body.get("website") or ""))
+    content = str(body.get("content") or "").strip()
+    mood_req = str(body.get("mood_tag") or "").strip()
+
+    if not page_key or not nickname:
+        raise HTTPException(status_code=422, detail="请填写你的昵称哦～")
+    if len(content) < 2 or len(content) > 1500:
+        raise HTTPException(status_code=422, detail="评论内容请保持在 2 至 1500 字之间")
+
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    ip_digest = hash_ip(ip)
+    rate_err = check_rate_limit(ip_digest)
+    if rate_err:
+        raise HTTPException(status_code=429, detail=rate_err)
+
+    low_text = f"{nickname} {content}".lower()
+    for kw in cfg["blockedKeywords"]:
+        if kw and kw in low_text:
+            raise HTTPException(status_code=422, detail="评论区违规：包含限制词。原因：内容命中站长设置的过滤关键词，请修改后再发布。")
+
+    parent_id = None
+    reply_to_id = None
+    reply_to_nickname = None
+    raw_reply = body.get("reply_to_id")
+    if raw_reply is not None and str(raw_reply).isdigit():
+        target = db.query(SiteComment).filter(SiteComment.id == int(raw_reply), SiteComment.page_key == page_key).first()
+        if target:
+            parent_id = target.parent_id or target.id
+            reply_to_id = target.id
+            reply_to_nickname = target.nickname
+
+    status = "pending" if cfg["requireModeration"] else "approved"
+    row = SiteComment(
+        page_key=page_key,
+        page_title=page_title,
+        parent_id=parent_id,
+        reply_to_id=reply_to_id,
+        reply_to_nickname=reply_to_nickname,
+        nickname=nickname,
+        email=email or None,
+        website=website or None,
+        avatar_url=resolve_avatar(email),
+        content=content,
+        mood_tag=detect_mood_tag(content, mood_req),
+        is_owner=False,
+        is_pinned=False,
+        status=status,
+        ip_hash=ip_digest,
+        ua_label=parse_ua_label(request.headers.get("user-agent")),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "status": status,
+        "message": "评论已发布，感谢你的星语留痕 ✨" if status == "approved" else "评论已收到，等待站主审核通过后展示 ⏳",
+        "comment": serialize_public_comment(row),
+    }
+
+
+@router.post("/comments/{comment_id}/like")
+def public_like_comment(comment_id: int, request: Request, db: Session = Depends(get_db)):
+    row = db.query(SiteComment).filter(SiteComment.id == comment_id, SiteComment.status == "approved").first()
+    if not row:
+        raise HTTPException(status_code=404, detail="评论不存在")
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    if check_like_once(comment_id, hash_ip(ip)):
+        row.likes = int(row.likes or 0) + 1
+        db.commit()
+    return {"id": row.id, "likes": int(row.likes or 0)}
+
+
 @router.get("/{page}")
 def section(page: str, db: Session = Depends(get_db)):
     def active(model):
@@ -462,4 +620,25 @@ def section(page: str, db: Session = Depends(get_db)):
     if page == "sponsors":
         return [dict(name="匿名" if r.is_anonymous else r.name, message=r.message or "")
                 for r in active(Sponsor)]
+    if page == "changelogs":
+        rows = (
+            db.query(SiteChangelog)
+            .filter(SiteChangelog.is_published.is_(True))
+            .order_by(
+                SiteChangelog.is_pinned.desc(),
+                SiteChangelog.release_date.desc(),
+                SiteChangelog.sort_order.desc(),
+                SiteChangelog.id.desc(),
+            )
+            .all()
+        )
+        return [serialize_changelog(r) for r in rows]
+    if page == "bills":
+        rows = (
+            db.query(SiteBill)
+            .filter(SiteBill.is_published.is_(True))
+            .order_by(SiteBill.sort_order.desc(), SiteBill.paid_date.desc(), SiteBill.id.desc())
+            .all()
+        )
+        return summarize_bills(rows)
     raise HTTPException(404)

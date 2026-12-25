@@ -127,6 +127,8 @@ class RequestStatsMiddleware(BaseHTTPMiddleware):
         self._table_created = False
 
     async def dispatch(self, request: Request, call_next):
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+            return await call_next(request)
         # 记录请求开始时间
         start_time = time.time()
 
@@ -241,3 +243,4 @@ class RequestStatsMiddleware(BaseHTTPMiddleware):
                     db.close()
                 except Exception as e:
                     logger.warning(f"关闭数据库连接时发生异常: {e}")
+

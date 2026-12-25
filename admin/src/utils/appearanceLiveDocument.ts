@@ -1,4 +1,6 @@
-export const previewOrigin=()=>location.hostname==='localhost'?'http://localhost:13471':'http://127.0.0.1:13471';
+import {trustedPreviewOrigin} from './previewOriginPolicy';
+import {sanitizeCenterCardBackgrounds} from './pageWidgetsCatalog';
+export const previewOrigin=()=>trustedPreviewOrigin(location.origin)??location.origin;
 type Dict=Record<string,unknown>;
 const object=(v:unknown):Dict=>v&&typeof v==='object'&&!Array.isArray(v)?v as Dict:{};
 const scalar=(v:unknown)=>typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=300;
@@ -13,18 +15,32 @@ const textUrl=(v:unknown):string=>{
 /** Send only public presentation fields to the locally bound renderer, never auth,
  * admin settings, external links, cursor scripts or untrusted remote asset URLs. */
 export function liveAppearanceDraft(raw:unknown){
- const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion');
+ const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset');
  const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);
- const layout=pick(s.layout,'pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode');
+ const layout=pick(s.layout,'pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode showCategoryBar');
+ if(Array.isArray(object(s.layout).dashboardSections)){layout.dashboardSections=(object(s.layout).dashboardSections as unknown[]).slice(0,10).map(x=>pick(x,'id visible'))}
  layout.brandCustomIcon=textUrl(object(s.layout).brandCustomIcon);
  const fonts=pick(s.fonts,'cjkPreset cjkCustomName latinPreset latinCustomName monoPreset monoCustomName headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize');
  for(const k of ['cjkCustomUrl','latinCustomUrl','monoCustomUrl'])fonts[k]=textUrl(object(s.fonts)[k]);
  const sidebar=pick(s.sidebar,'enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable');
  const article=pick(s.article,'entranceMotion codeLightTheme codeDarkTheme showLineNumbers lastUpdatedEnable lastUpdatedMinDays discoveryEnable relatedCount randomCount shareEnable licenseEnable tocStyle tocDepth tocBadgeStyle tocDefaultExpand tocIndicatorMode tocAutoExpand tocShowToolbar');
- const pageWidgets:Dict={};for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){const data=object(object(s.pageWidgets)[key]);if(Array.isArray(data.left)&&Array.isArray(data.right))pageWidgets[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>pick(x,'id slot collapseAfter'))]))}
- return {theme:t,banner,layout,fonts,article,sidebar,pageWidgets};
+ const cleanCardBg=(rawBg:unknown)=>{
+  const bg=object(rawBg);const m=bg.mode;const enabled=bg.enabled===false?{enabled:false}:{};
+  if(m==='default'&&bg.enabled===false)return {mode:m,...enabled};
+  if(m==='inherit'||m==='transparent')return {mode:m,...enabled};
+  if(m!=='color'&&m!=='gradient'&&m!=='image')return undefined;
+  if(m==='color')return {mode:'color',...enabled,color:typeof bg.color==='string'?bg.color.slice(0,40):'',opacity:typeof bg.opacity==='number'?bg.opacity:92};
+  if(m==='gradient')return {mode:'gradient',...enabled,gradient:typeof bg.gradient==='string'?bg.gradient.slice(0,220):'sakura-mist',opacity:typeof bg.opacity==='number'?bg.opacity:95};
+  const safeImg=textUrl(bg.imageUrl);
+  if(!safeImg)return undefined;
+  return {mode:'image',...enabled,imageUrl:safeImg,imagePos:bg.imagePos==='center'||bg.imagePos==='cover'||bg.imagePos==='left'?bg.imagePos:'right',...pick(bg,'imageX imageY scale blur mobileHide'),veilStrength:typeof bg.veilStrength==='number'?bg.veilStrength:72,opacity:typeof bg.opacity==='number'?bg.opacity:88};
+ };
+ layout.centerCardBackgrounds=Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(object(s.layout).centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:cleanCardBg(bg);return clean?[[id,clean]]:[]}));
+ const pageWidgets:Dict={};for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){const data=object(object(s.pageWidgets)[key]);if(Array.isArray(data.left)&&Array.isArray(data.right))pageWidgets[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]))}
+ const customWidgets=Array.isArray(s.customWidgets)?(s.customWidgets as unknown[]).slice(0,24).map(x=>{const rec=object(x);return {...pick(rec,'id name kind content targetDate linkText'),imageUrl:textUrl(rec.imageUrl)}}):[];
+ return {theme:t,banner,layout,fonts,article,sidebar,pageWidgets,customWidgets};
 }
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function rootAttrs(raw:string,tag:'html'|'body'){
@@ -42,7 +58,7 @@ function approvedAsset(value:string,kind:'image'|'css',origin:string){
 /** Parse into an inert template (no network or script evaluation); project a read-only
  * snapshot with a restrictive policy before any article markup reaches the frame. */
 export function safePreviewDocument(raw:string,path:string){
- const origin=previewOrigin();if(raw.length>9_000_000)throw Error('页面内容超过预览上限');
+ const origin=trustedPreviewOrigin(location.origin);if(!origin)throw Error('untrusted preview origin');if(raw.length>9_000_000)throw Error('页面内容超过预览上限');
  const t=document.createElement('template');t.innerHTML=raw;
  for(const e of t.content.querySelectorAll('script,noscript,template,iframe,frame,frameset,object,embed,portal,meta,base,audio,video,track,canvas,foreignObject,animate,animateTransform,set,link:not([rel="stylesheet"]),[data-mascot-stage],#pio-container'))e.remove();
  const head:string[]=[];for(const e of t.content.querySelectorAll('link,style')){if(e.tagName==='STYLE'){head.push('<style>'+e.textContent!.replace(/<\/style/gi,'<\\/style')+'</style>')}else{const u=approvedAsset(e.getAttribute('href')||'','css',origin);if(u)head.push('<link rel="stylesheet" href="'+esc(u)+'">')}e.remove();}

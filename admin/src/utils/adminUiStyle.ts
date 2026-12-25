@@ -8,8 +8,14 @@ export type AdminCardRadius = 'compact' | 'standard' | 'soft';
 export type AdminIslandPosition = 'top-right' | 'top-center' | 'hidden';
 export type AdminContentWidth = 'standard' | 'wide' | 'full';
 export type AdminDensity = 'comfortable' | 'compact';
+export type AdminLayoutMode = 'cozy';
+export type AdminCozyPalette = 'latte' | 'mint' | 'peach';
+export type AdminCozyNavStyle = 'notebook' | 'dock';
 
 export interface AdminUiStyle {
+  layoutMode: AdminLayoutMode;
+  cozyPalette: AdminCozyPalette;
+  cozyNavStyle: AdminCozyNavStyle;
   bgMode: AdminBgMode;
   bgCustomUrl: string;
   bgOverlayOpacity: number;
@@ -27,6 +33,9 @@ export interface AdminUiStyle {
 }
 
 export const DEFAULT_ADMIN_UI_STYLE: AdminUiStyle = {
+  layoutMode: 'cozy',
+  cozyPalette: 'peach',
+  cozyNavStyle: 'notebook',
   bgMode: 'default',
   bgCustomUrl: '',
   bgOverlayOpacity: 20,
@@ -54,6 +63,16 @@ function clampNumber(val: unknown, min: number, max: number, fallback: number): 
 
 export function normalizeAdminUiStyle(raw: unknown): AdminUiStyle {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  // All saved legacy layout preferences migrate to the only supported shell.
+  const layoutMode: AdminLayoutMode = 'cozy';
+  const cozyPalette: AdminCozyPalette =
+    obj.cozyPalette === 'latte' || obj.cozyPalette === 'mint' || obj.cozyPalette === 'peach'
+      ? obj.cozyPalette
+      : DEFAULT_ADMIN_UI_STYLE.cozyPalette;
+  const cozyNavStyle: AdminCozyNavStyle =
+    obj.cozyNavStyle === 'notebook' || obj.cozyNavStyle === 'dock'
+      ? obj.cozyNavStyle
+      : DEFAULT_ADMIN_UI_STYLE.cozyNavStyle;
   const bgMode: AdminBgMode =
     obj.bgMode === 'custom' || obj.bgMode === 'gradient' || obj.bgMode === 'default'
       ? obj.bgMode
@@ -88,6 +107,9 @@ export function normalizeAdminUiStyle(raw: unknown): AdminUiStyle {
       : clampNumber(obj.defaultHue, 0, 360, 350);
 
   return {
+    layoutMode,
+    cozyPalette,
+    cozyNavStyle,
     bgMode,
     bgCustomUrl: typeof obj.bgCustomUrl === 'string' ? obj.bgCustomUrl.trim() : '',
     bgOverlayOpacity: clampNumber(
@@ -165,6 +187,9 @@ export function applyAdminUiStyle(
   };
   root.style.setProperty('--admin-content-max-width', widthMap[style.contentMaxWidth]);
 
+  root.dataset.adminMode = style.layoutMode;
+  root.dataset.cozyPalette = style.cozyPalette;
+  root.dataset.cozyNav = style.cozyNavStyle;
   root.dataset.adminBgMode = style.bgMode;
   root.dataset.adminBgDrift = style.bgDrift ? 'on' : 'off';
   root.dataset.adminDensity = style.density;
@@ -228,7 +253,16 @@ function authConfig() {
   };
 }
 
+let pendingSavePromise: Promise<AdminUiStyle> | null = null;
+
 export async function fetchAdminUiStyleFromServer(): Promise<AdminUiStyle> {
+  if (pendingSavePromise) {
+    try {
+      return await pendingSavePromise;
+    } catch {
+      // fall through to fresh fetch
+    }
+  }
   const res = await axios.get('/api/v1/site-config/appearance', authConfig());
   const rawSettings = res.data?.settings ?? res.data?.appearance_settings ?? {};
   return normalizeAdminUiStyle(rawSettings?.adminUi);
@@ -236,27 +270,36 @@ export async function fetchAdminUiStyleFromServer(): Promise<AdminUiStyle> {
 
 export async function saveAdminUiStyleToServer(nextStyle: AdminUiStyle): Promise<AdminUiStyle> {
   const normalized = normalizeAdminUiStyle(nextStyle);
-  // 先读取完整外观配置，仅合并 adminUi 字段，绝不覆盖前台个性化配置
-  const currentRes = await axios.get('/api/v1/site-config/appearance', authConfig());
-  const currentSettings =
-    (currentRes.data?.settings ?? currentRes.data?.appearance_settings ?? {}) as Record<
-      string,
-      unknown
-    >;
+  const task = (async () => {
+    // 先读取完整外观配置，仅合并 adminUi 字段，绝不覆盖前台个性化配置
+    const currentRes = await axios.get('/api/v1/site-config/appearance', authConfig());
+    const currentSettings =
+      (currentRes.data?.settings ?? currentRes.data?.appearance_settings ?? {}) as Record<
+        string,
+        unknown
+      >;
 
-  const mergedPayload = {
-    ...currentSettings,
-    adminUi: normalized,
-  };
+    const mergedPayload = {
+      ...currentSettings,
+      adminUi: normalized,
+    };
 
-  await axios.put(
-    '/api/v1/site-config/appearance',
-    {
-      settings: mergedPayload,
-      reset_visitor_cache: false,
-    },
-    authConfig(),
-  );
+    await axios.put(
+      '/api/v1/site-config/appearance',
+      {
+        settings: mergedPayload,
+        reset_visitor_cache: false,
+      },
+      authConfig(),
+    );
 
-  return applyAdminUiStyle(normalized, { persistLocal: true });
+    return applyAdminUiStyle(normalized, { persistLocal: true });
+  })();
+
+  pendingSavePromise = task;
+  try {
+    return await task;
+  } finally {
+    if (pendingSavePromise === task) pendingSavePromise = null;
+  }
 }

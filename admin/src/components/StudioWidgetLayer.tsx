@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { measuredWidgetDocument, type NativeWidgetContext, type WidgetStudioPublicData } from '../utils/widgetStudioPublicPreview';
-import { WIDGET_CATALOG_MAP, type PageWidgetId } from '../utils/pageWidgetsCatalog';
+import { WIDGET_CATALOG_MAP, isCustomWidgetId, type PageWidgetId } from '../utils/pageWidgetsCatalog';
 import {mountWorkbenchFrame,usePreferTrustedWorkbenchFrame} from '../utils/opaqueFrameViewport';
 
 interface WidgetBox { id:PageWidgetId; x:number; y:number; width:number; height:number; }
 interface LayerGeometry { width:number; height:number; boxes:WidgetBox[]; }
+interface PaintBundle { channel:string;nonce:string;html:string; }
+const widths=(g:LayerGeometry)=>JSON.stringify([Math.round(g.width),g.boxes.map(b=>[b.id,Math.round(b.width)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
 interface Props { gridRef:RefObject<HTMLDivElement|null>; data?:WidgetStudioPublicData; enabled?:boolean; onReady?:(ready:boolean)=>void; }
 const ROOT_SELECTOR='.ws-card-visual .wsp-card[data-preview-widget][data-preview-render="ssr"]';
 const MAX_BOXES=35,MAX_DIMENSION=16000;
@@ -13,7 +15,7 @@ const round=(n:number)=>Math.round(n*1000)/1000;
 const supported=()=>typeof HTMLIFrameElement!=='undefined'&&'credentialless' in HTMLIFrameElement.prototype;
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=MAX_DIMENSION;
 const px=(s:string)=>Number.parseFloat(s)||0;
-function catalogId(id:unknown):id is PageWidgetId { return typeof id==='string'&&Object.hasOwn(WIDGET_CATALOG_MAP,id); }
+function catalogId(id:unknown):id is PageWidgetId { return typeof id==='string'&&(Object.hasOwn(WIDGET_CATALOG_MAP,id)||isCustomWidgetId(id)); }
 function shells(grid:HTMLElement){
  const result=new Map<PageWidgetId,HTMLElement>();
  for(const node of grid.querySelectorAll<HTMLElement>(ROOT_SELECTOR)){
@@ -63,7 +65,7 @@ function makeSecret(){
  * update the existing document through its finite-numeric message protocol. */
 function sourcePayload(context:NativeWidgetContext,data:WidgetStudioPublicData,ids:PageWidgetId[]){
  const fragments=ids.slice(0,MAX_BOXES).flatMap(id=>{
-  if(!catalogId(id)||!/^[a-z][a-z0-9-]{0,50}$/.test(id))return [];
+  if(!catalogId(id)||!/^(?:[a-z][a-z0-9-]{0,50}|custom:[a-z0-9_-]{1,32})$/.test(id))return [];
   const fragment=data.widgets[id]?.fragment;
   if(!fragment||fragment.length>1_000_000)return [];
   return ['<div data-studio-native-slot="'+id+'">'+fragment+'</div>'];
@@ -82,6 +84,8 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
  const frame=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();
  const [visibleIds,setVisibleIds]=useState<PageWidgetId[]>([]);
  const [ready,setReady]=useState(false);
+ const [paintedBundle,setPaintedBundle]=useState<PaintBundle|null>(null);
+ const paintedRef=useRef<{bundle:PaintBundle;widths:string}|null>(null);
  const latestGeometry=useRef<LayerGeometry>(empty);
  const latestData=useRef(data);
  const layoutSender=useRef<(() => void)|null>(null);
@@ -91,13 +95,20 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
 
  useLayoutEffect(()=>{
   const grid=gridRef.current;
-  if(!active||!grid||!latestData.current){latestGeometry.current=empty;setVisibleIds([]);setReady(false);return;}
+  if(!active||!grid||!latestData.current){latestGeometry.current=empty;setVisibleIds([]);setReady(false);paintedRef.current=null;setPaintedBundle(null);return;}
   let raf=0,observed=new Set<Element>();
   const ro=new ResizeObserver(schedule);
   function measure(){
    const currentData=latestData.current;if(!currentData)return;
    const snapshot=measureStudioWidgetLayer(grid!,currentData);
    latestGeometry.current=snapshot;
+   // Old measurements are valid only at their original set of widths. Never
+   // paint an old desktop overlay above a resized/mobile semantic fallback.
+   if(paintedRef.current&&paintedRef.current.widths!==widths(snapshot)){
+     const old=grid!.querySelector<HTMLElement>('[data-studio-widget-paint="'+paintedRef.current.bundle.channel+'"]');
+     if(old)old.style.visibility="hidden";
+     paintedRef.current=null;setPaintedBundle(null);setReady(false);clearMeasurements(grid!);grid!.dataset.studioLayerReady='false';
+   }
    const ids=snapshot.boxes.map(box=>box.id).sort();
    setVisibleIds(prev=>prev.length===ids.length&&prev.every((id,i)=>id===ids[i])?prev:ids);
    if(frame.current&&snapshot.width&&snapshot.height){setPx(frame.current,'width',snapshot.width);setPx(frame.current,'height',snapshot.height)}
@@ -129,7 +140,9 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
  useLayoutEffect(()=>{
   const grid=gridRef.current,el=frame.current;
   setReady(false);
-  if(grid){clearMeasurements(grid);grid.dataset.studioLayerReady='false'}
+  // Keep a measured, same-width, same-widget-set old layer visible while data
+  // refreshes. A geometry/membership change uses immediate semantic fallback.
+  if(grid&&!paintedRef.current){clearMeasurements(grid);grid.dataset.studioLayerReady='false'}
   if(!active||!grid||!el||!bundle){layoutSender.current=null;return}
   const mount=mountWorkbenchFrame(el,{html:bundle.html,nonce:bundle.nonce,channel:bundle.channel,preferTrusted,fallback:'blob'});
   let connected=false,seq=0,lastLayout='';
@@ -158,6 +171,9 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
     if(!row||!catalogId(row.id)||!allowed.has(row.id)||measured.has(row.id)||!finite(row.width)||!finite(row.height)||row.width<1||row.height<1)return;
     const box=boxes.get(row.id);if(box&&Math.abs(box.width-row.width)<=2)measured.set(row.id,{width:row.width,height:row.height});
    }
+   const expected=latestGeometry.current.boxes.filter(box=>allowed.has(box.id)).length;
+   // Invalid/unmeasurable slots are explicitly hidden by the child and retain their semantic fallback. A single such slot must not block the whole native layer.
+   if(!expected||!measured.size){scheduleRef.current?.();return;}
    let painted=0;
    for(const [id,node] of shells(grid!)){
     const metric=measured.get(id);
@@ -167,7 +183,7 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
     if(node.dataset.nativeMeasured!=='true')node.dataset.nativeMeasured='true';
     painted++;
    }
-   setReady(painted>0);
+   if(painted>0){paintedRef.current={bundle:bundle!,widths:widths(latestGeometry.current)};setPaintedBundle(bundle!);setReady(true);}
    scheduleRef.current?.();
   }
   window.addEventListener('message',receive);
@@ -175,20 +191,20 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
   // The child initiates the handshake only after the nonce shim executes.
   // A failed/unsupported load produces no measure and the fallback stays visible.
   scheduleRef.current?.();
-  return()=>{window.removeEventListener('message',receive);if(layoutSender.current===sendLayout)layoutSender.current=null;mount.dispose();clearMeasurements(grid);};
+  return()=>{window.removeEventListener('message',receive);if(layoutSender.current===sendLayout)layoutSender.current=null;mount.dispose();};
  },[active,bundle,gridRef,preferTrusted]); // visibleIds are already captured by the gateway bundle's content identity.
 
  useEffect(()=>{
-  if(gridRef.current)gridRef.current.dataset.studioLayerReady=active&&ready?'true':'false';
-  onReady?.(Boolean(active&&ready));
- },[active,ready,gridRef,onReady]);
+  if(gridRef.current)gridRef.current.dataset.studioLayerReady=active&&Boolean(paintedRef.current)?'true':'false';
+  onReady?.(Boolean(active&&paintedRef.current));
+ },[active,ready,paintedBundle,gridRef,onReady]);
 
  if(!active||!bundle)return null;
  const geometry=latestGeometry.current;
  // Fresh document only when its actual sanitized content changes. Never
  // navigate an existing frame for a mere reposition, resize or reorder.
- return <iframe key={bundle.channel} ref={frame} data-studio-widget-layer="" className="ws-native-widget-layer"
+ return <>{(paintedBundle&&paintedBundle.channel!==bundle.channel?[paintedBundle,bundle]:[bundle]).map(layer=><iframe key={layer.channel} ref={layer.channel===bundle.channel?frame:undefined} data-studio-widget-layer={layer.channel===paintedBundle?.channel?"":undefined} data-studio-widget-paint={layer.channel} className="ws-native-widget-layer"
   aria-hidden="true" title="组件设计预览" tabIndex={-1} sandbox="allow-scripts" referrerPolicy="no-referrer"
   allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'"
-  style={{position:'absolute',left:0,top:0,width:Math.max(1,geometry.width),height:Math.max(1,geometry.height),border:0,margin:0,padding:0,background:'transparent',pointerEvents:'none',display:'block',overflow:'hidden',zIndex:1}}/>;
+  style={{position:'absolute',left:0,top:0,width:Math.max(1,geometry.width),height:Math.max(1,geometry.height),border:0,margin:0,padding:0,background:'transparent',pointerEvents:'none',display:'block',visibility:layer.channel===paintedBundle?.channel?'visible':'hidden',overflow:'hidden',zIndex:1}}/>)}</>;
 }

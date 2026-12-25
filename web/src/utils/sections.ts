@@ -62,13 +62,53 @@ export interface FriendCirclePayload {
  articles: FriendCircleArticleItem[];
 }
 
+export interface PublicChangelogItem {
+ id: number;
+ version: string;
+ title: string;
+ content: string;
+ category: "feat" | "design" | "fix" | "milestone";
+ release_date: string;
+ is_pinned: boolean;
+ tags: string[];
+}
+
+export interface PublicBillItem {
+ id: number;
+ name: string;
+ category: string;
+ category_label: string;
+ amount: number;
+ annualized: number;
+ currency: string;
+ billing_cycle: "yearly" | "monthly" | "one_time";
+ provider: string;
+ paid_date: string;
+ next_due_date: string;
+ note: string;
+}
+
+export interface PublicBillsPayload {
+ items: PublicBillItem[];
+ summary: {
+  count: number;
+  yearly_recurring: number;
+  monthly_avg: number;
+  one_time_total: number;
+  total_spent: number;
+  categories: Array<{ category: string; label: string; amount: number; annualized: number; count: number }>;
+ };
+}
+
 type Sections = {
  about: {title:string;body:string}[],
  skills: (Omit<SkillItem, 'level'> & {id:number; level:string; learning_days:number; project_ids:number[]})[], timeline: TimelineItem[], projects: ProjectItem[], games: GameItem[],
  anime: AnimeItem[], friends: RichFriendItem[], circle: FriendCirclePayload, compass: CompassShelf[], moments: PublicMomentItem[],
  albums: AlbumIndexItem[], sponsors: {name:string;message:string}[],
+ changelogs: PublicChangelogItem[],
+ bills: PublicBillsPayload,
  music: {id?:string;title:string;description:string;cover?:string;url:string;track_count?:number;tracks:{id:string;title:string;artist:string;album?:string;cover?:string;duration?:number;category?:string;play_count?:number;is_favorite?:boolean;url:string;src?:string}[]}[],
- dashboard: {uptime_days:number;uptime_hours:number;total_requests:number;today_requests:number;total_visitors:number;today_visitors:number;average_requests_per_day:number;album_count:number;photo_count:number;diary_count:number;article_count:number;top_pages:{path:string;count:number}[]},
+ dashboard: {uptime_days:number;uptime_hours:number; album_count:number;photo_count:number;diary_count:number;article_count:number;total_words?:number;content_activity?:string[]},
 };
 
 export const publicOrigin = (process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001")+"/public/";

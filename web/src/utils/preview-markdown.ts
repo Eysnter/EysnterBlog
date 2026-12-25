@@ -1,14 +1,16 @@
 import { createRenderer } from "astro-expressive-code";
 import { toHtml } from "@expressive-code/core/hast";
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
+import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-sections";
+import { safeDatabaseCodeMeta } from "./database-code-meta.mjs";
 import { expressiveCodeConfig } from "../config/expressiveCodeConfig";
 import { expressiveCodeShared } from "../config/integrationsConfig";
 import { getMarkdownStylesheetAssets } from "./markdown-assets";
-import { siteMarkdownProcessor } from "./markdown-processor.mjs";
+import { createDatabaseMarkdownProcessor } from "./markdown-processor.mjs";
 import { getSourceMarkdownSyntaxSnapshot } from "./markdown-source-syntaxes.mjs";
 import { mergeMarkdownSyntaxSnapshots } from "./markdown-syntaxes.mjs";
 
-const processorPromise = siteMarkdownProcessor.createRenderer({
+const processorPromise = createDatabaseMarkdownProcessor().createRenderer({
 	syntaxHighlight: false,
 });
 
@@ -27,7 +29,7 @@ function getEcRenderer(lightTheme?: string, darkTheme?: string) {
 			...expressiveCodeShared,
 			themes: [dark, light] as never,
 			frames: { showCopyToClipboardButton: true },
-			plugins: [pluginLineNumbers()],
+			plugins: [pluginLineNumbers(), pluginCollapsibleSections()],
 		});
 		ecRendererCache.set(key, promise);
 	}
@@ -58,11 +60,6 @@ function decodeEntities(s: string): string {
 		.replace(/&quot;/g, '"')
 		.replace(/&#39;/g, "'")
 		.replace(/&amp;/g, "&");
-}
-
-function sanitizeInputSource(source: string): string {
-	// Prevent DB markdown from triggering local filesystem include directives outside fenced code blocks
-	return source.replace(/^(\s*)@\[(include|code-tree)\]\([^)]*\)/gim, "$1`@$2(blocked)`");
 }
 
 function sanitizeRenderedHtml(html: string): string {
@@ -142,18 +139,21 @@ async function highlightCodeBlocksWithEC(
 	css: string;
 	scripts: string[];
 }> {
-	const preRe = /<pre\b([^>]*)><code(?:\s+class="([^"]*)")?[^>]*>([\s\S]*?)<\/code><\/pre>/gi;
-	const matches: Array<{ full: string; index: number; preAttrs: string; lang: string; code: string }> = [];
+	const preRe = /<pre\b([^>]*)><code\b([^>]*)>([\s\S]*?)<\/code><\/pre>/gi;
+	const matches: Array<{ full: string; index: number; preAttrs: string; lang: string; code: string; meta: string }> = [];
 	let m: RegExpExecArray | null;
 	while ((m = preRe.exec(html)) !== null) {
 		const preAttrs = m[1] || "";
 		// Skip mermaid pre blocks so Shirone's mermaid runtime renders them as diagrams
 		if (preAttrs.includes("mermaid") || (m[2] || "").includes("language-mermaid")) continue;
-		const langMatch = /language-([a-zA-Z0-9_+-]+)/.exec(m[2] || "");
+		const classAttr = /\bclass="([^"]*)"/.exec(m[2] || "")?.[1] || "";
+        const langMatch = /language-([a-zA-Z0-9_+-]+)/.exec(classAttr);
 		const rawLang = (langMatch?.[1] || "text").toLowerCase();
 		const code = decodeEntities(m[3] || "").replace(/\n$/, "");
 		if (code.length > 48000 || matches.length >= 80) continue;
-		matches.push({ full: m[0], index: m.index, preAttrs, lang: LANG_ALIAS[rawLang] || rawLang, code });
+		const encoded = /\bdata-ec-meta="([A-Za-z0-9_-]{1,3000})"/.exec(m[2] || "")?.[1];
+        const meta = encoded ? safeDatabaseCodeMeta(Buffer.from(encoded,"base64url").toString("utf8"),code) : "";
+        matches.push({ full: m[0], index: m.index, preAttrs, lang: LANG_ALIAS[rawLang] || rawLang, code, meta });
 	}
 	if (!matches.length) return { html, css: "", scripts: [] };
 
@@ -169,7 +169,7 @@ async function highlightCodeBlocksWithEC(
 		out += html.slice(lastIdx, item.index);
 		lastIdx = item.index + item.full.length;
 		try {
-			const res = await ec.render({ code: item.code, language: item.lang });
+			const res = await ec.render({ code: item.code, language: item.lang, meta: item.meta });
 			for (const s of res.styles) styles.add(s);
 			out += toHtml(res.renderedGroupAst);
 		} catch {
@@ -203,7 +203,7 @@ export async function renderArticle(
 	source: string,
 	themeOpts?: { lightTheme?: string; darkTheme?: string },
 ): Promise<RenderedArticle> {
-	const safeSource = sanitizeInputSource(source);
+	const safeSource = source;
 	const renderer = await processorPromise;
 	const rendered = await renderer.render(safeSource, {});
 	const rawHtml = rendered.code || "";

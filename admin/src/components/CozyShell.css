@@ -1,0 +1,636 @@
+/* ============================================================
+   CozyShell v2 — BloomTasks 轻盈悬浮玻璃壳层 + 柔和呼吸光晕背景
+   ============================================================ */
+
+.cozy-shell {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: var(--cozy-ink);
+  z-index: 1;
+}
+
+/* BloomTasks 漂浮柔光晕背景 */
+.cozy-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--cozy-desk);
+}
+
+.cozy-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+  opacity: 0.44;
+  animation: cozyBlobFloat 26s infinite ease-in-out;
+}
+
+[data-theme='dark'] .cozy-blob {
+  opacity: 0.16;
+}
+
+.cozy-blob--1 {
+  top: -14%;
+  left: 6%;
+  width: 46vw;
+  height: 46vw;
+  background: radial-gradient(circle, var(--cozy-blob-1) 0%, transparent 70%);
+}
+
+.cozy-blob--2 {
+  bottom: -16%;
+  right: 6%;
+  width: 44vw;
+  height: 44vw;
+  background: radial-gradient(circle, var(--cozy-blob-2) 0%, transparent 70%);
+  animation-delay: -7s;
+  animation-duration: 31s;
+}
+
+.cozy-blob--3 {
+  top: 38%;
+  left: 46%;
+  width: 34vw;
+  height: 34vw;
+  background: radial-gradient(circle, var(--cozy-blob-3) 0%, transparent 70%);
+  animation-delay: -13s;
+  animation-duration: 24s;
+}
+
+@keyframes cozyBlobFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+
+.cozy-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 顶部悬浮玻璃框架（不贴死满屏，居中呼吸感） */
+.cozy-header-frame {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  width: 100%;
+  max-width: var(--admin-content-max-width, 1640px);
+  margin: 0 auto;
+  padding: 12px 20px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cozy-shell--workbench .cozy-header-frame {
+  max-width: var(--admin-content-max-width, 1640px);
+}
+
+.cozy-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: var(--cozy-paper-solid);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--cozy-border);
+  box-shadow: var(--shadow-md);
+}
+
+.cozy-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.cozy-mobile-trigger {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+}
+
+.cozy-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cozy-brand__logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--cozy-accent-soft);
+  color: var(--cozy-accent-deep);
+  flex-shrink: 0;
+}
+
+.cozy-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.12;
+}
+
+.cozy-brand__text strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+.cozy-brand__text small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--cozy-ink-muted);
+}
+
+/* 5 大主工作区轻盈胶囊条 */
+.cozy-pillars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--cozy-surface-muted);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cozy-pillars::-webkit-scrollbar {
+  display: none;
+}
+
+.cozy-pillar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cozy-ink-muted);
+  background: transparent;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cozy-pillar-btn:hover {
+  color: var(--cozy-ink);
+  background: var(--cozy-paper);
+}
+
+.cozy-pillar-btn.is-active {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  color: #fff;
+  box-shadow: 0 4px 12px var(--cozy-shadow-lg);
+}
+
+/* 右侧工具按钮组（BloomTasks 精致圆形风格） */
+.cozy-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.cozy-search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--cozy-surface-muted);
+  border: 1px solid transparent;
+  color: var(--cozy-ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: all 0.18s ease;
+}
+
+.cozy-search-pill:hover {
+  background: var(--cozy-paper-solid);
+  border-color: var(--cozy-border-strong);
+  color: var(--cozy-ink);
+}
+
+.cozy-search-pill kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--cozy-paper);
+  color: var(--cozy-ink-soft);
+}
+
+.cozy-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.18s ease;
+}
+
+.cozy-chip-btn:hover {
+  background: var(--cozy-accent-soft);
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cozy-circle-btn:hover {
+  background: var(--cozy-accent);
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.cozy-user-wrap {
+  position: relative;
+}
+
+.cozy-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 3px 11px 3px 4px;
+  border-radius: 999px;
+  background: var(--cozy-paper-solid);
+  border: 1px solid var(--cozy-border);
+  color: var(--cozy-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cozy-profile-chip__img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.cozy-user-bubble {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 205px;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--cozy-paper-solid);
+  border: 1px solid var(--cozy-border-strong);
+  box-shadow: var(--shadow-xl);
+  z-index: 120;
+  animation: cozyPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cozyPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cozy-user-bubble__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px 9px;
+  border-bottom: 1px solid var(--cozy-border);
+  margin-bottom: 6px;
+}
+
+.cozy-user-bubble__head strong {
+  font-size: 13.5px;
+}
+
+.cozy-user-bubble__head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-user-bubble__actions {
+  display: grid;
+  gap: 3px;
+}
+
+.cozy-bubble-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cozy-ink);
+  background: transparent;
+  text-align: left;
+}
+
+.cozy-bubble-link:hover {
+  background: var(--cozy-surface-muted);
+}
+
+.cozy-bubble-link--danger {
+  color: #d05868;
+}
+
+/* 第二行：BloomTasks 轻盈二级筛选胶囊条 */
+.cozy-subnav {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--cozy-paper-solid);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--cozy-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cozy-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.cozy-subnav__tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cozy-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cozy-ink-muted);
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.cozy-subtab:hover {
+  color: var(--cozy-ink);
+  background: var(--cozy-surface-muted);
+}
+
+.cozy-subtab.is-active {
+  background: var(--cozy-accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 3px 10px var(--cozy-shadow);
+}
+
+/* 主居中内容区（1360px 黄金呼吸宽度） */
+.cozy-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--admin-content-max-width, 1640px);
+  margin: 0 auto;
+  padding: 12px 20px 36px;
+}
+
+.cozy-main--workbench {
+  max-width: var(--admin-content-max-width, 1640px);
+}
+
+.cozy-shell--dock .cozy-main {
+  padding-bottom: 88px;
+}
+
+/* 底部悬浮玻璃 Dock */
+.cozy-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--cozy-paper-solid);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--cozy-border-strong);
+  box-shadow: var(--shadow-xl);
+}
+
+.cozy-dock__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cozy-ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cozy-dock__item:hover {
+  transform: translateY(-2px);
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+}
+
+.cozy-dock__item.is-active {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  color: #fff;
+  box-shadow: 0 4px 12px var(--cozy-shadow-lg);
+}
+
+/* 移动端抽屉 */
+.cozy-mobile-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+}
+
+.cozy-mobile-drawer__panel {
+  position: relative;
+  z-index: 2;
+  width: min(310px, 85vw);
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 16px 28px;
+  background: var(--cozy-paper-solid);
+  border-right: 1px solid var(--cozy-border);
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.cozy-mobile-drawer__mask {
+  flex: 1;
+  background: rgba(20, 18, 24, 0.32);
+  backdrop-filter: blur(3px);
+}
+
+.cozy-mobile-group__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cozy-ink-muted);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cozy-mobile-group__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cozy-mobile-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cozy-ink);
+  background: var(--cozy-surface-muted);
+}
+
+.cozy-mobile-link.is-active {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  color: #fff;
+}
+
+@media (max-width: 1120px) {
+  .cozy-chip-btn__text,
+  .cozy-profile-chip__name,
+  .cozy-search-pill kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .cozy-mobile-trigger {
+    display: inline-flex;
+  }
+  .cozy-pillars {
+    display: none;
+  }
+  .cozy-header-frame {
+    padding: 8px 12px 4px;
+  }
+  .cozy-main {
+    padding: 10px 12px 28px;
+  }
+}
+
+/* A single navigation region stays outside the page's scrollport.
+   Workbench content and its own fullscreen layers retain the existing viewport behavior. */
+:root { --admin-workbench-safe-top: env(safe-area-inset-top, 0px); }
+.cozy-shell:not(.cozy-shell--workbench) {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.cozy-shell:not(.cozy-shell--workbench) .cozy-header-frame {
+  flex: 0 0 auto;
+  position: relative;
+  top: auto;
+}
+.cozy-shell:not(.cozy-shell--workbench) .cozy-main {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.cozy-shell--workbench .cozy-header-frame { background: var(--cozy-desk); }
+.cozy-header-frame { padding-inline: 20px; }
+.cozy-main { padding-inline: 20px; }
+.cozy-user-bubble { max-width: calc(100vw - 24px); }
+[data-admin-density='compact'] .cozy-main { padding-top: 8px; padding-bottom: 20px; }
+[data-admin-density='compact'] .cozy-shell--dock .cozy-main,
+.cozy-shell--dock .cozy-main { padding-bottom: 88px; }
+@media(max-width:900px) {
+  .cozy-header-frame, .cozy-main { padding-inline: 12px; }
+  .cozy-topbar { padding: 8px 10px; gap: 6px; }
+  .cozy-topbar__right { gap: 5px; }
+}
+@media(max-width:480px) {
+  .cozy-search-pill { width: 34px; padding: 0; justify-content: center; }
+  .cozy-search-pill span { display: none; }
+  .cozy-chip-btn { padding-inline: 9px; }
+  .cozy-brand { gap: 6px; }
+  .cozy-brand__text strong { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cozy-brand__text small { display: none; }
+  .cozy-dock { max-width: calc(100vw - 20px); gap: 2px; }
+  .cozy-dock__item { padding: 8px; }
+  .cozy-dock__item span { display: none; }
+}
+[data-admin-bg-mode='custom'] .cozy-ambient-bg::before {
+  content: ''; position: absolute; inset: -12px;
+  background-image: var(--admin-bg-image, none); background-position: center; background-size: cover;
+  filter: blur(var(--admin-bg-blur, 0px));
+}
+[data-admin-bg-mode='custom'] .cozy-ambient-bg::after {
+  content: ''; position: absolute; inset: 0; background: var(--cozy-desk);
+  opacity: var(--admin-bg-overlay, .2);
+}
+[data-admin-bg-mode='custom'] .cozy-blob { display: none; }
+[data-admin-bg-mode='gradient'] .cozy-blob { animation: none; opacity: .35; }
+[data-admin-bg-drift='off'] .cozy-blob { animation: none; }
+.cozy-profile-chip:focus-visible, .cozy-bubble-link:focus-visible,
+.cozy-pillar-btn:focus-visible, .cozy-subtab:focus-visible {
+  outline: 2px solid var(--cozy-accent-deep); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cozy-blob, .cozy-user-bubble { animation: none; }
+}

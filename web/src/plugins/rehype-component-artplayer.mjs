@@ -28,7 +28,7 @@ export function ArtPlayerComponent(properties, children) {
 					target: "_blank",
 					rel: "noopener noreferrer",
 				},
-				src,
+				"视频源",
 			),
 		]),
 	]);

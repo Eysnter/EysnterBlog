@@ -1,6 +1,7 @@
 // Original design-only fixtures, never written to the content store or public collections.
 import tutorial from "./design-preview-tutorial.md?raw";
 import type { Article } from "./preview";
+import { cardInstanceId } from "./card-instance-id";
 import type { FriendCirclePayload, RichFriendItem } from "./sections";
 export const DESIGN_ARTICLE_SLUG = "design-preview-markdown";
 export const DESIGN_COVER = "/images/design-preview-cover.svg";
@@ -14,14 +15,14 @@ export const designArticle: Article = {
  body: tutorial,
 };
 export function designFeed(posts: Article[]): Article[] {
- const source = posts.length ? posts.slice(0,10).map(p=>({title:p.title,description:p.description})) : [
+ const source = posts.length ? posts.slice(0,10).map(p=>({title:p.title,description:p.description,center_card_instance:cardInstanceId("home-post-card",p.id)})) : [
   {title:"示例 · 把想法整理成文章",description:"这是没有公开文章时用于查看排版的中性示例。"},
   {title:"示例 · 记录平凡的日常",description:"预览标题、摘要、标签和封面搭配。"},
   {title:"示例 · 一份学习笔记",description:"示例不会保存或进入真实博客文章列表。"},
  ];
  return source.map((p,i)=>({
   id:-(i+2),slug:"design-preview-card-"+(i+1),title:String(p.title??"").slice(0,300),
-  description:String(p.description??"").slice(0,1000),published:"2026-01-"+String(20-i).padStart(2,"0"),updated:"2026-01-"+String(20-i).padStart(2,"0"),
+  description:String(p.description??"").slice(0,1000),...("center_card_instance" in p&&p.center_card_instance?{center_card_instance:p.center_card_instance}:{}),published:"2026-01-"+String(20-i).padStart(2,"0"),updated:"2026-01-"+String(20-i).padStart(2,"0"),
   tags:[["设计","写作"],["记录","生活"],["学习","笔记"]][i%3],category:["示例分类","学习笔记","日常记录"][i%3],
   pinned:i===0,image:DESIGN_COVER,words:300+i*60,revision:"design-feed-v1-"+i,body:"",
  }));
@@ -66,5 +67,10 @@ export function demoSkills() {
  return [{id:1,name:"TypeScript",category:"前端开发",description:"示例 · 记录类型与组件学习",level:"advanced",learning_days:180,project_ids:[1],icon:"simple-icons:typescript"},{id:2,name:"CSS",category:"前端开发",description:"示例 · 页面布局练习",level:"intermediate",learning_days:120,project_ids:[1],icon:"simple-icons:css"},{id:3,name:"Git",category:"开发工具",description:"示例 · 版本管理",level:"beginner",learning_days:30,project_ids:[2],icon:"simple-icons:git"}];
 }
 export function demoDashboard() {
- return {uptime_days:365,uptime_hours:4,total_requests:12345,today_requests:36,total_visitors:860,today_visitors:14,average_requests_per_day:35,album_count:3,photo_count:24,diary_count:4,article_count:10,top_pages:[{path:"/",count:44},{path:"/about/",count:12},{path:"/posts/design-preview-markdown/",count:9}]};
+ const now = Date.UTC(2026, 0, 20, 12, 0, 0);
+ const content_activity = Array.from({ length: 48 }, (_, i) => {
+  const daysAgo = (i * 7 + ((i * 3) % 5)) % 320;
+  return new Date(now - daysAgo * 86400000).toISOString();
+ }).sort((a, b) => b.localeCompare(a));
+ return {uptime_days:365,uptime_hours:4,album_count:3,photo_count:24,diary_count:4,article_count:10,total_words:32600,content_activity};
 }

@@ -1,48 +1,11 @@
 import type { TrackDescriptor } from "@/types/musicConfig";
 
-/**
- * 侧栏音乐本地曲目数据源。
- * 遵循「零额外负担」原则：配置与数据解耦，此处专用于管理本地曲目列表。
- *
- * 添加曲目：在 musicTracks 中追加一项即可：
- * - id: 唯一标识
- * - title: 曲目标题
- * - artist: 艺术家（可选）
- * - cover: 封面图地址（可选；推荐相对 /src，亦支持 /public 或绝对 URL）
- * - source: 音频文件地址（相对 /public 或绝对 URL）
- * - duration: 曲目时长（秒，可选）
- */
+/** 用户本机的默认曲目。音频和原始内嵌封面均为本地素材，不纳入 Git 或发行包。 */
 export const musicTracks: readonly TrackDescriptor[] = [
-	{
-		id: "dazbee",
-		title: "口笛で愛は歌えない",
-		artist: "Dazbee",
-		cover: "assets/images/music/dazbee.webp",
-		source: "/assets/music/url/dazbee.mp3",
-		duration: 241,
-	},
-	{
-		id: "hitori",
-		title: "ひとり上手",
-		artist: "Kaya",
-		cover: "assets/images/music/hitori.webp",
-		source: "/assets/music/url/hitori.mp3",
-		duration: 253,
-	},
-	{
-		id: "xryx",
-		title: "眩耀夜行",
-		artist: "スリーズブーケ",
-		cover: "assets/images/music/xryx.webp",
-		source: "/assets/music/url/xryx.mp3",
-		duration: 245,
-	},
-	{
-		id: "cl",
-		title: "春雷の頃",
-		artist: "22/7",
-		cover: "assets/images/music/cl.webp",
-		source: "/assets/music/url/cl.mp3",
-		duration: 242,
-	},
+	{ id: "flower", title: "花绽放", artist: "smile丶轩", cover: "/assets/music/local-default/flower.jpg", source: "/assets/music/local-default/flower.mp3", duration: 194 },
+	{ id: "goodbye-future", title: "未来再见", artist: "陶典、hanser、花玲、爆裂菊是也、林簌、Mace", cover: "/assets/music/local-default/goodbye-future.jpg", source: "/assets/music/local-default/goodbye-future.mp3", duration: 164 },
+	{ id: "at-the-edge", title: "At The Edge", artist: "千坂", cover: "/assets/music/local-default/at-the-edge.png", source: "/assets/music/local-default/at-the-edge.mp3", duration: 201 },
+	{ id: "innocent-treasures", title: "童祭 ～ Innocent Treasures", artist: "上海アリス幻樂団", cover: "/assets/music/local-default/innocent-treasures.jpg", source: "/assets/music/local-default/innocent-treasures.mp3", duration: 309 },
+	{ id: "usagi-flap", title: "Usagi Flap", artist: "Nor", cover: "/assets/music/local-default/usagi-flap.jpg", source: "/assets/music/local-default/usagi-flap.mp3", duration: 128 },
+	{ id: "flowering-night", title: "フラワリングナイト", artist: "上海アリス幻樂団", cover: "/assets/music/local-default/flowering-night.jpg", source: "/assets/music/local-default/flowering-night.mp3", duration: 276 },
 ];

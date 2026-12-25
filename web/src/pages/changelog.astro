@@ -1,0 +1,233 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
+import { section, type PublicChangelogItem } from "@utils/sections";
+
+const [rawItems, profile] = await Promise.all([
+	section("changelogs").catch(() => [] as PublicChangelogItem[]),
+	requestProfile(Astro.request).catch(() => null),
+]);
+
+const appearance = mergeAppearance(profile?.appearance_settings);
+const items = await Promise.all(
+	(Array.isArray(rawItems) ? rawItems : []).map(async (item) => ({
+		...item,
+		html: item.content ? (await renderMarkdownWithBreaks(item.content).catch(() => null))?.html || "" : "",
+	})),
+);
+
+const latestVersion = items[0]?.version || "v1.0.0";
+const milestoneCount = items.filter((i) => i.category === "milestone").length;
+const catLabel: Record<string, string> = {
+	milestone: "里程碑",
+	feat: "新功能",
+	design: "视觉设计",
+	fix: "修复优化",
+};
+---
+
+<MainGridLayout title="更新日志" description="记录 Eysnter Blog 每一次架构演进、视觉焕新与灵感落地" page="changelog">
+	<div class="cl-page">
+		<header class="m3-card cl-hero">
+			<div class="cl-hero__kicker">EYSNTER / EVOLUTION LOG</div>
+			<h1>建站更新日志</h1>
+			<p>每一行代码、每一处交互细节与创意迭代，都在这里留下时光印记。</p>
+			<div class="cl-kpis">
+				<div><span>当前版本</span><strong>{latestVersion}</strong></div>
+				<div><span>发布记录</span><strong>{items.length} 次</strong></div>
+				<div><span>重要里程碑</span><strong>{milestoneCount} 个</strong></div>
+				<div><span>启航日期</span><strong>{appearance.extras.siteStartDate}</strong></div>
+			</div>
+			<div class="cl-filters" data-cl-filters>
+				<button type="button" class="is-active" data-cl-cat="all">全部记录</button>
+				<button type="button" data-cl-cat="milestone">里程碑</button>
+				<button type="button" data-cl-cat="feat">新功能</button>
+				<button type="button" data-cl-cat="design">视觉设计</button>
+				<button type="button" data-cl-cat="fix">修复优化</button>
+			</div>
+		</header>
+
+		<section class="cl-timeline">
+			{items.length === 0 ? (
+				<div class="m3-card cl-empty">暂无公开更新日志，去后台「更新日志」发布第一条吧。</div>
+			) : (
+				items.map((item) => (
+					<article class="m3-card cl-entry" data-cl-item={item.category}>
+						<div class="cl-entry__head">
+							<div class="cl-entry__badges">
+								<span class={`cl-ver cl-ver--${item.category}`}>{item.version}</span>
+								<span class={`cl-cat cl-cat--${item.category}`}>{catLabel[item.category] || "更新"}</span>
+								{item.is_pinned && <span class="cl-pin">★ 置顶里程碑</span>}
+							</div>
+							<time class="cl-date">{item.release_date}</time>
+						</div>
+						<h2 class="cl-entry__title">{item.title}</h2>
+						{item.html ? (
+							<div class="cl-entry__body custom-md" set:html={item.html} />
+						) : item.content ? (
+							<p class="cl-entry__plain">{item.content}</p>
+						) : null}
+						{item.tags.length > 0 && (
+							<div class="cl-tags">
+								{item.tags.map((t) => <span>#{t}</span>)}
+							</div>
+						)}
+					</article>
+				))
+			)}
+		</section>
+	</div>
+</MainGridLayout>
+
+<style>
+	.cl-page { display: grid; gap: 1rem; }
+	.cl-hero {
+		padding: 1.5rem;
+		border-radius: var(--shape-corner-l);
+		background: var(--card-bg);
+		display: grid;
+		gap: 0.75rem;
+	}
+	.cl-hero__kicker {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		color: var(--primary);
+	}
+	.cl-hero h1 { margin: 0; font-size: 1.65rem; color: var(--on-surface); }
+	.cl-hero p { margin: 0; font-size: 0.92rem; color: var(--on-surface-variant); }
+	.cl-kpis {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 0.65rem;
+		margin-top: 0.25rem;
+	}
+	.cl-kpis > div {
+		padding: 0.65rem 0.85rem;
+		border-radius: 0.85rem;
+		background: color-mix(in srgb, var(--primary) 7%, transparent);
+		display: grid;
+		gap: 0.15rem;
+	}
+	.cl-kpis span { font-size: 0.74rem; color: var(--on-surface-variant); }
+	.cl-kpis strong { font-size: 1.08rem; color: var(--on-surface); }
+	.cl-filters { display: flex; flex-wrap: wrap; gap: 0.45rem; padding-top: 0.25rem; }
+	.cl-filters button {
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent);
+		background: transparent;
+		color: var(--on-surface-variant);
+		font: inherit;
+		font-size: 0.82rem;
+		padding: 0.34rem 0.8rem;
+		border-radius: 999px;
+		cursor: pointer;
+		transition: all 0.18s ease;
+	}
+	.cl-filters button.is-active,
+	.cl-filters button:hover {
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--on-primary);
+	}
+	.cl-timeline {
+		position: relative;
+		display: grid;
+		gap: 0.95rem;
+		padding-left: 1.25rem;
+	}
+	.cl-timeline::before {
+		content: "";
+		position: absolute;
+		left: 0.32rem;
+		top: 0.6rem;
+		bottom: 0.6rem;
+		width: 2px;
+		border-radius: 2px;
+		background: linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 16%, transparent));
+	}
+	.cl-entry {
+		position: relative;
+		padding: 1.2rem 1.35rem;
+		border-radius: var(--shape-corner-l);
+		background: var(--card-bg);
+		display: grid;
+		gap: 0.6rem;
+	}
+	.cl-entry::before {
+		content: "";
+		position: absolute;
+		left: -1.2rem;
+		top: 1.45rem;
+		width: 11px;
+		height: 11px;
+		border-radius: 999px;
+		background: var(--primary);
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent);
+	}
+	.cl-entry__head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.cl-entry__badges { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+	.cl-ver {
+		font-size: 0.78rem;
+		font-weight: 700;
+		padding: 0.18rem 0.6rem;
+		border-radius: 999px;
+		background: var(--primary);
+		color: var(--on-primary);
+	}
+	.cl-cat {
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 0.16rem 0.55rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 12%, transparent);
+		color: var(--primary);
+	}
+	.cl-cat--milestone { background: rgba(139, 92, 246, 0.14); color: #8b5cf6; }
+	.cl-cat--design { background: rgba(236, 72, 153, 0.14); color: #ec4899; }
+	.cl-cat--fix { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+	.cl-pin { font-size: 0.74rem; font-weight: 600; color: #8b5cf6; }
+	.cl-date { font-size: 0.8rem; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+	.cl-entry__title { margin: 0; font-size: 1.12rem; color: var(--on-surface); }
+	.cl-entry__body { font-size: 0.9rem; line-height: 1.7; color: var(--on-surface-variant); }
+	.cl-entry__body :global(ul) { margin: 0.2rem 0; padding-left: 1.2rem; }
+	.cl-entry__plain { margin: 0; white-space: pre-wrap; color: var(--on-surface-variant); font-size: 0.9rem; }
+	.cl-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+	.cl-tags span {
+		font-size: 0.74rem;
+		padding: 0.14rem 0.52rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--on-surface) 7%, transparent);
+		color: var(--on-surface-variant);
+	}
+	.cl-empty { padding: 2rem; text-align: center; color: var(--on-surface-variant); background: var(--card-bg); border-radius: var(--shape-corner-l); }
+</style>
+
+<script>
+	function bindChangelogFilters() {
+		const bar = document.querySelector<HTMLElement>("[data-cl-filters]");
+		if (!bar || bar.dataset.bound === "true") return;
+		bar.dataset.bound = "true";
+		bar.addEventListener("click", (e) => {
+			const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-cl-cat]");
+			if (!btn) return;
+			const cat = btn.dataset.clCat || "all";
+			bar.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b === btn));
+			document.querySelectorAll<HTMLElement>("[data-cl-item]").forEach((el) => {
+				el.style.display = cat === "all" || el.dataset.clItem === cat ? "" : "none";
+			});
+		});
+	}
+	bindChangelogFilters();
+	document.addEventListener("swup:content:replace", bindChangelogFilters);
+</script>

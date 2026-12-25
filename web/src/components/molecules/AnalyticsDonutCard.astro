@@ -1,0 +1,374 @@
+---
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import type { Rank } from "@utils/public-analytics-dashboard";
+
+interface Props {
+	kicker?: string;
+	title: string;
+	subtitle?: string;
+	centerLabel?: string;
+	centerIcon?: string;
+	items: Rank[];
+	palette?: "device" | "browser" | "source";
+	limit?: number;
+	compact?: boolean;
+	empty?: string;
+}
+
+const {
+	kicker,
+	title,
+	subtitle = "近 30 天",
+	centerLabel,
+	centerIcon,
+	items,
+	palette = "device",
+	limit = 5,
+	compact = false,
+	empty = "暂无足够的汇总数据",
+} = Astro.props;
+
+const labels: Record<string, string> = {
+	direct: "直接访问",
+	desktop: "电脑端",
+	mobile: "手机端",
+	tablet: "平板",
+	other: "其他",
+	chrome: "Chrome",
+	edge: "Edge",
+	firefox: "Firefox",
+	safari: "Safari",
+	ios: "iOS",
+};
+
+const palettes: Record<string, string[]> = {
+	device: ["#8ec5ff", "#9fe4c6", "#ffd18a", "#c7b0ff", "#ffb2c0"],
+	browser: ["#b89cff", "#ffd78a", "#8ddde2", "#ffb08f", "#f6a8d0"],
+	source: ["#6d9ff4", "#49c9a1", "#f1b557", "#ef7f9e", "#aa83f3"],
+};
+const colors = palettes[palette] ?? palettes.device;
+
+const positive = items.filter((r) => r.count > 0);
+const maxItems = Math.max(1, Math.min(30, Math.round(limit)));
+const visible = positive.slice(0, maxItems);
+const total = positive.reduce((s, r) => s + r.count, 0);
+
+const polar = (r: number, deg: number): [number, number] => {
+	const rad = ((deg - 90) * Math.PI) / 180;
+	return [50 + r * Math.cos(rad), 50 + r * Math.sin(rad)];
+};
+const arcPath = (startDeg: number, endDeg: number) => {
+	const sweep = Math.min(359.99, Math.max(0.01, endDeg - startDeg));
+	const e = startDeg + sweep;
+	const [ox1, oy1] = polar(46, startDeg);
+	const [ox2, oy2] = polar(46, e);
+	const [ix1, iy1] = polar(26, startDeg);
+	const [ix2, iy2] = polar(26, e);
+	const large = sweep > 180 ? 1 : 0;
+	return `M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A 46 46 0 ${large} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} L ${ix2.toFixed(2)} ${iy2.toFixed(2)} A 26 26 0 ${large} 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)} Z`;
+};
+
+let cursor = 0;
+const slices = visible.map((row, idx) => {
+	const ratio = total > 0 ? row.count / total : 0;
+	const start = cursor;
+	const span = visible.length === 1 ? 359.99 : ratio * 360;
+	cursor += span;
+	return {
+		idx,
+		label: labels[row.name.toLowerCase()] ?? labels[row.name] ?? row.name,
+		count: row.count,
+		pct: Math.round(ratio * 100),
+		color: colors[idx % colors.length],
+		d: arcPath(start, start + span),
+	};
+});
+---
+
+<section class:list={["wc3-card", "ae-donut-card", compact && "is-compact"]} data-ae-donut data-center-card={compact?undefined:({device:"dashboard-devices",browser:"dashboard-browsers",source:"dashboard-sources"} as const)[palette]}>
+	<header class="ae-donut-head">
+		<div>
+			{kicker && <p class="ae-kicker">{kicker}</p>}
+			<h2>{title}</h2>
+			<p class="ae-sub">{subtitle}</p>
+		</div>
+		{centerIcon && (
+			<span class="ae-donut-head-ico" aria-hidden="true">
+				<WitchIcon name={centerIcon} class="w-5 h-5" />
+			</span>
+		)}
+	</header>
+
+	{slices.length === 0 ? (
+		<div class="ae-donut-empty">{empty}</div>
+	) : (
+		<div class="ae-donut-body">
+			<div class="ae-donut-ring" role="img" aria-label={`${title}，共 ${total.toLocaleString("zh-CN")}`}>
+				<svg class="ae-donut-svg" data-ae-donut-svg viewBox="0 0 100 100" focusable="false">
+					{slices.map((s) => (
+						<path
+							class="ae-donut-seg"
+							data-seg-idx={s.idx}
+							d={s.d}
+							fill={s.color}
+						/>
+					))}
+				</svg>
+				<div class="ae-donut-center">
+					{centerLabel ? (
+						<>
+							<strong data-ae-count={total}>{total.toLocaleString("zh-CN")}</strong>
+							<span>{centerLabel}</span>
+						</>
+					) : centerIcon ? (
+						<WitchIcon name={centerIcon} class="w-5 h-5" />
+					) : (
+						<strong>{total.toLocaleString("zh-CN")}</strong>
+					)}
+				</div>
+			</div>
+
+			<ol class="rank-body ae-donut-list">
+				{slices.map((s) => (
+					<li>
+						<button
+							type="button"
+							class="ae-donut-item"
+							data-leg-idx={s.idx}
+							aria-label={`${s.label} ${s.pct}%`}
+						>
+							<i style={`background:${s.color}`}></i>
+							<span title={s.label}>{s.label}</span>
+							<strong>{s.pct}%</strong>
+						</button>
+					</li>
+				))}
+			</ol>
+		</div>
+	)}
+</section>
+
+<script>
+	(() => {
+		const bindDonuts = () => {
+			document.querySelectorAll<HTMLElement>("[data-ae-donut]").forEach((card) => {
+				if (card.dataset.aeDonutBound === "true") return;
+				card.dataset.aeDonutBound = "true";
+				const svg = card.querySelector<SVGSVGElement>("[data-ae-donut-svg]");
+				const segs = [...card.querySelectorAll<SVGPathElement>("[data-seg-idx]")];
+				const legs = [...card.querySelectorAll<HTMLButtonElement>("[data-leg-idx]")];
+
+				const setActive = (idx: string | null) => {
+					segs.forEach((s) => {
+						const active = idx !== null && s.dataset.segIdx === idx;
+						s.dataset.active = String(active);
+						if (active && svg) svg.appendChild(s);
+					});
+					legs.forEach((l) => {
+						l.dataset.active = String(idx !== null && l.dataset.legIdx === idx);
+					});
+				};
+
+				segs.forEach((s) => {
+					s.addEventListener("pointerenter", () => setActive(s.dataset.segIdx ?? null));
+					s.addEventListener("pointerleave", () => setActive(null));
+				});
+				legs.forEach((l) => {
+					l.addEventListener("pointerenter", () => setActive(l.dataset.legIdx ?? null));
+					l.addEventListener("pointerleave", () => setActive(null));
+					l.addEventListener("focus", () => setActive(l.dataset.legIdx ?? null));
+					l.addEventListener("blur", () => setActive(null));
+				});
+
+				const playSweep = () => {
+					if (!svg) return;
+					const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+					if (reduced) {
+						svg.style.setProperty("--donut-sweep", "360deg");
+						return;
+					}
+					const start = performance.now();
+					const dur = 1100;
+					const tick = (now: number) => {
+						const p = Math.min(1, (now - start) / dur);
+						const eased = 1 - Math.pow(1 - p, 3);
+						svg.style.setProperty("--donut-sweep", `${(eased * 360).toFixed(1)}deg`);
+						if (p < 1) requestAnimationFrame(tick);
+					};
+					requestAnimationFrame(tick);
+				};
+				playSweep();
+				window.addEventListener("eysnter-analytics-replay", playSweep);
+			});
+		};
+		bindDonuts();
+		document.addEventListener("astro:page-load", bindDonuts);
+		document.addEventListener("swup:contentReplaced", bindDonuts);
+	})();
+</script>
+
+<style>
+	.ae-donut-card {
+		--ae-blue: #2d7cff;
+		display: grid;
+		gap: 0.72rem;
+		padding: 1rem 1.05rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+		min-width: 0;
+		overflow: visible;
+	}
+	:global(.dark) .ae-donut-card { --ae-blue: #6ea7ff; }
+	.ae-donut-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.55rem;
+	}
+	.ae-kicker {
+		margin: 0 0 0.24rem;
+		color: var(--ae-blue);
+		font-size: 0.56rem;
+		font-weight: 800;
+		letter-spacing: 0.11em;
+	}
+	.ae-donut-head h2 {
+		margin: 0;
+		font-size: 0.94rem;
+		font-weight: 830;
+		color: var(--on-surface);
+	}
+	.ae-sub {
+		margin: 0.18rem 0 0;
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-donut-head-ico {
+		color: var(--ae-blue);
+		opacity: 0.78;
+	}
+	.ae-donut-empty {
+		min-height: 5.5rem;
+		display: grid;
+		place-items: center;
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+		text-align: center;
+	}
+	.ae-donut-body {
+		display: grid;
+		grid-template-columns: 5.8rem minmax(0, 1fr);
+		align-items: center;
+		gap: 0.75rem;
+		overflow: visible;
+	}
+	.ae-donut-ring {
+		position: relative;
+		width: 5.8rem;
+		aspect-ratio: 1;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--surface-container, #f1f5f9) 48%, var(--card-bg, #fff));
+	}
+	.ae-donut-svg {
+		--donut-sweep: 360deg;
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+		mask-image: conic-gradient(from 0deg, #000 0deg var(--donut-sweep), transparent var(--donut-sweep) 360deg);
+		-webkit-mask-image: conic-gradient(from 0deg, #000 0deg var(--donut-sweep), transparent var(--donut-sweep) 360deg);
+	}
+	.ae-donut-seg {
+		cursor: pointer;
+		stroke: var(--card-bg, #fff);
+		stroke-width: 1.5;
+		stroke-linejoin: round;
+		transform-box: fill-box;
+		transform-origin: center;
+		transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+	}
+	.ae-donut-seg:hover,
+	.ae-donut-seg[data-active="true"] {
+		transform: scale(1.13);
+		filter: drop-shadow(0 3px 6px rgb(15 23 42 / 0.22));
+		stroke-width: 2.2;
+	}
+	.ae-donut-center {
+		position: relative;
+		z-index: 2;
+		width: 52%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: var(--card-bg, #fff);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--outline-variant) 45%, transparent);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+		color: var(--on-surface);
+	}
+	.ae-donut-center strong {
+		font-size: 0.84rem;
+		font-weight: 850;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+	}
+	.ae-donut-center span {
+		margin-top: 0.16rem;
+		font-size: 0.5rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-donut-list {
+		display: grid;
+		gap: 0.28rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		min-width: 0;
+	}
+	.ae-donut-item {
+		width: 100%;
+		display: grid;
+		grid-template-columns: 0.48rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.38rem;
+		padding: 0.24rem 0.32rem;
+		border: 0;
+		border-radius: 0.48rem;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition: transform 200ms ease, background-color 200ms ease;
+	}
+	.ae-donut-item:hover,
+	.ae-donut-item[data-active="true"] {
+		transform: translateY(-1px);
+		background: color-mix(in srgb, var(--primary) 10%, var(--card-bg, #fff));
+	}
+	.ae-donut-item i {
+		width: 0.48rem;
+		height: 0.48rem;
+		border-radius: 50%;
+	}
+	.ae-donut-item span {
+		font-size: 0.7rem;
+		color: var(--on-surface-variant);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-donut-item strong {
+		font-size: 0.72rem;
+		font-weight: 820;
+		color: var(--on-surface);
+		font-variant-numeric: tabular-nums;
+	}
+	.is-compact { padding: 0.9rem; gap: 0.58rem; }
+	.is-compact .ae-donut-body { grid-template-columns: 5.1rem minmax(0, 1fr); gap: 0.6rem; }
+	.is-compact .ae-donut-ring { width: 5.1rem; }
+</style>

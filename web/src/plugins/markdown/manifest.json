@@ -8,29 +8,14 @@
 			"styles": ["src/styles/markdown/abbreviations.css"]
 		},
 		{
-			"id": "acfun",
-			"syntaxes": ["acfun"],
-			"styles": ["src/styles/markdown/acfun.css"]
-		},
-		{
 			"id": "admonitions",
 			"syntaxes": ["admonition"],
 			"styles": ["src/styles/markdown/admonitions.css"]
 		},
 		{
-			"id": "artplayer",
-			"syntaxes": ["artplayer"],
-			"styles": ["src/styles/markdown/artplayer.css"]
-		},
-		{
 			"id": "audio-reader",
 			"syntaxes": ["audio-reader"],
 			"styles": ["src/styles/markdown/audio-reader.css"]
-		},
-		{
-			"id": "bilibili",
-			"syntaxes": ["bilibili"],
-			"styles": ["src/styles/markdown/bilibili.css"]
 		},
 		{
 			"id": "collapse-panels",
@@ -103,9 +88,9 @@
 			"styles": ["src/styles/markdown/trees.css"]
 		},
 		{
-			"id": "youtube",
-			"syntaxes": ["youtube"],
-			"styles": ["src/styles/markdown/youtube.css"]
+			"id": "video-embeds",
+			"syntaxes": ["acfun", "artplayer", "bilibili", "youtube"],
+			"styles": ["src/styles/markdown/video-embeds.css"]
 		}
 	],
 	"syntaxes": [
@@ -202,7 +187,7 @@
 				"src/plugins/rehype-component-acfun.mjs"
 			],
 			"registeredIn": "src/utils/markdown-processor.mjs",
-			"styles": ["src/styles/markdown/acfun.css"],
+			"styles": ["src/styles/markdown/video-embeds.css"],
 			"runtime": {
 				"mode": "client-enhanced",
 				"modules": ["src/utils/acfun.ts", "src/utils/video-facade.ts"],
@@ -327,7 +312,7 @@
 				"src/plugins/rehype-component-artplayer.mjs"
 			],
 			"registeredIn": "src/utils/markdown-processor.mjs",
-			"styles": ["src/styles/markdown/artplayer.css"],
+			"styles": ["src/styles/markdown/video-embeds.css"],
 			"runtime": {
 				"mode": "none",
 				"modules": [],
@@ -356,7 +341,7 @@
 				{
 					"kind": "text-directive",
 					"pattern": ":audio-reader[title]{src=\"...\"}",
-					"example": ":audio-reader[Pronunciation sample]{src=\"/assets/music/url/cl.mp3\"}"
+					"example": ":audio-reader[Pronunciation sample]{src=\"/path/to/your-audio.mp3\"}"
 				}
 			],
 			"attributes": [
@@ -449,7 +434,7 @@
 				"src/plugins/rehype-component-bilibili.mjs"
 			],
 			"registeredIn": "src/utils/markdown-processor.mjs",
-			"styles": ["src/styles/markdown/bilibili.css"],
+			"styles": ["src/styles/markdown/video-embeds.css"],
 			"runtime": {
 				"mode": "client-enhanced",
 				"modules": ["src/utils/bilibili.ts", "src/utils/video-facade.ts"],
@@ -1366,7 +1351,7 @@
 				"src/plugins/rehype-component-youtube.mjs"
 			],
 			"registeredIn": "src/utils/markdown-processor.mjs",
-			"styles": ["src/styles/markdown/youtube.css"],
+			"styles": ["src/styles/markdown/video-embeds.css"],
 			"runtime": {
 				"mode": "client-enhanced",
 				"modules": ["src/utils/youtube.ts", "src/utils/video-facade.ts"],

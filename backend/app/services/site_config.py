@@ -5,11 +5,17 @@ from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from app.models.site_config import SiteConfig as SiteConfigModel
+from app.core.site_defaults import DEFAULT_PROFILE_IMAGE
 from app.schemas.site_config import SiteConfigCreate, SiteConfigUpdate
 from app.services.minio_service import minio_service as _minio_singleton
 from app.services.minio_service import to_proxy_url
 
 logger = logging.getLogger(__name__)
+
+
+def profile_image_url(value: Optional[str]) -> Optional[str]:
+    # This one bundled public asset is served by the frontend, not by MinIO.
+    return value if value == DEFAULT_PROFILE_IMAGE else to_proxy_url(value)
 
 
 def _rewrite_config_urls(
@@ -22,7 +28,7 @@ def _rewrite_config_urls(
     if config is None:
         return None
     config.site_icon = to_proxy_url(config.site_icon)
-    config.profile_image = to_proxy_url(config.profile_image)
+    config.profile_image = profile_image_url(config.profile_image)
     return config
 
 
@@ -149,3 +155,4 @@ class SiteConfigService:
 
 # 创建服务实例
 site_config_service = SiteConfigService()
+

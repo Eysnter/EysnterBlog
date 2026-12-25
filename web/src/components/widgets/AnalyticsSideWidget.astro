@@ -1,0 +1,167 @@
+---
+import type { PageWidgetItem } from "@utils/page-widgets";
+import { readPublicDashboard, type Rank } from "@utils/public-analytics-dashboard";
+import { sectionForWidget } from "@utils/widget-sections";
+import AnalyticsRanking from "@components/molecules/AnalyticsRanking.astro";
+import AnalyticsActivity from "@components/molecules/AnalyticsActivity.astro";
+import AnalyticsTrend from "@components/molecules/AnalyticsTrend.astro";
+import AnalyticsDonutCard from "@components/molecules/AnalyticsDonutCard.astro";
+import AnalyticsRegionMap from "@components/molecules/AnalyticsRegionMap.astro";
+import AnalyticsRhythm from "@components/molecules/AnalyticsRhythm.astro";
+import WitchIcon from "@components/witch/WitchIcon.astro";
+
+interface Props {
+	item: PageWidgetItem;
+}
+
+const { item } = Astro.props;
+const days = item.id === "dash-traffic" ? 7 : 30;
+const isRhythm = item.id === "dash-rhythm";
+
+const [state, siteSummary] = await Promise.all([
+	isRhythm ? Promise.resolve(null) : readPublicDashboard(days, Astro.request),
+	isRhythm
+		? sectionForWidget(Astro.request, "dashboard").catch(() => ({
+				uptime_days: 0,
+				uptime_hours: 0,
+				album_count: 0,
+				photo_count: 0,
+				diary_count: 0,
+				article_count: 0,
+				content_activity: [] as string[],
+			}))
+		: Promise.resolve(null),
+]);
+
+const report = state && (state.kind === "ready" || state.kind === "demo") ? state.report : null;
+const titles: Record<string, string> = {
+	"dash-traffic": "访客趋势",
+	"dash-activity": "访客活跃时间",
+	"dash-popular": "热门内容",
+	"dash-sources": "流量来源",
+	"dash-devices": "设备分布",
+	"dash-browsers": "浏览器偏好",
+	"dash-regions": "访客地域分布",
+	"dash-rhythm": "创作节奏",
+};
+const title = titles[item.id] ?? "访问统计";
+const limit = item.collapseAfter ?? 4;
+
+let popularItems: Rank[] = [];
+if (report && item.id === "dash-popular") {
+	popularItems =
+		report.articlePublicEnabled && report.articles.length
+			? report.articles.map((row) => ({ name: row.title, count: row.pageviews, href: row.path }))
+			: report.pages.map((row) => ({ ...row, href: row.name }));
+}
+---
+
+<div class="analytics-side" data-analytics-widget={item.id}>
+	{isRhythm && siteSummary ? (
+		<AnalyticsRhythm
+			timestamps={siteSummary.content_activity ?? []}
+			articleCount={siteSummary.article_count}
+			diaryCount={siteSummary.diary_count}
+			compact
+		/>
+	) : report ? (
+		<>
+			{item.id === "dash-traffic" && <AnalyticsTrend report={report} compact />}
+			{item.id === "dash-activity" && <AnalyticsActivity report={report} compact />}
+			{item.id === "dash-devices" && (
+				<AnalyticsDonutCard
+					kicker="VISITORS / DEVICES"
+					title="设备分布"
+					subtitle="近 30 天 · 浏览量构成"
+					centerIcon="mdi:devices"
+					items={report.devices}
+					palette="device"
+					limit={limit}
+					compact
+				/>
+			)}
+			{item.id === "dash-browsers" && (
+				<AnalyticsDonutCard
+					kicker="VISITORS / BROWSERS"
+					title="浏览器偏好"
+					subtitle="近 30 天 · 浏览量构成"
+					centerIcon="mdi:web"
+					items={report.browsers}
+					palette="browser"
+					limit={limit}
+					compact
+				/>
+			)}
+			{item.id === "dash-sources" && (
+				<AnalyticsDonutCard
+					kicker="TRAFFIC / SOURCES"
+					title="流量来源"
+					subtitle="近 30 天 · 来源渠道"
+					centerLabel="来源"
+					items={report.sources}
+					palette="source"
+					limit={limit}
+					compact
+				/>
+			)}
+			{item.id === "dash-regions" && (
+				<AnalyticsRegionMap
+					items={report.countries}
+					geoAvailable={report.geoAvailable}
+					days={report.days}
+					limit={limit}
+					compact
+				/>
+			)}
+			{item.id === "dash-popular" && (
+				<AnalyticsRanking
+					title={title}
+					subtitle="近 30 天 · 浏览量"
+					items={popularItems}
+					color="var(--primary)"
+					compact
+					limit={limit}
+				/>
+			)}
+			<a class="more" href="/dashboard/">
+				查看完整统计 <WitchIcon name="mdi:open-in-new" class="w-3 h-3" />
+			</a>
+		</>
+	) : (
+		<section class="wc3-card closed">
+			<h3>{title}</h3>
+			<p>
+				{state?.kind === "disabled"
+					? "站点尚未公开详细统计"
+					: state?.kind === "preview"
+						? "预览不读取真实访客统计"
+						: "统计暂不可用"}
+			</p>
+		</section>
+	)}
+	{state?.kind === "demo" && <small class="sample">设计示例 · 非真实统计</small>}
+</div>
+
+<style>
+	.analytics-side {
+		container-type: inline-size;
+		min-width: 0;
+		color: var(--on-surface);
+	}
+	.more {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.4rem 0.6rem;
+		color: var(--primary);
+		font-size: 0.72rem;
+		text-decoration: none;
+	}
+	.more:hover { text-decoration: underline; }
+	.more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+	.closed { display: grid; gap: 0.5rem; }
+	.closed h3 { font-weight: 800; font-size: 0.95rem; margin: 0; }
+	.closed p, .sample { font-size: 0.72rem; color: var(--on-surface-variant); margin: 0; }
+	.sample { display: block; text-align: right; margin: 0.25rem 0.35rem; }
+</style>

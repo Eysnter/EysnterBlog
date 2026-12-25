@@ -1,0 +1,2 @@
+# Mermaid 12.4.1 offline renderer
+The compressed asset is the unmodified `dist/mermaid.min.js` browser bundle from the existing pinned web dependency (MIT). Original SHA-256: `9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820`. The admin loads and verifies it lazily for a separate network-denied, credentialless preview frame only; no draft is transmitted to a server. License and project notices accompany the original bundle. To update, use the corresponding licensed web dependency's browser bundle, update the pin/hash/tests and notices.

@@ -4,6 +4,7 @@ from sqlalchemy import JSON, Boolean, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import BaseModel
+from app.core.site_defaults import DEFAULT_SITE_NAME, DEFAULT_PROFILE_IMAGE
 
 
 class SiteConfig(BaseModel):
@@ -13,7 +14,7 @@ class SiteConfig(BaseModel):
 
     # 基本站点信息
     site_name: Mapped[str] = mapped_column(
-        String(100), nullable=False, default="WitchCat", comment="站点名称"
+        String(100), nullable=False, default=DEFAULT_SITE_NAME, comment="站点名称"
     )
     site_signature: Mapped[Optional[str]] = mapped_column(
         String(200), nullable=True, comment="站点签名"
@@ -27,7 +28,7 @@ class SiteConfig(BaseModel):
         String(500), nullable=True, comment="站点图标URL"
     )
     profile_image: Mapped[Optional[str]] = mapped_column(
-        String(500), nullable=True, comment="个人头像URL"
+        String(500).evaluates_none(), nullable=True, default=DEFAULT_PROFILE_IMAGE, comment="个人头像URL"
     )
 
     # 博客个性化外观配置（JSON，供 Shirone SSR 实时读取生效）
@@ -45,3 +46,4 @@ class SiteConfig(BaseModel):
             f"<SiteConfig(id={self.id}, site_name={self.site_name}, "
             f"is_active={self.is_active})>"
         )
+

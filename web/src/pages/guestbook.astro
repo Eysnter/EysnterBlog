@@ -1,0 +1,97 @@
+---
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import NativeComments from "@components/organisms/comment/NativeComments.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+
+const profile = await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const design = activeAppearancePreview()?.purpose === "design";
+const welcomeText = appearance.extras.comments.guestbookWelcome;
+---
+
+<MainGridLayout title="星光留言板" description="在 Eysnter Blog 留下一句问候、灵感或友链交流" page="guestbook">
+	<div class="gb-page">
+		<header class="m3-card gb-hero">
+			<div class="gb-hero__kicker">EYSNTER / STARLIGHT GUESTBOOK</div>
+			<h1>星光留言板</h1>
+			<p class="gb-hero__welcome">{welcomeText}</p>
+			<div class="gb-hero__links">
+				<a href="/friends/" class="gb-chip">🤝 交换友链</a>
+				<a href="/changelog/" class="gb-chip">🚀 建站日志</a>
+				<a href="/moments/" class="gb-chip">✨ 站主动态</a>
+			</div>
+		</header>
+
+		<NativeComments
+			pageKey="guestbook"
+			pageTitle="星光留言板"
+			heading="全部留言"
+			placeholder="写下今天的心情、想说的话，或向站主推荐一首好听的歌～"
+			enabled={appearance.extras.comments.enable}
+			requireModeration={appearance.extras.comments.requireModeration}
+			designPreview={design}
+		/>
+	</div>
+</MainGridLayout>
+
+<style>
+	.gb-page {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.gb-hero {
+		padding: 1.55rem 1.65rem;
+		border-radius: var(--shape-corner-l);
+		background:
+			radial-gradient(circle at 92% 16%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 45%),
+			var(--card-bg);
+		display: grid;
+		gap: 0.65rem;
+	}
+	.gb-hero__kicker {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		color: var(--primary);
+	}
+	.gb-hero h1 {
+		margin: 0;
+		font-size: 1.68rem;
+		color: var(--on-surface);
+	}
+	.gb-hero__welcome {
+		margin: 0;
+		font-size: 0.93rem;
+		line-height: 1.7;
+		color: var(--on-surface-variant);
+	}
+	.gb-hero__links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		padding-top: 0.2rem;
+	}
+	.gb-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.32rem 0.78rem;
+		border-radius: 999px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		text-decoration: none;
+		background: color-mix(in srgb, var(--primary) 11%, transparent);
+		color: var(--primary);
+		transition: background-color 0.16s ease, transform 0.16s ease;
+	}
+	.gb-chip:hover {
+		background: var(--primary);
+		color: var(--on-primary);
+		transform: translateY(-1px);
+	}
+</style>

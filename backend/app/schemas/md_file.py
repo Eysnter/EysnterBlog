@@ -93,3 +93,25 @@ class MDFileList(BaseModel):
 
     files: list[MDFile]
     total: int
+class MDFileAdminStats(BaseModel):
+    total: int
+    public: int
+    private: int
+    draft: int
+    pinned: int
+
+
+class MDFileCategoryOption(BaseModel):
+    name: str
+    subcategories: list[str]
+
+
+class MDFileAdminOptions(BaseModel):
+    categories: list[MDFileCategoryOption]
+    tags: list[str]
+    years: list[int]
+
+
+class MDFileAdminList(MDFileList):
+    stats: MDFileAdminStats
+    options: MDFileAdminOptions

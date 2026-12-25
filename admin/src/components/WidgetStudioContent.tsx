@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, CloudSun, Home, Link2, Menu, Music2, Pin, Search, User, X, Text as TextIcon, Image as ImageIcon } from 'lucide-react';
-import { WIDGET_CATALOG_MAP, PAGE_SCOPE_LIST, type PageWidgetItem, type PageWidgetScope } from '../utils/pageWidgetsCatalog';
+import { WIDGET_BG_GRADIENT_PRESETS, PAGE_SCOPE_LIST, resolveWidgetCatalogEntry, type CustomWidgetDef, type PageWidgetItem, type PageWidgetScope } from '../utils/pageWidgetsCatalog';
+import { previewOrigin } from '../utils/appearanceLiveDocument';
 import type { PublicImageAsset, PublicPostCard, PublicWidgetContent, WidgetStudioPublicData, WidgetStudioPublicPreview } from '../utils/widgetStudioPublicPreview';
 import { useWidgetStudioPublicPreview, measuredCenterDocument } from '../utils/widgetStudioPublicPreview';
 import {usePublicMiniAvatar} from '../utils/usePublicMiniAvatar';
@@ -17,7 +18,7 @@ const draftTextStyle=(data:WidgetStudioPublicData|undefined,draft:Draft):CSSProp
  const base=Number(draft.fonts?.baseFontSize),title=Number(draft.fonts?.cardTitleSize);
  return {...themeStyle(data),...(Number.isFinite(base)&&base>=12&&base<=24?{'--wsp-font-size':base+'px'}:{}),...(Number.isFinite(title)&&title>=12&&title<=36?{'--wsp-heading-size':title+'px'}:{})} as CSSProperties;
 };
-interface WidgetProps{item:PageWidgetItem;scope:PageWidgetScope;appearance?:unknown;preview?:WidgetStudioPublicPreview}
+interface WidgetProps{item:PageWidgetItem;scope:PageWidgetScope;appearance?:unknown;customWidgets?:CustomWidgetDef[];preview?:WidgetStudioPublicPreview}
 const EMPTY:WidgetStudioPublicPreview={status:'unavailable'};
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const credentialless=()=>typeof HTMLIFrameElement!=='undefined'&&'credentialless' in HTMLIFrameElement.prototype;
@@ -31,27 +32,46 @@ function PublicImage({asset,origin,alt,position='center',fit='cover'}:{asset?:Pu
  },[asset?.src,asset?.srcSet,origin,alt,position,fit]);
  return asset&&credentialless()?<iframe key={JSON.stringify([asset.src,asset.srcSet,origin,alt,position,fit])} ref={ref} sandbox="" referrerPolicy="no-referrer" allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'" className="wsp-public-image" title={alt} aria-hidden="true" tabIndex={-1}/>:<span className="wsp-image-empty"><ImageIcon size={24}/></span>;
 }
-function PreviewFrame({doc,height}:{doc:string;height:number}){
- const ref=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();
+// Keep the last painted center document visible until the replacement sends a
+// validated height message. Keyed frames preserve their actual DOM and loading
+// state when promoted; rapid draft edits cancel only the staging frame.
+function PreviewFrame({doc,height,centerSelected,onCenterSelect}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void}){
+ const seq=useRef(0);
+ const [layers,setLayers]=useState<{active:{id:number;doc:string};staging?:{id:number;doc:string}}>(()=>({active:{id:seq.current++,doc}}));
+ useLayoutEffect(()=>{setLayers(old=>old.active.doc===doc?(old.staging?{active:old.active}:old):old.staging?.doc===doc?old:{active:old.active,staging:{id:seq.current++,doc}})},[doc]);
+ return <div className="wsp-center-stack">{[layers.active,...(layers.staging?[layers.staging]:[])].map(layer=><PreviewFrameLayer key={layer.id} doc={layer.doc} height={height} staging={layer.id!==layers.active.id} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onPaint={()=>setLayers(old=>old.staging?.id===layer.id?{active:old.staging}:old)}/>)}</div>;
+}
+function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onPaint}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;staging:boolean;onPaint:()=>void}){
+ const ref=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();const selectRef=useRef(onCenterSelect);selectRef.current=staging?undefined:onCenterSelect;const paintRef=useRef(onPaint);paintRef.current=onPaint;
+ const selectedRef=useRef(centerSelected);selectedRef.current=centerSelected;
+ const selectionSender=useRef<(()=>void)|null>(null);
+ useLayoutEffect(()=>{selectionSender.current?.()},[centerSelected]);
  useLayoutEffect(()=>{
   const el=ref.current;if(!el)return;
   el.setAttribute('credentialless','');
   el.style.removeProperty('--wsp-center-measured-height');delete el.dataset.centerMeasured;
   const makeSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
   let channel:string,nonce:string,rendered:string;
-  try{channel=makeSecret();nonce=makeSecret();rendered=measuredCenterDocument(doc,nonce,channel,location.origin)}catch{el.setAttribute('sandbox','');el.srcdoc=doc;return;}
+  try{channel=makeSecret();nonce=makeSecret();rendered=measuredCenterDocument(doc,nonce,channel,location.origin)}catch{el.setAttribute('sandbox','');const loaded=()=>paintRef.current();el.addEventListener('load',loaded,{once:true});el.srcdoc=doc;return()=>el.removeEventListener('load',loaded);}
   const mount=mountWorkbenchFrame(el,{html:rendered,nonce,channel,preferTrusted,fallback:'blob'});
-  const onMessage=(event:MessageEvent)=>{
+  const syncSelection=()=>{const id=selectedRef.current;mount.post({type:'studio:center-selection-state',channel,id:typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id)?id:null})};selectionSender.current=syncSelection;
+  let painted=false,paintRaf=0;const onMessage=(event:MessageEvent)=>{
    if(!mount.matches(event))return;
-   const data=event.data;if(!data||data.type!=='studio:center-height'||data.channel!==channel||typeof data.height!=='number'||!Number.isFinite(data.height)||data.height<1||data.height>100000)return;
-   const next=Math.min(12000,Math.ceil(data.height))+'px';if(el.style.getPropertyValue('--wsp-center-measured-height')!==next)el.style.setProperty('--wsp-center-measured-height',next);el.dataset.centerMeasured='true';
+   const data=event.data;if(data?.type==='studio:center-select'&&data.channel===channel&&typeof data.id==='string'&&/^[a-z0-9-]{1,80}$/.test(data.id)){selectRef.current?.(data.id);return;}if(!data||data.type!=='studio:center-height'||data.channel!==channel||typeof data.height!=='number'||!Number.isFinite(data.height)||data.height<1||data.height>100000)return;
+   const next=Math.min(12000,Math.ceil(data.height))+'px';if(el.style.getPropertyValue('--wsp-center-measured-height')!==next)el.style.setProperty('--wsp-center-measured-height',next);el.dataset.centerMeasured='true';syncSelection();
+   if(!painted){painted=true;paintRaf=requestAnimationFrame(()=>{paintRaf=requestAnimationFrame(()=>paintRef.current())});}
   };
   window.addEventListener('message',onMessage);
+  // Chromium can route a genuine pointer click to the outer iframe element
+  // instead of its document under canvas zoom. The frame resolves the hit
+  // itself using its own viewport; normal inner clicks never bubble here.
+  const forwardClick=(event:MouseEvent)=>{if(!event.isTrusted||event.target!==el||!selectRef.current)return;const rect=el.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=1||y<0||y>=1)return;mount.post({type:'studio:center-pointer',channel,x,y})};
+  el.addEventListener('click',forwardClick);
   const ask=()=>{if(el.isConnected)mount.post({type:'studio:center-height-request',channel})};
   el.addEventListener('load',ask);const timers=[80,350,1000,2500,5000].map(delay=>window.setTimeout(ask,delay));
-  return()=>{window.removeEventListener('message',onMessage);el.removeEventListener('load',ask);timers.forEach(timer=>window.clearTimeout(timer));mount.dispose()};
+  return()=>{if(selectionSender.current===syncSelection)selectionSender.current=null;cancelAnimationFrame(paintRaf);window.removeEventListener('message',onMessage);el.removeEventListener('click',forwardClick);el.removeEventListener('load',ask);timers.forEach(timer=>window.clearTimeout(timer));mount.dispose()};
  },[doc,preferTrusted]);
- return <iframe ref={ref} className="wsp-live-center" title="公开页面内容预览" sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>;
+ return <iframe ref={ref} className={staging?"wsp-center-staging":"wsp-live-center"} aria-hidden={staging||undefined} title="公开页面内容预览" sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={staging?-1:0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>;
 }
 function Heading({title,close}:{title:string;close?:boolean}){return <div className="wsp-heading"><i/><b>{title}</b>{close&&<X size={16}/>}</div>}
 function EmptyNote({status,text}:{status?:WidgetStudioPublicPreview['status'];text?:string}){return <p className="wsp-empty-note">{status==='loading'?'正在读取公开页面…':status==='unavailable'?'未取得公开内容 · 布局可继续调整':text||'暂无公开内容'}</p>}
@@ -114,13 +134,17 @@ function Toc({data,article={}}:{data:WidgetStudioPublicData;article?:ArticleDraf
  const headings=data.toc.filter(x=>x.level<=depth&&(article.tocDefaultExpand!=='collapsed'||x.level===1));
  return <><Heading title="文章目录"/>{article.tocShowToolbar!==false&&<div className="wsp-more">{article.tocDefaultExpand==='collapsed'?'展开全部':'折叠全部'} · {article.tocIndicatorMode==='single'?'当前章节':'阅读进度'}</div>}{headings.length?<div className={'wsp-toc wsp-toc-'+(article.tocStyle||'tree')}>{headings.map((h,i)=><div key={h.text+i} style={{paddingLeft:(h.level-1)*11}}><span className={'wsp-toc-badge '+(article.tocBadgeStyle||'layered')}>{article.tocShowNumbers===false||article.tocBadgeStyle==='dot'?'•':article.tocBadgeStyle==='minimal'?'':i+1}</span>{h.text}</div>)}</div>:<EmptyNote text="该公开文章暂无目录"/>}</>;
 }
-function GenericRealCard({id,source,data}:{id:PageWidgetItem['id'];source?:PublicWidgetContent;data:WidgetStudioPublicData}){
- const title=source?.title||WIDGET_CATALOG_MAP[id].name,isMusic=id==='music'||id==='music-player',isWeather=id==='weather';
+function GenericRealCard({id,source,data,customWidgets=[]}:{id:PageWidgetItem['id'];source?:PublicWidgetContent;data:WidgetStudioPublicData;customWidgets?:CustomWidgetDef[]}){
+ const title=source?.title||resolveWidgetCatalogEntry(id,customWidgets).name,isMusic=id==='music'||id==='music-player',isWeather=id==='weather';
  return <><Heading title={title}/>{isMusic&&<div className="wsp-vinyl"><div>{source?.image?<PublicImage asset={source.image} origin={data.origin} alt="公开音乐封面"/>:<Music2 size={28}/>}</div></div>}{isWeather&&<div className="wsp-weather"><CloudSun size={30}/></div>}{source?.rows.length?<Rows rows={source.rows} count={7}/>:source?.lines.length?<div className="wsp-public-lines">{source.lines.slice(0,6).map((line,i)=><p key={i}>{line}</p>)}</div>:<EmptyNote text={isMusic?'暂无可显示的公开歌曲':isWeather?'天气定位需实际前台运行':'暂无公开数据'}/>}
  {isMusic&&<div className="wsp-music-controls">◀　▶　▶|</div>}</>;
 }
-function LiveCard({item,appearance,data}:{item:PageWidgetItem;appearance:Draft;data:WidgetStudioPublicData}){
- const id=item.id,title=WIDGET_CATALOG_MAP[id].name,s=appearance.sidebar||{},count=item.collapseAfter??WIDGET_CATALOG_MAP[id].defaultCollapseAfter??6;
+function LiveCard({item,appearance,data,customWidgets=[]}:{item:PageWidgetItem;appearance:Draft;data:WidgetStudioPublicData;customWidgets?:CustomWidgetDef[]}){
+ const meta=resolveWidgetCatalogEntry(item.id,customWidgets);
+ const id=item.id,title=item.customTitle||meta.name,s=appearance.sidebar||{},count=item.collapseAfter??meta.defaultCollapseAfter??6;
+ if(id.startsWith('custom:')){const def=customWidgets.find(w=>w.id===id);return <><Heading title={title}/><p className="wsp-note">{def?.content||'自定义自由卡片'}</p></>;}
+ if(id==='time-progress')return <><Heading title={title}/><Rows rows={[['今日已过','55%'],['本月已过','80%'],['今年已过','98%']]} count={4}/></>;
+ if(id==='greeting-card')return <><Heading title={title}/><p className="wsp-note">✨ 午后好！随昼夜与节气自动切换问候语</p></>;
  if(id==='profile')return <ProfileSemantic sidebar={s} data={data}/>;
  if(id==='tags')return <TagPreview data={data} style={s.tagChipStyle} sort={s.tagSortMode} count={count}/>;
  if(id==='toc')return <Toc data={data} article={appearance.article}/>;
@@ -129,15 +153,34 @@ function LiveCard({item,appearance,data}:{item:PageWidgetItem;appearance:Draft;d
  if(id==='categories'||id==='series'||id==='latest-moments'){const rows=id==='categories'?data.categories:id==='series'?data.series:data.moments;return <><Heading title={title}/><Rows rows={rows} count={count}/></>}
  if(id==='stats')return <><Heading title={title}/><Rows rows={data.stats} count={12}/></>;
  if(id==='friend-site-card')return <><Heading title="本站友链名片"/><ProfileSemantic data={data} forcedStyle="minimal"/><div className="wsp-button">复制本站信息</div></>;
- return <GenericRealCard id={id} source={data.widgets[id]} data={data}/>;
+ return <GenericRealCard id={id} source={data.widgets[id]} data={data} customWidgets={customWidgets}/>;
 }
-export function WidgetPreview({item,scope,appearance,preview=EMPTY}:WidgetProps){
+export function WidgetPreview({item,scope,appearance,customWidgets=[],preview=EMPTY}:WidgetProps){
  const draft=(appearance||{}) as Draft,style=item.id==='profile'?draft.sidebar?.profileCardStyle??'shirone':item.id==='tags'?draft.sidebar?.tagChipStyle??'shirone':item.id==='toc'?draft.article?.tocStyle??'tree':undefined;
  const source=preview.data?.widgets[item.id],context=preview.data?.widgetContext,native=preview.status!=='unavailable'&&source?.fragment&&context&&credentialless();
  // This fallback has its own intrinsic box and stays visible until the rendered
  // document has actually laid out this card, including on unsupported browsers.
- const fallback=preview.data?<LiveCard item={item} appearance={draft} data={preview.data}/>:<><Heading title={WIDGET_CATALOG_MAP[item.id].name}/><EmptyNote status={preview.status}/></>;
- return <div className="wsp-card" data-preview-widget={item.id} data-preview-scope={scope} data-preview-style={style} data-preview-count={item.collapseAfter} data-preview-status={preview.status} data-preview-render={native?'ssr':'fallback'} style={draftTextStyle(preview.data,draft)} aria-hidden="true">
+ const fallback=preview.data?<LiveCard item={item} appearance={draft} data={preview.data} customWidgets={customWidgets}/>:<><Heading title={item.customTitle||resolveWidgetCatalogEntry(item.id,customWidgets).name}/><EmptyNote status={preview.status}/></>;
+ const fallbackCardBgStyle=():CSSProperties=>{
+  const bg=item.cardBg;
+  if(!bg||bg.mode==='default')return {};
+  if(bg.mode==='color')return {'--wsp-wbg-color':bg.color||'#fdf1f6','--wsp-wbg-alpha':`${bg.opacity??92}%`} as CSSProperties;
+  if(bg.mode==='gradient'){
+   const preset=WIDGET_BG_GRADIENT_PRESETS.find(p=>p.id===bg.gradient);
+   const darkMode=draft.theme?.wallpaperMode==='dark'||false;
+   return {'--wsp-wbg-grad':preset?(darkMode?preset.dark:preset.light):(bg.gradient||WIDGET_BG_GRADIENT_PRESETS[0].light)} as CSSProperties;
+  }
+  if(bg.mode==='inherit'||bg.mode==='transparent')return {};
+  const raw=(bg.imageUrl||'').trim();
+  if(!raw)return {};
+  const resolved=/^https?:\/\//i.test(raw)||raw.startsWith('/api/')?raw:`${previewOrigin()}${raw.startsWith('/')?raw:'/'+raw}`;
+  return {
+   '--wsp-wbg-image':`url("${resolved.replace(/["'\\)\n\r]/g,'')}")`,
+   '--wsp-wbg-veil':`${bg.veilStrength??72}%`,
+   '--wsp-wbg-opacity':String((bg.opacity??88)/100),
+  } as CSSProperties;
+ };
+ return <div className="wsp-card" data-preview-widget={item.id} data-preview-scope={scope} data-preview-style={style} data-preview-count={item.collapseAfter} data-preview-status={preview.status} data-preview-render={native?'ssr':'fallback'} data-wbg-mode={!native&&item.cardBg&&item.cardBg.mode!=='default'?item.cardBg.mode:undefined} style={{...draftTextStyle(preview.data,draft),...(!native?fallbackCardBgStyle():{})}} aria-hidden="true">
   {native?<><div className="wsp-bound-fallback">{fallback}</div><div className="wsp-native-shell" data-shared-native-slot={item.id}/></>:fallback}
  </div>;
 }
@@ -146,12 +189,12 @@ function HomePost({item,data}:{item:PublicPostCard;data:WidgetStudioPublicData})
  const cover=item.cover&&credentialless()?item.cover:undefined;
  return <article className={'wsp-post-card'+(cover?' has-cover':'')}><div className="wsp-post-copy"><h3 className="wsp-post-title"><i/>{item.pinned&&<Pin size={18}/>}<span>{item.title}</span></h3>{item.meta.length>0&&<div className="wsp-post-meta">{item.meta.slice(0,4).map((m,i)=><span key={i}>{i===0?<CalendarDays size={13}/>:i===1?<BookOpen size={13}/>:<TextIcon size={13}/>}<span>{m}</span></span>)}</div>}{item.description&&<p>{item.description}</p>}{item.tags.length>0&&<div className="wsp-post-tags">{item.tags.slice(0,8).map(t=><span key={t}># {t.replace(/^\s*(?:#\s*)+/,'')}</span>)}</div>}</div>{cover?<div className="wsp-post-cover"><PublicImage asset={cover} origin={data.origin} alt={item.title+'封面'}/></div>:<div className="wsp-post-enter"><ChevronRight size={21}/></div>}</article>;
 }
-export function PageContentPreview({scope,device='desktop',preview=EMPTY,appearance}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown}){
+export function PageContentPreview({scope,device='desktop',preview=EMPTY,appearance,centerSelected,onCenterSelect}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown;centerSelected?:string|null;onCenterSelect?:(id:string)=>void}){
  const data=preview.data,draft=(appearance||{}) as Draft,grid=(draft.layout?.listMode||data?.postLayout)==='grid'&&device==='desktop',left=(draft.layout?.coverPosition||data?.coverSide)==='left';
  const height=scope==='home'&&data?.posts.length?Math.min(3200,Math.max(680,(grid?Math.ceil(data.posts.length/2)*245:data.posts.length*195)+200)):device==='mobile'?1080:1350;
  return <div className="wsp-page-content" data-preview-scope={scope} data-preview-status={preview.status} data-preview-title={data?.articleTitle||data?.posts[0]?.title} style={themeStyle(data)}>
  {preview.status==='loading'&&data&&<span className="wsp-updating" role="status">正在更新设计预览…</span>}
- {!data?<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote status={preview.status}/></div>:data.centerDocument&&credentialless()?<PreviewFrame doc={data.centerDocument} height={height}/>:scope==='home'||scope==='default'&&!data.centerDocument?data.posts.length?<div className={'wsp-home-posts'+(grid?' is-grid':'')+(left?' cover-left':'')} data-device={device}>{data.posts.map((item,i)=><HomePost item={item} data={data} key={item.title+i}/>)}</div>:<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote text="暂无公开文章"/></div>:<div className="wsp-main-card"><h2 className="wsp-post-title">{data.articleTitle||TITLES[scope]}</h2>{data.centerLines.length?<div className="wsp-public-lines">{data.centerLines.map((line,i)=><p key={i}>{line}</p>)}</div>:<EmptyNote text="暂无设计预览内容"/>}</div>}
+ {!data?<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote status={preview.status}/></div>:data.centerDocument&&credentialless()?<PreviewFrame doc={data.centerDocument} height={height} centerSelected={centerSelected} onCenterSelect={onCenterSelect}/>:scope==='home'||scope==='default'&&!data.centerDocument?data.posts.length?<div className={'wsp-home-posts'+(grid?' is-grid':'')+(left?' cover-left':'')} data-device={device}>{data.posts.map((item,i)=><HomePost item={item} data={data} key={item.title+i}/>)}</div>:<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote text="暂无公开文章"/></div>:<div className="wsp-main-card"><h2 className="wsp-post-title">{data.articleTitle||TITLES[scope]}</h2>{data.centerLines.length?<div className="wsp-public-lines">{data.centerLines.map((line,i)=><p key={i}>{line}</p>)}</div>:<EmptyNote text="暂无设计预览内容"/>}</div>}
  </div>;
 }
 export function StudioWallpaper({device="desktop",scope="home",preview=EMPTY,appearance}:{device?:Device;scope?:PageWidgetScope;preview?:WidgetStudioPublicPreview;appearance?:unknown}){

@@ -9,6 +9,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.models.md_file import MDFile
+from app.core.site_defaults import DEFAULT_SITE_NAME
 from app.services.md_file import MDFileService
 from app.services.site_config import SiteConfigService
 
@@ -144,11 +145,11 @@ class RSSService:
             site_config = self.site_config_service.get_active_site_config(db)
             if not site_config:
                 logger.warning("未找到活动的站点配置，使用默认配置")
-                site_name = "WitchCat Blog"
+                site_name = DEFAULT_SITE_NAME
                 site_description = "你的博客简介"
                 site_url = feed_url.replace("/api/v1/rss", "")
             else:
-                site_name = site_config.site_name or "WitchCat Blog"
+                site_name = site_config.site_name or DEFAULT_SITE_NAME
                 site_description = site_config.site_signature or "你的博客简介"
                 site_url = feed_url.replace("/api/v1/rss", "")
 
@@ -509,3 +510,4 @@ class RSSService:
 
 # 创建全局RSS服务实例
 rss_service = RSSService()
+

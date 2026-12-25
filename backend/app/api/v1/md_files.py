@@ -1,4 +1,5 @@
 from typing import Any, List, Literal, Optional
+from datetime import date
 
 from fastapi import (
     APIRouter,
@@ -28,11 +29,13 @@ from app.schemas.md_file import (
     MDFile,
     MDFileCreate,
     MDFileList,
+    MDFileAdminList,
     MDFileUpdate,
     MDFileWithContent,
 )
 from app.services.frontend_cache import notify_frontend_revalidate
-from app.services.md_file import MDFileService
+from app.services.article_admin_list import admin_article_catalog, ArticleStatus, ArticleSort
+from app.services.md_file import MDFileService, admin_article_order_date
 
 logger = get_logger(__name__)
 
@@ -96,7 +99,7 @@ def upload_md_file(
     return md_file_service.create_file(db, file_data, user_id)
 
 
-@router.get("/", response_model=MDFileList)
+@router.get("/", response_model=MDFileAdminList | MDFileList)
 def list_md_files(
     response: Response,
     db: Session = Depends(get_db),
@@ -104,12 +107,31 @@ def list_md_files(
     limit: int = Query(100, ge=1, le=1000, description="返回的记录数"),
     search: Optional[str] = Query(None, description="搜索关键词"),
     is_public: Optional[bool] = Query(None, description="是否公开"),
+    category: Optional[str] = Query(None, max_length=100),
+    subcategory: Optional[str] = Query(None, max_length=100),
+    tag: Optional[str] = Query(None, max_length=200),
+    status: ArticleStatus = Query("all"),
+    pinned: Optional[bool] = Query(None),
+    sort: ArticleSort = Query("default"),
+    year: Optional[int] = Query(None, ge=1, le=9999),
+    date_from: Optional[date] = Query(None),
+    date_to: Optional[date] = Query(None),
     current_user: User = Depends(get_current_active_user),
 ) -> Any:
     """获取MD文件列表（超级管理员可见全部；普通用户仅公开文件）"""
     # 非超级管理员强制只返回公开文件，防止普通登录用户枚举他人私有文件
     if not current_user.is_superuser:
         is_public = True
+    if current_user.is_superuser:
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(422, "Invalid date range")
+        files, total, stats, options = admin_article_catalog(
+            db, skip=skip, limit=limit, search=search, is_public=is_public,
+            category=category, subcategory=subcategory, tag=tag, status=status,
+            pinned=pinned, sort=sort, year=year, date_from=date_from, date_to=date_to,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return MDFileAdminList(files=files, total=total, stats=stats, options=options)
     user_id = None
 
     md_file_service = MDFileService()
@@ -124,6 +146,7 @@ def list_md_files(
         search=search,
         is_public=is_public,
         refresh_private_urls=False,
+        admin_date_fallback=bool(current_user.is_superuser),
     )
 
     response.headers["Cache-Control"] = "no-store"
@@ -195,7 +218,7 @@ def get_md_file_content(
     md_file_service = MDFileService()
 
     # 获取文件信息
-    file = md_file_service.get_file(db, file_id, user_id)
+    file = md_file_service.get_file(db, file_id, user_id, refresh_url=False, repair_proxy_url=False)
 
     # 获取文件内容
     content = md_file_service.get_file_content(db, file_id, user_id)
@@ -399,7 +422,7 @@ def _ordered_group(db: Session, is_pinned: bool) -> List[MDFileModel]:
         .filter(MDFileModel.pinned.is_(True) if is_pinned else MDFileModel.pinned.is_not(True))
         .order_by(
             desc(MDFileModel.sort_order),
-            desc(MDFileModel.published),
+            desc(admin_article_order_date()),
             desc(MDFileModel.created_at),
             desc(MDFileModel.id),
         )
@@ -520,3 +543,6 @@ def delete_md_file(
     md_file_service.delete_file(db, file_id, user_id, bool(current_user.is_superuser))
 
     return {"message": "MD文件删除成功"}
+
+
+

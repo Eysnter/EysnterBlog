@@ -1,0 +1,228 @@
+---
+import WidgetLayout from "./WidgetLayout.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+
+const { class: className, style } = Astro.props;
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const siteStartDate = appearance.extras.siteStartDate || "2025-03-20";
+
+const now = new Date();
+const year = now.getFullYear();
+const startOfYear = new Date(year, 0, 1);
+const endOfYear = new Date(year + 1, 0, 1);
+const yearPct = Math.min(100, Math.max(0, ((now.getTime() - startOfYear.getTime()) / (endOfYear.getTime() - startOfYear.getTime())) * 100));
+
+const startOfMonth = new Date(year, now.getMonth(), 1);
+const endOfMonth = new Date(year, now.getMonth() + 1, 1);
+const monthPct = Math.min(100, Math.max(0, ((now.getTime() - startOfMonth.getTime()) / (endOfMonth.getTime() - startOfMonth.getTime())) * 100));
+
+const dow = (now.getDay() + 6) % 7; // Mon=0
+const startOfWeek = new Date(year, now.getMonth(), now.getDate() - dow);
+const weekPct = Math.min(100, Math.max(0, ((now.getTime() - startOfWeek.getTime()) / (7 * 86400000)) * 100));
+
+const startOfDay = new Date(year, now.getMonth(), now.getDate());
+const dayPct = Math.min(100, Math.max(0, ((now.getTime() - startOfDay.getTime()) / 86400000) * 100));
+
+const born = new Date(`${siteStartDate}T00:00:00`);
+const livedDays = Math.max(1, Math.floor((now.getTime() - born.getTime()) / 86400000));
+const circ = 2 * Math.PI * 22;
+const yearDash = circ * (1 - yearPct / 100);
+---
+
+<WidgetLayout name="时光刻度" id="time-progress" class={className} style={style}>
+	<div class="tp-wrap" data-time-progress data-site-start={siteStartDate}>
+		<div class="tp-hero">
+			<div class="tp-ring-box" aria-hidden="true">
+				<svg viewBox="0 0 56 56" class="tp-ring-svg">
+					<circle class="tp-ring-track" cx="28" cy="28" r="22" />
+					<circle
+						class="tp-ring-fill"
+						cx="28"
+						cy="28"
+						r="22"
+						data-tp-ring
+						style={`stroke-dasharray:${circ.toFixed(1)};stroke-dashoffset:${yearDash.toFixed(1)}`}
+					/>
+				</svg>
+				<span class="tp-ring-num" data-tp-year-num>{Math.round(yearPct)}%</span>
+			</div>
+			<div class="tp-hero-copy">
+				<div class="tp-year-label">
+					<span class="tp-live-dot"></span>
+					<span data-tp-year-title>{year} 年已走过</span>
+				</div>
+				<strong class="tp-year-val" data-tp-year-pct>{yearPct.toFixed(1)}%</strong>
+				<span class="tp-born-tip" data-tp-born>建站第 {livedDays} 天</span>
+			</div>
+		</div>
+
+		<div class="tp-bars">
+			<div class="tp-bar-item">
+				<div class="tp-bar-head"><span>今日流逝</span><b data-tp-day-txt>{dayPct.toFixed(0)}%</b></div>
+				<div class="tp-track"><i data-tp-day-bar style={`width:${dayPct.toFixed(1)}%`}></i></div>
+			</div>
+			<div class="tp-bar-item">
+				<div class="tp-bar-head"><span>本周刻度</span><b data-tp-week-txt>{weekPct.toFixed(0)}%</b></div>
+				<div class="tp-track"><i data-tp-week-bar style={`width:${weekPct.toFixed(1)}%`}></i></div>
+			</div>
+			<div class="tp-bar-item">
+				<div class="tp-bar-head"><span>本月进度</span><b data-tp-month-txt>{monthPct.toFixed(0)}%</b></div>
+				<div class="tp-track"><i data-tp-month-bar style={`width:${monthPct.toFixed(1)}%`}></i></div>
+			</div>
+		</div>
+	</div>
+</WidgetLayout>
+
+<style>
+	.tp-wrap {
+		display: grid;
+		gap: 0.85rem;
+	}
+	.tp-hero {
+		display: flex;
+		align-items: center;
+		gap: 0.78rem;
+		padding: 0.55rem 0.65rem;
+		border-radius: 0.85rem;
+		background: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	.tp-ring-box {
+		position: relative;
+		width: 3.35rem;
+		height: 3.35rem;
+		flex: none;
+		display: grid;
+		place-items: center;
+	}
+	.tp-ring-svg {
+		width: 100%;
+		height: 100%;
+		transform: rotate(-90deg);
+	}
+	.tp-ring-track {
+		fill: none;
+		stroke: color-mix(in srgb, var(--primary) 18%, transparent);
+		stroke-width: 5;
+	}
+	.tp-ring-fill {
+		fill: none;
+		stroke: var(--primary);
+		stroke-width: 5;
+		stroke-linecap: round;
+		transition: stroke-dashoffset 0.6s ease;
+	}
+	.tp-ring-num {
+		position: absolute;
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--primary);
+		font-variant-numeric: tabular-nums;
+	}
+	.tp-hero-copy {
+		display: grid;
+		gap: 0.1rem;
+		min-width: 0;
+	}
+	.tp-year-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.75rem;
+		color: var(--on-surface-variant);
+	}
+	.tp-live-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--primary);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 24%, transparent);
+	}
+	.tp-year-val {
+		font-size: 1.15rem;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+		color: var(--on-surface);
+	}
+	.tp-born-tip {
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+	}
+	.tp-bars {
+		display: grid;
+		gap: 0.6rem;
+	}
+	.tp-bar-item {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.tp-bar-head {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.78rem;
+		color: var(--on-surface-variant);
+	}
+	.tp-bar-head b {
+		color: var(--on-surface);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.tp-track {
+		height: 6px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary) 13%, transparent);
+		overflow: hidden;
+	}
+	.tp-track i {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 68%, white), var(--primary));
+		transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+</style>
+
+<script>
+	function refreshTimeProgress() {
+		const nodes = document.querySelectorAll<HTMLElement>("[data-time-progress]");
+		if (!nodes.length) return;
+		const now = new Date();
+		const y = now.getFullYear();
+		const sY = new Date(y, 0, 1).getTime(), eY = new Date(y + 1, 0, 1).getTime();
+		const sM = new Date(y, now.getMonth(), 1).getTime(), eM = new Date(y, now.getMonth() + 1, 1).getTime();
+		const dow = (now.getDay() + 6) % 7;
+		const sW = new Date(y, now.getMonth(), now.getDate() - dow).getTime();
+		const sD = new Date(y, now.getMonth(), now.getDate()).getTime();
+		const yPct = Math.min(100, Math.max(0, ((now.getTime() - sY) / (eY - sY)) * 100));
+		const mPct = Math.min(100, Math.max(0, ((now.getTime() - sM) / (eM - sM)) * 100));
+		const wPct = Math.min(100, Math.max(0, ((now.getTime() - sW) / (7 * 86400000)) * 100));
+		const dPct = Math.min(100, Math.max(0, ((now.getTime() - sD) / 86400000) * 100));
+		const circ = 2 * Math.PI * 22;
+		for (const root of nodes) {
+			const startStr = root.dataset.siteStart || "2025-03-20";
+			const days = Math.max(1, Math.floor((now.getTime() - new Date(`${startStr}T00:00:00`).getTime()) / 86400000));
+			const ring = root.querySelector<SVGCircleElement>("[data-tp-ring]");
+			if (ring) ring.style.strokeDashoffset = (circ * (1 - yPct / 100)).toFixed(1);
+			const setText = (sel: string, val: string) => { const el = root.querySelector(sel); if (el) el.textContent = val; };
+			const setWidth = (sel: string, val: string) => { const el = root.querySelector<HTMLElement>(sel); if (el) el.style.width = val; };
+			setText("[data-tp-year-num]", `${Math.round(yPct)}%`);
+			setText("[data-tp-year-title]", `${y} 年已走过`);
+			setText("[data-tp-year-pct]", `${yPct.toFixed(1)}%`);
+			setText("[data-tp-born]", `建站第 ${days} 天`);
+			setText("[data-tp-day-txt]", `${dPct.toFixed(0)}%`);
+			setText("[data-tp-week-txt]", `${wPct.toFixed(0)}%`);
+			setText("[data-tp-month-txt]", `${mPct.toFixed(0)}%`);
+			setWidth("[data-tp-day-bar]", `${dPct.toFixed(1)}%`);
+			setWidth("[data-tp-week-bar]", `${wPct.toFixed(1)}%`);
+			setWidth("[data-tp-month-bar]", `${mPct.toFixed(1)}%`);
+		}
+	}
+	refreshTimeProgress();
+	document.addEventListener("swup:content:replace", refreshTimeProgress);
+</script>

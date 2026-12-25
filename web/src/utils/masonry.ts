@@ -30,8 +30,7 @@ export function packMasonry(container: HTMLElement): void {
 		card.style.gridColumnEnd = "";
 		card.style.gridRowEnd = "";
 	}
-
-	const computed = getComputedStyle(container);
+  const computed = getComputedStyle(container);
 	const template = computed.gridTemplateColumns;
 	// `none` means the grid has no used tracks — the container or an ancestor is
 	// `display: none`. Children then measure 0px, so any span derived from that

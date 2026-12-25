@@ -894,3 +894,29 @@
  .pwm-slot-seg-btn,.pwm-compact-right .pwm-collapse-input{min-height:42px}
  .pwm-navigation :is(button,summary,select){min-height:36px;touch-action:manipulation}
 }
+
+/* Page scope is one control, not a form input inside a second pill.
+   Cozy's broad select rules otherwise add a second border and 37px field
+   inside the 32px workbench chrome. Keep the actual native select accessible. */
+.pwm-navigation .pwm-scope-select-wrap{
+  height:36px;box-sizing:border-box;gap:5px;flex:0 0 auto;
+  padding:0 8px;align-items:center;cursor:pointer;
+}
+.pwm-navigation .pwm-scope-select-wrap>svg{flex:0 0 15px}
+[data-admin-mode] .pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select,
+.pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select{
+  display:block;flex:1 1 auto;width:auto;min-width:0;max-width:10rem;
+  height:100%;min-height:0;box-sizing:border-box;margin:0;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+  border-radius:0!important;color:var(--text-primary)!important;outline:none;
+  padding:0 2px;font:650 13px/1.2 var(--font-sans,inherit);
+}
+[data-admin-mode] .pwm-navigation .pwm-scope-select-wrap:focus-within,
+.pwm-navigation .pwm-scope-select-wrap:focus-within{
+  border-color:var(--primary-600,var(--accent,#7c3aed));
+  outline:2px solid var(--primary-600,var(--accent,#7c3aed));outline-offset:2px;
+}
+@media(max-width:520px){
+ .pwm-navigation .pwm-scope-select-wrap{height:44px;padding-inline:8px}
+ .pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select{width:100%;max-width:none}
+}

@@ -8,7 +8,7 @@
 
 /* 分组卡片间距 */
 .site-config-page .wc-card + .wc-card {
-  margin-top: 1.5rem;
+  margin-top: 0;
 }
 
 .site-config-loading {
@@ -99,6 +99,46 @@
 .sc-image-controls {
   flex: 1;
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A compact settings desk: action controls grouped beside the image,
+   and two purpose-specific columns rather than full-width empty cards. */
+.site-config-page { gap: 16px; padding-bottom: 24px; }
+.site-config-page .wc-card { min-width: 0; }
+.site-config-page .wc-card-header { padding: 15px 20px 12px; }
+.site-config-page .wc-card-body { padding: 16px 20px; }
+.site-config-page .wc-form { gap: 14px; }
+.site-config-page .sc-value { overflow-wrap: anywhere; display: block; }
+.site-config-page .wc-label { color: var(--cozy-ink-muted); font-size: 12px; font-weight: 600; }
+.site-config-page .wc-card-title { color: var(--cozy-ink); font-size: 1rem; }
+.site-config-page .sc-image-section {
+  background: var(--cozy-paper-alt);
+  border: 1px solid var(--cozy-border);
+  border-radius: 14px;
+  padding: 12px;
+  gap: 12px;
+  box-shadow: none;
+}
+.site-config-page .sc-image-section:hover { box-shadow: none; border-color: var(--cozy-border-strong); }
+.site-config-page .sc-image-preview { flex: 0 0 auto; }
+.site-config-page .sc-image-controls > .wc-btn { flex: 0 0 auto; width: auto; min-width: 0; white-space: nowrap; }
+.site-config-page .sc-image-controls--editing .wc-input-group { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.site-config-page .sc-image-controls--editing .wc-input { flex: 1 1 160px; min-width: 0; }
+.site-config-page .sc-image-controls--editing .wc-btn { flex: 0 0 auto; width: auto; }
+.site-config-page .sc-image-controls > .wc-btn-secondary { background: var(--cozy-accent-soft) !important; color: var(--cozy-accent-deep) !important; border-color: transparent !important; }
+.site-config-page .sc-meta-row { padding: 10px 0; flex-wrap: wrap; }
+.site-config-page .sc-meta-value { overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  .site-config-page--ready { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .site-config-page--ready > .wc-page-header { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .site-config-page .wc-card-header, .site-config-page .wc-card-body { padding: 14px; }
+  .site-config-page .sc-image-section { padding: 10px; gap: 10px; }
+  .site-config-page .sc-image-preview, .site-config-page .sc-image-large { width: 52px; height: 52px; }
 }

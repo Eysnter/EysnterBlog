@@ -2,22 +2,25 @@
 import type {PageWidgetItem} from "@utils/page-widgets";
 import {sectionForWidget} from "@utils/widget-sections";
 import WitchIcon from "@components/witch/WitchIcon.astro";
+import {period,readPublicDashboard} from "@utils/public-analytics-dashboard";
 interface Props {item:PageWidgetItem}
 const {item:w}=Astro.props;
 const stats = await sectionForWidget(Astro.request,"dashboard").catch(() => ({
 		uptime_days: 0,
 		uptime_hours: 0,
-		total_requests: 0,
-		today_requests: 0,
-		total_visitors: 0,
-		today_visitors: 0,
-		average_requests_per_day: 0,
+		 
+		 
+		 
+		 
+		 
 		album_count: 0,
 		photo_count: 0,
 		diary_count: 0,
 		article_count: 0,
-		top_pages: [] as { path: string; count: number }[],
+		 
 	}));
+const traffic=w.id==="dash-today"?await readPublicDashboard(period(Astro.url.searchParams.get("range")),Astro.request):null;
+const today=traffic&&(traffic.kind==="ready"||traffic.kind==="demo")?traffic.report.trend.at(-1):null;
 const uptimeText=`${stats.uptime_days}d ${stats.uptime_hours}h`;
 ---
 {w.id === "dash-status" && (
@@ -58,8 +61,8 @@ const uptimeText=`${stats.uptime_days}d ${stats.uptime_hours}h`;
 							<section class="wc3-card">
 								<h3 class="wd-side-title">今日流量</h3>
 								<div class="wd-status-list">
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日浏览</div><div class="wd-st-val">{today?.pageviews.toLocaleString()??'—'}</div></div></div>
+									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{today?.visitors.toLocaleString()??'—'}</div></div></div>
 								</div>
 							</section>
 						)}

@@ -2,6 +2,7 @@
 import { articleIndex, requestProfile } from "@utils/preview";
 import { mergeAppearance } from "@utils/appearance";
 import TagList from "@components/atoms/blog/TagList.astro";
+import { fillTagRows } from "@utils/tag-gap-pack";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 /**
@@ -130,18 +131,24 @@ function sortTagsShirone<T extends { name: string }>(items: T[]): T[] {
 	);
 }
 
-const tagItems =
+const primaryTagItems =
 	tagSortMode === "shirone"
 		? sortTagsShirone(allTagItems).slice(0, DISPLAY_LIMIT)
 		: tagSortMode === "alpha"
 			? sortTagsAlpha(allTagItems).slice(0, DISPLAY_LIMIT)
 			: tagSortMode === "count"
 				? allTagItems.slice(0, DISPLAY_LIMIT)
-				: packTagsForRows(allTagItems, DISPLAY_LIMIT, rowCapacityPx, isCompactStyle);
+				: packTagsForRows(allTagItems, DISPLAY_LIMIT, rowCapacityPx, isCompactStyle).slice(0, DISPLAY_LIMIT);
+const primaryLinks=new Set(primaryTagItems.map(t=>t.href));
+const remainingTags=allTagItems.filter(t=>!primaryLinks.has(t.href));
+const measured=(items: typeof allTagItems)=>items.map(item=>({item,width:estimateTagWidth(item.name,isCompactStyle)}));
+const tagItems=fillTagRows(measured(primaryTagItems),measured(remainingTags),rowCapacityPx,isCompactStyle?7:8).flat();
 const hasOverflow = tags.length > tagItems.length;
+const shownLinks=new Set(tagItems.map(t=>t.href));
+const spareTags=allTagItems.filter(t=>!shownLinks.has(t.href));
 ---
 <WidgetLayout name={i18n(I18nKey.tags)} id="tags" class={className} style={style}>
-	<TagList tags={tagItems} smartPack={tagSortMode === "smart-pack"} />
+	<TagList tags={tagItems} primaryTags={primaryTagItems} spareTags={spareTags} smartPack={true} />
 	{hasOverflow && (
 		<div slot="footer" class="widget-index-link">
 			<a href={url("/tags/")} class="m3-state-layer">

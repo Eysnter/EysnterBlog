@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { getAvailableWidgetsForScope, type PageWidgetId, type PageWidgetScope } from './pageWidgetsCatalog';
+import { getAvailableWidgetsForScope, CENTER_CARD_CATALOG, type PageWidgetId, type PageWidgetScope } from './pageWidgetsCatalog';
 import { previewOrigin, safePreviewDocument, liveAppearanceDraft } from './appearanceLiveDocument';
+import {trustedPreviewOrigin} from './previewOriginPolicy';
 import { loadDeployedWidgetStudioPublicPreview } from './widgetStudioDeployedPreview';
 import {designWidgetElements,designProfileStats} from './widgetStudioDesignMarkers';
+import {PreviewMemoryCache,PUBLIC_PREVIEW_INVALIDATED} from './previewMemoryCache';
 
 export interface PublicImageAsset { src:string; srcSet?:string; alt:string; }
 export interface PublicWidgetContent { title:string; lines:string[]; rows:[string,string][]; image?:PublicImageAsset; fragment?:string; }
@@ -36,15 +38,23 @@ export interface WidgetStudioPublicData {
 }
 export type WidgetStudioPublicPreview={status:'loading'|'ready'|'unavailable';data?:WidgetStudioPublicData};
 const MAX_HTML=9_000_000;
-const CACHE_TTL=20_000;
-const cache=new Map<string,{time:number;data:WidgetStudioPublicData}>();
+// Design-only, public data is reused in memory. A fresh render is still
+// requested immediately whenever a presentation field changes or data is invalidated.
+const CACHE_TTL=90_000;
+const cache=new PreviewMemoryCache<WidgetStudioPublicData>({ttl:CACHE_TTL,limit:8,maxBytes:32_000_000});
+const TEMPLATE_VERSION='design-native-v3';
+if(typeof window!=='undefined'){
+ window.addEventListener(PUBLIC_PREVIEW_INVALIDATED,event=>cache.clear((event as CustomEvent<{reason?:string}>).detail?.reason==='mutation'));
+ window.addEventListener('pagehide',()=>cache.clear());
+ document.addEventListener('visibilitychange',()=>cache.clear());
+}
 const normalize=(value:string|null|undefined,max=160)=>String(value||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const txt=(e:Element|null|undefined,max=160)=>normalize(e?.textContent,max);
 const unique=(arr:string[],max=50)=>[...new Set(arr.filter(Boolean))].slice(0,max);
 const select=(r:ParentNode|undefined|null,s:string)=>r?.querySelector(s)??null;
 const all=(r:ParentNode|undefined|null,s:string)=>Array.from(r?.querySelectorAll(s)??[]);
 const texts=(r:ParentNode|undefined|null,s:string,max=50)=>unique(all(r,s).map(x=>txt(x)),max);
-const local=()=>location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='15173';
+const trusted=()=>trustedPreviewOrigin(location.origin);
 
 function safeAsset(value:string,origin:string):string {
  if(/^data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]{1,600000}$/.test(value))return value;
@@ -68,8 +78,11 @@ function image(el:Element|null|undefined,origin:string):PublicImageAsset|undefin
  if(!src&&!srcSet)return;
  return {src:src||srcSet.split(/\s/)[0],...(srcSet?{srcSet}:{}),alt:normalize(el.getAttribute('alt'),120)};
 }
-function fixedLayout(scope:PageWidgetScope) {
- const items=getAvailableWidgetsForScope(scope).map(meta=>({id:meta.id,slot:'top' as const,...(meta.collapsible?{collapseAfter:50}:{})}));
+function fixedLayout(scope:PageWidgetScope,selected:readonly string[],customIds:PageWidgetId[]=[]) {
+ // Stable catalog order avoids rebuilding when cards are reordered or docked.
+ // Profile metadata is needed for the tiny shared header, even if not on the canvas.
+ const ids=new Set([...selected,'profile']);
+ const items=[...getAvailableWidgetsForScope(scope).filter(meta=>ids.has(meta.id)).map(meta=>({id:meta.id,slot:'top' as const,...(meta.collapsible?{collapseAfter:50}:{})})),...customIds.filter(id=>ids.has(id)).sort().map(id=>({id,slot:'top' as const}))];
  return {left:items.filter((_,i)=>i%2===0),right:items.filter((_,i)=>i%2===1)};
 }
 /** The embedded CENTER viewport isn't the selected device viewport. Reapply
@@ -107,16 +120,15 @@ function layoutHTML(raw:string,template:HTMLTemplateElement,scope:PageWidgetScop
  * center document. Neither arbitrary page scripts nor navigation are enabled. */
 export function measuredCenterDocument(cleaned:string,nonce:string,channel:string,parentOrigin:string):string{
  if(!/^[a-f0-9]{32,64}$/.test(nonce)||!/^[a-f0-9]{32,64}$/.test(channel))throw Error('invalid center measurement nonce');
- const origin=new URL(parentOrigin);
- if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname)||origin.port!=='15173'||origin.origin!==parentOrigin)throw Error('invalid preview parent');
+ if(!trustedPreviewOrigin(parentOrigin)||parentOrigin!==location.origin)throw Error('invalid preview parent');
  let matched=false;
  const withPolicy=cleaned.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/i,meta=>{
   if(!meta.includes("script-src 'none';"))return meta;
   matched=true;return meta.replace("script-src 'none';","script-src 'nonce-"+nonce+"'; script-src-attr 'none';");
  });
  const end=withPolicy.lastIndexOf('</body>');if(!matched||end<0)throw Error('center measurement policy unavailable');
- const shim=`(()=>{"use strict";const channel=${JSON.stringify(channel)},origin=${JSON.stringify(parentOrigin)},root=document.getElementById('swup-container');if(!root)return;let last=0,raf=0;const measure=(force=false)=>{raf=0;const rect=root.getBoundingClientRect(),h=Math.ceil(Math.max(rect.height,root.scrollHeight));if(!Number.isFinite(h)||h<1||(!force&&h===last))return;last=h;parent.postMessage({type:'studio:center-height',channel,height:Math.min(100000,h)},origin)};const schedule=()=>{if(!raf)raf=setTimeout(()=>measure(),24)};window.addEventListener('message',event=>{const d=event.data;if(event.source===parent&&event.origin===origin&&d?.type==='studio:center-height-request'&&d.channel===channel)measure(true)});const ro=new ResizeObserver(schedule);ro.observe(root);window.addEventListener('resize',schedule);window.addEventListener('load',schedule);document.addEventListener('load',schedule,true);if(document.fonts){document.fonts.ready.then(schedule);document.fonts.addEventListener('loadingdone',schedule)}measure();setTimeout(schedule,150);setTimeout(schedule,700)})()`;
- const script='<script nonce="'+nonce+'">'+shim+'</script>';
+ const shim=`(()=>{"use strict";const channel=${JSON.stringify(channel)},origin=${JSON.stringify(parentOrigin)},root=document.getElementById('swup-container');if(!root)return;let last=0,raf=0;const cards=[...root.querySelectorAll('[data-center-card]')];const mark=(id)=>{for(const card of cards){const match=!!id&&(id.includes('--')?card.getAttribute('data-center-card-instance')===id:card.getAttribute('data-center-card')===id);card.toggleAttribute('data-studio-center-selected',match);card.setAttribute('aria-pressed',String(match))}};const choose=(node)=>{const card=node instanceof Element?node.closest('[data-center-card]'):null;if(!card)return;const id=card.getAttribute('data-center-card-instance')||card.getAttribute('data-center-card');if(!id||!/^[a-z0-9-]{1,80}$/.test(id))return;parent.postMessage({type:'studio:center-select',channel,id},origin);};cards.forEach(card=>{card.style.cursor='pointer';card.tabIndex=0;card.removeAttribute('inert');card.setAttribute('role','button');card.setAttribute('aria-pressed','false');card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();e.stopPropagation();choose(card);}})});root.addEventListener('click',e=>choose(e.target),true);const measure=(force=false)=>{raf=0;const rect=root.getBoundingClientRect(),h=Math.ceil(Math.max(rect.height,root.scrollHeight));if(!Number.isFinite(h)||h<1||(!force&&h===last))return;last=h;parent.postMessage({type:'studio:center-height',channel,height:Math.min(100000,h)},origin)};const schedule=()=>{if(!raf)raf=setTimeout(()=>measure(),24)};window.addEventListener('message',event=>{const d=event.data;if(event.source!==parent||event.origin!==origin||d?.channel!==channel)return;if(d.type==='studio:center-height-request')measure(true);else if(d.type==='studio:center-selection-state'&&(d.id===null||(typeof d.id==='string'&&/^[a-z0-9-]{1,80}$/.test(d.id))))mark(d.id);else if(d.type==='studio:center-pointer'&&typeof d.x==='number'&&typeof d.y==='number'&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>=0&&d.x<1&&d.y>=0&&d.y<1)choose(document.elementFromPoint(d.x*innerWidth,d.y*innerHeight))});const ro=new ResizeObserver(schedule);ro.observe(root);window.addEventListener('resize',schedule);window.addEventListener('load',schedule);document.addEventListener('load',schedule,true);if(document.fonts){document.fonts.ready.then(schedule);document.fonts.addEventListener('loadingdone',schedule)}measure();setTimeout(schedule,150);setTimeout(schedule,700)})()`;
+ const script='<style>[data-center-card][data-studio-center-selected]{outline:2px solid #8964bd!important;outline-offset:-2px!important}html.dark [data-center-card][data-studio-center-selected]{outline-color:#c6a6ff!important}</style><script nonce="'+nonce+'">'+shim+'</script>';
  return withPolicy.slice(0,end)+script+withPolicy.slice(end);
 }
 
@@ -136,7 +148,7 @@ function widgetFragment(element:Element){
 }
 export function nativeWidgetDocument(context:NativeWidgetContext,fragment:string){
  const {htmlStart,bodyStart,styles,scope,path}=context;
- const reset='<style>html[data-appearance-preview],body{height:auto!important;width:100%!important;min-height:1px!important;margin:0!important;padding:0!important;background:transparent!important;overflow:auto!important;display:block!important;visibility:visible!important;content-visibility:visible!important}body::before,body::after{display:none!important}#main-grid,#main-content-column,#swup-container,.wc3-grid,.wc3-col,#content-wrapper,.wc3-top-group,.wc3-sticky-group,.wc3-sticky-slot,#sidebar,#sidebar-secondary,.sidebar-top,.sidebar-sticky,.sidebar-widget{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;display:block!important;grid-template-columns:1fr!important;position:static!important;top:auto!important;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important;content-visibility:visible!important;contain:none!important;padding:0!important;gap:0!important}#swup-container{min-height:0!important;opacity:1!important;transform:none!important}.wc3-card,widget-layout{margin:0!important;max-width:100%!important}widget-layout{display:block!important}*{animation:none!important;transition:none!important}.fr-my-avatar{object-fit:contain!important;object-position:center!important}</style>';
+ const reset='<style>html[data-appearance-preview],body{height:auto!important;width:100%!important;min-height:1px!important;margin:0!important;padding:0!important;background:transparent!important;overflow:auto!important;display:block!important;visibility:visible!important;content-visibility:visible!important}body::before,body::after{display:none!important}#main-grid,#main-content-column,#swup-container,.wc3-grid,.wc3-col,#content-wrapper,.wc3-top-group,.wc3-sticky-group,.wc3-sticky-slot,#sidebar,#sidebar-secondary,.sidebar-top,.sidebar-sticky,.sidebar-widget,[data-sidebar-group]{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;display:block!important;grid-template-columns:1fr!important;position:static!important;top:auto!important;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important;content-visibility:visible!important;contain:none!important;padding:0!important;gap:0!important}#swup-container{min-height:0!important;opacity:1!important;transform:none!important}.wc3-card,widget-layout{margin:0!important;max-width:100%!important}widget-layout{display:block!important}*{animation:none!important;transition:none!important}.fr-my-avatar{object-fit:contain!important;object-position:center!important}</style>';
  return safePreviewDocument(htmlStart+'<head>'+styles+reset+'</head>'+bodyStart+'<main id="main-grid" data-current-page="'+scope+'">'+fragment+'</main></body></html>',path);
 }
 /** Fixed, nonce-authorized layout-only program. Public content never supplies
@@ -152,7 +164,7 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  const layerRoot=document.body.querySelector(":scope > main#main-grid");
  for(const el of layerRoot?.children||[]){
   const id=el.getAttribute("data-studio-native-slot");
-  if(id&&/^[a-z][a-z0-9-]{0,50}$/.test(id)&&!slotMap.has(id)&&slotMap.size<LIMIT)slotMap.set(id,el);
+  if(id&&/^(?:[a-z][a-z0-9-]{0,50}|custom:[a-z0-9_-]{1,32})$/.test(id)&&!slotMap.has(id)&&slotMap.size<LIMIT)slotMap.set(id,el);
  }
  function cardFor(slot){
   const wrapper=slot.querySelector("[data-design-widget]")||slot;
@@ -164,7 +176,9 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  let placements=new Map(),lastSeq=0,raf=0,lastReport="";
  const finite=(value)=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=MAX;
  function emit(message){parent.postMessage({channel:TOKEN,version:1,...message},PARENT_ORIGIN)}
- function schedule(){if(!raf)raf=requestAnimationFrame(measure)}
+ // Opaque, staged/off-screen frames can suspend requestAnimationFrame. A short
+ // timer ensures the geometry handshake can finish before they are painted.
+ function schedule(){if(!raf)raf=setTimeout(measure,16)}
  function measure(){
   raf=0;
   const rows=[];
@@ -172,21 +186,26 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
    const slot=slotMap.get(id),card=cards.get(id);
    if(!slot||!card)continue;
    const bounds=card.getBoundingClientRect(),base=slot.getBoundingClientRect();
-   if(!finite(bounds.width)||!finite(bounds.height)||bounds.width<1||bounds.height<1||Math.abs(bounds.width-box.width)>2){slot.style.visibility="hidden";continue;}
+   // The painted primary card fixes the alignment, but its in-flow siblings (e.g.
+   // analytics link and demo caption) belong to the same draggable widget.
+   // The slot border-box spans all natural-flow content; off-flow chart tooltips
+   // and other transient overlays do not inflate it.
+   const contentHeight=Math.max(bounds.height,base.bottom-bounds.top);
+   if(!finite(bounds.width)||!finite(bounds.height)||!finite(contentHeight)||bounds.width<1||contentHeight<1||Math.abs(bounds.width-box.width)>2){slot.style.visibility="hidden";continue;}
    const dx=bounds.left-base.left,dy=bounds.top-base.top;
    if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)>500||Math.abs(dy)>500){slot.style.visibility="hidden";continue;}
    const left=(box.x-dx)+"px",top=(box.y-dy)+"px";
    if(slot.style.left!==left)slot.style.left=left;
    if(slot.style.top!==top)slot.style.top=top;
    slot.style.visibility="visible";
-   rows.push({id,width:bounds.width,height:bounds.height});
+   rows.push({id,width:bounds.width,height:contentHeight});
   }
   const rem=Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
   const key=JSON.stringify([lastSeq,rows,rem]);
   if(key!==lastReport){lastReport=key;emit({type:"measure",seq:lastSeq,rows,rem})}
  }
  const observer=new ResizeObserver(schedule);
- for(const card of cards.values())if(card)observer.observe(card);
+ for(const [id,card] of cards){if(card)observer.observe(card);const slot=slotMap.get(id);if(slot&&slot!==card)observer.observe(slot)}
  document.addEventListener("load",schedule,true);
  window.addEventListener("resize",schedule);
  if(document.fonts)document.fonts.ready.then(schedule).catch(()=>{});
@@ -218,8 +237,7 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  * from the public response are never copied. Do not use allow-same-origin. */
 export function measuredWidgetDocument(context:NativeWidgetContext,fragment:string,nonce:string,channel:string,parentOrigin:string):string{
  if(!/^[a-f0-9]{32,64}$/.test(nonce)||!/^[a-f0-9]{32,64}$/.test(channel))throw Error('invalid measurement nonce');
- const origin=new URL(parentOrigin);
- if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname)||origin.port!=='15173'||origin.origin!==parentOrigin)throw Error('invalid preview parent');
+ if(!trustedPreviewOrigin(parentOrigin)||parentOrigin!==location.origin)throw Error('invalid preview parent');
  const style='<style>html[data-appearance-preview],body{overflow:hidden!important;background:transparent!important} [data-studio-native-slot]{position:absolute;display:none;visibility:hidden;box-sizing:border-box;min-width:0;height:auto!important;overflow:visible!important;pointer-events:none!important} [data-studio-native-slot] widget-layout,[data-studio-native-slot] .wc3-card,[data-studio-native-slot] .m3-profile,[data-studio-native-slot] .wpc-card{width:100%!important;max-width:none!important;box-sizing:border-box!important;margin:0!important}[data-studio-native-slot="calendar"] .m3-calendar__panel{height:0!important;overflow:hidden!important}</style>';
  const cleaned=nativeWidgetDocument(context,style+fragment);
  let matched=false;
@@ -288,6 +306,7 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
  const widgetElements=designWidgetElements(root,requestedIds);
  const widgets:Partial<Record<PageWidgetId,PublicWidgetContent>>={};
  for(const [id,element] of Object.entries(widgetElements)){
+  if(!element)continue;
   const key=id as PageWidgetId, card=genericCard(element,origin);
   // Preserve the original native markup and scoped styles; sanitization is
   // independent of text fallback. Cards are inert inside credentialless frames.
@@ -328,25 +347,34 @@ type Device='desktop'|'tablet'|'mobile';
 type Mode='light'|'dark';
 function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  const draft=liveAppearanceDraft(appearance);
-  const layout=articleOnly?{left:[],right:[]}:fixedLayout(scope);
- const supplied=draft.pageWidgets[scope] as {left?:{id:string;collapseAfter?:number}[];right?:{id:string;collapseAfter?:number}[]}|undefined;
+  const customIds=Array.isArray(draft.customWidgets)?draft.customWidgets.map(w=>String((w as Record<string,unknown>).id||'')).filter((id):id is PageWidgetId=>/^custom:[a-z0-9_-]{1,32}$/.test(id)):[];
+  const supplied=draft.pageWidgets[scope] as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[]}|undefined;
  const current=[...(supplied?.left||[]),...(supplied?.right||[])];
+ const layout=articleOnly?{left:[],right:[]}:fixedLayout(scope,current.map(item=>item.id),customIds);
+ const scopes=CENTER_CARD_CATALOG.filter(card=>card.scope===scope).map(card=>card.id);
+ const activeBackgrounds=Object.fromEntries(Object.entries((draft.layout.centerCardBackgrounds||{}) as Record<string,unknown>).filter(([id])=>scopes.some(base=>id===base||id===base+':dark'||id.startsWith(base+'--'))));
  for(const item of [...layout.left,...layout.right]){
   const found=current.find(candidate=>candidate.id===item.id);
-  if(found&&typeof found.collapseAfter==='number')item.collapseAfter=Math.max(1,Math.min(50,found.collapseAfter));
+  if(found&&typeof found.collapseAfter==='number')(item as Record<string,unknown>).collapseAfter=Math.max(1,Math.min(50,found.collapseAfter));
+  if(found&&found.cardBg)(item as Record<string,unknown>).cardBg=found.cardBg;
+  if(found&&found.visibility)(item as Record<string,unknown>).visibility=found.visibility;
+  if(found&&found.customTitle)(item as Record<string,unknown>).customTitle=found.customTitle;
+  if(found&&found.defaultCollapsed)(item as Record<string,unknown>).defaultCollapsed=true;
+  if(found&&found.surfaceStyle)(item as Record<string,unknown>).surfaceStyle=found.surfaceStyle;
  }
- // Sample every compatible sidebar widget using the actual SSR renderer, while
+ // Sample only selected sidebar widgets using the actual SSR renderer, while
  // the canvas applies the draft positions itself. Use reference presentation for
  // the source profile so name/signature/avatar/stats can be reused in every skin.
  return {
-  theme:draft.theme,banner:draft.banner,layout:draft.layout,fonts:draft.fonts,
+  theme:draft.theme,banner:draft.banner,layout:{...draft.layout,centerCardBackgrounds:activeBackgrounds} as Record<string,unknown>,fonts:draft.fonts,
   sidebar:{...draft.sidebar,enable:!articleOnly,arrangement:'dual',side:'left',profileCardStyle:draft.sidebar.profileCardStyle||'reference',tagChipStyle:draft.sidebar.tagChipStyle||'shirone',tagSortMode:draft.sidebar.tagSortMode||'count',announcementClosable:draft.sidebar.announcementClosable??true},
   article:{...draft.article,tocStyle:draft.article.tocStyle||'tree',tocDepth:draft.article.tocDepth||6,tocDefaultExpand:draft.article.tocDefaultExpand||'all',tocShowToolbar:draft.article.tocShowToolbar??true},
-  pageWidgets:{[scope]:layout}
+  pageWidgets:{[scope]:layout},
+  customWidgets:draft.customWidgets.filter(def=>current.some(item=>item.id===(def as Record<string,unknown>).id))
  };
 }
 async function load(scope:PageWidgetScope,signal:AbortSignal,appearance:ReturnType<typeof projection>,device:Device,effectiveMode?:Mode):Promise<WidgetStudioPublicData>{
- if(!local())return loadDeployedWidgetStudioPublicPreview(scope,signal);
+ if(!trusted())return loadDeployedWidgetStudioPublicPreview(scope,signal);
  const selected=appearance.theme.defaultMode;
  const mode=effectiveMode||(selected==='dark'||selected==='light'?selected:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
  // Design fixture is mandatory; never fall back to rendering live friend's data
@@ -358,26 +386,55 @@ async function load(scope:PageWidgetScope,signal:AbortSignal,appearance:ReturnTy
  return parsePublicHTML(json.html,json.path,scope,mode,appearance,device);
 }
 export function useWidgetStudioPublicPreview(scope:PageWidgetScope,appearance?:unknown,device:Device='desktop',enabled=true,effectiveMode?:Mode,articleOnly=false):WidgetStudioPublicPreview{
- const serialized=JSON.stringify(projection(appearance,scope,articleOnly));
- const key=scope+':'+device+':'+(effectiveMode||'')+':'+serialized;
- const [state,setState]=useState<{scope:PageWidgetScope;key:string;preview:WidgetStudioPublicPreview}>(()=>{const cached=cache.get(key);return {scope,key,preview:enabled&&cached&&Date.now()-cached.time<CACHE_TTL?{status:'ready',data:cached.data}:{status:enabled?'loading':'unavailable'}}});
+ const projected=projection(appearance,scope,articleOnly);
+ const selected=projected.theme.defaultMode;
+ const mode=effectiveMode||(selected==='dark'||selected==='light'?selected:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+ const serialized=JSON.stringify(projected);
+ const family=JSON.stringify([TEMPLATE_VERSION,location.origin,previewOrigin(),scope,device,mode,articleOnly]);
+ const key=family+':'+serialized;
+ const [revision,bump]=useState(0);
+ const [state,setState]=useState<{family:string;key:string;generation:number;expires:number;preview:WidgetStudioPublicPreview}>();
+ useEffect(()=>enabled?cache.subscribe(retain=>{setState(old=>retain&&old?.preview.data?{...old,generation:cache.generation,expires:0,preview:{status:'loading',data:old.preview.data}}:undefined);bump(n=>n+1)}):undefined,[enabled]);
  useEffect(()=>{
-  if(!enabled)return;
-  const cached=cache.get(key);
-  if(cached&&Date.now()-cached.time<CACHE_TTL){setState({scope,key,preview:{status:'ready',data:cached.data}});return}
-  setState(old=>({scope,key,preview:{status:'loading',...(old.scope===scope&&old.preview.data?{data:old.preview.data}:{})}}));
-  const controller=new AbortController();let live=true;
-  const timer=window.setTimeout(()=>{void load(scope,controller.signal,JSON.parse(serialized),device,effectiveMode).then(data=>{
-    if(live){
-      for(const [k,v] of cache)if(Date.now()-v.time>=CACHE_TTL)cache.delete(k);
-      while(cache.size>=5){const oldest=cache.keys().next().value;if(oldest===undefined)break;cache.delete(oldest)}
-      cache.set(key,{time:Date.now(),data});setState({scope,key,preview:{status:'ready',data}})
-    }
-  }).catch(()=>{if(live)setState({scope,key,preview:{status:'unavailable'}})})},220);
-  const deadline=window.setTimeout(()=>controller.abort(),15000);
-  return ()=>{live=false;clearTimeout(timer);clearTimeout(deadline);controller.abort()};
- },[scope,key,serialized,device,enabled,effectiveMode]);
+  if(!enabled||document.visibilityState==="hidden")return;
+  const generation=cache.generation;
+  let alive=true,release=()=>{},expiry:ReturnType<typeof setTimeout>|undefined,refresh:ReturnType<typeof setTimeout>|undefined;
+  const update=(data:WidgetStudioPublicData,expires:number)=>{
+   if(!alive||generation!==cache.generation)return;
+   clearTimeout(expiry);clearTimeout(refresh);
+   setState({family,key,generation,expires,preview:{status:'ready',data}});
+   expiry=setTimeout(()=>bump(n=>n+1),Math.max(1,expires-Date.now()+5));
+   // Refresh before hard expiry while the active, already-valid frame remains.
+   refresh=setTimeout(()=>request(true),Math.max(100,expires-Date.now()-5000));
+  };
+  const request=(refreshing=false)=>{
+   if(!alive||generation!==cache.generation||document.visibilityState==='hidden')return;
+   release();
+   const lease=cache.acquire(key,signal=>load(scope,signal,JSON.parse(serialized),device,mode),refreshing);
+   release=lease.release;
+   void lease.promise.then(data=>update(data,cache.peek(key)?.expires??Date.now()+CACHE_TTL)).catch(()=>{
+    if(alive&&generation===cache.generation&&!refreshing)setState(old=>old?.family===family&&old.generation===generation&&old.preview.data?{...old,preview:{status:'loading',data:old.preview.data}}:{family,key,generation,expires:0,preview:{status:'unavailable'}})
+   });
+  };
+  const cached=cache.peek(key);
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  if(cached){update(cached.data,cached.expires)}
+  else{
+   setState(old=>old?.family===family&&old.generation===generation&&old.preview.data?old:{family,key,generation,expires:0,preview:{status:'loading'}});
+   // Keep the previous complete design-only snapshot until the latest render succeeds.
+   timer=setTimeout(()=>request(),220);
+  }
+  return ()=>{alive=false;clearTimeout(timer);clearTimeout(expiry);clearTimeout(refresh);release()};
+ },[scope,key,family,serialized,device,enabled,mode,revision]);
  if(!enabled)return {status:'unavailable'};
- if(state.scope!==scope)return {status:'loading'};
- return state.key===key?state.preview:{status:'loading',...(state.preview.data?{data:state.preview.data}:{})};
+ // Render-time cache hit avoids a loading frame when returning to a page.
+ const cached=cache.peek(key);
+ if(cached)return {status:'ready',data:cached.data};
+ if(state?.family!==family||state.generation!==cache.generation)return {status:'loading'};
+ if(state.preview.status==='unavailable'&&state.key===key)return state.preview;
+ if(state.expires<=Date.now()&&!state.preview.data)return {status:'loading'};
+ return state.key===key?state.preview:{status:'loading',data:state.preview.data};
 }
+
+
+

@@ -3,6 +3,7 @@
  * becomes a module/global default and is never sent to the content database.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import {sanitizeCenterCardBackgrounds} from "./page-widgets";
 
 type PublicAppearance = Record<string, unknown>;
 export type PreviewMode = "light" | "dark";
@@ -40,9 +41,9 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 }
 
 const GROUPS = {
- theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion",
+ theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset",
  banner:"desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
- layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon",
+ layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
  fonts:"cjkPreset cjkCustomName cjkCustomUrl latinPreset latinCustomName latinCustomUrl monoPreset monoCustomName monoCustomUrl headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize",
  article:"entranceMotion codeLightTheme codeDarkTheme showLineNumbers lastUpdatedEnable lastUpdatedMinDays discoveryEnable relatedCount randomCount shareEnable licenseEnable licenseName licenseUrl tocStyle tocDepth tocBadgeStyle tocDefaultExpand tocIndicatorMode tocAutoExpand tocShowToolbar",
@@ -72,6 +73,31 @@ function sidebarWidgets(value:unknown):unknown{
   return [{type,enable:v.enable===true,column:v.column==="secondary"?"secondary":"primary",slot:v.slot==="sticky"?"sticky":"top",showOnPost:v.showOnPost===true,...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{})}];
  });
 }
+function widgetCardBg(value:unknown):PublicAppearance|undefined{
+ const bg=object(value),mode=bg.mode;const enabled=bg.enabled===false?{enabled:false}:{};
+ if(mode==="default"&&bg.enabled===false)return {mode,...enabled};
+ if(mode==="inherit"||mode==="transparent")return {mode,...enabled};
+ if(mode!=="color"&&mode!=="gradient"&&mode!=="image")return undefined;
+ if(mode==="color"){
+  const c=plainString(bg.color,40).trim();
+  const color=/^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/.test(c)?c:"#fdf1f6";
+  const opacity=typeof bg.opacity==="number"&&Number.isFinite(bg.opacity)?Math.max(15,Math.min(100,Math.round(bg.opacity))):92;
+  return {mode:"color",...enabled,color,opacity};
+ }
+ if(mode==="gradient"){
+  const g=plainString(bg.gradient,220).trim();
+  const safe=/^[a-z0-9-]{1,40}$/.test(g)||(/^(?:linear|radial)-gradient\([^;{}<>\\]{6,220}\)$/.test(g)&&!/url\s*\(|expression|@import/i.test(g));
+  const opacity=typeof bg.opacity==="number"&&Number.isFinite(bg.opacity)?Math.max(15,Math.min(100,Math.round(bg.opacity))):95;
+  return {mode:"gradient",...enabled,gradient:safe?g:"sakura-mist",opacity};
+ }
+ const imageUrl=asset(bg.imageUrl);
+ if(!imageUrl)return undefined;
+ const imagePos=bg.imagePos==="center"||bg.imagePos==="cover"||bg.imagePos==="right"||bg.imagePos==="left"?bg.imagePos:"right";
+ const veilStrength=typeof bg.veilStrength==="number"&&Number.isFinite(bg.veilStrength)?Math.max(0,Math.min(95,Math.round(bg.veilStrength))):72;
+ const opacity=typeof bg.opacity==="number"&&Number.isFinite(bg.opacity)?Math.max(20,Math.min(100,Math.round(bg.opacity))):88;
+ const extra:PublicAppearance={}; for(const [key,min,max] of [["imageX",0,100],["imageY",0,100],["scale",100,200],["blur",0,16]] as const){const n=bg[key];if(typeof n==="number"&&Number.isFinite(n))extra[key]=Math.max(min,Math.min(max,Math.round(n)));} if(bg.mobileHide===true)extra.mobileHide=true;
+ return {mode:"image",...enabled,imageUrl,imagePos,veilStrength,opacity,...extra};
+}
 function pageWidgets(value:unknown):PublicAppearance{
  const result:PublicAppearance={};
  for(const key of SCOPE_KEYS){
@@ -81,7 +107,12 @@ function pageWidgets(value:unknown):PublicAppearance{
    if(!Array.isArray(scope[col]))continue;
    pair[col]=(scope[col] as unknown[]).slice(0,40).flatMap(row=>{
     const v=object(row),id=token(v.id);if(!id)return [];
-    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{})}];
+    const cardBg=widgetCardBg(v.cardBg);
+    const rawVis=object(v.visibility);
+    const vis=rawVis.desktop===false||rawVis.tablet===false||rawVis.mobile===false?{desktop:rawVis.desktop!==false,tablet:rawVis.tablet!==false,mobile:rawVis.mobile!==false}:undefined;
+    const customTitle=plainString(v.customTitle,40).trim();
+    const surfaceStyle=v.surfaceStyle==="glass"||v.surfaceStyle==="borderless"||v.surfaceStyle==="flat"?v.surfaceStyle:undefined;
+    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{})}];
    });
   }
   if(Array.isArray(pair.left)&&Array.isArray(pair.right))result[key]=pair;
@@ -110,5 +141,24 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
   if(Object.keys(clean).length)result[group]=clean;
  }
  if(Object.hasOwn(source,"pageWidgets"))result.pageWidgets=pageWidgets(source.pageWidgets);
+ if(Array.isArray(source.customWidgets)){
+  result.customWidgets=source.customWidgets.slice(0,24).flatMap(entry=>{
+   const w=object(entry),id=plainString(w.id,40).trim(),name=plainString(w.name,40).trim();
+   if(!/^custom:[a-z0-9_-]{1,32}$/.test(id)||!name)return [];
+   const kind=w.kind==="poster"||w.kind==="links"||w.kind==="countdown"?w.kind:"markdown";
+   return [{id,name,kind,content:plainString(w.content,2000),imageUrl:asset(w.imageUrl),targetDate:/^\d{4}-\d{2}-\d{2}$/.test(plainString(w.targetDate,16))?plainString(w.targetDate,16):"",linkText:plainString(w.linkText,40)}];
+  });
+ }
+ if(Object.hasOwn(object(source.layout),"centerCardBackgrounds")) {
+   result.layout={...object(result.layout),centerCardBackgrounds:Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(object(source.layout).centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:widgetCardBg(bg);return clean?[[id,clean]]:[]}))};
+ }
+ if(Array.isArray(object(source.layout).dashboardSections)){
+  const allowed=new Set(["metrics","trend","rhythm","activity","donuts","map"]);
+  const cleanSections=(object(source.layout).dashboardSections as unknown[]).slice(0,10).flatMap(entry=>{
+   const s=object(entry),id=token(s.id);
+   return id&&allowed.has(id)?[{id,visible:s.visible!==false}]:[];
+  });
+  if(cleanSections.length)result.layout={...object(result.layout),dashboardSections:cleanSections};
+ }
  return result;
 }

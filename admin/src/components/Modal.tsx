@@ -1,6 +1,49 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import './Modal.css';
+
+// Portal out of scroll containers: backdrop-filter/transform on an ancestor
+// establishes a containing block even for position:fixed descendants.
+function ModalFrame({ children, labelledBy, describedBy, onCancel, alert = false }: {
+  children: ReactNode; labelledBy: string; describedBy: string; onCancel: () => void; alert?: boolean;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),[tabindex="0"]'));
+    (dialog.querySelector<HTMLElement>('[data-modal-initial-focus]') || focusable()[0] || dialog).focus({ preventScroll: true });
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelRef.current();
+      } else if (event.key === 'Tab') {
+        const items = focusable(), first = items[0], last = items.at(-1);
+        if (!first || !last) { event.preventDefault(); return; }
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', keydown, true);
+    return () => {
+      document.removeEventListener('keydown', keydown, true);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+  return createPortal(
+    <div className="modal-backdrop" onClick={onCancel}>
+      <div ref={dialogRef} className="modal-dialog" role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} tabIndex={-1} onClick={e => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>, document.fullscreenElement || document.body
+  );
+}
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -23,11 +66,11 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const labelId = useId(), descriptionId = useId();
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+    <ModalFrame labelledBy={labelId} describedBy={descriptionId} onCancel={onCancel} alert={variant === 'danger'}>
         <div className="modal-header">
           <div className="modal-title-group">
             <div className={`modal-icon modal-icon-${variant}`}>
@@ -35,7 +78,7 @@ export function ConfirmModal({
               {variant === 'warning' && <AlertTriangle size={20} />}
               {variant === 'info' && <Info size={20} />}
             </div>
-            <h3 className="modal-title">{title}</h3>
+            <h3 className="modal-title" id={labelId}>{title}</h3>
           </div>
           <button type="button" className="modal-close-btn" onClick={onCancel} aria-label="关闭">
             <X size={16} />
@@ -43,11 +86,11 @@ export function ConfirmModal({
         </div>
 
         <div className="modal-body">
-          <p>{message}</p>
+          <p id={descriptionId}>{message}</p>
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="wc-btn wc-btn-secondary" onClick={onCancel}>
+          <button type="button" className="wc-btn wc-btn-secondary" onClick={onCancel} data-modal-initial-focus>
             {cancelText}
           </button>
           <button
@@ -58,8 +101,7 @@ export function ConfirmModal({
             {confirmText}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }
 
@@ -90,12 +132,7 @@ function PromptContent({
   onCancel,
 }: PromptModalProps) {
   const [val, setVal] = useState(defaultValue);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 50);
-    return () => clearTimeout(timer);
-  }, []);
+  const labelId = useId(), descriptionId = useId();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,15 +140,14 @@ function PromptContent({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+    <ModalFrame labelledBy={labelId} describedBy={descriptionId} onCancel={onCancel}>
         <form onSubmit={handleSubmit}>
           <div className="modal-header">
             <div className="modal-title-group">
               <div className="modal-icon modal-icon-info">
                 <Info size={20} />
               </div>
-              <h3 className="modal-title">{title}</h3>
+              <h3 className="modal-title" id={labelId}>{title}</h3>
             </div>
             <button type="button" className="modal-close-btn" onClick={onCancel} aria-label="关闭">
               <X size={16} />
@@ -119,9 +155,9 @@ function PromptContent({
           </div>
 
           <div className="modal-body">
-            <p>{message}</p>
+            <p id={descriptionId}>{message}</p>
             <input
-              ref={inputRef}
+              data-modal-initial-focus
               type="text"
               className="modal-input"
               value={val}
@@ -139,7 +175,6 @@ function PromptContent({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }

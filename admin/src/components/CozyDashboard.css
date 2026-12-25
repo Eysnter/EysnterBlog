@@ -1,0 +1,705 @@
+/* ============================================================
+   CozyDashboard v2 — BloomTasks 黄金三层比例 + 柔色矢量徽章
+   ============================================================ */
+
+.cozy-desk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Row 1: BloomTasks 风格 Hero */
+.cozy-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 20px 26px;
+  border-radius: 22px;
+  background: var(--cozy-paper);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--cozy-border);
+  box-shadow: var(--shadow-md);
+}
+
+.cozy-hero__left h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--cozy-ink) 0%, var(--cozy-accent-deep) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.cozy-hero__left p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--cozy-ink-muted);
+}
+
+.cozy-hero__right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cozy-uptime-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--cozy-mint-bg);
+  color: var(--cozy-mint-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cozy-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cozy-round-action {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+  transition: all 0.18s ease;
+}
+
+.cozy-round-action:hover {
+  background: var(--cozy-accent);
+  color: #fff;
+}
+
+/* Row 2: BloomTasks 5 格概览行 */
+.cozy-analytics-row {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 1100px) {
+  .cozy-analytics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cozy-stat-card--ring {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 580px) {
+  .cozy-analytics-row {
+    grid-template-columns: 1fr;
+  }
+  .cozy-stat-card--ring {
+    grid-column: span 1;
+  }
+}
+
+.cozy-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--cozy-paper);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--cozy-border);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+}
+
+.cozy-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.cozy-ring-box {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cozy-ring-svg {
+  transform: rotate(-90deg);
+}
+
+.cozy-ring-val {
+  position: absolute;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+.cozy-ring-meta strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+.cozy-ring-meta p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: var(--cozy-ink-muted);
+  line-height: 1.45;
+}
+
+.cozy-stat-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cozy-stat-ico--sky {
+  background: var(--cozy-sky-bg);
+  color: var(--cozy-sky-fg);
+}
+.cozy-stat-ico--mint {
+  background: var(--cozy-mint-bg);
+  color: var(--cozy-mint-fg);
+}
+.cozy-stat-ico--peach {
+  background: var(--cozy-peach-bg);
+  color: var(--cozy-peach-fg);
+}
+.cozy-stat-ico--lav {
+  background: var(--cozy-lav-bg);
+  color: var(--cozy-lav-fg);
+}
+
+.cozy-stat-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cozy-stat-num {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--cozy-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cozy-stat-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cozy-ink-muted);
+  margin-top: 2px;
+}
+
+.cozy-stat-info small {
+  font-size: 11px;
+  color: var(--cozy-ink-soft);
+}
+
+.cozy-mini-badge {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e26d7e;
+  color: #fff;
+}
+
+/* Row 3: BloomTasks 1fr + 340px 黄金主副双栏 */
+.cozy-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .cozy-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cozy-primary-col,
+.cozy-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cozy-panel {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cozy-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cozy-panel__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-panel__title h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+.cozy-more-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-pill-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--cozy-surface-muted);
+}
+
+.cozy-pill-tabs button {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cozy-ink-muted);
+  background: transparent;
+}
+
+.cozy-pill-tabs button.is-active {
+  background: var(--cozy-accent);
+  color: #fff;
+}
+
+/* 紧凑精致日历 */
+.cozy-cal-wrap {
+  display: grid;
+  gap: 9px;
+}
+
+.cozy-cal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cozy-cal-bar strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cozy-cal-nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cozy-surface-muted);
+  color: var(--cozy-ink);
+}
+
+.cozy-cal-nav:hover {
+  background: var(--cozy-accent);
+  color: #fff;
+}
+
+.cozy-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cozy-ink-soft);
+}
+
+.cozy-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cozy-cal-cell {
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: var(--cozy-paper-alt);
+  border: 1px solid transparent;
+  color: var(--cozy-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cozy-cal-cell:hover {
+  border-color: var(--cozy-border-strong);
+}
+
+.cozy-cal-cell.has-stamp {
+  background: var(--cozy-accent-soft);
+}
+
+.cozy-cal-cell.is-today {
+  border-color: var(--cozy-accent);
+}
+
+.cozy-cal-cell.is-selected {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  color: #fff;
+}
+
+.cozy-cal-cell.is-selected .cozy-cal-stamp {
+  color: #fff;
+}
+
+.cozy-cal-stamp {
+  display: inline-flex;
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-cal-detail {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--cozy-paper-alt);
+  border: 1px solid var(--cozy-border);
+  display: grid;
+  gap: 5px;
+}
+
+.cozy-cal-detail__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-cal-detail__empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--cozy-ink-muted);
+}
+
+.cozy-cal-detail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.cozy-cal-detail li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+.cozy-tag-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.cozy-tag-chip.is-post {
+  background: var(--cozy-accent-soft);
+  color: var(--cozy-accent-deep);
+}
+
+.cozy-tag-chip.is-diary {
+  background: var(--cozy-mint-bg);
+  color: var(--cozy-mint-fg);
+}
+
+.cozy-chart-box {
+  min-height: 235px;
+}
+
+/* BloomTasks 风格文章卡片（左侧柔和渐变条） */
+.cozy-post-list {
+  display: grid;
+  gap: 8px;
+}
+
+.cozy-post-item {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 10px 16px;
+  border-radius: 13px;
+  background: var(--cozy-paper-alt);
+  border: 1px solid var(--cozy-border);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cozy-post-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3.5px;
+  background: linear-gradient(180deg, var(--cozy-accent), var(--cozy-accent-2));
+  opacity: 0.45;
+}
+
+.cozy-post-item.is-live::before {
+  opacity: 1;
+}
+
+.cozy-post-item:hover {
+  transform: translateY(-1.5px);
+  box-shadow: var(--shadow-sm);
+}
+
+.cozy-post-item__body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cozy-post-item__body strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cozy-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cozy-post-item__body span {
+  font-size: 11.5px;
+  color: var(--cozy-ink-muted);
+}
+
+.cozy-state-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.cozy-state-pill.is-pub {
+  background: var(--cozy-mint-bg);
+  color: var(--cozy-mint-fg);
+}
+
+.cozy-state-pill.is-draft {
+  background: var(--cozy-peach-bg);
+  color: var(--cozy-peach-fg);
+}
+
+/* 右侧边栏待办便签 */
+.cozy-memo-wrap {
+  display: grid;
+  gap: 9px;
+}
+
+.cozy-memo-form {
+  display: flex;
+  gap: 7px;
+}
+
+.cozy-memo-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cozy-inline-add {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.cozy-memo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.cozy-memo-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--cozy-paper-alt);
+  border: 1px solid var(--cozy-border);
+  font-size: 12.5px;
+}
+
+.cozy-memo-list li.is-done span {
+  text-decoration: line-through;
+  color: var(--cozy-ink-soft);
+}
+
+.cozy-memo-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--cozy-accent);
+  background: var(--cozy-paper-solid);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cozy-memo-list li.is-done .cozy-memo-check {
+  background: var(--cozy-mint-fg);
+  border-color: var(--cozy-mint-fg);
+}
+
+.cozy-memo-list li span {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.cozy-memo-del {
+  background: transparent;
+  color: var(--cozy-ink-soft);
+  padding: 3px;
+  border-radius: 6px;
+}
+
+.cozy-memo-del:hover {
+  color: #d05868;
+}
+
+.cozy-diary-form {
+  display: grid;
+  gap: 8px;
+}
+
+.cozy-diary-form textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.cozy-diary-form__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--cozy-ink-soft);
+}
+
+/* 2x3 精致矢量快捷入口 */
+.cozy-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cozy-quick-tile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: var(--cozy-paper-alt);
+  border: 1px solid var(--cozy-border);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.cozy-quick-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--cozy-accent);
+}
+
+.cozy-quick-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cozy-quick-txt {
+  min-width: 0;
+  display: grid;
+}
+
+.cozy-quick-txt strong {
+  font-size: 12.5px;
+  color: var(--cozy-ink);
+}
+
+.cozy-quick-txt small {
+  font-size: 10.5px;
+  color: var(--cozy-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Paper Pets 矢量空状态 */
+.cozy-empty-box {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 22px 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--cozy-border-strong);
+  background: var(--cozy-paper-alt);
+  color: var(--cozy-ink-muted);
+}
+
+.cozy-empty-box--sm {
+  padding: 14px 10px;
+}
+
+.cozy-empty-box p {
+  margin: 0;
+  font-size: 12px;
+}

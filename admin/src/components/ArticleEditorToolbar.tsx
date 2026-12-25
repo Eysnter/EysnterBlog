@@ -17,7 +17,7 @@ export interface ArticleEditorToolbarProps {
   assists?:ArticleEditorAssists;
   onAssistChange?:(key:keyof ArticleEditorAssists,enabled:boolean)=>void;
 }
-type MenuKey='heading'|'list'|'color'|'background'|'insert'|'advanced'|'code'|'more'|'file-tree-options'|'collapse-options'|'admonition-options'|'assist';
+type MenuKey='heading'|'list'|'color'|'background'|'insert'|'advanced'|'code'|'more'|'file-tree-options'|'collapse-options'|'admonition-options'|'assist'|'rich-inline'|'diagram-options'|'grid-options'|'media-options';
 type Item={command:string;label:string;icon:LucideIcon;option?:string;hint?:string};
 const headings:Item[]=[
   {command:'heading',option:'0',label:'正文',icon:Pilcrow},
@@ -42,6 +42,12 @@ const advanced:AdvancedEntry[]=[
   {command:'steps',label:'步骤列表',icon:ListStart},
   {command:'fields',label:'字段说明',icon:ListChecks},
   {command:'admonition',label:'提示框',icon:MessageSquareQuote,submenu:'admonition-options'},
+  {command:'rich-inline',label:'文字标记与注释',icon:Highlighter,submenu:'rich-inline'},
+  {command:'math-inline',label:'行内数学公式',icon:Code2},
+  {command:'math-block',label:'独立数学公式',icon:Code2},
+  {command:'mermaid',label:'Mermaid 图表',icon:FolderTree,submenu:'diagram-options'},
+  {command:'grid',label:'图片网格',icon:Image,submenu:'grid-options'},
+  {command:'media',label:'仓库卡片与媒体',icon:Link2,submenu:'media-options'},
 ];
 const treeOptions:Item[]=[
   {command:'file-tree',label:'列表格式',icon:List,hint:'Markdown'},
@@ -50,7 +56,7 @@ const treeOptions:Item[]=[
 const admonitionOptions:Item[]=[
   ...(['note','tip','info','warning','caution','important','details'] as const).map((option,i)=>({command:'admonition',option,label:['备注','技巧','信息','警告','注意','重要','详情'][i],icon:MessageSquareQuote})),
 ];
-const advancedSubmenu=(key:MenuKey|null)=>key==='file-tree-options'||key==='collapse-options'||key==='admonition-options';
+const advancedSubmenu=(key:MenuKey|null)=>key==='file-tree-options'||key==='collapse-options'||key==='admonition-options'||key==='rich-inline'||key==='diagram-options'||key==='grid-options'||key==='media-options';
 const colors=[
   {value:'#ef4444',name:'朱红'},{value:'#f97316',name:'橙色'},{value:'#eab308',name:'黄色'},
   {value:'#16a34a',name:'绿色'},{value:'#0891b2',name:'青色'},{value:'#2563eb',name:'蓝色'},
@@ -69,6 +75,7 @@ function ToolButton({icon:Icon,label,onClick,disabled=false,expanded,menu=false,
 }
 export default function ArticleEditorToolbar({onCommand,canUndo,canRedo,disabled=false,assists,onAssistChange}:ArticleEditorToolbarProps){
   const [menu,setMenu]=useState<MenuKey|null>(null),[custom,setCustom]=useState('#7c3aed');
+  const [gridColumns,setGridColumns]=useState(2),[gridAspect,setGridAspect]=useState('16/9'),[gridFit,setGridFit]=useState('cover');
   const [accordion,setAccordion]=useState(false),[collapseExpanded,setCollapseExpanded]=useState(false);
   const [language,setLanguage]=useState('typescript'),[codeTitle,setCodeTitle]=useState(''),[markers,setMarkers]=useState(''),[lineNumbers,setLineNumbers]=useState(false),[pasteCode,setPasteCode]=useState('');
   const root=useRef<HTMLDivElement>(null),popover=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement|null>(null);
@@ -93,7 +100,7 @@ export default function ArticleEditorToolbar({onCommand,canUndo,canRedo,disabled
  const tool=(command:string,label:string,icon:LucideIcon,available=true,mobileHidden=false)=><ToolButton mobileHidden={mobileHidden} shortcut={shortcuts[command]} key={command} icon={icon} label={label} disabled={disabled||!available} onClick={()=>choose(command)}/>;
   const triggerButton=(key:MenuKey, label:string,icon:LucideIcon,mobileHidden=false)=><span className={"aet-trigger-wrap"+(mobileHidden?" aet-mobile-hidden":"")+(key==="more"?" aet-mobile-more":"")} data-aet-key={key}><ToolButton icon={icon} label={label} menu expanded={menu===key||(key==='advanced'&&advancedSubmenu(menu))} disabled={disabled} onClick={open(key)}/></span>;
   const item=(entry:Item)=><button className="aet-menu-item" type="button" key={entry.command+':'+(entry.option||'')} onPointerDown={keepSelection} onClick={()=>choose(entry.command,entry.option)}><entry.icon size={16}/><span>{entry.label}</span>{entry.hint&&<kbd>{entry.hint}</kbd>}</button>;
-  const menuTitles:Record<MenuKey,string>={heading:'段落样式',list:'列表与引用',color:'文字颜色',background:'文字底色',insert:'插入内容',advanced:'高级组件',code:'代码块',more:'更多工具','file-tree-options':'文件树 · 格式','collapse-options':'折叠内容 · 选项','admonition-options':'提示框 · 类型',assist:'编辑辅助'};
+  const menuTitles:Record<MenuKey,string>={heading:'段落样式',list:'列表与引用',color:'文字颜色',background:'文字底色',insert:'插入内容',advanced:'高级组件',code:'代码块',more:'更多工具','file-tree-options':'文件树 · 格式','collapse-options':'折叠内容 · 选项','admonition-options':'提示框 · 类型',assist:'编辑辅助','rich-inline':'文字标记与注释','diagram-options':'Mermaid 图表','grid-options':'图片网格配置','media-options':'仓库卡片与媒体'};
   const isColor=menu==='color'||menu==='background';
   return <div ref={root} className="article-editor-toolbar" role="toolbar" aria-label="Markdown 编辑工具栏" onKeyDown={e=>{if(e.key==='Escape'&&menu){e.preventDefault();e.stopPropagation();escape()}}}>
     <div className="aet-group aet-history">{tool('undo','撤销',Undo2,canUndo)}{tool('redo','重做',Redo2,canRedo)}</div>
@@ -107,6 +114,10 @@ export default function ArticleEditorToolbar({onCommand,canUndo,canRedo,disabled
       {menu==='list'&&<div className="aet-menu-grid">{lists.map(item)}</div>}
       {menu==='insert'&&<div className="aet-menu-grid">{inserts.filter(x=>!['link','image'].includes(x.command)).map(item)}</div>}
       {menu==='advanced'&&<div className="aet-advanced-list">{advanced.map(entry=>entry.submenu?<button key={entry.command} className="aet-menu-item" type="button" aria-haspopup="dialog" onPointerDown={keepSelection} onClick={()=>{if(entry.submenu==='collapse-options'){setAccordion(false);setCollapseExpanded(false)}setMenu(entry.submenu!)}}><entry.icon size={16}/><span>{entry.label}</span><ChevronRight className="aet-submenu-chevron" size={15}/></button>:item(entry))}</div>}
+      {menu==='rich-inline'&&<div className="aet-menu-grid">{['primary','secondary','tertiary','error','tip'].map((option,i)=>item({command:'semantic-marker',option,label:['主色高亮','次色高亮','第三色高亮','错误高亮','提示高亮'][i],icon:Highlighter}))}{item({command:'spoiler',label:'剧透隐藏',icon:Highlighter})}{item({command:'abbreviation',label:'术语缩写',icon:MessageSquareQuote})}{item({command:'annotation',label:'内容注释',icon:MessageSquareQuote})}{item({command:'annotation',option:'rich',label:'富文本注释',icon:MessageSquareQuote})}</div>}
+      {menu==='diagram-options'&&<div className="aet-menu-grid">{['flowchart','sequence','class','state','er','pie','gantt','mindmap'].map((option,i)=>item({command:'mermaid',option,label:['流程图','时序图','类图','状态图','实体关系图','饼图','甘特图','思维导图'][i],icon:FolderTree}))}</div>}
+      {menu==='grid-options'&&<div className="aet-code-fields"><label>列数<select value={gridColumns} onChange={e=>setGridColumns(Number(e.target.value))}>{[1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label><label>宽高比<select value={gridAspect} onChange={e=>setGridAspect(e.target.value)}>{['auto','1/1','4/3','3/4','16/9','9/16'].map(v=><option key={v}>{v}</option>)}</select></label><label>适配<select value={gridFit} onChange={e=>setGridFit(e.target.value)}><option value="cover">裁切铺满</option><option value="contain">完整包含</option></select></label><button type="button" className="aet-confirm" onPointerDown={keepSelection} onClick={()=>choose('grid',JSON.stringify({columns:gridColumns,aspect:gridAspect,fit:gridFit}))}><Check size={15}/>插入图片网格</button></div>}
+      {menu==='media-options'&&<div className="aet-advanced-list"><p className="aet-help">仅插入待填写的 Markdown 参数，不自动联网或播放。</p>{['github','youtube','bilibili','acfun','artplayer','audio-reader'].map((command,i)=>item({command,label:['GitHub 仓库卡片','YouTube 视频','哔哩哔哩视频','AcFun 视频','视频播放器','音频播放器'][i],icon:Link2}))}</div>}
       {menu==='file-tree-options'&&<div className="aet-advanced-list">{treeOptions.map(item)}</div>}
       {menu==='admonition-options'&&<div className="aet-menu-grid">{admonitionOptions.map(item)}</div>}
       {menu==='collapse-options'&&<div className="aet-collapse-options"><label className="aet-check"><input type="checkbox" checked={accordion} onChange={e=>setAccordion(e.target.checked)}/>手风琴（一次展开一项）</label><label className="aet-check"><input type="checkbox" checked={collapseExpanded} onChange={e=>setCollapseExpanded(e.target.checked)}/>默认展开</label><button className="aet-confirm" type="button" onPointerDown={keepSelection} onClick={()=>choose('collapse',[accordion?'accordion':'',collapseExpanded?'expand':''].filter(Boolean).join(' ')||undefined)}><Check size={15}/>插入折叠内容</button></div>}

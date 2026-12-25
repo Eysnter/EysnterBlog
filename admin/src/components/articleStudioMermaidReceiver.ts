@@ -1,0 +1,9 @@
+import {sanitizeArticleMermaidSvg} from '../utils/articleMermaidPolicy';
+/** Receives only local SVG images; no graph JS, styles, URLs or DOM are inserted into the document. */
+export const articleStudioMermaidReceiver='const sanitizeMermaidSvgLocal=('+sanitizeArticleMermaidSvg.toString()+');'+String.raw`
+let mermaidImageUrls=[];
+function disposeMermaidPreviewImages(){for(const u of mermaidImageUrls)URL.revokeObjectURL(u);mermaidImageUrls=[]}
+function attachMermaidPreviewImages(root,graphs){if(!Array.isArray(graphs))return;const codes=[...root.querySelectorAll("pre.md-preview-mermaid code[data-studio-mermaid]")].slice(0,20);for(const g of graphs.slice(0,20)){if(!g||!Number.isSafeInteger(g.index)||typeof g.source!=="string"||g.source.length>10000)continue;const code=codes[g.index];if(!code||code.textContent!==g.source)continue;const svg=sanitizeMermaidSvgLocal(g.svg);if(!svg)continue;const pre=code.closest("pre.md-preview-mermaid"),url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));mermaidImageUrls.push(url);const img=document.createElement("img");img.alt="Mermaid 本地图表";img.className="md-mermaid-diagram";img.referrerPolicy="no-referrer";img.addEventListener("load",()=>{if(pre?.isConnected){pre.dataset.mermaidState="ready";pre.dataset.previewLanguage="Mermaid · 本地图表";code.hidden=true;updateAdvancedToc()}},{once:true});img.addEventListener("error",()=>{img.remove();code.hidden=false;URL.revokeObjectURL(url)},{once:true});code.before(img);img.src=url}}
+window.addEventListener("pagehide",disposeMermaidPreviewImages);
+`;
+export const articleStudioMermaidCss='.custom-md .md-preview-mermaid .md-mermaid-diagram{display:block;width:auto;max-width:100%;height:auto;margin:.5em auto;object-fit:contain}.custom-md .md-preview-mermaid[data-mermaid-state="ready"] code[hidden]{display:none!important}';

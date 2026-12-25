@@ -24,6 +24,7 @@ let {
 	color,
 	radius = "",
 	id = undefined,
+  centerCard = undefined,
 	class: className = "",
 	children,
 }: {
@@ -43,6 +44,7 @@ let {
 	radius?: string;
 	/** 根元素 id 透传（供 CSS 选择器 / 锚点引用） */
 	id?: string;
+  centerCard?: string;
 	class?: string;
 	children?: import("svelte").Snippet;
 } = $props();
@@ -66,6 +68,7 @@ const styleVars = [
 {#if href}
     <a
         id={id}
+        data-center-card={centerCard}
         href={href}
         target={target ?? undefined}
         class="m3-card m3-card--{variant} m3-card--interactive {className}"
@@ -77,6 +80,7 @@ const styleVars = [
 {:else if onClick}
     <button
         id={id}
+        data-center-card={centerCard}
         class="m3-card m3-card--{variant} m3-card--interactive {className}"
         class:m3-card--disabled={!enabled}
         onclick={onClick}
@@ -88,6 +92,7 @@ const styleVars = [
 {:else}
     <div
         id={id}
+        data-center-card={centerCard}
         class="m3-card m3-card--{variant} {className}"
         style={styleVars || undefined}
     >

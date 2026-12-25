@@ -6,6 +6,8 @@
  * body-medium 文字；链接 hover 变 primary。
  */
 import MetaIcon from "@components/atoms/display/MetaIcon.astro";
+import ArticleVisitLabel from "./ArticleVisitLabel.astro";
+import type {ArticleVisitMetrics} from "@utils/article-visit-metrics";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 
@@ -15,6 +17,7 @@ export interface BlogMetaLink {
 }
 
 interface Props {
+ visitMetrics?:ArticleVisitMetrics;
 	class?: string;
 	/** 发布日期（展示文本，如 "2026-08-13"） */
 	published?: string;
@@ -35,6 +38,7 @@ interface Props {
 }
 
 const {
+	visitMetrics,
 	class: className,
 	published,
 	updated,
@@ -83,6 +87,7 @@ const {
 		</span>
 	)}
 
+ <ArticleVisitLabel metrics={visitMetrics}/>
 	{!hideTags && (
 		<span class="m3-blog-postmeta__item">
 			<MetaIcon icon="material-symbols:tag-rounded" />

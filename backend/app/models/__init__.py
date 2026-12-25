@@ -15,6 +15,9 @@ from .refresh_session import RefreshSession
 from .request_log import RequestLog
 from .resource_link import ResourceLink
 from .scheduled_task import ScheduledTask
+from .site_bill import SiteBill
+from .site_changelog import SiteChangelog
+from .site_comment import SiteComment
 from .site_config import SiteConfig
 from .skill import Skill, SkillCategory, SkillLevel
 from .skill_period import SkillPeriod
@@ -22,6 +25,7 @@ from .sponsor import Sponsor
 from .text import Text, TextAnalysis
 from .timeline import Timeline
 from .user import User
+from .visit_analytics import VisitAnalyticsSite, VisitAnalyticsSettings, VisitAnalyticsSession, VisitAnalyticsView
 
 __all__ = [
     "User",
@@ -30,7 +34,14 @@ __all__ = [
     "MDFile",
     "MDFileArchive",
     "MDFileRevision",
+    "SiteBill",
+    "SiteChangelog",
+    "SiteComment",
     "SiteConfig",
+    "VisitAnalyticsSite",
+    "VisitAnalyticsSettings",
+    "VisitAnalyticsSession",
+    "VisitAnalyticsView",
     "Link",
     "FriendApplication",
     "FriendCircleArticle",
@@ -58,3 +69,6 @@ __all__ = [
     "RefreshSession",
     "Sponsor",
 ]
+
+
+

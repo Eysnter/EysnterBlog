@@ -108,3 +108,20 @@ export function serializeFrontmatter(
   if (!changed) return (header?.raw ?? '') + body;
   return '---\n' + doc.toString({ lineWidth: 0 }) + '---\n' + body;
 }
+
+// Database-backed editor metadata is authoritative when supplied (including explicit null/false).
+// Legacy responses that omit fields still use raw frontmatter. Encryption fails safe on either marker.
+type ServerArticleMetadata = {title?:string|null;description?:string|null;tags?:string|null;published?:string|null;category?:string|null;subcategory?:string|null;pinned?:boolean|null;encrypted?:boolean|null};
+export function mergeArticleServerMetadata(meta:FrontmatterMeta,file:ServerArticleMetadata):FrontmatterMeta {
+  return {
+    ...meta,
+    title:file.title===undefined?meta.title:(file.title??''),
+    description:file.description===undefined?meta.description:(file.description??''),
+    tags:file.tags===undefined?meta.tags:(file.tags??'').split(/[,，]/).map(t=>t.trim()).filter(Boolean),
+    published:(file.published===undefined?meta.published:(file.published??'')).slice(0,10),
+    category:(file.category===undefined?meta.category:(file.category??'')).trim(),
+    subcategory:(file.subcategory===undefined?meta.subcategory:(file.subcategory??'')).trim(),
+    pinned:file.pinned===undefined?meta.pinned:!!file.pinned,
+    encrypted:!!file.encrypted||meta.encrypted,
+  };
+}

@@ -18,11 +18,11 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-@router.get("/", response_model=SiteStatsResponse)
+@router.get("/", response_model=SiteStatsResponse, dependencies=[Depends(get_current_active_superuser)])
 async def get_site_stats(
     db: Session = Depends(get_db),
 ) -> SiteStatsResponse:
-    """获取站点基本统计信息（公开只读，供公开仪表盘展示；/detailed 仍仅超级管理员）。"""
+    """获取运维请求统计（仅超级管理员；公开页面使用独立访问统计接口）。"""
     try:
         return site_stats_service.get_site_stats(db)
     except Exception as e:

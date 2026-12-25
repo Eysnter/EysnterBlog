@@ -10,6 +10,7 @@ import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 import { resolveLocalSkillBrand } from "@utils/skill-brands";
@@ -145,7 +146,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "skill-summary" && (
 							<section class="wc3-card ws-dual-card">
 								<div class="ws-mini-stat">
@@ -258,7 +259,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 
 		<!-- 中栏：WitchCat 技能展示（脑图模式 <-> 全部展开 / 单分类展开） -->
 		<div class="wc3-col wc3-center">
-			<section class="wc3-card ws-main-card">
+			<section class="wc3-card ws-main-card" data-center-card="skills-main">
 				<div class="ws-head">
 					<div class="ws-head-left">
 						<span class="ws-accent"></span>
@@ -435,7 +436,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "skill-summary" && (
 							<section class="wc3-card ws-dual-card">
 								<div class="ws-mini-stat">

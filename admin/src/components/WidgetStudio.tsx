@@ -3,11 +3,15 @@ import { WidgetCollapseDefault, WidgetDefaultActions, WidgetSlotDefault } from '
 import type { StudioContext } from './StudioContextControls';
 import type { AppearanceSettings } from '../pages/Appearance';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type DragEvent } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, Palette, PanelsTopLeft, Pencil, GripVertical, PanelLeftOpen, SlidersHorizontal, X, Maximize2, Minimize2, Monitor, ChevronDown, MousePointer2, Plus, Settings2, Smartphone, Tablet, Trash2 } from 'lucide-react';
-import { WIDGET_CATALOG_MAP as catalog, getAvailableWidgetsForScope, type PageWidgetId as Id, type PageWidgetItem as Item, type PageWidgetLayout as Layout, type PageWidgetScope as Scope } from '../utils/pageWidgetsCatalog';
+import { ArrowDown, ArrowLeftRight, ArrowUp, LayoutGrid, Palette, PanelsTopLeft, Pencil, GripVertical, PanelLeftOpen, SlidersHorizontal, X, Maximize2, Minimize2, Monitor, ChevronDown, MousePointer2, Plus, Settings2, Smartphone, Tablet, Trash2 } from 'lucide-react';
+import { getAvailableWidgetsForScope, isCustomWidgetId, resolveWidgetCatalogEntry, type CustomWidgetDef, type CustomWidgetId, type PageWidgetId as Id, type PageWidgetItem as Item, type PageWidgetLayout as Layout, type PageWidgetScope as Scope } from '../utils/pageWidgetsCatalog';
 import StudioWidgetLayer from './StudioWidgetLayer';
 import StudioLibrary from './StudioLibrary';
 import { WidgetPreview, PageContentPreview, StudioPageHeader, StudioWallpaper, useWidgetStudioPublicPreview } from './WidgetStudioContent';
+import WidgetCardBgEditor, { cardBgSummary } from './WidgetCardBgEditor';
+import CenterCardBackgroundPanel from './CenterCardBackgroundPanel';
+import {CENTER_CARD_CATALOG,centerCardBaseId,isCenterCardSelection,findDuplicateSideBackgrounds,type CenterCardSelectionId,type CenterCardBackgrounds,type CardBgPreset} from '../utils/pageWidgetsCatalog';
+import { CenterSectionsEditor, CustomWidgetInlineEditor, WidgetAppearanceTweaks, type DashboardSectionPref } from './WidgetStudioExtras';
 import './WidgetStudio.css';
 
 type Col='left'|'right';
@@ -15,6 +19,9 @@ type Device='desktop'|'tablet'|'mobile';
 type Panel='library'|'canvas'|'inspector';
 export type StudioProps={
   fullscreenActions?:ReactNode; navigation?:ReactNode; scope:Scope; layout:Layout; onLayout:(next:Layout)=>void; onConfigure:(id:Id,scope:Scope,col:Col)=>void;
+  customWidgets?:CustomWidgetDef[]; onCustomWidgetsChange?:(next:CustomWidgetDef[])=>void;
+  onSyncStyleToAllPages?:(id:Id,item:Item)=>void; onApplyBgToScope?:(cardBg:Item['cardBg'])=>void;
+  centerConfig?:{showCategoryBar:boolean;dashboardSections:DashboardSectionPref[];onChangeCategoryBar:(v:boolean)=>void;onChangeDashboardSections:(v:DashboardSectionPref[])=>void;backgrounds:CenterCardBackgrounds;presets:CardBgPreset[];onChangeCenterBg:(key:keyof CenterCardBackgrounds,bg?:Item["cardBg"],target?:"page"|"all")=>void;onPresets:(v:CardBgPreset[])=>void;onRepairSideBg:(scope:Scope)=>void};
   appearance:{sidebar:{side:Col;enable:boolean;arrangement:string;profileCardStyle:string;tagChipStyle:string;[key:string]:unknown};article:Record<string,unknown>} & Pick<AppearanceSettings,'layout'|'theme'|'banner'|'fonts'>;
   renderContext:(context:StudioContext,scope:Scope,palettePreview?:{primary?:string;ink?:string;muted?:string;soft?:string;surface?:string;page?:string})=>ReactNode;
   renderQuick:(id:Id)=>ReactNode; icon:(key:string,size?:number)=>ReactNode;
@@ -27,14 +34,19 @@ const deviceSizes:Record<Device,ReadonlyArray<readonly [number,number]>>={
 };
 const opposite=(col:Col):Col=>col==='left'?'right':'left';
 const automaticDevice=():Device=>window.innerWidth<=600?'mobile':window.matchMedia('(pointer:coarse)').matches&&window.innerWidth<=1024?'tablet':'desktop';
-export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,appearance,renderQuick,renderContext,icon}:StudioProps) {
+export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,customWidgets=[],onCustomWidgetsChange,onSyncStyleToAllPages,onApplyBgToScope,centerConfig,appearance,renderQuick,renderContext,icon}:StudioProps) {
+  const metaOf=(id:Id)=>resolveWidgetCatalogEntry(id,customWidgets);
   const [selected,setSelected]=useState<Id|null>(null);
-  const [context,setContext]=useState<StudioContext>('widget');
+  const [context,setContext]=useState<StudioContext|'center'>('widget');
+  const [centerSelected,setCenterSelected]=useState<CenterCardSelectionId|null>(null);
+  const [centerDark,setCenterDark]=useState<boolean|null>(null);
   const [osDark,setOsDark]=useState(()=>window.matchMedia('(prefers-color-scheme:dark)').matches);
   useEffect(()=>{const m=window.matchMedia('(prefers-color-scheme:dark)');const sync=()=>setOsDark(m.matches);m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[]);
-  const dark=appearance.theme.defaultMode==='dark'||(appearance.theme.defaultMode==='auto'&&osDark);
+  const defaultDark=appearance.theme.defaultMode==='dark'||(appearance.theme.defaultMode==='auto'&&osDark);
+  const dark=context==='center'&&centerSelected&&centerDark!==null?centerDark:defaultDark;
+  const hasCenterCards=!!centerConfig&&CENTER_CARD_CATALOG.some(c=>c.scope===scope);
   const [column,setColumn]=useState<Col>('left'),[device,setDevice]=useState<Device>(automaticDevice),[panel,setPanel]=useState<Panel>('canvas');
-  const preview=useWidgetStudioPublicPreview(scope,{...appearance,pageWidgets:{[scope]:layout}},device,true,dark?'dark':'light');
+  const preview=useWidgetStudioPublicPreview(scope,{...appearance,customWidgets,pageWidgets:{[scope]:layout}},device,true,dark?'dark':'light');
   const [drag,setDrag]=useState<Id|null>(null),[drop,setDrop]=useState<{col:Col,index:number}|null>(null);
   const [zoom,setZoom]=useState('readable');
   const [browserSize,setBrowserSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
@@ -94,7 +106,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const previousScope=useRef(scope);
   useLayoutEffect(()=>{
     if(previousScope.current===scope)return;
-    previousScope.current=scope;focusPlan.current=null;stopPan();setSelected(null);setDrag(null);setDrop(null);
+    previousScope.current=scope;focusPlan.current=null;stopPan();setSelected(null);setCenterSelected(null);setCenterDark(null);setDrag(null);setDrop(null);
     setColumn('left');setContext('widget');setPanel('canvas');setMessage('');
     frame.current?.scrollTo({top:0,left:0,behavior:'instant'});
   },[scope]);
@@ -147,12 +159,13 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const where=(id:Id):Col|null=>layout.left.some(w=>w.id===id)?'left':layout.right.some(w=>w.id===id)?'right':null;
   const col=selected?where(selected):null;
   const chosen=col?layout[col].find(w=>w.id===selected):null;
-  function inspect(kind:StudioContext,trigger:HTMLElement){setContext(kind);if(kind!=='widget')setSelected(null);showPanel('inspector',trigger)}
+  function inspect(kind:StudioContext|'center',trigger:HTMLElement){setContext(kind);if(kind!=='widget')setSelected(null);if(kind!=='center'){setCenterSelected(null);setCenterDark(null)}showPanel('inspector',trigger)}
+  function selectCenter(id:string){if(!isCenterCardSelection(id)||!CENTER_CARD_CATALOG.some(c=>c.id===centerCardBaseId(id)&&c.scope===scope))return;setContext('center');setSelected(null);setCenterSelected(id);showPanel('inspector',inspectorButton.current)}
   const select=(id:Id,trigger:HTMLElement)=>{setSelected(id);inspect('widget',trigger)};
   const editableArticle=scope==='home'||scope==='post';
   const bodyLabel=scope==='home'?'文章列表卡片':'文章排版';
   function locate(id:Id){
-    setContext('widget');setSelected(id);setPanel('canvas');
+    setContext('widget');setCenterSelected(null);setCenterDark(null);setSelected(id);setPanel('canvas');
     requestAnimationFrame(()=>{const view=frame.current,el=view?.querySelector<HTMLElement>('[data-studio-widget="'+id+'"]');
       if(!el||!view||!el.getClientRects().length){showPanel('inspector',inspectorButton.current);return}
       el.focus({preventScroll:true});
@@ -166,32 +179,32 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   // The standard blog renderer places the sticky group after normal-flow widgets.
   const visibleOrder=(items:Item[])=>special?items:[...items.filter(w=>w.slot==='top'),...items.filter(w=>w.slot==='sticky')];
   const ordered={left:visibleOrder(layout.left),right:visibleOrder(layout.right)};
-  const copy=():Layout=>({left:ordered.left.map(w=>({...w})),right:ordered.right.map(w=>({...w}))});
+  const copy=():Layout=>({left:ordered.left.map(w=>({...w,...(w.cardBg?{cardBg:{...w.cardBg}}:{}),...(w.visibility?{visibility:{...w.visibility}}:{})})),right:ordered.right.map(w=>({...w,...(w.cardBg?{cardBg:{...w.cardBg}}:{}),...(w.visibility?{visibility:{...w.visibility}}:{})}))});
   const pos=chosen&&col?ordered[col].findIndex(w=>w.id===chosen.id):-1;
   function place(id:Id,dest:Col,index:number,alignGroup=false){
-    const from=where(id),next=copy(),meta=catalog[id];if(!meta||!getAvailableWidgetsForScope(scope).some(item=>item.id===id))return;
+    const from=where(id),next=copy(),meta=metaOf(id);if(!isCustomWidgetId(id)&&!getAvailableWidgetsForScope(scope,customWidgets).some(item=>item.id===id))return;
     let value:Item={id,slot:id==='toc'?'sticky':'top',...(meta.defaultCollapseAfter?{collapseAfter:meta.defaultCollapseAfter}:{})};
     if(from){const at=next[from].findIndex(w=>w.id===id);[value]=next[from].splice(at,1);if(from===dest&&at<index)index--}
     if(!special&&alignGroup){const neighbor=next[dest][Math.min(index,next[dest].length-1)];if(neighbor)value={...value,slot:neighbor.slot}}
     next[dest].splice(Math.max(0,Math.min(index,next[dest].length)),0,value);
-    onLayout(next);setContext('widget');setSelected(id);setColumn(dest);setMessage(meta.name+' · '+names[dest]);setDrag(null);setDrop(null);
+    onLayout(next);setContext('widget');setCenterSelected(null);setCenterDark(null);setSelected(id);setColumn(dest);setMessage(meta.name+' · '+names[dest]);setDrag(null);setDrop(null);
   }
   function endDrag(){stopPan();setDrag(null);setDrop(null)}
   const dragStart=(e:DragEvent,id:Id,fromLibrary=false)=>{e.dataTransfer.setData('application/x-blog-widget',id);e.dataTransfer.effectAllowed=fromLibrary?'copy':'move';setDrag(id)};
   function dropAt(e:DragEvent,dest:Col,index:number){e.preventDefault();e.stopPropagation();if(drag){place(drag,dest,index,true);if(!where(drag))closePanel(false)}endDrag()}
   const insertion=(e:DragEvent,idx:number)=>{const r=e.currentTarget.getBoundingClientRect();return idx+(e.clientY>r.top+r.height/2?1:0)};
-  function changeItem(patch:Partial<Item>){if(!chosen||!col)return;const next=copy();next[col][pos]={...chosen,...patch};onLayout(next)}
-  function remove(){if(!chosen||!col)return;const next=copy();next[col].splice(pos,1);onLayout(next);setSelected(next[col][Math.min(pos,next[col].length-1)]?.id??next[opposite(col)][0]?.id??null);setMessage('已从本页移除'+catalog[chosen.id].name)}
+  function changeItem(patch:Partial<Item>){if(!chosen||!col)return;const next=copy();const updated:Item={...chosen,...patch};if(!updated.cardBg)delete updated.cardBg;if(!updated.visibility)delete updated.visibility;if(!updated.customTitle)delete updated.customTitle;if(!updated.defaultCollapsed)delete updated.defaultCollapsed;if(!updated.surfaceStyle||updated.surfaceStyle==='default')delete updated.surfaceStyle;next[col][pos]=updated;onLayout(next)}
+  function remove(){if(!chosen||!col)return;const next=copy();next[col].splice(pos,1);onLayout(next);setSelected(next[col][Math.min(pos,next[col].length-1)]?.id??next[opposite(col)][0]?.id??null);setMessage('已从本页移除'+metaOf(chosen.id).name)}
   function columnView(c:Col){
     const items=ordered[c];return <div key={c} className={'ws-column'+(drop?.col===c?' ws-over':'')} data-studio-column={c} data-secondary={c!==mainSide} data-empty={!items.length}
       onDragOver={e=>{if(!drag)return;e.preventDefault();setDrop({col:c,index:items.length})}} onDrop={e=>dropAt(e,c,items.length)}>
       <div className="ws-column-label"><span>{names[c]}</span><span>{items.length}</span></div>
-      {items.map((it,i)=><article role="button" tabIndex={0} key={it.id} draggable data-studio-widget={it.id} aria-label={'选择：'+catalog[it.id].name} aria-pressed={selected===it.id}
+      {items.map((it,i)=><article role="button" tabIndex={0} key={it.id} draggable data-studio-widget={it.id} aria-label={'选择：'+metaOf(it.id).name} aria-pressed={selected===it.id}
         className={'ws-widget'+(selected===it.id?' ws-picked':'')+(drop?.col===c&&drop.index===i?' ws-before':'')+(drag===it.id?' ws-dragging':'')}
         onClick={e=>select(it.id,e.currentTarget)} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(it.id,e.currentTarget)}}}
         onDragStart={e=>dragStart(e,it.id)} onDragEnd={endDrag} onDragOver={e=>{if(!drag)return;e.preventDefault();e.stopPropagation();setDrop({col:c,index:insertion(e,i)})}} onDrop={e=>dropAt(e,c,insertion(e,i))}>
-        <div className="ws-card-grip" aria-hidden="true"><GripVertical size={14}/>{catalog[it.id].name}</div>
-        <div className="ws-card-visual" aria-hidden="true"><WidgetPreview scope={scope} item={it} appearance={appearance} preview={preview}/></div>
+        <div className="ws-card-grip" aria-hidden="true"><GripVertical size={14}/>{it.customTitle||metaOf(it.id).name}</div>
+        <div className="ws-card-visual" aria-hidden="true"><WidgetPreview scope={scope} item={it} appearance={appearance} customWidgets={customWidgets} preview={preview}/></div>
       </article>)}
       <button type="button" className={'ws-dropzone'+(drop?.col===c&&drop.index===items.length?' ws-active':'')} onClick={e=>{setColumn(c);showPanel('library',e.currentTarget)}} aria-label={'为'+names[c]+'挑选组件'}><Plus size={16}/> 添加到{names[c]}</button>
     </div>
@@ -222,8 +235,10 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     '--ws-design-paper':preview.data?.theme?.page||(dark?'#19181d':'#f5f5f8'),
     '--ws-design-ink':preview.data?.theme?.ink||(dark?'#ede9f3':'#302d37'),
   } as CSSProperties;
-  const hasOwnSettings=chosen&&(catalog[chosen.id].collapsible||['profile','tags','announcement','toc'].includes(chosen.id));
-  const titles={widget:'组件属性',article:bodyLabel,page:'页面布局',theme:'全局主题'};
+  const chosenMeta=chosen?metaOf(chosen.id):null;
+  const chosenCustomDef=chosen&&isCustomWidgetId(chosen.id)?customWidgets.find(w=>w.id===chosen.id):undefined;
+  const hasOwnSettings=Boolean(chosen&&(chosenCustomDef||chosenMeta?.collapsible||['profile','tags','announcement','toc'].includes(chosen.id)));
+  const titles={widget:'组件属性',article:bodyLabel,page:'页面布局',theme:'全局主题',center:'主栏模块'};
   const previewControls=<>
     <div className="ws-devices" role="group" aria-label="画布设备">{([['desktop','桌面',Monitor],['tablet','平板',Tablet],['mobile','手机',Smartphone]] as const).map(([key,n,I])=><button key={key} type="button" aria-label={n+'视图'} title={n+'视图'} aria-pressed={device===key} onClick={()=>{decision.current=true;setDevice(key)}}><I size={16}/><span className="ws-device-name">{n}</span></button>)}</div>
     <select className="ws-zoom" aria-label="画布缩放" value={zoom} onChange={e=>setZoom(e.target.value)}><option value="readable">自动适配</option><option value="device">跟随分辨率</option><option value="fit">视口全览</option><option value="0.65">65%</option><option value="1">原寸 100%</option></select>
@@ -235,8 +250,8 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     <header className="ws-command" aria-label="画布工具">
       <div className="ws-command-start">{navigation}<span className="ws-tool-rule" aria-hidden="true"/>
         <button ref={libraryButton} type="button" className="ws-toggle ws-library-toggle" aria-label="组件库" aria-controls={base+'-library'} aria-expanded={panel==='library'} onClick={e=>panel==='library'?closePanel():showPanel('library',e.currentTarget)}><PanelLeftOpen size={16}/><span>组件库</span></button>
-        <button ref={inspectorButton} type="button" className="ws-toggle ws-inspector-toggle" aria-label="组件属性" aria-controls={base+'-inspector'} aria-expanded={panel==='inspector'&&context==='widget'} onClick={e=>{if(panel==='inspector'&&context==='widget'){closePanel();return}setContext('widget');if(!chosen)setSelected(ordered.left[0]?.id??ordered.right[0]?.id??null);showPanel('inspector',e.currentTarget)}}><SlidersHorizontal size={16}/><span>属性</span></button>
-        <div className="ws-context-tools">{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</div>
+        <button ref={inspectorButton} type="button" className="ws-toggle ws-inspector-toggle" aria-label="组件属性" aria-controls={base+'-inspector'} aria-expanded={panel==='inspector'&&context==='widget'} onClick={e=>{if(panel==='inspector'&&context==='widget'){closePanel();return}setContext('widget');setCenterSelected(null);setCenterDark(null);if(!chosen)setSelected(ordered.left[0]?.id??ordered.right[0]?.id??null);showPanel('inspector',e.currentTarget)}}><SlidersHorizontal size={16}/><span>属性</span></button>
+        <div className="ws-context-tools">{(hasCenterCards||scope==='home'||scope==='dashboard')&&centerConfig&&<button type="button" aria-label="主栏模块" title="调整中央主栏模块顺序与显隐" className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context==='center'} onClick={e=>{if(panel==='inspector'&&context==='center')closePanel();else inspect('center',e.currentTarget)}}><LayoutGrid size={15}/><span>主栏</span></button>}{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</div>
         {narrow&&<details className="ws-preview-menu" ref={previewMenu}>
           <summary aria-label="预览设备与缩放" title="预览设备与缩放"><span>预览</span><ChevronDown size={14}/></summary>
           <div className="ws-preview-popup ws-preview-tools" aria-label="预览设置">{previewControls}</div>
@@ -246,6 +261,8 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     </header>
     <div className="ws-desk">
       <StudioLibrary id={base+'-library'} onClose={()=>closePanel()} scope={scope} column={column} onColumn={setColumn} where={where} icon={icon} onDragEnd={endDrag} onDragStart={(e,id)=>dragStart(e,id,true)}
+        customWidgets={customWidgets}
+        onCreateCustomWidget={onCustomWidgetsChange?(def)=>{onCustomWidgetsChange([...customWidgets,def]);place(def.id,column,layout[column].length)}:undefined}
         onChoose={id=>{if(where(id)){locate(id);return}place(id,column,layout[column].length);locate(id)}}/>
       <section className="ws-canvas" aria-label="页面画布" inert={compactDrawers&&panel!=='canvas'}>
         <div className="ws-viewport" ref={frame} onDragOverCapture={edgePan} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))stopPan()}} data-device={device} data-readable={readable} data-zoom-mode={zoom}><div className="ws-paper-window" data-content-focused={focused} style={{width:shownWidth}}><div className="ws-paper" data-logical-width={paperWidth} data-logical-height={paperHeight} data-special={special} data-main-side={mainSide} data-single={appearance.sidebar.arrangement==='single'&&!special} data-disabled={!appearance.sidebar.enable&&!special} data-design-theme={dark?'dark':'light'} style={{...geometry,width:paperWidth,zoom:scale}}
@@ -254,8 +271,8 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
           <div className="ws-page-grid" ref={gridRef}>{columnView('left')}<div className="ws-body-sample" data-editable={editableArticle} data-body-selected={context==='article'}>
             {editableArticle&&<button type="button" className="ws-body-label" aria-label={'编辑'+bodyLabel} onClick={e=>inspect('article',e.currentTarget)}><Pencil size={12}/> {bodyLabel}</button>}
             <div className="ws-body-content">
-              {editableArticle&&context!=='article'&&<button className="ws-select-body" type="button" aria-label={'选择：'+bodyLabel} onClick={e=>inspect('article',e.currentTarget.closest('.ws-body-sample')?.querySelector<HTMLElement>('.ws-body-label')??e.currentTarget)}/>}
-              <PageContentPreview scope={scope} device={device} appearance={appearance} preview={preview}/>
+              {editableArticle&&!hasCenterCards&&context!=='article'&&<button className="ws-select-body" type="button" aria-label={'选择：'+bodyLabel} onClick={e=>inspect('article',e.currentTarget.closest('.ws-body-sample')?.querySelector<HTMLElement>('.ws-body-label')??e.currentTarget)}/>}
+              <PageContentPreview scope={scope} device={device} appearance={appearance} preview={preview} centerSelected={context==='center'?centerSelected:null} onCenterSelect={hasCenterCards?selectCenter:undefined}/>
             </div></div>{columnView('right')}<StudioWidgetLayer gridRef={gridRef} data={preview.data} enabled/></div></div></div></div></div>
         {(!special&&(!appearance.sidebar.enable||appearance.sidebar.arrangement==='single'||device!=='desktop'))&&<div className="ws-breakpoint">{!appearance.sidebar.enable?'全站侧栏已关闭。':device==='desktop'?'当前为单栏布局，副栏不会展示。':'此宽度下正文优先显示，副栏按博客规则隐藏。'} {narrow?'可在组件库配置隐藏卡。':'隐藏的组件仍可通过组件库定位。'}</div>}<footer className="ws-proof"><span className="ws-preview-size"><select aria-label="预览视口尺寸" title="仅改变预览设备，不会保存到博客" value={preset[device]} onChange={e=>setPreset(p=>({...p,[device]:e.target.value}))}>
           <option value="auto">自动 · {device==='desktop'?'桌面':device==='tablet'?'平板':'手机'}视口</option>
@@ -264,18 +281,22 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
       </section>
       {compactDrawers&&panel!=='canvas'&&<button type="button" tabIndex={-1} className="ws-panel-scrim" aria-label="返回画布" onClick={()=>closePanel()}/>}
       <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
-        {context!=='widget'?renderContext(context,scope,preview.status==='ready'?preview.data?.theme:undefined):chosen&&col?<><div className="ws-ident"><span>{icon(catalog[chosen.id].iconKey,18)}</span><div><strong>{catalog[chosen.id].name}</strong><small>{catalog[chosen.id].categoryLabel}</small></div></div>
-        <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id} defaultOpen={hasOwnSettings?'settings':'location'} sections={[
-          ...(hasOwnSettings?[{key:'settings',title:'组件设置',content:<div className="ws-widget-group">
+        {context==='center'&&centerConfig?<><CenterCardBackgroundPanel scope={scope} selected={centerSelected} dark={dark} backgrounds={centerConfig.backgrounds} presets={centerConfig.presets} onSelect={setCenterSelected} onDark={setCenterDark} onChange={centerConfig.onChangeCenterBg} onPresets={centerConfig.onPresets} repairCount={findDuplicateSideBackgrounds(layout,centerConfig.backgrounds,scope).length} onRepair={()=>centerConfig.onRepairSideBg(scope)}/>{!centerSelected&&(scope==='dashboard'||scope==='home')&&<CenterSectionsEditor scope={scope} showCategoryBar={centerConfig.showCategoryBar} dashboardSections={centerConfig.dashboardSections} onChangeCategoryBar={centerConfig.onChangeCategoryBar} onChangeDashboardSections={centerConfig.onChangeDashboardSections}/>}</>:context!=='widget'?renderContext(context as StudioContext,scope,preview.status==='ready'?preview.data?.theme:undefined):chosen&&col&&chosenMeta?<><div className="ws-ident"><span>{icon(chosenMeta.iconKey,18)}</span><div><strong>{chosen.customTitle||chosenMeta.name}</strong><small>{chosenMeta.categoryLabel}</small></div></div>
+        <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id} defaultOpen={hasOwnSettings?'settings':'cardBg'} sections={[
+          ...(hasOwnSettings?[{key:'settings',title:chosenCustomDef?'自由卡片内容':'组件设置',content:<div className="ws-widget-group">
+            {chosenCustomDef&&onCustomWidgetsChange?<CustomWidgetInlineEditor def={chosenCustomDef} onUpdate={nextDef=>onCustomWidgetsChange(customWidgets.map(w=>w.id===nextDef.id?nextDef:w))} onDelete={(delId:CustomWidgetId)=>{onCustomWidgetsChange(customWidgets.filter(w=>w.id!==delId));remove()}}/>:<>
             {renderQuick(chosen.id)}
-            {catalog[chosen.id].collapsible&&<label className="ws-field">本页默认展示项数<input type="number" min="1" max="50" key={scope+'-'+chosen.id+'-'+chosen.collapseAfter} defaultValue={chosen.collapseAfter??catalog[chosen.id].defaultCollapseAfter} onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=50)changeItem({collapseAfter:n});else e.target.value=String(chosen.collapseAfter??catalog[chosen.id].defaultCollapseAfter)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></label>}{catalog[chosen.id].collapsible&&<WidgetCollapseDefault scope={scope} id={chosen.id}/>}
-            {['profile','toc'].includes(chosen.id)&&<button type="button" className="ws-action ws-widget-more" aria-label={'设置：'+catalog[chosen.id].name} onClick={()=>onConfigure(chosen.id,scope,col)}><Settings2 size={14}/>{chosen.id==='profile'?'社交链接与详细设置':'目录显示细节'}</button>}
+            {chosenMeta.collapsible&&<label className="ws-field">本页默认展示项数<input type="number" min="1" max="50" key={scope+'-'+chosen.id+'-'+chosen.collapseAfter} defaultValue={chosen.collapseAfter??chosenMeta.defaultCollapseAfter} onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=50)changeItem({collapseAfter:n});else e.target.value=String(chosen.collapseAfter??chosenMeta.defaultCollapseAfter)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></label>}{chosenMeta.collapsible&&<WidgetCollapseDefault scope={scope} id={chosen.id}/>}
+            {['profile','toc'].includes(chosen.id)&&<button type="button" className="ws-action ws-widget-more" aria-label={'设置：'+chosenMeta.name} onClick={()=>onConfigure(chosen.id,scope,col)}><Settings2 size={14}/>{chosen.id==='profile'?'社交链接与详细设置':'目录显示细节'}</button>}
             <WidgetDefaultActions scope={scope} id={chosen.id}/>
+            </>}
           </div>}]:[]),
+          {key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
+          {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>},
           {key:'location',title:'本页位置',summary:names[col]+' · 第 '+(pos+1)+' 项',content:<div className="ws-widget-group">
             <div className="ws-widget-moves"><button type="button" aria-label="上移" disabled={pos<1} onClick={()=>place(chosen.id,col,pos-1,true)}><ArrowUp size={14}/>上移</button><button type="button" aria-label="下移" disabled={pos>=layout[col].length-1} onClick={()=>place(chosen.id,col,pos+2,true)}><ArrowDown size={14}/>下移</button><button type="button" aria-label={'移到'+names[opposite(col)]} onClick={()=>place(chosen.id,opposite(col),layout[opposite(col)].length)}><ArrowLeftRight size={14}/>移到{names[opposite(col)]}</button></div>
             <label className="ws-field">停靠方式<select aria-label="停靠方式" value={chosen.slot} onChange={e=>changeItem({slot:e.target.value as Item['slot']})}><option value="top">随页面滚动</option><option value="sticky">粘性停靠</option></select></label><WidgetSlotDefault scope={scope} id={chosen.id}/>
-            <small className="ws-widget-help">{catalog[chosen.id].desc}</small>
+            <small className="ws-widget-help">{chosenMeta.desc}</small>
           </div>}
         ]}/>
         <button type="button" className="ws-remove" aria-label="移除组件" onClick={remove}><Trash2 size={13}/>从本页移除</button></>:<p className="ws-empty"><MousePointer2 size={20}/>从画布中选择组件，或从组件库添加。</p>}

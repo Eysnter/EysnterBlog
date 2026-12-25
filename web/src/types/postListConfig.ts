@@ -4,6 +4,11 @@
 
 /** 列表布局模式：list 单列（封面左/右）/ grid 自适应网格（封面置顶贴边） */
 export type PostListMode = "list" | "grid";
+/** Normalize abandoned aligned-grid values persisted before rollback. */
+export function normalizePostListMode(value: unknown): PostListMode | undefined {
+  if (value === "grid" || value === "grid-2" || value === "grid-3") return "grid";
+  return value === "list" ? "list" : undefined;
+}
 
 /** list 模式下封面所在侧（grid 模式封面固定置顶，不受此项影响） */
 export type PostListCoverSide = "left" | "right";

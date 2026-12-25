@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { OpenAPI } from '../services/core/OpenAPI';
+import {invalidatePublicPreview} from '../utils/previewMemoryCache';
 
 // 配置API基础URL
 // 优先使用环境变量 VITE_API_BASE_URL
@@ -23,6 +24,7 @@ export const getAuthToken = (): string | null => {
 };
 
 export const setAuthToken = (token: string | null) => {
+  if(token!==accessToken)invalidatePublicPreview();
   accessToken = token;
   OpenAPI.TOKEN = token ?? undefined;
   // Remove credentials left by older releases during the first page load.
@@ -78,7 +80,11 @@ export const initAuth = async (): Promise<boolean> => {
 
 // 配置 axios 响应拦截器：401 时先尝试刷新令牌并重试原请求，刷新失败再登出
 axios.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method=response.config.method?.toUpperCase();
+    if(method&&['POST','PUT','PATCH','DELETE'].includes(method)&&!response.config.url?.includes('/auth/refresh'))invalidatePublicPreview(response.config.url?.includes('/auth/')?'auth':'mutation');
+    return response;
+  },
   async (error) => {
     if (error.response?.status === 401) {
       const originalConfig = error.config;
@@ -107,3 +113,4 @@ axios.interceptors.response.use(
 
 // Restore a session from the protected refresh cookie after a full page load.
 export const authReady = initAuth();
+

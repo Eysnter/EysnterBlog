@@ -1,0 +1,878 @@
+---
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import type { DashboardDays, DashboardReport } from "@utils/public-analytics-dashboard";
+
+interface Props {
+	report: DashboardReport;
+	days?: DashboardDays;
+	compact?: boolean;
+}
+
+const { report, days = report.days, compact = false } = Astro.props;
+const rows = report.trend;
+const w = 960;
+const h = 256;
+const left = 44;
+const right = 18;
+const top = 22;
+const bottom = 222;
+const maxRaw = Math.max(1, ...rows.flatMap((r) => [r.pageviews, r.visitors]));
+const chartMax = Math.max(4, Math.ceil(maxRaw / 4) * 4);
+const step = rows.length > 1 ? (w - left - right) / (rows.length - 1) : 0;
+
+type Pt = { x: number; y: number };
+const makeCoords = (key: "pageviews" | "visitors"): Pt[] =>
+	rows.map((row, i) => ({
+		x: left + step * i,
+		y: bottom - (row[key] / chartMax) * (bottom - top),
+	}));
+
+const clampY = (v: number) => Math.max(top, Math.min(bottom, v));
+const makeSmoothPath = (coords: Pt[]) => {
+	if (!coords.length) return "";
+	if (coords.length === 1) return `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+	const tension = 1.02;
+	let d = `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+	for (let i = 0; i < coords.length - 1; i++) {
+		const p0 = coords[Math.max(0, i - 1)];
+		const p1 = coords[i];
+		const p2 = coords[i + 1];
+		const p3 = coords[Math.min(coords.length - 1, i + 2)];
+		const c1x = p1.x + ((p2.x - p0.x) * tension) / 6;
+		const c1y = clampY(p1.y + ((p2.y - p0.y) * tension) / 6);
+		const c2x = p2.x - ((p3.x - p1.x) * tension) / 6;
+		const c2y = clampY(p2.y - ((p3.y - p1.y) * tension) / 6);
+		d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+	}
+	return d;
+};
+
+const viewCoords = makeCoords("pageviews");
+const uvCoords = makeCoords("visitors");
+const viewPath = makeSmoothPath(viewCoords);
+const uvPath = makeSmoothPath(uvCoords);
+const areaPath =
+	viewCoords.length > 0
+		? `${viewPath} L ${viewCoords.at(-1)!.x.toFixed(2)} ${bottom} L ${viewCoords[0].x.toFixed(2)} ${bottom} Z`
+		: "";
+
+const fmtDateLabel = (d?: string) => (d ? d.slice(5).replace("-", ".") : "—");
+const midIdx = Math.floor(Math.max(0, rows.length - 1) / 2);
+
+const activeDays = rows.filter((r) => r.pageviews > 0).length;
+const peakRow = rows.reduce(
+	(best, r) => (r.pageviews > best.pageviews ? r : best),
+	{ date: "", pageviews: 0, visitors: 0, sessions: 0 },
+);
+const durationText = (n: number) => {
+	const s = Math.round(n);
+	return s >= 60 ? `${Math.floor(s / 60)}分${s % 60}秒` : `${s}秒`;
+};
+const deltaLabel = (cur: number, prev: number) => {
+	if (prev <= 0) return { text: cur > 0 ? "本周期新增" : "暂无记录", dir: "flat" as const };
+	const pct = Math.round(((cur - prev) / prev) * 100);
+	return {
+		text: `${pct >= 0 ? "↑" : "↓"} ${Math.abs(pct)}% 较上周期`,
+		dir: pct >= 0 ? ("up" as const) : ("down" as const),
+	};
+};
+const pvDelta = deltaLabel(report.pageviews, report.previousPageviews);
+const uvDelta = deltaLabel(report.visitors, report.previousVisitors);
+
+const pathLabels: Record<string, string> = {
+	"/": "首页",
+	"/archive/": "文章归档",
+	"/dashboard/": "站点统计",
+	"/categories/": "文章分类",
+	"/tags/": "标签云",
+	"/friends/": "友人账",
+	"/circle/": "朋友圈",
+	"/about/": "关于本站",
+	"/projects/": "项目展示",
+	"/skills/": "技能展示",
+	"/moments/": "动态日记",
+	"/albums/": "相册",
+	"/music/": "音乐馆",
+};
+const safeHref = (href?: string) =>
+	href && /^\/(?:[a-z-]+\/|posts\/article-[1-9][0-9]*\/)?$/.test(href) ? href : "/";
+
+const topPages = (
+	report.articlePublicEnabled && report.articles.length > 0
+		? report.articles.slice(0, 4).map((a) => ({
+				label: a.title,
+				sub: "热门文章",
+				href: a.path,
+				count: a.pageviews,
+			}))
+		: report.pages.slice(0, 4).map((p) => ({
+				label: pathLabels[p.name] ?? p.name,
+				sub: p.name === "/" ? "站点入口" : "页面路径",
+				href: safeHref(p.name),
+				count: p.count,
+			}))
+);
+const topMax = Math.max(1, topPages[0]?.count ?? 1);
+const rankAccents = ["#2d7cff", "#1fae9a", "#e5a83c", "#866de8"];
+const uid = `ae-trend-${compact ? "side" : "main"}-${Math.random().toString(36).slice(2, 7)}`;
+const chartPayload = JSON.stringify(
+	rows.map((r, i) => ({
+		date: r.date.replaceAll("-", "."),
+		views: r.pageviews,
+		visitors: r.visitors,
+		sessions: r.sessions,
+		x: Number((viewCoords[i]?.x ?? left).toFixed(2)),
+	})),
+);
+---
+
+<section
+	class:list={["wc3-card", "trend-panel", "ae-traffic", compact && "compact"]}
+	data-ae-traffic
+  data-center-card={compact?undefined:"dashboard-trend"}
+	data-chart-points={chartPayload}
+	data-chart-width={w}
+	data-chart-left={left}
+	data-chart-step={step}
+>
+	<header class="ae-traffic__header">
+		<div class="ae-traffic__title">
+			{!compact && <p class="ae-kicker">TRAFFIC / SIGNAL</p>}
+			<h2>{compact ? "访客趋势" : "访问脉冲"}</h2>
+			<p class="ae-desc">{compact ? "近 7 天 · 北京时间" : "每天的浏览量与访客数 · 刷新可重播动画"}</p>
+		</div>
+		{!compact && (
+			<div class="ae-traffic__controls">
+				<nav class="ae-range" aria-label="统计时间范围">
+					{([7, 30, 90] as const).map((n) => (
+						<a
+							href={`/dashboard/?range=${n}`}
+							aria-current={days === n ? "page" : undefined}
+							class:list={["range-button", days === n && "selected"]}
+						>
+							{n} 天
+						</a>
+					))}
+				</nav>
+				<button
+					type="button"
+					class="ae-refresh-btn"
+					data-ae-replay
+					title="重播图表动画"
+					aria-label="重播图表动画"
+				>
+					<WitchIcon name="mdi:refresh" class="w-4 h-4" />
+				</button>
+			</div>
+		)}
+	</header>
+
+	{report.pageviews === 0 ? (
+		<div class="ae-chart-empty">
+			<WitchIcon name="mdi:chart-timeline-variant" class="w-7 h-7" />
+			<strong>当前周期暂无访问记录</strong>
+			<span>开启访问统计并产生浏览后，这里会自动绘出访问脉冲曲线。</span>
+		</div>
+	) : (
+		<div class="ae-chart-wrap">
+			<div class="ae-chart-y" aria-hidden="true">
+				<span>{chartMax.toLocaleString("zh-CN")}</span>
+				<span>{Math.round(chartMax / 2).toLocaleString("zh-CN")}</span>
+				<span>0</span>
+			</div>
+			<svg
+				class="ae-chart-svg"
+				data-ae-chart-svg
+				viewBox={`0 0 ${w} ${h}`}
+				role="img"
+				aria-label={`近 ${report.days} 天浏览量与访客趋势`}
+				preserveAspectRatio="none"
+			>
+				<defs>
+					<linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0%" stop-color="var(--ae-blue, #2d7cff)" stop-opacity="0.26" />
+						<stop offset="100%" stop-color="var(--ae-blue, #2d7cff)" stop-opacity="0.01" />
+					</linearGradient>
+				</defs>
+				<g class="ae-chart-grid" aria-hidden="true">
+					<line x1={left} y1={top + 12} x2={w - right} y2={top + 12} />
+					<line x1={left} y1={(top + bottom) / 2} x2={w - right} y2={(top + bottom) / 2} />
+					<line x1={left} y1={bottom} x2={w - right} y2={bottom} class="is-base" />
+				</g>
+				<path class="ae-chart-area" data-ae-chart-area d={areaPath} fill={`url(#${uid})`} />
+				<path class="ae-chart-line ae-chart-line--views" data-ae-chart-line d={viewPath} />
+				<path class="ae-chart-line ae-chart-line--uv" data-ae-chart-line d={uvPath} />
+				<line class="ae-chart-guide" data-ae-chart-guide x1={left} y1={top} x2={left} y2={bottom} style="display:none" />
+				<g aria-hidden="true">
+					{viewCoords.map((pt) => (
+						<circle class="ae-chart-pt" cx={pt.x.toFixed(2)} cy={pt.y.toFixed(2)} r={rows.length > 45 ? "2.4" : "3.2"} />
+					))}
+					{viewCoords[0] && (
+						<circle class="ae-chart-end ae-chart-end--views" cx={viewCoords[0].x.toFixed(2)} cy={viewCoords[0].y.toFixed(2)} r="3.6" />
+					)}
+					{viewCoords.at(-1) && (
+						<circle class="ae-chart-end ae-chart-end--views" cx={viewCoords.at(-1)!.x.toFixed(2)} cy={viewCoords.at(-1)!.y.toFixed(2)} r="3.8" />
+					)}
+					{uvCoords.at(-1) && (
+						<circle class="ae-chart-end ae-chart-end--uv" cx={uvCoords.at(-1)!.x.toFixed(2)} cy={uvCoords.at(-1)!.y.toFixed(2)} r="3" />
+					)}
+				</g>
+			</svg>
+			<div class="ae-chart-tooltip" data-ae-chart-tooltip hidden>
+				<strong data-tt-date>—</strong>
+				<span><i class="dot dot--blue"></i><b data-tt-views>—</b> 浏览</span>
+				<span><i class="dot dot--gold"></i><b data-tt-uv>—</b> 访客</span>
+				{!compact && <span><i class="dot dot--mint"></i><b data-tt-ss>—</b> 会话</span>}
+			</div>
+			<div class="ae-chart-x" aria-hidden="true">
+				<span>{fmtDateLabel(rows[0]?.date)}</span>
+				<span>{fmtDateLabel(rows[midIdx]?.date)}</span>
+				<span>{fmtDateLabel(rows.at(-1)?.date)}</span>
+			</div>
+		</div>
+	)}
+
+	<footer class="ae-chart-foot">
+		<div class="ae-legend">
+			<span><i class="dot dot--blue"></i>浏览量</span>
+			<span><i class="dot dot--gold"></i>访客</span>
+		</div>
+		{!compact && report.online !== null && (
+			<span class="ae-live-pill"><i></i>当前在线 {report.online} 人</span>
+		)}
+	</footer>
+
+	{!compact && (
+		<div class="ae-traffic-details">
+			<section class="ae-period-box" aria-label="本周期数据">
+				<div class="ae-subhead">
+					<strong>本周期数据</strong>
+					<span>近 {report.days} 天 · 平均停留 {durationText(report.averageDuration)}{report.bounceRate !== null ? ` · 跳出 ${report.bounceRate}%` : ""}</span>
+				</div>
+				<div class="ae-period-grid">
+					<div class="ae-p-item ae-p-item--blue">
+						<span class="ae-p-ico"><WitchIcon name="mdi:chart-bar" class="w-4 h-4" /></span>
+						<span class="ae-p-copy"><span>浏览量</span><small data-dir={pvDelta.dir}>{pvDelta.text}</small></span>
+						<strong data-ae-count={report.pageviews}>{report.pageviews.toLocaleString("zh-CN")}</strong>
+					</div>
+					<div class="ae-p-item ae-p-item--pink">
+						<span class="ae-p-ico"><WitchIcon name="mdi:account-group-outline" class="w-4 h-4" /></span>
+						<span class="ae-p-copy"><span>访客数</span><small data-dir={uvDelta.dir}>{uvDelta.text}</small></span>
+						<strong data-ae-count={report.visitors}>{report.visitors.toLocaleString("zh-CN")}</strong>
+					</div>
+					<div class="ae-p-item ae-p-item--mint">
+						<span class="ae-p-ico"><WitchIcon name="mdi:calendar-month-outline" class="w-4 h-4" /></span>
+						<span class="ae-p-copy"><span>活跃天数</span><small>有访问记录日期</small></span>
+						<strong>{activeDays}/{report.days}</strong>
+					</div>
+					<div class="ae-p-item ae-p-item--gold">
+						<span class="ae-p-ico"><WitchIcon name="mdi:trending-up" class="w-4 h-4" /></span>
+						<span class="ae-p-copy"><span>单日峰值</span><small>{peakRow.date ? peakRow.date.slice(5) : "最高浏览量"}</small></span>
+						<strong data-ae-count={peakRow.pageviews}>{peakRow.pageviews.toLocaleString("zh-CN")}</strong>
+					</div>
+				</div>
+			</section>
+
+			<section class="ae-hot-box" aria-label="大家在看什么">
+				<div class="ae-subhead">
+					<strong>大家在看什么</strong>
+					<span>近 {report.days} 天 · 热门内容</span>
+				</div>
+				{topPages.length === 0 ? (
+					<div class="ae-hot-empty">暂无满足公开阈值的页面排行</div>
+				) : (
+					<ol class="ae-hot-list">
+						{topPages.map((item, idx) => (
+							<li>
+								<a
+									class="ae-hot-link"
+									href={item.href}
+									style={`--hot-accent:${rankAccents[idx] ?? rankAccents[3]};--hot-scale:${(item.count / topMax).toFixed(3)}`}
+								>
+									<span class="ae-hot-idx">{String(idx + 1).padStart(2, "0")}</span>
+									<span class="ae-hot-copy">
+										<strong title={item.label}>{item.label}</strong>
+										<small>{item.sub}</small>
+									</span>
+									<strong class="ae-hot-val" data-ae-count={item.count}>{item.count.toLocaleString("zh-CN")}</strong>
+								</a>
+							</li>
+						))}
+					</ol>
+				)}
+			</section>
+		</div>
+	)}
+</section>
+
+<script>
+	(() => {
+		const bindTrafficCharts = () => {
+			document.querySelectorAll<HTMLElement>("[data-ae-traffic]").forEach((panel) => {
+				if (panel.dataset.aeBound === "true") return;
+				panel.dataset.aeBound = "true";
+
+				const svg = panel.querySelector<SVGSVGElement>("[data-ae-chart-svg]");
+				const guide = panel.querySelector<SVGLineElement>("[data-ae-chart-guide]");
+				const tooltip = panel.querySelector<HTMLElement>("[data-ae-chart-tooltip]");
+				const area = panel.querySelector<SVGPathElement>("[data-ae-chart-area]");
+				const lines = [...panel.querySelectorAll<SVGPathElement>("[data-ae-chart-line]")];
+				let points: { date: string; views: number; visitors: number; sessions: number; x: number }[] = [];
+				try {
+					points = JSON.parse(panel.dataset.chartPoints || "[]");
+				} catch {}
+				const width = Number(panel.dataset.chartWidth) || 960;
+				const left = Number(panel.dataset.chartLeft) || 44;
+				const step = Number(panel.dataset.chartStep) || 1;
+
+				const playChartDraw = () => {
+					if (!lines.length) return;
+					const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+					if (reduced) {
+						lines.forEach((l) => { l.style.clipPath = ""; });
+						if (area) area.style.opacity = "1";
+						return;
+					}
+					const start = performance.now();
+					const dur = 1250;
+					const tick = (now: number) => {
+						const p = Math.min(1, (now - start) / dur);
+						const eased = 1 - Math.pow(1 - p, 3);
+						lines.forEach((l) => {
+							l.style.clipPath = `inset(0 ${(100 - eased * 100).toFixed(2)}% 0 0)`;
+						});
+						if (area) area.style.opacity = String(eased);
+						if (p < 1) requestAnimationFrame(tick);
+						else {
+							lines.forEach((l) => { l.style.clipPath = ""; });
+							if (area) area.style.opacity = "1";
+						}
+					};
+					requestAnimationFrame(tick);
+				};
+
+				playChartDraw();
+				window.addEventListener("eysnter-analytics-replay", playChartDraw);
+
+				const replayBtn = panel.querySelector<HTMLButtonElement>("[data-ae-replay]");
+				replayBtn?.addEventListener("click", () => {
+					replayBtn.classList.add("is-spinning");
+					window.dispatchEvent(new CustomEvent("eysnter-analytics-replay"));
+					window.setTimeout(() => replayBtn.classList.remove("is-spinning"), 700);
+				});
+
+				if (svg && guide && tooltip && points.length > 0) {
+					const dEl = tooltip.querySelector("[data-tt-date]");
+					const vEl = tooltip.querySelector("[data-tt-views]");
+					const uEl = tooltip.querySelector("[data-tt-uv]");
+					const sEl = tooltip.querySelector("[data-tt-ss]");
+					const showIndex = (idx: number) => {
+						const clamped = Math.max(0, Math.min(points.length - 1, idx));
+						const pt = points[clamped];
+						if (!pt) return;
+						guide.setAttribute("x1", String(pt.x));
+						guide.setAttribute("x2", String(pt.x));
+						guide.style.display = "block";
+						tooltip.hidden = false;
+						if (dEl) dEl.textContent = pt.date;
+						if (vEl) vEl.textContent = pt.views.toLocaleString("zh-CN");
+						if (uEl) uEl.textContent = pt.visitors.toLocaleString("zh-CN");
+						if (sEl) sEl.textContent = pt.sessions.toLocaleString("zh-CN");
+						const pct = Math.max(5, Math.min(74, (pt.x / width) * 100 - 8));
+						tooltip.style.left = `${pct}%`;
+					};
+					svg.addEventListener("pointermove", (ev) => {
+						const rect = svg.getBoundingClientRect();
+						if (!rect.width) return;
+						const svgX = ((ev.clientX - rect.left) / rect.width) * width;
+						const idx = step > 0 ? Math.round((svgX - left) / step) : 0;
+						showIndex(idx);
+					});
+					svg.addEventListener("pointerleave", () => {
+						tooltip.hidden = true;
+						guide.style.display = "none";
+					});
+				}
+			});
+		};
+		bindTrafficCharts();
+		document.addEventListener("astro:page-load", bindTrafficCharts);
+		document.addEventListener("swup:contentReplaced", bindTrafficCharts);
+	})();
+</script>
+
+<style>
+	.ae-traffic {
+		--ae-blue: #2d7cff;
+		--ae-mint: #1fae9a;
+		--ae-gold: #e5a83c;
+		--ae-pink: #ee7ca8;
+		container-type: inline-size;
+		display: grid;
+		gap: 0.72rem;
+		padding: 1.2rem 1.35rem 1.05rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+		min-width: 0;
+	}
+	:global(.dark) .ae-traffic {
+		--ae-blue: #6ea7ff;
+		--ae-mint: #55d4bf;
+		--ae-gold: #f3c46c;
+	}
+	.ae-traffic__header {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 0.85rem;
+		flex-wrap: wrap;
+	}
+	.ae-kicker {
+		margin: 0 0 0.3rem;
+		color: var(--ae-blue);
+		font-size: 0.62rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-traffic h2 {
+		margin: 0;
+		font-size: 1.28rem;
+		font-weight: 850;
+		letter-spacing: -0.025em;
+		color: var(--on-surface);
+	}
+	.ae-desc {
+		margin: 0.28rem 0 0;
+		font-size: 0.76rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-traffic__controls {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.ae-range {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.14rem;
+		padding: 0.2rem;
+		border-radius: 0.62rem;
+		background: color-mix(in srgb, var(--surface-container, #f1f5f9) 72%, transparent);
+	}
+	.range-button {
+		min-width: 2.75rem;
+		min-height: 2rem;
+		display: inline-grid;
+		place-items: center;
+		padding: 0.28rem 0.62rem;
+		border-radius: 0.48rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--on-surface-variant);
+		text-decoration: none;
+		white-space: nowrap;
+		transition: color 180ms ease, background-color 180ms ease;
+	}
+	.range-button:hover {
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 9%, transparent);
+	}
+	.range-button.selected {
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 14%, var(--card-bg, #fff));
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--ae-blue) 14%, transparent);
+		font-weight: 800;
+	}
+	.ae-refresh-btn {
+		width: 2.15rem;
+		height: 2.15rem;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 0.55rem;
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 10%, transparent);
+		cursor: pointer;
+		transition: transform 200ms ease, background-color 180ms ease;
+	}
+	.ae-refresh-btn:hover {
+		background: color-mix(in srgb, var(--ae-blue) 18%, transparent);
+		transform: rotate(24deg);
+	}
+	.ae-refresh-btn.is-spinning :global(svg) {
+		animation: ae-spin 0.65s linear infinite;
+	}
+	@keyframes ae-spin {
+		to { transform: rotate(360deg); }
+	}
+
+	.ae-chart-wrap {
+		position: relative;
+		padding-left: 2.35rem;
+		min-width: 0;
+	}
+	.ae-chart-y {
+		position: absolute;
+		top: 0.9rem;
+		bottom: 1.85rem;
+		left: 0;
+		width: 2.15rem;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		text-align: right;
+		font-size: 0.62rem;
+		color: var(--on-surface-variant);
+		font-variant-numeric: tabular-nums;
+	}
+	.ae-chart-svg {
+		display: block;
+		width: 100%;
+		height: clamp(10.2rem, 19vw, 13.4rem);
+		overflow: visible;
+		cursor: crosshair;
+		touch-action: none;
+	}
+	.ae-chart-grid line {
+		stroke: color-mix(in srgb, var(--outline-variant) 55%, transparent);
+		stroke-dasharray: 3 6;
+		vector-effect: non-scaling-stroke;
+	}
+	.ae-chart-grid line.is-base {
+		stroke-dasharray: none;
+		opacity: 0.78;
+	}
+	.ae-chart-line {
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+	.ae-chart-line--views {
+		stroke: var(--ae-blue);
+		stroke-width: 2.8;
+		filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ae-blue) 30%, transparent));
+	}
+	.ae-chart-line--uv {
+		stroke: var(--ae-gold);
+		stroke-width: 2.1;
+		stroke-dasharray: 5 5;
+		opacity: 0.88;
+	}
+	.ae-chart-pt {
+		fill: var(--card-bg, #fff);
+		stroke: var(--ae-blue);
+		stroke-width: 1.8;
+		opacity: 0;
+		transition: opacity 180ms ease;
+	}
+	.ae-chart-svg:hover .ae-chart-pt {
+		opacity: 0.88;
+	}
+	.ae-chart-end {
+		fill: var(--card-bg, #fff);
+		stroke-width: 2.2;
+	}
+	.ae-chart-end--views { stroke: var(--ae-blue); }
+	.ae-chart-end--uv { stroke: var(--ae-gold); }
+	.ae-chart-guide {
+		stroke: color-mix(in srgb, var(--ae-blue) 45%, transparent);
+		stroke-dasharray: 3 4;
+		vector-effect: non-scaling-stroke;
+		pointer-events: none;
+	}
+	.ae-chart-tooltip {
+		position: absolute;
+		top: 0.35rem;
+		left: 12%;
+		z-index: 5;
+		display: grid;
+		gap: 0.2rem;
+		min-width: 7.4rem;
+		padding: 0.52rem 0.68rem;
+		border-radius: 0.72rem;
+		border: 1px solid color-mix(in srgb, var(--ae-blue) 24%, var(--outline-variant));
+		background: color-mix(in srgb, var(--card-bg, #fff) 94%, transparent);
+		box-shadow: 0 0.75rem 1.55rem rgb(15 23 42 / 0.14);
+		backdrop-filter: blur(12px);
+		font-size: 0.68rem;
+		pointer-events: none;
+	}
+	.ae-chart-tooltip[hidden] { display: none; }
+	.ae-chart-tooltip strong {
+		font-size: 0.7rem;
+		color: var(--on-surface);
+	}
+	.ae-chart-tooltip span {
+		display: flex;
+		align-items: center;
+		gap: 0.36rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-chart-tooltip b {
+		color: var(--on-surface);
+		font-variant-numeric: tabular-nums;
+	}
+	.ae-chart-x {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.22rem 0.25rem 0 0.5rem;
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+		font-variant-numeric: tabular-nums;
+	}
+	.ae-chart-empty {
+		min-height: 11rem;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 0.38rem;
+		border: 1px dashed color-mix(in srgb, var(--outline-variant) 70%, transparent);
+		border-radius: 0.85rem;
+		color: var(--on-surface-variant);
+		text-align: center;
+		padding: 1rem;
+	}
+	.ae-chart-empty strong { color: var(--on-surface); font-size: 0.86rem; }
+	.ae-chart-empty span { font-size: 0.74rem; }
+
+	.ae-chart-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+	.ae-legend {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		font-size: 0.72rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.34rem;
+	}
+	.dot {
+		display: inline-block;
+		width: 0.48rem;
+		height: 0.48rem;
+		border-radius: 50%;
+	}
+	.dot--blue { background: var(--ae-blue); }
+	.dot--gold { background: var(--ae-gold); }
+	.dot--mint { background: var(--ae-mint); }
+
+	.ae-live-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.36rem;
+		padding: 0.2rem 0.62rem;
+		border-radius: 999px;
+		font-size: 0.68rem;
+		font-weight: 700;
+		color: var(--ae-mint);
+		background: color-mix(in srgb, var(--ae-mint) 11%, transparent);
+	}
+	.ae-live-pill i {
+		width: 0.42rem;
+		height: 0.42rem;
+		border-radius: 50%;
+		background: var(--ae-mint);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--ae-mint) 22%, transparent);
+	}
+
+	.ae-traffic-details {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+		padding-top: 0.72rem;
+		border-top: 1px solid color-mix(in srgb, var(--outline-variant) 42%, transparent);
+	}
+	.ae-subhead {
+		display: flex;
+		flex-direction: column;
+		gap: 0.14rem;
+		margin-bottom: 0.55rem;
+	}
+	.ae-subhead strong {
+		font-size: 0.84rem;
+		font-weight: 820;
+		color: var(--on-surface);
+	}
+	.ae-subhead span {
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-period-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.38rem 0.55rem;
+	}
+	.ae-p-item {
+		--p-accent: var(--ae-blue);
+		position: relative;
+		display: grid;
+		grid-template-columns: 1.55rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.42rem;
+		padding: 0.44rem 0.48rem;
+		border-radius: 0.65rem;
+		transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+	}
+	.ae-p-item::before {
+		content: "";
+		position: absolute;
+		left: 0.12rem;
+		top: 0.42rem;
+		bottom: 0.42rem;
+		width: 0.16rem;
+		border-radius: 999px;
+		background: var(--p-accent);
+		opacity: 0;
+		transform: scaleY(0.4);
+		transition: opacity 180ms ease, transform 180ms ease;
+	}
+	.ae-p-item:hover {
+		transform: translateY(-1px);
+		background: color-mix(in srgb, var(--p-accent) 8%, var(--card-bg, #fff));
+		box-shadow: 0 0.45rem 1rem color-mix(in srgb, var(--p-accent) 12%, transparent);
+	}
+	.ae-p-item:hover::before {
+		opacity: 0.85;
+		transform: scaleY(1);
+	}
+	.ae-p-item--blue { --p-accent: var(--ae-blue); }
+	.ae-p-item--pink { --p-accent: var(--ae-pink); }
+	.ae-p-item--mint { --p-accent: var(--ae-mint); }
+	.ae-p-item--gold { --p-accent: var(--ae-gold); }
+	.ae-p-ico {
+		width: 1.55rem;
+		height: 1.55rem;
+		border-radius: 0.46rem;
+		display: grid;
+		place-items: center;
+		color: var(--p-accent);
+		background: color-mix(in srgb, var(--p-accent) 13%, var(--card-bg, #fff));
+	}
+	.ae-p-copy {
+		display: grid;
+		min-width: 0;
+	}
+	.ae-p-copy span {
+		font-size: 0.72rem;
+		font-weight: 720;
+		color: var(--on-surface);
+	}
+	.ae-p-copy small {
+		font-size: 0.58rem;
+		color: var(--on-surface-variant);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-p-copy small[data-dir="up"] { color: var(--ae-mint); }
+	.ae-p-copy small[data-dir="down"] { color: #d46a55; }
+	.ae-p-item > strong {
+		font-size: 0.86rem;
+		font-weight: 820;
+		font-variant-numeric: tabular-nums;
+		color: var(--on-surface);
+	}
+
+	.ae-hot-list {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.35rem;
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.ae-hot-link {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1.45rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.38rem 0.46rem 0.52rem;
+		border-radius: 0.62rem;
+		text-decoration: none;
+		color: inherit;
+		background: linear-gradient(100deg, color-mix(in srgb, var(--hot-accent) 6%, var(--card-bg, #fff)), var(--card-bg, #fff) 72%);
+		transition: transform 180ms ease, box-shadow 180ms ease;
+	}
+	.ae-hot-link::after {
+		content: "";
+		position: absolute;
+		left: 0.46rem;
+		right: 0.46rem;
+		bottom: 0.22rem;
+		height: 0.14rem;
+		border-radius: 999px;
+		background: linear-gradient(90deg, var(--hot-accent), color-mix(in srgb, var(--hot-accent) 34%, transparent));
+		transform: scaleX(var(--hot-scale, 0.2));
+		transform-origin: left center;
+		opacity: 0.65;
+	}
+	.ae-hot-link:hover {
+		transform: translateY(-1px);
+		box-shadow: 0 0.45rem 1rem color-mix(in srgb, var(--hot-accent) 14%, transparent);
+	}
+	.ae-hot-idx {
+		width: 1.4rem;
+		height: 1.4rem;
+		display: grid;
+		place-items: center;
+		border-radius: 0.44rem;
+		font-size: 0.6rem;
+		font-weight: 850;
+		color: var(--hot-accent);
+		background: color-mix(in srgb, var(--hot-accent) 12%, var(--card-bg, #fff));
+	}
+	.ae-hot-copy {
+		display: grid;
+		min-width: 0;
+	}
+	.ae-hot-copy strong {
+		font-size: 0.72rem;
+		font-weight: 760;
+		color: var(--on-surface);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-hot-copy small {
+		font-size: 0.56rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-hot-val {
+		font-size: 0.8rem;
+		font-weight: 820;
+		font-variant-numeric: tabular-nums;
+		color: var(--on-surface);
+	}
+	.ae-hot-empty {
+		font-size: 0.74rem;
+		color: var(--on-surface-variant);
+		padding: 0.75rem 0;
+	}
+
+	.compact {
+		padding: 0.9rem;
+		gap: 0.5rem;
+	}
+	.compact h2 { font-size: 1rem; }
+	.compact .ae-chart-wrap { padding-left: 1.7rem; }
+	.compact .ae-chart-y { width: 1.5rem; font-size: 0.56rem; }
+	.compact .ae-chart-svg { height: 112px; }
+	.compact .ae-legend { font-size: 0.66rem; }
+
+	@container (max-width: 680px) {
+		.ae-traffic-details { grid-template-columns: 1fr; }
+	}
+	@container (max-width: 440px) {
+		.ae-period-grid,
+		.ae-hot-list { grid-template-columns: 1fr; }
+	}
+</style>

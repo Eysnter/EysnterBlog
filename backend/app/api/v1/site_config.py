@@ -9,6 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_superuser, get_current_active_user, get_db
 from app.core.config import settings
+from app.core.site_defaults import DEFAULT_SITE_NAME, DEFAULT_PROFILE_IMAGE
+
+from app.services.visit_analytics import read_settings as read_visit_settings, resolve_site as resolve_visit_site
+from app.schemas.visit_analytics import VisitConfig, VisitSettings
+
 from app.core.unified_logging import get_logger
 from app.core.uploads import ensure_upload_size
 from app.models.user import User
@@ -19,7 +24,7 @@ from app.schemas.site_config import (
     SiteConfigUpdate,
 )
 from app.services.minio_service import MinIOService, to_proxy_url
-from app.services.site_config import _rewrite_config_urls, site_config_service
+from app.services.site_config import _rewrite_config_urls, profile_image_url, site_config_service
 
 logger = get_logger(__name__)
 
@@ -54,22 +59,30 @@ def read_active_site_config(
 def read_public_site_config(request: Request, db: Session = Depends(get_db)):
     """获取公开的站点配置信息（不需要认证）"""
     config = site_config_service.get_public_site_config(db)
+    origin=request.headers.get("origin")
+    site=resolve_visit_site(db,origin) if origin else None
+    analytics_site_id=site.id if site else (1 if not origin else None)
+    analytics_flags=read_visit_settings(db,legacy_missing_ok=True,site_id=analytics_site_id) if analytics_site_id is not None else VisitSettings()
+    from app.services.visit_analytics_advanced import read_event_keys
+    analytics = VisitConfig(**analytics_flags.model_dump(),eventKeys=read_event_keys(db,analytics_site_id) if analytics_flags.enabled else [])
     if not config:
         # 返回默认配置
         return SiteConfigPublic(
-            site_name="WitchCat",
+            site_name=DEFAULT_SITE_NAME,
+            visitAnalytics=analytics,
             site_signature=None,
             site_announcement=None,
             site_icon=None,
-            profile_image=None,
+            profile_image=DEFAULT_PROFILE_IMAGE,
             rss_url=f"{request.url.scheme}://{request.url.netloc}/rss/feed",
         )
     return SiteConfigPublic(
         site_name=config.site_name,
+        visitAnalytics=analytics,
         site_signature=config.site_signature,
         site_announcement=config.site_announcement,
         site_icon=to_proxy_url(config.site_icon),
-        profile_image=to_proxy_url(config.profile_image),
+        profile_image=profile_image_url(config.profile_image),
         appearance_settings=config.appearance_settings if isinstance(config.appearance_settings, dict) else {},
         rss_url=f"{request.url.scheme}://{request.url.netloc}/rss/feed",
     )
@@ -102,7 +115,7 @@ def save_appearance_settings(
 
     config = site_config_service.get_active_site_config(db)
     if not config:
-        config = SiteConfigModel(site_name="Eysnter Blog", is_active=True)
+        config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
         db.add(config)
         db.flush()
 
@@ -143,7 +156,7 @@ def save_admin_branding(
 
     config = site_config_service.get_active_site_config(db)
     if not config:
-        config = SiteConfigModel(site_name="Eysnter Blog", is_active=True)
+        config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
         db.add(config)
         db.flush()
 
@@ -367,3 +380,9 @@ def upload_profile_image(
         raise HTTPException(status_code=404, detail="站点配置不存在")
 
     return {"detail": "个人头像上传成功", "url": url}
+
+
+
+
+
+

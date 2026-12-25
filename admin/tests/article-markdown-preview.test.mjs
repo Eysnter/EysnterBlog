@@ -50,7 +50,7 @@ test('actual unified GFM + remark directives + KaTeX and inert rich previews',()
   assert.ok(div.querySelector('.bdm-note'));assert.equal(div.querySelector('.bdm-tip .m3-admonition__header')?.textContent,'提示标题');
   assert.equal(div.querySelector('mark')?.textContent,'高亮');assert.ok(div.querySelector('.katex math'));
   assert.ok(div.querySelector('pre[data-preview-language="ts"] code'));assert.match(div.textContent,/graph TD; A-->B/);
-  assert.ok(div.querySelector('.md-preview-extension'));assert.ok(div.querySelector('.footnotes'));
+  assert.ok(div.querySelector('.md-preview-video-invalid'));assert.ok(div.querySelector('.footnotes'));
   assert.ok(!div.querySelector('script,iframe,[onerror],a[href^="javascript:"]'));
   assert.match(div.textContent,/<script>alert\(1\)<\/script>/);
   assert.match(div.textContent,/@\[include\]/);

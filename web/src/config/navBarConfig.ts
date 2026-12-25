@@ -194,9 +194,10 @@ const defaultNavBarConfig: NavBarConfig = {
 			children: [
 				LinkPresets.Timeline,
 				LinkPresets.Projects,
-				LinkPresets.Devices,
-				LinkPresets.Games,
+				{ name: "留言板", url: "/guestbook/", icon: "material-symbols:chat-bubble-outline-rounded" },
 				{ name: "仪表盘", url: "/dashboard/", icon: "material-symbols:dashboard-rounded" },
+				{ name: "更新日志", url: "/changelog/", icon: "material-symbols:history-rounded" },
+				{ name: "建站账单", url: "/bills/", icon: "material-symbols:receipt-long-rounded" },
 				{ name: "赞助鸣谢", url: "/sponsors/", icon: "material-symbols:favorite-rounded" },
 				LinkPresets.Skills,
 				// 分类/标签入口不进导航菜单（避免菜单项过多），预设已登记指向独立页面，

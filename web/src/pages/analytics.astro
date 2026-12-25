@@ -1,0 +1,5 @@
+---
+export const prerender = false;
+const range=Astro.url.searchParams.get("range");
+return Astro.redirect("/dashboard/"+(range==="7"||range==="30"||range==="90"?"?range="+range:""),302);
+---

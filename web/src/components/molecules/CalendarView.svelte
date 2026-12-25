@@ -15,6 +15,7 @@ import { i18n } from "@i18n/translation";
 import type { CalendarData, CalendarPost } from "@utils/calendar-data";
 import { createGregorianDateFormatter } from "@utils/locale-utils";
 import { collapse, reveal } from "@utils/motion";
+import { getDayObservance, type CalendarMilestoneInput, type DayObservance } from "@utils/lunar-solar";
 
 interface Props {
 	/** BCP47 locale（由 siteConfig.lang 换算，Intl 用） */
@@ -29,6 +30,7 @@ interface Props {
 	backTodayLabel: string;
 	prevMonthLabel: string;
 	nextMonthLabel: string;
+	milestones?: CalendarMilestoneInput[];
 }
 
 let {
@@ -40,6 +42,7 @@ let {
 	backTodayLabel,
 	prevMonthLabel,
 	nextMonthLabel,
+	milestones = [],
 }: Props = $props();
 
 /** 数据文件很小；这么久还没到就当作取不到 */
@@ -133,6 +136,8 @@ interface DayCell {
 	day: number;
 	key: string;
 	posts: CalendarPost[];
+	obs: DayObservance;
+	hasSpecial: boolean;
 }
 
 function formatDayAccessibleName(cell: DayCell): string {
@@ -155,15 +160,21 @@ const cells = $derived.by(() => {
 	);
 	for (let d = 1; d <= daysInMonth; d++) {
 		const key = dateKey(year, month, d);
-		result.push({ day: d, key, posts: postsByDate[key] ?? [] });
+		const obs = getDayObservance(year, month + 1, d, milestones);
+		const hasSpecial = Boolean(obs.milestone || obs.festival || obs.solarTerm);
+		result.push({ day: d, key, posts: postsByDate[key] ?? [], obs, hasSpecial });
 	}
 	return result;
 });
 
+const todayObs = $derived(getDayObservance(today.getFullYear(), today.getMonth() + 1, today.getDate(), milestones));
+const selectedCell = $derived(
+	selectedDate ? cells.find((c): c is DayCell => c !== null && c.key === selectedDate) ?? null : null,
+);
 const selectedPosts = $derived(
 	selectedDate ? (postsByDate[selectedDate] ?? []) : [],
 );
-const listOpen = $derived(selectedPosts.length > 0);
+const listOpen = $derived(selectedPosts.length > 0 || Boolean(selectedCell?.hasSpecial));
 
 const isCurrentMonth = $derived(
 	year === today.getFullYear() && month === today.getMonth(),
@@ -230,7 +241,7 @@ function backToToday() {
 }
 
 function toggleDay(cell: DayCell) {
-	if (cell.posts.length === 0) return;
+	if (cell.posts.length === 0 && !cell.hasSpecial) return;
 	selectedDate = selectedDate === cell.key ? null : cell.key;
 }
 </script>
@@ -267,6 +278,17 @@ function toggleDay(cell: DayCell) {
 		/>
 	</header>
 
+	<div class="m3-calendar__observance-bar">
+		<span>农历 {todayObs.lunarText || "流年"}</span>
+		{#if todayObs.milestone}
+			<span class="m3-calendar__obs-chip is-milestone">{todayObs.milestone.emoji} {todayObs.milestone.label}</span>
+		{:else if todayObs.festival}
+			<span class="m3-calendar__obs-chip is-festival">🏮 {todayObs.festival}</span>
+		{:else if todayObs.solarTerm}
+			<span class="m3-calendar__obs-chip is-solar">🌿 {todayObs.solarTerm}</span>
+		{/if}
+	</div>
+
 	<div class="m3-calendar__weekdays" aria-hidden="true">
 		{#each weekdays as weekday}
 			<span class="m3-calendar__weekday">{weekday}</span>
@@ -281,10 +303,16 @@ function toggleDay(cell: DayCell) {
 				{:else}
 					<button
 						type="button"
-						class={`m3-calendar__day${cell.posts.length > 0 ? " m3-calendar__day--has-posts" : ""}${isTodayCell(cell) ? " m3-calendar__day--today" : ""}${cell.key === selectedDate ? " m3-calendar__day--selected" : ""}`}
-						disabled={cell.posts.length === 0}
+						class={`m3-calendar__day${cell.posts.length > 0 ? " m3-calendar__day--has-posts" : ""}${cell.hasSpecial ? ` m3-calendar__day--special m3-calendar__day--${cell.obs.kind}` : ""}${isTodayCell(cell) ? " m3-calendar__day--today" : ""}${cell.key === selectedDate ? " m3-calendar__day--selected" : ""}`}
+						disabled={cell.posts.length === 0 && !cell.hasSpecial}
 						aria-current={isTodayCell(cell) ? "date" : undefined}
 						aria-label={formatDayAccessibleName(cell)}
+						title={[
+							cell.obs.lunarText ? `农历${cell.obs.lunarText}` : "",
+							cell.obs.solarTerm || "",
+							cell.obs.festival || "",
+							cell.obs.milestone ? `${cell.obs.milestone.emoji} ${cell.obs.milestone.label}` : "",
+						].filter(Boolean).join(" · ") || undefined}
 						onclick={() => toggleDay(cell)}
 					>
 						{cell.day}
@@ -295,6 +323,19 @@ function toggleDay(cell: DayCell) {
 	{/key}
 
 	<div class="m3-calendar__panel" use:collapse={{ open: listOpen }}>
+		{#if selectedCell?.hasSpecial}
+			<div class="m3-calendar__obs-card">
+				<strong>
+					{selectedCell.obs.milestone
+						? `${selectedCell.obs.milestone.emoji} ${selectedCell.obs.milestone.label}`
+						: selectedCell.obs.festival
+							? `🏮 ${selectedCell.obs.festival}`
+							: `🌿 二十四节气 · ${selectedCell.obs.solarTerm}`}
+				</strong>
+				<span>{selectedCell.key} · 农历{selectedCell.obs.lunarText}</span>
+			</div>
+		{/if}
+		{#if selectedPosts.length > 0}
 		<ul class="m3-calendar__posts">
 			{#each selectedPosts as post}
 				<li class="m3-calendar__post">
@@ -303,6 +344,7 @@ function toggleDay(cell: DayCell) {
 				</li>
 			{/each}
 		</ul>
+		{/if}
 	</div>
 </div>
 
@@ -345,6 +387,56 @@ function toggleDay(cell: DayCell) {
 			display: grid
 			grid-template-columns: repeat(7, 1fr)
 			gap: 0.25rem
+
+		&__observance-bar
+			display: flex
+			align-items: center
+			justify-content: space-between
+			gap: 0.35rem
+			padding: 0.22rem 0.45rem
+			border-radius: 0.5rem
+			background: unquote("color-mix(in srgb, var(--primary) 7%, transparent)")
+			font-size: 0.72rem
+			color: var(--on-surface-variant)
+
+		&__obs-chip
+			font-weight: 600
+			color: var(--primary)
+
+		&__day--special
+			position: relative
+			cursor: pointer
+			&::after
+				content: ""
+				position: absolute
+				top: 3px
+				right: 3px
+				width: 5px
+				height: 5px
+				border-radius: 999px
+				background: #ec4899
+
+		&__day--solar::after
+			background: #10b981
+
+		&__day--milestone::after
+			background: #8b5cf6
+			width: 6px
+			height: 6px
+
+		&__obs-card
+			display: grid
+			gap: 0.15rem
+			padding: 0.48rem 0.65rem
+			margin-bottom: 0.35rem
+			border-radius: 0.6rem
+			background: unquote("color-mix(in srgb, var(--primary) 10%, transparent)")
+			font-size: 0.76rem
+			strong
+				color: var(--primary)
+			span
+				color: var(--on-surface-variant)
+				font-size: 0.7rem
 
 		&__weekday
 			text-align: center

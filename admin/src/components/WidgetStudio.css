@@ -311,3 +311,14 @@
  .ws-studio .ws-command .ws-devices button{width:44px;height:44px}
  .ws-studio .ws-command .ws-fullscreen{width:44px}
 }
+
+/* Keep the scope's dedicated mobile toolbar full width. The nested select
+   fills its one shell, with no separate Cozy surface or fixed 112px cap. */
+@container(max-width:680px){
+ .ws-command-start>.pwm-navigation .pwm-scope-select-wrap{height:44px;flex:1 1 0;min-width:0}
+ .ws-command-start>.pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select{width:100%;max-width:none;height:100%;min-height:0}
+ .ws-command-start>.pwm-navigation .pwm-scope-select-wrap>svg{display:none}
+ /* The preview control must never overlap the other five controls even if
+    a scope changes which primary controls are present. */
+ .ws-command-start>.ws-preview-menu{grid-column:auto;grid-row:auto;min-width:0}
+}

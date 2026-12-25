@@ -10,6 +10,8 @@ import { getAuthToken } from '../config/api';
 import {
   broadcastAdminBranding,
   DEFAULT_ADMIN_BRANDING,
+  DEFAULT_SITE_NAME,
+  DEFAULT_PROFILE_IMAGE,
   extractAdminBranding,
 } from '../utils/branding';
 import { useToast } from '../components/useToast';
@@ -24,7 +26,7 @@ interface SiteConfigForm {
 }
 
 const EMPTY_FORM: SiteConfigForm = {
-  site_name: '',
+  site_name: DEFAULT_SITE_NAME,
   site_signature: '',
   site_announcement: '',
   is_active: true,
@@ -190,6 +192,7 @@ export default function SiteConfig() {
       broadcastAdminBranding({
         ...savedAdmin,
         siteIcon: updatedConfig.site_icon || config.site_icon,
+        profileImage: updatedConfig.profile_image ?? null,
       });
       // 用服务器返回的真实数据更新（包含正确的 updated_at）
       setConfig(updatedConfig);
@@ -267,6 +270,7 @@ export default function SiteConfig() {
       // 重新加载配置以确保数据同步（后台进行，不阻塞 UI）
       Service.readActiveSiteConfigApiV1SiteConfigActiveGet().then(updatedConfig => {
         setConfig(updatedConfig);
+        broadcastAdminBranding(extractAdminBranding(updatedConfig as unknown as Record<string, unknown>));
         if (editing) {
           setFormData(prev => ({
             ...prev,
@@ -334,6 +338,7 @@ export default function SiteConfig() {
           updated_at: new Date().toISOString(),
         };
         setConfig(optimisticConfig);
+        broadcastAdminBranding({ profileImage: profileUrl });
         if (editing) {
           setFormData(prev => ({
             ...prev,
@@ -346,6 +351,7 @@ export default function SiteConfig() {
       // 重新加载配置以确保数据同步（后台进行，不阻塞 UI）
       Service.readActiveSiteConfigApiV1SiteConfigActiveGet().then(updatedConfig => {
         setConfig(updatedConfig);
+        broadcastAdminBranding(extractAdminBranding(updatedConfig as unknown as Record<string, unknown>));
         if (editing) {
           setFormData(prev => ({
             ...prev,
@@ -371,7 +377,7 @@ export default function SiteConfig() {
   };
 
   return (
-    <div className="wc-page site-config-page">
+    <div className={`wc-page site-config-page${config && !loading && !loadFailed ? " site-config-page--ready" : ""}`}>
       <div className="wc-page-header">
         <div className="wc-page-heading">
           <span className="wc-accent-bar" />
@@ -544,7 +550,7 @@ export default function SiteConfig() {
               {(config.site_icon || formData.site_icon) && (
                 <AdminImage src={formData.site_icon || config.site_icon || ''} alt="网站图标" className="sc-image-preview" />
               )}
-              <div className="sc-image-controls">
+              <div className={`sc-image-controls${editing ? " sc-image-controls--editing" : ""}`}>
                 {editing ? (
                   <>
                     <div className="wc-input-group">
@@ -573,10 +579,8 @@ export default function SiteConfig() {
           <div className="wc-field">
             <label className="wc-label">个人资料图片</label>
             <div className="sc-image-section">
-              {(config.profile_image || formData.profile_image) && (
-                <AdminImage src={formData.profile_image || config.profile_image || ''} alt="个人资料" className="sc-image-preview sc-image-large" />
-              )}
-              <div className="sc-image-controls">
+              <AdminImage src={(editing ? formData.profile_image : config.profile_image) || DEFAULT_PROFILE_IMAGE} alt="个人资料" className="sc-image-preview sc-image-large" />
+              <div className={`sc-image-controls${editing ? " sc-image-controls--editing" : ""}`}>
                 {editing ? (
                   <>
                     <div className="wc-input-group">
@@ -608,7 +612,7 @@ export default function SiteConfig() {
         <div className="wc-card-header">
           <div>
             <h2 className="wc-card-title">后台管理配置</h2>
-            <p className="wc-card-subtitle">自定义后台左侧栏品牌名称、浏览器标签标题与登录页标语（默认 Eysnter）</p>
+            <p className="wc-card-subtitle">自定义顶部品牌名称、浏览器标签标题与登录页标语（默认 Eysnter）</p>
           </div>
         </div>
         <div className="wc-form wc-card-body">

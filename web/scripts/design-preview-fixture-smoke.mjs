@@ -74,8 +74,8 @@ try {
  assert.doesNotMatch(ordinary,/data-appearance-preview-purpose="design"|design-preview-cover\.svg/);
  for(const scope of ['default','music','skills','dashboard']){const fixture=await post(scope);assert.match(fixture.html,/data-appearance-preview-purpose="design"/);}
  // All catalog styles must be present as actual SSR DOM, including dynamic widgets.
- const universal=['profile','announcement','music','latest-moments','weather','quote','categories','series','tags','stats','calendar'];
- const dedicated={friends:['friend-site-card','friend-rules','friend-stats','friend-rss-mini','friend-status','friend-tags'],circle:['circle-stats','circle-sources','circle-rank','circle-unsub'],music:['music-overview','music-player','music-categories','music-playlists','music-recent'],skills:['skill-summary','skill-levels','skill-learning','skill-categories','skill-projects'],dashboard:['dash-status','dash-content','dash-today']};
+ const universal=['profile','announcement','music','latest-moments','weather','quote','categories','series','tags','stats','visit-stats','calendar'];
+ const dedicated={friends:['friend-site-card','friend-rules','friend-stats','friend-rss-mini','friend-status','friend-tags'],circle:['circle-stats','circle-sources','circle-rank','circle-unsub'],music:['music-overview','music-player','music-categories','music-playlists','music-recent'],skills:['skill-summary','skill-levels','skill-learning','skill-categories','skill-projects'],dashboard:['dash-status','dash-content','dash-today','dash-traffic','dash-activity','dash-popular','dash-sources','dash-devices','dash-browsers','dash-regions']};
  const catalogScopes={post:[...universal,'toc'],...dedicated};
  const pageWidgets=Object.fromEntries(Object.entries(catalogScopes).map(([scope,ids])=>[scope,{left:ids.filter((_,i)=>i%2===0).map(id=>({id,slot:'top'})),right:ids.filter((_,i)=>i%2!==0).map(id=>({id,slot:'top'}))}]));
  const socialLinks=['bilibili','pixiv','github','twitter'].map(name=>({name,icon:'fa7-brands:'+name,url:'https://example.invalid/'}));
@@ -98,8 +98,11 @@ try {
     for(const mark of ['fr-tag-cloud','fr-cloud-tag','fr-mini-stat','fr-status-form','fr-status-url','fr-my-avatar','/media/assets/site_images/avatar-test.webp/'])assert.ok(response.html.includes(mark),mark+' missing');
    }
   }
-  assert.equal(all.size,35);
-  console.log('35 real, populated widget DOM wrappers verified');
+  assert.equal(all.size,43);
+  const cross=await post('home','design',{pageWidgets:{home:{left:[{id:'dash-sources',slot:'top',collapseAfter:1}],right:[{id:'dash-traffic',slot:'top'}]}}});
+  const crossResult=await browserPage.evaluate(html=>{const doc=new DOMParser().parseFromString(html,'text/html');return {rows:doc.querySelectorAll('[data-design-widget="dash-sources"] .rank-body li').length,chart:!!doc.querySelector('[data-design-widget="dash-traffic"] .trend-panel')}},cross.html);
+  assert.deepEqual(crossResult,{rows:1,chart:true},'cross-scope statistics card must respect its own row limit');
+  console.log('43 real, populated widget DOM wrappers verified; cross-page analytics settings verified');
  } finally { await browser.close(); }
 
  console.log('Design fixture all eight scopes and isolation passed at '+front);

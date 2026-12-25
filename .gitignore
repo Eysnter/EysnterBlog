@@ -42,3 +42,9 @@ Thumbs.db
 
 # 历史工作台截图由本地脚本生成，不是运行必需的资源
 admin/public/widget-studio/
+
+# Private local default music; never commit or publish these tracks.
+web/public/assets/music/local-default/
+
+# Local demonstration article assets, installed separately from the release.
+web/public/assets/shirone-examples/

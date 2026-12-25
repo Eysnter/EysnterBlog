@@ -12,7 +12,8 @@ export function privateArticleMarkup(source:string,options:ArticleMarkdownRender
   if(e.tagName==='BUTTON'){
    const tab=e.classList.contains('m3-option-group__tab')&&/^\d{1,2}$/.test(e.getAttribute('data-studio-tab')||'')&&e.closest('.m3-option-group[data-studio-tabs]');
    const file=e.classList.contains('m3-code-tree__file-btn')&&/^\d{1,2}$/.test(e.getAttribute('data-file-target')||'')&&e.closest('.m3-code-tree');
-   if(!tab&&!file){e.replaceWith(document.createTextNode(e.textContent||''));continue}
+   const inline=e.classList.contains('md-preview-inline-toggle')&&['note','spoiler'].includes(e.getAttribute('data-studio-inline')||'')&&e.parentElement?.matches('.md-preview-content-note,.md-preview-spoiler');
+   if(!tab&&!file&&!inline){e.replaceWith(document.createTextNode(e.textContent||''));continue}
    e.setAttribute('type','button');e.removeAttribute('name');e.removeAttribute('value');
   }
 

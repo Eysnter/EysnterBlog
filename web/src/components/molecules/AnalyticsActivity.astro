@@ -1,0 +1,435 @@
+---
+import WitchIcon from "@components/witch/WitchIcon.astro";
+import type { DashboardReport } from "@utils/public-analytics-dashboard";
+
+interface Props {
+	report: DashboardReport;
+	compact?: boolean;
+}
+
+const { report, compact = false } = Astro.props;
+const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const gridMap = new Map(report.activity.map((row) => [`${row.day}:${row.hour}`, row.count]));
+const highest = Math.max(1, ...report.activity.map((row) => row.count));
+const totalCount = report.activity.reduce((s, r) => s + r.count, 0);
+
+const peak = report.activity.reduce<typeof report.activity[number] | null>(
+	(best, row) => (!best || row.count > best.count ? row : best),
+	null,
+);
+
+const dayTotals = weekdays.map((_, d) =>
+	report.activity.filter((r) => r.day === d).reduce((s, r) => s + r.count, 0),
+);
+const bestDayVal = Math.max(0, ...dayTotals);
+const bestDayIdx = bestDayVal > 0 ? dayTotals.indexOf(bestDayVal) : -1;
+
+const nightCount = report.activity
+	.filter((r) => r.hour >= 22 || r.hour <= 5)
+	.reduce((s, r) => s + r.count, 0);
+const nightPct = totalCount > 0 ? `${Math.round((nightCount / totalCount) * 100)}%` : "—";
+const todayVisitors = report.trend.at(-1)?.visitors ?? 0;
+---
+
+<section
+	class:list={["wc3-card", "activity-panel", "ae-activity", compact && "compact"]}
+	data-ae-activity
+  data-center-card={compact?undefined:"dashboard-activity"}
+>
+	<header class="ae-act-head">
+		<div>
+			{!compact && <p class="ae-kicker">VISITOR / ACTIVITY</p>}
+			<div class="ae-act-title-row">
+				<h2>访客活跃时间</h2>
+				{!compact && <span class="ae-act-badge">近 {report.days} 天</span>}
+			</div>
+			<p class="ae-act-desc">看看大家通常在什么时候来这里 · 北京时间</p>
+		</div>
+	</header>
+
+	{report.activity.length === 0 ? (
+		<div class="empty">暂无满足公开条件的小时汇总</div>
+	) : (
+		<>
+			<div class:list={["ae-act-body", compact && "is-compact"]}>
+				<div class="ae-act-left">
+					<div class="heatmap-scroll">
+						<div class="heatmap" aria-label="每周各小时的匿名浏览量热力图">
+							<span></span>
+							{Array.from({ length: 24 }, (_, hour) => (
+								<span class="hour">{hour % (compact ? 4 : 2) === 0 ? `${String(hour).padStart(2, "0")}${compact ? "" : "时"}` : ""}</span>
+							))}
+							{weekdays.map((name, day) => (
+								<>
+									<span class="day">{name}</span>
+									{Array.from({ length: 24 }, (_, hour) => {
+										const n = gridMap.get(`${day}:${hour}`) ?? 0;
+										const level = n > 0 ? Math.max(1, Math.min(5, Math.ceil((n / highest) * 5))) : 0;
+										const label = `${name} ${String(hour).padStart(2, "0")}:00 · ${n > 0 ? `${n.toLocaleString("zh-CN")} 次浏览` : "未公开或暂无访问"}`;
+										return (
+											<button
+												type="button"
+												class="cell"
+												data-level={level}
+												data-day={day}
+												data-hour={hour}
+												data-detail={label}
+												title={label}
+												aria-label={label}
+											></button>
+										);
+									})}
+								</>
+							))}
+						</div>
+					</div>
+					<p class="ae-act-note" data-ae-act-note>
+						{peak
+							? `已公开的高峰：${weekdays[peak.day]} ${String(peak.hour).padStart(2, "0")}:00（鼠标移入色块可查看具体时段）`
+							: "按北京时间聚合近周期访问记录 · 鼠标移入查看具体时段"}
+					</p>
+				</div>
+
+				{!compact && (
+					<div class="ae-act-art" aria-hidden="true">
+						<div class="ae-act-orbit"></div>
+						<p>有你来，真好！ <span>♥</span></p>
+						<img src="/images/analytics/visitor-activity-character.png" alt="" loading="eager" decoding="async" />
+					</div>
+				)}
+			</div>
+
+			{!compact && (
+				<div class="ae-act-stats" aria-label="访客活跃时间摘要">
+					<div class="ae-as ae-as--blue">
+						<span class="ae-as-ico" aria-hidden="true"><WitchIcon name="mdi:clock-outline" class="w-5 h-5" /></span>
+						<span><small>最活跃时间</small><strong>{peak ? `${String(peak.hour).padStart(2, "0")}:00` : "—"}</strong></span>
+					</div>
+					<div class="ae-as ae-as--pink">
+						<span class="ae-as-ico" aria-hidden="true"><WitchIcon name="mdi:calendar-week-outline" class="w-5 h-5" /></span>
+						<span><small>最活跃星期</small><strong>{bestDayIdx >= 0 ? weekdays[bestDayIdx] : "—"}</strong></span>
+					</div>
+					<div class="ae-as ae-as--mint">
+						<span class="ae-as-ico" aria-hidden="true"><WitchIcon name="mdi:weather-night" class="w-5 h-5" /></span>
+						<span><small>夜间访问占比</small><strong>{nightPct}</strong></span>
+					</div>
+					<div class="ae-as ae-as--gold">
+						<span class="ae-as-ico" aria-hidden="true"><WitchIcon name="mdi:account-outline" class="w-5 h-5" /></span>
+						<span><small>今日访客</small><strong data-ae-count={todayVisitors}>{todayVisitors.toLocaleString("zh-CN")}</strong></span>
+					</div>
+				</div>
+			)}
+
+			<footer class="footer">
+				<span>{compact ? (peak ? `高峰：${weekdays[peak.day]} ${String(peak.hour).padStart(2, "0")}:00` : "") : "按北京时间聚合 · 仅保留匿名统计维度"}</span>
+				<span class="ae-act-legend">少 <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><i data-level="5"></i> 多</span>
+			</footer>
+		</>
+	)}
+</section>
+
+<script>
+	(() => {
+		const bindActivity = () => {
+			document.querySelectorAll<HTMLElement>("[data-ae-activity]").forEach((card) => {
+				if (card.dataset.aeActBound === "true") return;
+				card.dataset.aeActBound = "true";
+				const note = card.querySelector<HTMLElement>("[data-ae-act-note]");
+				const defaultNote = note?.textContent || "";
+				const cells = [...card.querySelectorAll<HTMLButtonElement>(".cell")];
+				cells.forEach((cell) => {
+					const show = () => {
+						if (note && cell.dataset.detail) note.textContent = cell.dataset.detail;
+					};
+					const reset = () => {
+						if (note) note.textContent = defaultNote;
+					};
+					cell.addEventListener("pointerenter", show);
+					cell.addEventListener("focus", show);
+					cell.addEventListener("pointerleave", reset);
+					cell.addEventListener("blur", reset);
+				});
+
+				const playWave = () => {
+					const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+					const active = cells.filter((c) => Number(c.dataset.level) > 0);
+					if (reduced || !active.length) return;
+					const targets = active.map((c) => c.dataset.level || "0");
+					active.forEach((c) => { c.dataset.level = "0"; });
+					const start = performance.now();
+					const dur = 1100;
+					const tick = (now: number) => {
+						const p = Math.min(1, (now - start) / dur);
+						active.forEach((c, idx) => {
+							const hr = Number(c.dataset.hour) || 0;
+							const dy = Number(c.dataset.day) || 0;
+							if (p >= 0.06 + 0.76 * (hr / 23) + 0.1 * (dy / 6)) {
+								c.dataset.level = targets[idx];
+							}
+						});
+						if (p < 1) requestAnimationFrame(tick);
+						else active.forEach((c, idx) => { c.dataset.level = targets[idx]; });
+					};
+					requestAnimationFrame(tick);
+				};
+				window.addEventListener("eysnter-analytics-replay", playWave);
+			});
+		};
+		bindActivity();
+		document.addEventListener("astro:page-load", bindActivity);
+		document.addEventListener("swup:contentReplaced", bindActivity);
+	})();
+</script>
+
+<style>
+	.ae-activity {
+		--ae-blue: #2d7cff;
+		--ae-pink: #ee83a7;
+		--ae-mint: #1fae9a;
+		--ae-gold: #e5a83c;
+		position: relative;
+		overflow: hidden;
+		container-type: inline-size;
+		display: grid;
+		gap: 0.9rem;
+		padding: 1.25rem 1.35rem 1.05rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+		background:
+			radial-gradient(circle at 88% 55%, color-mix(in srgb, var(--ae-blue) 8%, transparent), transparent 22rem),
+			var(--card-bg, #fff);
+		min-width: 0;
+	}
+	:global(.dark) .ae-activity {
+		--ae-blue: #6ea7ff;
+		--ae-mint: #55d4bf;
+		--ae-gold: #f3c46c;
+	}
+	.ae-kicker {
+		margin: 0 0 0.3rem;
+		color: var(--ae-blue);
+		font-size: 0.62rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-act-title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.ae-activity h2 {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 850;
+		color: var(--on-surface);
+	}
+	.ae-act-badge {
+		padding: 0.22rem 0.55rem;
+		border-radius: 0.45rem;
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 11%, transparent);
+		font-size: 0.65rem;
+		font-weight: 800;
+	}
+	.ae-act-desc {
+		margin: 0.28rem 0 0;
+		font-size: 0.76rem;
+		color: var(--on-surface-variant);
+	}
+
+	.ae-act-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(9.5rem, 0.85fr);
+		gap: 1rem;
+		align-items: center;
+		min-width: 0;
+	}
+	.ae-act-body.is-compact {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ae-act-left { min-width: 0; }
+	.heatmap-scroll { overflow-x: auto; max-width: 100%; padding-bottom: 0.18rem; }
+	.heatmap {
+		display: grid;
+		grid-template-columns: 2.1rem repeat(24, minmax(0, 1fr));
+		gap: 3px;
+		width: 100%;
+		align-items: center;
+	}
+	.hour, .day {
+		font-size: 0.6rem;
+		color: var(--on-surface-variant);
+		white-space: nowrap;
+	}
+	.hour { text-align: center; }
+	.cell {
+		width: 100%;
+		aspect-ratio: 1;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: #eef3fb;
+		cursor: pointer;
+		transition: background-color 160ms ease, transform 140ms ease, box-shadow 140ms ease;
+	}
+	.cell[data-level="1"] { background: #dce9fd; }
+	.cell[data-level="2"] { background: #bcd4fb; }
+	.cell[data-level="3"] { background: #8fb7f6; }
+	.cell[data-level="4"] { background: #5e93ee; }
+	.cell[data-level="5"] { background: #2d7cff; }
+	:global(.dark) .cell { background: #233349; }
+	:global(.dark) .cell[data-level="1"] { background: #2e486d; }
+	:global(.dark) .cell[data-level="2"] { background: #3b6396; }
+	:global(.dark) .cell[data-level="3"] { background: #4d80bf; }
+	:global(.dark) .cell[data-level="4"] { background: #649ce5; }
+	:global(.dark) .cell[data-level="5"] { background: #78b1ff; }
+	.cell:hover, .cell:focus-visible {
+		z-index: 2;
+		outline: 0;
+		transform: scale(1.18);
+		box-shadow: 0 0 0 2px var(--card-bg, #fff), 0 0 0 3.5px color-mix(in srgb, var(--ae-blue) 68%, transparent);
+	}
+	.ae-act-note {
+		margin: 0.45rem 0 0;
+		min-height: 1.1rem;
+		font-size: 0.68rem;
+		color: var(--on-surface-variant);
+	}
+
+	.ae-act-art {
+		position: relative;
+		min-height: 13.8rem;
+		overflow: hidden;
+		border-radius: 1rem;
+		background: radial-gradient(circle at 50% 64%, color-mix(in srgb, var(--ae-blue) 14%, var(--card-bg, #fff)), transparent 62%);
+	}
+	.ae-act-orbit {
+		position: absolute;
+		top: 2.2rem;
+		left: 50%;
+		width: 9.8rem;
+		height: 5.5rem;
+		border: 1px solid color-mix(in srgb, var(--ae-blue) 22%, transparent);
+		border-radius: 50%;
+		transform: translateX(-50%) rotate(-12deg);
+		opacity: 0.7;
+	}
+	.ae-act-art p {
+		position: absolute;
+		z-index: 2;
+		top: 0.45rem;
+		right: 0.75rem;
+		margin: 0;
+		color: color-mix(in srgb, var(--ae-blue) 75%, var(--on-surface));
+		font-size: 0.82rem;
+		font-weight: 800;
+		transform: rotate(3deg);
+	}
+	.ae-act-art p span { color: #f58baa; font-size: 0.98rem; }
+	.ae-act-art img {
+		position: absolute;
+		z-index: 1;
+		right: 50%;
+		bottom: -0.75rem;
+		width: min(110%, 16.8rem);
+		max-height: 14.4rem;
+		object-fit: contain;
+		object-position: bottom center;
+		transform: translateX(50%);
+		filter: drop-shadow(0 0.75rem 1rem rgb(45 124 255 / 0.14));
+		transition: transform 460ms ease;
+	}
+	.ae-activity:hover .ae-act-art img {
+		transform: translateX(50%) translateY(-0.25rem) scale(1.02);
+	}
+
+	.ae-act-stats {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+	.ae-as {
+		--as-accent: var(--ae-blue);
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr);
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.58rem 0.72rem;
+		border-radius: 0.78rem;
+		background: color-mix(in srgb, var(--as-accent) 8%, var(--card-bg, #fff));
+	}
+	.ae-as--blue { --as-accent: var(--ae-blue); }
+	.ae-as--pink { --as-accent: var(--ae-pink); }
+	.ae-as--mint { --as-accent: var(--ae-mint); }
+	.ae-as--gold { --as-accent: var(--ae-gold); }
+	.ae-as-ico {
+		width: 2rem;
+		height: 2rem;
+		display: grid;
+		place-items: center;
+		color: var(--as-accent);
+	}
+	.ae-as small {
+		display: block;
+		font-size: 0.66rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-as strong {
+		display: block;
+		margin-top: 0.16rem;
+		font-size: 0.98rem;
+		font-weight: 850;
+		font-variant-numeric: tabular-nums;
+		color: var(--on-surface);
+	}
+
+	.footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+		padding-top: 0.55rem;
+		border-top: 1px solid color-mix(in srgb, var(--outline-variant) 42%, transparent);
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-act-legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
+	.ae-act-legend i {
+		display: block;
+		width: 0.62rem;
+		height: 0.62rem;
+		border-radius: 2px;
+		background: #eef3fb;
+	}
+	.ae-act-legend i[data-level="1"] { background: #dce9fd; }
+	.ae-act-legend i[data-level="2"] { background: #bcd4fb; }
+	.ae-act-legend i[data-level="3"] { background: #8fb7f6; }
+	.ae-act-legend i[data-level="4"] { background: #5e93ee; }
+	.ae-act-legend i[data-level="5"] { background: #2d7cff; }
+	:global(.dark) .ae-act-legend i { background: #233349; }
+	:global(.dark) .ae-act-legend i[data-level="1"] { background: #2e486d; }
+	:global(.dark) .ae-act-legend i[data-level="2"] { background: #3b6396; }
+	:global(.dark) .ae-act-legend i[data-level="3"] { background: #4d80bf; }
+	:global(.dark) .ae-act-legend i[data-level="4"] { background: #649ce5; }
+	:global(.dark) .ae-act-legend i[data-level="5"] { background: #78b1ff; }
+	.empty { min-height: 90px; display: grid; place-items: center; font-size: 0.78rem; color: var(--on-surface-variant); }
+
+	.compact { padding: 0.85rem; gap: 0.55rem; }
+	.compact h2 { font-size: 0.96rem; }
+	.compact .heatmap { grid-template-columns: 1.45rem repeat(24, minmax(0, 1fr)); gap: 1.5px; }
+	.compact .cell { border-radius: 1.5px; }
+	.compact .hour, .compact .day { font-size: 0.52rem; }
+	.compact .ae-act-note { display: none; }
+
+	@container (max-width: 600px) {
+		.ae-act-body { grid-template-columns: minmax(0, 1fr); }
+		.ae-act-art { min-height: 11rem; }
+		.ae-act-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.hour { font-size: 0.52rem; }
+	}
+</style>

@@ -2,7 +2,7 @@ import { sanitizeInlineSpanStyle, resolveArticlePreviewImage, type ArticleMarkdo
 import { unified } from 'unified';
 import {renderArticleMarkdownTree} from './articleMarkdownTrees.ts';
 import {renderAdvancedArticleBlock} from './articleMarkdownBlocks.ts';
-import {highlightArticleCode} from './articleCodeHighlight.ts';
+import {highlightArticleCode,articleCodePresentation} from './articleCodeHighlight.ts';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -28,7 +28,52 @@ const text=(value:string):Node=>({type:'text',value});
 const mdNode=(type:string,hName:string,className:string[],children:Node[],properties:Record<string,unknown>={}):Node=>({type,data:{hName,hProperties:{className,...properties}},children});
 const element=(tagName:string,children:Node[],properties:Record<string,unknown>={}):Node=>({type:'element',tagName,children,properties});
 function textContent(node:Node):string {return node.value??node.children?.map(textContent).join('')??''}
-interface LocalDefinitions {abbreviations:Map<string,string>;notes:Map<string,string>}
+// The public site validates these leaf directives in markdown/core/{bilibili,
+// youtube,acfun,artplayer,video-preload}. Admin uses equivalent validation
+// without importing its network/player runtime across the standalone build.
+const VIDEO_PLATFORMS:Record<string,{label:string;key:string}>={
+ bilibili:{label:'哔哩哔哩',key:'bvid'},
+ youtube:{label:'YouTube',key:'id'},
+ acfun:{label:'AcFun',key:'acid'},
+ artplayer:{label:'ArtPlayer 视频',key:'src'},
+};
+function videoStaticPreview(name:string,node:Node):Node{
+ const platform=VIDEO_PLATFORMS[name],attrs=node.attributes||{};
+ const trim=(key:string)=>str(attrs[key]).trim();
+ const id=trim(platform.key),title=trim('title'),preload=trim('preload').toLowerCase()||'none';
+ const part=trim('p');
+ let validId=false;
+ if(name==='bilibili')validId=/^BV[1-9A-HJ-NP-Za-km-z]{10}$/.test(id);
+ else if(name==='youtube')validId=/^[A-Za-z0-9_-]{11}$/.test(id);
+ else if(name==='acfun')validId=/^ac[1-9]\d*$/i.test(id);
+ else if(id.startsWith('/')&&!id.startsWith('//'))validId=true;
+ else if(id){try{validId=new URL(id).protocol==='https:'}catch{/* invalid */}}
+ const validPart=name!=='bilibili'||!part||(/^[1-9]\d*$/.test(part)&&Number.isSafeInteger(Number(part)));
+ const errors:string[]=[];
+ if(node.type!=='leafDirective'||node.name!==name||(node.children?.length||0)>0)errors.push('请使用独立的双冒号视频指令，不添加正文或标签');
+ if(!id)errors.push('缺少 '+platform.key);
+ else if(!validId)errors.push(platform.key+' 格式无效');
+ if(!title)errors.push('缺少 title');
+ if(!validPart)errors.push('分 P 参数 p 必须为正整数');
+ if(preload!=='none'&&preload!=='auto')errors.push('preload 仅支持 none 或 auto');
+ const valid=errors.length===0;
+ // Never retain the media URL, provider ID or untrusted children in the
+ // generated markup. Titles are text nodes only, never links or attributes.
+ const shownTitle=title.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,200);
+ const message=valid
+  ? '写作预览不加载视频'
+  : '参数不完整或无效：'+errors.join('；');
+ return mdNode('blockquote','aside',['md-preview-video',...(!valid?['md-preview-video-invalid']:[])],[
+  mdNode('blockquote','div',['md-preview-video-stage'],[
+   mdNode('emphasis','span',['md-preview-video-icon'],[],{ariaHidden:'true'}),
+   mdNode('emphasis','span',['md-preview-video-label'],[text(platform.label)]),
+   mdNode('paragraph','p',['md-preview-video-message'],[text(message)]),
+  ]),
+  mdNode('paragraph','div',['md-preview-video-title'],[text(shownTitle||'未填写视频标题')]),
+ ],{dataPreviewVideo:name,dataPreviewVideoValid:valid?'true':'false'});
+}
+
+interface LocalDefinitions {abbreviations:Map<string,string>;notes:Map<string,string[]>}
 function normalizeSource(source:string){
  const definitions:LocalDefinitions={abbreviations:new Map(),notes:new Map()};
  const lines=source.replace(/\r\n?/g,'\n').split('\n');const out:string[]=[];let fence='';
@@ -43,7 +88,7 @@ function normalizeSource(source:string){
    const note=line.match(/^\[\+([^\]\s"{}=]{1,48})\]:[ \t]*(.*)$/u);
    if(note&&definitions.notes.size<128){
     const parts=[note[2]];let j=i+1;while(j<lines.length&&/^(?:  |\t)/.test(lines[j])){parts.push(lines[j].replace(/^(?:  |\t)/,''));j++;}
-    const content=parts.join('\n').trim();if(content){if(!definitions.notes.has(note[1]))definitions.notes.set(note[1],content.slice(0,2000));out.push(...Array(j-i).fill(''));i=j-1;continue;}
+    const content=parts.join('\n').trim();if(content){const previous=definitions.notes.get(note[1])||[];if(previous.length<8)definitions.notes.set(note[1],[...previous,content.slice(0,2000)]);out.push(...Array(j-i).fill(''));i=j-1;continue;}
    }
    const m=line.match(/^(\s{0,3}:{3,})\s*(note|info|tip|important|warning|caution|details)(?![\w-])(.*)$/i);
    if(m){const [,op,kind,tail]=m;const title=tail.trim();out.push(op+kind.toLowerCase()+(title&&!/^[\[{]/.test(title)?'{title="'+quote(title)+'"}':title));continue;}
@@ -52,7 +97,7 @@ function normalizeSource(source:string){
    const field=line.match(/^(\s{0,3}:{3,})\s*(field(?:-group)?)(?:[ \t]+(.*))?\s*$/i);
    if(field){const tail=field[3]?.trim()||'';out.push(field[1]+field[2].toLowerCase()+(tail?(tail.startsWith('{')||tail.startsWith('[')?tail:'{name="'+quote(tail)+'"}') : ''));continue;}
    const tabs=line.match(/^(\s{0,3}:{3,})\s*tabs(?:#([a-z0-9][a-z0-9._-]*))?\s*$/i);
-   if(tabs){out.push(tabs[1]+'tabs'+(tabs[2]?'{sync=+tabs[2]+}':''));continue;}
+   if(tabs){out.push(tabs[1]+'tabs'+(tabs[2]?'{sync="'+tabs[2]+'"}':''));continue;}
    if(/^\s{0,3}@tab:active(?:\s|$)/.test(line))line=line.replace('@tab:active','@tab\\:active');
    const block=line.match(/^(\s{0,3}:{3,})\s*(steps|grid|file-tree|code-tree)\s*$/i);
    if(block){out.push(block[1]+block[2].toLowerCase());continue;}
@@ -63,13 +108,35 @@ function normalizeSource(source:string){
  return {source:out.join('\n'),definitions};
 }
 const escapeRegex=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function noteContent(source:string):Node[]{
+ const root=unified().use(remarkParse).use(remarkGfm).parse(source) as unknown as Node;
+ const tags:Record<string,string>={strong:'strong',emphasis:'em',delete:'del',inlineCode:'code',paragraph:'span',list:'span',listItem:'span',blockquote:'span',heading:'strong'};
+ function convert(n:Node,depth=0):Node[]{
+  if(depth>12)return [text(textContent(n))];
+  if(n.type==='text')return [text(n.value||'')];
+  if(n.type==='inlineCode'||n.type==='code')return [mdNode('emphasis','code',[],[text(n.value||'')])];
+  const children=(n.children||[]).flatMap(x=>convert(x,depth+1));
+  if(n.type==='html')return [text(n.value||'')];
+  if(n.type==='image')return [text(str((n as Node&{alt?:string}).alt))];
+  const tag=tags[n.type];
+  return tag?[mdNode('emphasis',tag,['md-note-'+n.type],children)]:children;
+ }
+ return convert(root);
+}
+function inlineControls(kind:'note'|'spoiler',label:string,body:Node[],title=''):Node{
+ const cls=kind==='note'?'md-preview-content-note':'md-preview-spoiler';
+ return mdNode('emphasis','span',[cls,...(kind==='spoiler'?['md-preview-mark']:[])],[
+  mdNode('emphasis','button',['md-preview-inline-toggle'],[text(label)],{type:'button',ariaExpanded:'false',dataStudioInline:kind}),
+  mdNode('emphasis','span',['md-preview-inline-content'],body,{hidden:true})
+ ],title?{title}:{});
+}
 function annotateDefinitions(definitions:LocalDefinitions){return (root:unknown)=>{
  const terms=[...definitions.abbreviations.keys()].sort((a,b)=>b.length-a.length);
  const parts=[...(definitions.notes.size?['\\[\\+([^\\]\\s]+)\\]']:[]),...(terms.length?['(?<![\\p{L}\\p{N}_])(?:'+terms.map(escapeRegex).join('|')+')(?![\\p{L}\\p{N}_])']:[])];
  if(!parts.length)return;
  const pattern=new RegExp(parts.join('|'),'gu');
  function walk(node:Node){if(!node.children||['code','inlineCode','link','linkReference','image','imageReference','definition','html'].includes(node.type))return;const children:Node[]=[];
-  for(const child of node.children){if(child.type!=='text'){walk(child);children.push(child);continue;}const value=child.value||'';let at=0;for(const match of value.matchAll(pattern)){const full=match[0],start=match.index??0,note=full.startsWith('[+')&&full.endsWith(']'),meaning=note?definitions.notes.get(full.slice(2,-1)):definitions.abbreviations.get(full);if(!meaning)continue;if(start>at)children.push(text(value.slice(at,start)));children.push(mdNode('emphasis',note?'span':'abbr',[note?'md-preview-content-note':'m3-abbreviation'],[text(note?full.slice(2,-1):full)],{title:meaning,ariaLabel:(note?'注释：':full+'：')+meaning}));at=start+full.length;}if(at===0)children.push(child);else if(at<value.length)children.push(text(value.slice(at)));}
+  for(const child of node.children){if(child.type!=='text'){walk(child);children.push(child);continue;}const value=child.value||'';let at=0;for(const match of value.matchAll(pattern)){const full=match[0],start=match.index??0,note=full.startsWith('[+')&&full.endsWith(']'),meaning=note?definitions.notes.get(full.slice(2,-1)):definitions.abbreviations.get(full);if(!meaning)continue;if(start>at)children.push(text(value.slice(at,start)));children.push(note&&Array.isArray(meaning)?inlineControls('note',full.slice(2,-1),meaning.flatMap(v=>noteContent(v)),meaning[0]):mdNode('emphasis','abbr',['m3-abbreviation'],[text(full)],{title:String(meaning),ariaLabel:full+' '+String(meaning)}));at=start+full.length;}if(at===0)children.push(child);else if(at<value.length)children.push(text(value.slice(at)));}
   node.children=children;
  }
  walk(root as Node);
@@ -98,12 +165,28 @@ function formatInlineSpans(children:Node[]):Node[]{
  for(let i=0;i<children.length;i++){const candidate=parse(i);if(candidate){output.push(candidate.node);i=candidate.end;}else output.push(children[i]);}
  return output;
 }
+function markers(children:Node[]):Node[]{
+ if(!children.some(n=>n.type==='text'&&n.value?.includes('==')))return children;
+ const output:Node[]=[];let pending:Node[]|null=null;
+ for(const child of children){
+  if(child.type!=='text'){(pending||output).push(child);continue;}
+  const value=child.value||'';let at=0;
+  for(const m of value.matchAll(/==(?:\{\.(primary|secondary|tertiary|error|tip)\})?/g)){
+   const i=m.index??0;if(i>at)(pending||output).push(text(value.slice(at,i)));
+   if(pending){if(pending.length){const v=m[1]||'primary';output.push(mdNode('emphasis','mark',['md-preview-mark','md-preview-'+v,'m3-marker','m3-marker--'+v],pending,{dataMarker:v}));}else output.push(text('===='));pending=null;}
+   else pending=[...(m[1]?[text(m[0].slice(2))]:[])];
+   at=i+m[0].length;
+  }
+  if(at<value.length)(pending||output).push(text(value.slice(at)));
+ }
+ if(pending)output.push(text('=='),...pending);return output;
+}
 function normalizeMarkdownTree(){
  return (root:unknown)=>{
   function walk(parent:Node){
    if(!parent.children)return;
    const output:Node[]=[];
-   for(let node of formatInlineSpans(parent.children)){ const originalPosition=node.position;
+   for(let node of (['paragraph','heading','strong','emphasis','delete','listItem'].includes(parent.type)?markers(formatInlineSpans(parent.children)):formatInlineSpans(parent.children))){ const originalPosition=node.position;
     const tree=renderArticleMarkdownTree(node);
     if(tree){output.push({...tree,position:originalPosition});continue;}
     if(node.type==='code'&&node.meta){node.data={...node.data,hProperties:{...((node.data?.hProperties||{}) as Record<string,unknown>),dataPreviewMeta:node.meta.slice(0,2000)}}}
@@ -124,6 +207,10 @@ function normalizeMarkdownTree(){
     if(node.type==='containerDirective'||node.type==='leafDirective'||node.type==='textDirective'){
      const name=(node.name||'').toLowerCase();
      const block=node.type!=='textDirective';
+     if(block&&Object.hasOwn(VIDEO_PLATFORMS,name)){
+      node=videoStaticPreview(name,node);node.position=originalPosition;output.push(node);continue;
+     }
+
      if(NOTE_TYPES.has(name)&&block){
       const kind=name==='admonition-details'?'details':name;
       const children=[...(node.children||[])];
@@ -138,12 +225,13 @@ function normalizeMarkdownTree(){
       // Spoilers are shown as explicit static marked text rather than hiding content.
       const variant=str(node.attributes?.variant);
       const safeVariant=['primary','secondary','tertiary','error','tip'].includes(variant)?variant:'primary';
-      node=mdNode('emphasis',name==='m3-mark'?'mark':'span',name==='spoiler'?['md-preview-mark','md-preview-spoiler']:['md-preview-mark','md-preview-'+safeVariant,'m3-marker','m3-marker--'+safeVariant],node.children||[],name==='m3-mark'?{dataMarker:safeVariant}:{});
+      if(name==='spoiler'){node=inlineControls('spoiler','Spoiler',node.children||[]);node.position=originalPosition;walk(node);output.push(node);continue;}
+      node=mdNode('emphasis','mark',['md-preview-mark','md-preview-'+safeVariant,'m3-marker','m3-marker--'+safeVariant],node.children||[],{dataMarker:safeVariant});
       node.position=originalPosition;walk(node);output.push(node);continue;
      }
      if(block&&['collapse','tabs','steps','field','field-group','grid'].includes(name)){
       const attrs=node.attributes||{},children=[...(node.children||[])],label=children[0]?.data?.directiveLabel?children.shift():undefined;
-      node=mdNode('blockquote','div',[],children,{dataPreviewComponent:name,dataPreviewAccordion:attrs.accordion===true||String(attrs.accordion)==='true'||attrs.accordion===''?'true':'false',dataPreviewExpand:attrs.expand===true||String(attrs.expand)==='true'||attrs.expand===''?'true':'false',dataPreviewTitle:str(attrs.title)||str(label?textContent(label):''),dataPreviewName:str(attrs.name)||str(label?textContent(label):''),dataPreviewStart:str(attrs.start),dataPreviewColumns:str(attrs.columns)});
+      node=mdNode('blockquote','div',[],children,{dataPreviewComponent:name,dataPreviewAccordion:attrs.accordion===true||String(attrs.accordion)==='true'||attrs.accordion===''?'true':'false',dataPreviewExpand:attrs.expand===true||String(attrs.expand)==='true'||attrs.expand===''?'true':'false',dataPreviewTitle:str(attrs.title)||str(label?textContent(label):''),dataPreviewName:str(attrs.name)||str(label?textContent(label):''),dataPreviewStart:str(attrs.start),dataPreviewColumns:str(attrs.columns),dataPreviewAspect:str(attrs.aspect),dataPreviewFit:str(attrs.fit),dataPreviewSync:str(attrs.sync)});
       node.position=originalPosition;walk(node);output.push(node);continue;
      }
      const title=STATIC_BLOCKS[name]||name||'自定义组件';
@@ -207,7 +295,7 @@ function sanitizeHast(options:RenderOptions){
     const n=Number(raw);if(width===undefined&&n>=1&&n<=100){width=n;return ''}return whole
    }).trim();
    const title=str(props.title);
-   if(!resolved)return element('span',[text('🖼 '+(alt||'图片')+' · 外部或未公开图片未自动加载')],{className:['md-preview-image-placeholder'],role:'img',ariaLabel:alt||'图片未加载',...(title?{dataPreviewCaption:title}:{})});
+   if(!resolved)return element('span',[text('🖼 '+(alt||'图片')+' · 外部或未公开图片未自动加载')],{className:['md-preview-image-placeholder'],role:'img',dataPreviewAlt:alt,ariaLabel:alt||'图片未加载',...(title?{dataPreviewCaption:title}:{})});
    return element('img',[],{...(options.deferImageLoads?{dataPreviewSrc:resolved.url}:{src:resolved.url}),dataPreviewImageKind:resolved.kind,className:['md-preview-safe-image'],alt,...(title?{title}:{}),loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',...(width?{style:'width:'+width+'%;max-width:100%;height:auto'}:{})});
   }
   let blockSeq=0;
@@ -226,8 +314,14 @@ function sanitizeHast(options:RenderOptions){
      const code=node.children?.find(n=>n.tagName==='code');
      const names=code?.properties?.className;
      const language=Array.isArray(names)?names.map(String).find(s=>/^language-[a-z0-9_+-]+$/i.test(s))?.slice(9):undefined;
-     node.properties={...(node.properties||{}),className:['md-preview-code'],dataPreviewLanguage:language==='mermaid'?'Mermaid 源码 · 发布页渲染':language||'TEXT'};
-     if(code)node.children=highlightArticleCode(textContent(code),language||'text',str(code.properties?.dataPreviewMeta||node.properties?.dataPreviewMeta));
+     const meta=str(code?.properties?.dataPreviewMeta||node.properties?.dataPreviewMeta);
+     if(language==='mermaid'){
+      node.properties={...(node.properties||{}),className:['md-preview-code','md-preview-mermaid'],dataPreviewLanguage:'Mermaid source'};
+      if(code)node.children=[element('code',[text(textContent(code))],{dataStudioMermaid:'true'})];
+     }else{
+      node.properties={...(node.properties||{}),className:['md-preview-code'],dataPreviewLanguage:language||'TEXT',...articleCodePresentation(language||'text',meta)};
+      if(code)node.children=highlightArticleCode(textContent(code),language||'text',meta);
+     }
     }
     walk(node);
     if(node.properties?.dataPreviewComponent)return inheritSourceRange(renderAdvancedArticleBlock(node,++blockSeq),node);

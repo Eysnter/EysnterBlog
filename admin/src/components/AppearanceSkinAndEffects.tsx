@@ -1,0 +1,378 @@
+import { useState } from 'react';
+import { Globe, Plus, Sparkles, Trash2 } from 'lucide-react';
+import type { AppearanceSettings } from '../pages/Appearance';
+
+export interface SiteSkinPresetSpec {
+  id: AppearanceSettings['theme']['skinPreset'];
+  name: string;
+  tagline: string;
+  swatch: string;
+  apply: (prev: AppearanceSettings) => AppearanceSettings;
+}
+
+export const SITE_SKIN_PRESETS: SiteSkinPresetSpec[] = [
+  {
+    id: 'default',
+    name: '自由定制',
+    tagline: '不锁皮肤，完全按你的色相与参数自由组合',
+    swatch: 'linear-gradient(135deg,#e2d9f3,#f8e8f2)',
+    apply: (prev) => ({ ...prev, theme: { ...prev.theme, skinPreset: 'default' } }),
+  },
+  {
+    id: 'sakura-story',
+    name: '白樱物语',
+    tagline: '柔粉樱瓣 · 漫光暖白 · 飘落樱花',
+    swatch: 'linear-gradient(135deg,#ffd6e7,#fff0f6)',
+    apply: (prev) => ({
+      ...prev,
+      theme: { ...prev.theme, skinPreset: 'sakura-story', hue: 335, style: 'expressive', defaultMode: 'light', textureEnable: true, texturePreset: 'sakura', textureOpacity: 0.14 },
+      layout: { ...prev.layout, cardRadius: 'rounded' },
+      extras: { ...prev.extras, particles: { enable: true, style: 'sakura', density: 'medium' } },
+    }),
+  },
+  {
+    id: 'starlight-neon',
+    name: '星夜霓虹',
+    tagline: '幻紫星轨 · 暗夜微光 · 漂浮星尘',
+    swatch: 'linear-gradient(135deg,#2a1f4a,#7c3aed)',
+    apply: (prev) => ({
+      ...prev,
+      theme: { ...prev.theme, skinPreset: 'starlight-neon', hue: 272, style: 'vibrant', defaultMode: 'dark', textureEnable: true, texturePreset: 'starlight', textureOpacity: 0.18 },
+      layout: { ...prev.layout, cardRadius: 'rounded', globalCardBorderHover: 'vivid' },
+      extras: { ...prev.extras, particles: { enable: true, style: 'stardust', density: 'medium' } },
+    }),
+  },
+  {
+    id: 'qinglan-scroll',
+    name: '青岚书卷',
+    tagline: '晴青薄荷 · 等高线纸纹 · 萤火微光',
+    swatch: 'linear-gradient(135deg,#b5ead7,#e0f7f4)',
+    apply: (prev) => ({
+      ...prev,
+      theme: { ...prev.theme, skinPreset: 'qinglan-scroll', hue: 162, style: 'tonalSpot', defaultMode: 'light', textureEnable: true, texturePreset: 'topography', textureOpacity: 0.12 },
+      layout: { ...prev.layout, cardRadius: 'standard' },
+      extras: { ...prev.extras, particles: { enable: true, style: 'firefly', density: 'low' } },
+    }),
+  },
+  {
+    id: 'sunset-amber',
+    name: '落日橘光',
+    tagline: '暖杏暮霞 · 活力橙调 · 轻盈星尘',
+    swatch: 'linear-gradient(135deg,#fed7aa,#fda4af)',
+    apply: (prev) => ({
+      ...prev,
+      theme: { ...prev.theme, skinPreset: 'sunset-amber', hue: 28, style: 'vibrant', defaultMode: 'auto', textureEnable: true, texturePreset: 'geometric', textureOpacity: 0.1 },
+      layout: { ...prev.layout, cardRadius: 'rounded' },
+      extras: { ...prev.extras, particles: { enable: true, style: 'stardust', density: 'low' } },
+    }),
+  },
+  {
+    id: 'minimal-paper',
+    name: '极简素纸',
+    tagline: '低饱和净白 · 关闭纹理与粒子 · 专注文字',
+    swatch: 'linear-gradient(135deg,#f4f4f6,#d4d4dc)',
+    apply: (prev) => ({
+      ...prev,
+      theme: { ...prev.theme, skinPreset: 'minimal-paper', hue: 220, style: 'neutral', defaultMode: 'light', textureEnable: false, texturePreset: 'none' },
+      layout: { ...prev.layout, cardRadius: 'sharp' },
+      extras: { ...prev.extras, particles: { enable: false, style: 'sakura', density: 'low' } },
+    }),
+  },
+];
+
+export function SiteSkinPresetSection({
+  settings,
+  setSettings,
+}: {
+  settings: AppearanceSettings;
+  setSettings: (next: AppearanceSettings) => void;
+}) {
+  return (
+    <section className="wc-card appearance-section">
+      <h2 className="appearance-section-title">
+        <Sparkles size={18} />
+        整站氛围皮肤预设（一键联动色相、纹理、圆角与氛围粒子）
+      </h2>
+      <p className="appearance-hint">
+        选择一套主题氛围预设即可一键同步配色、背景纹理与飘落粒子；应用后仍可在下方自由微调任意单项。
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+        {SITE_SKIN_PRESETS.map((skin) => {
+          const active = settings.theme.skinPreset === skin.id;
+          return (
+            <button
+              key={skin.id}
+              type="button"
+              onClick={() => setSettings(skin.apply(settings))}
+              style={{
+                textAlign: 'left',
+                padding: 12,
+                borderRadius: 12,
+                border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                cursor: 'pointer',
+                display: 'grid',
+                gap: 6,
+              }}
+            >
+              <span style={{ height: 28, borderRadius: 8, background: skin.swatch, display: 'block', border: '1px solid rgba(0,0,0,0.06)' }} />
+              <strong style={{ fontSize: 13.5 }}>{skin.name}</strong>
+              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{skin.tagline}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function CreativeAtmosphereSection({
+  settings,
+  setSettings,
+}: {
+  settings: AppearanceSettings;
+  setSettings: (next: AppearanceSettings) => void;
+}) {
+  const [mMonth, setMMonth] = useState(5);
+  const [mDay, setMDay] = useState(20);
+  const [mEmoji, setMEmoji] = useState('🎉');
+  const [mLabel, setMLabel] = useState('');
+
+  const addMilestone = () => {
+    const label = mLabel.trim();
+    if (!label) return;
+    setSettings({
+      ...settings,
+      extras: {
+        ...settings.extras,
+        calendarMilestones: [
+          ...settings.extras.calendarMilestones,
+          { month: Math.max(1, Math.min(12, mMonth)), day: Math.max(1, Math.min(31, mDay)), label: label.slice(0, 32), emoji: mEmoji.trim().slice(0, 4) || '✨' },
+        ],
+      },
+    });
+    setMLabel('');
+  };
+
+  return (
+    <section className="wc-card appearance-section">
+      <h2 className="appearance-section-title">
+        <Globe size={18} />
+        创意动效与日历纪念日彩蛋
+      </h2>
+      <p className="appearance-hint">
+        控制全站飘落氛围粒子以及月度文章日历中的站主专属纪念日彩蛋标记。
+      </p>
+
+      <div className="appearance-grid-3">
+        <div className="appearance-field">
+          <label>全站氛围飘落粒子</label>
+          <select
+            className="appearance-select"
+            value={settings.extras.particles.enable ? 'on' : 'off'}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                extras: {
+                  ...settings.extras,
+                  particles: { ...settings.extras.particles, enable: e.target.value === 'on' },
+                },
+              })
+            }
+          >
+            <option value="on">开启飘落粒子</option>
+            <option value="off">关闭飘落粒子</option>
+          </select>
+        </div>
+
+        <div className="appearance-field">
+          <label>粒子氛围主题</label>
+          <select
+            className="appearance-select"
+            value={settings.extras.particles.style}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                extras: {
+                  ...settings.extras,
+                  particles: { ...settings.extras.particles, style: e.target.value as AppearanceSettings['extras']['particles']['style'] },
+                },
+              })
+            }
+          >
+            <option value="sakura">樱花花瓣（柔和旋落）</option>
+            <option value="stardust">星尘微光（呼吸闪烁）</option>
+            <option value="snow">冬日霜雪（轻盈飘雪）</option>
+            <option value="firefly">仲夏萤火（浮游光点）</option>
+          </select>
+        </div>
+
+        <div className="appearance-field">
+          <label>粒子密度</label>
+          <select
+            className="appearance-select"
+            value={settings.extras.particles.density}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                extras: {
+                  ...settings.extras,
+                  particles: { ...settings.extras.particles, density: e.target.value as AppearanceSettings['extras']['particles']['density'] },
+                },
+              })
+            }
+          >
+            <option value="low">轻盈点缀（低密度，最护眼）</option>
+            <option value="medium">适中氛围</option>
+            <option value="high">浪漫纷飞（高密度）</option>
+          </select>
+        </div>
+
+        <div className="appearance-field" style={{ gridColumn: '1 / -1' }}>
+          <label>「星语问候」组件自定义寄语（选填）</label>
+          <input
+            type="text"
+            className="appearance-input"
+            value={settings.extras.greetingSignature}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                extras: { ...settings.extras, greetingSignature: e.target.value.slice(0, 140) },
+              })
+            }
+            placeholder="留空则按昼夜时段与二十四节气自动生成问候语"
+          />
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--hairline, #e8e5ef)' }}>
+        <strong style={{ fontSize: 13.5, display: 'block', marginBottom: 8 }}>原生评论与留言板设置（MySQL 自建，零第三方依赖）</strong>
+        <div className="appearance-grid-3">
+          <div className="appearance-field">
+            <label>评论与留言板总开关</label>
+            <select
+              className="appearance-select"
+              value={settings.extras.comments.enable ? 'on' : 'off'}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  extras: {
+                    ...settings.extras,
+                    comments: { ...settings.extras.comments, enable: e.target.value === 'on' },
+                  },
+                })
+              }
+            >
+              <option value="on">开启文章评论与留言板</option>
+              <option value="off">关闭评论系统</option>
+            </select>
+          </div>
+          <div className="appearance-field">
+            <label>访客发言审核策略</label>
+            <select
+              className="appearance-select"
+              value={settings.extras.comments.requireModeration ? 'review' : 'auto'}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  extras: {
+                    ...settings.extras,
+                    comments: { ...settings.extras.comments, requireModeration: e.target.value === 'review' },
+                  },
+                })
+              }
+            >
+              <option value="auto">直接发布（关键词拦截仍生效）</option>
+              <option value="review">先审后发（需后台通过后展示）</option>
+            </select>
+          </div>
+          <div className="appearance-field">
+            <label>敏感/广告拦截词（逗号分隔）</label>
+            <input
+              type="text"
+              className="appearance-input"
+              value={settings.extras.comments.blockedKeywords}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  extras: {
+                    ...settings.extras,
+                    comments: { ...settings.extras.comments, blockedKeywords: e.target.value },
+                  },
+                })
+              }
+              placeholder="例如：代开发票, 赌博, 广告词"
+            />
+          </div>
+        </div>
+        <div className="appearance-field" style={{ marginTop: 8 }}>
+          <label>留言板顶部欢迎语</label>
+          <input
+            type="text"
+            className="appearance-input"
+            value={settings.extras.comments.guestbookWelcome}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                extras: {
+                  ...settings.extras,
+                  comments: { ...settings.extras.comments, guestbookWelcome: e.target.value.slice(0, 200) },
+                },
+              })
+            }
+            placeholder="欢迎来到星光留言板，留下你的脚印吧 ✨"
+          />
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--hairline, #e8e5ef)' }}>
+        <strong style={{ fontSize: 13.5, display: 'block', marginBottom: 8 }}>日历纪念日彩蛋（农历与二十四节气已内置）</strong>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          {settings.extras.calendarMilestones.map((m, idx) => (
+            <span
+              key={`${m.month}-${m.day}-${idx}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 12.5,
+                background: 'var(--bg-secondary, #f2f1f7)',
+              }}
+            >
+              <span>{m.emoji || '✨'} {m.month}月{m.day}日 · {m.label}</span>
+              <button
+                type="button"
+                aria-label="删除纪念日"
+                style={{ border: 0, background: 'transparent', cursor: 'pointer', color: '#b43d52', display: 'inline-flex' }}
+                onClick={() =>
+                  setSettings({
+                    ...settings,
+                    extras: {
+                      ...settings.extras,
+                      calendarMilestones: settings.extras.calendarMilestones.filter((_, i) => i !== idx),
+                    },
+                  })
+                }
+              >
+                <Trash2 size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input type="number" min={1} max={12} className="appearance-input" style={{ width: 68 }} value={mMonth} onChange={(e) => setMMonth(Number(e.target.value))} />
+          <span style={{ fontSize: 12 }}>月</span>
+          <input type="number" min={1} max={31} className="appearance-input" style={{ width: 68 }} value={mDay} onChange={(e) => setMDay(Number(e.target.value))} />
+          <span style={{ fontSize: 12 }}>日</span>
+          <input type="text" className="appearance-input" style={{ width: 58 }} value={mEmoji} onChange={(e) => setMEmoji(e.target.value)} placeholder="🎂" />
+          <input type="text" className="appearance-input" style={{ flex: 1, minWidth: 160 }} value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="纪念日名称，如：博客一周年" />
+          <button type="button" className="wc-btn wc-btn-secondary" onClick={addMilestone}>
+            <Plus size={14} /> 添加纪念日
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

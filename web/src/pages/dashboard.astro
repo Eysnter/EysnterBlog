@@ -1,283 +1,80 @@
 ---
 import { i18n } from "@i18n/translation";
 import I18nKey from "@i18n/i18nKey";
-export const prerender = false;
-Astro.response.headers.set("Cache-Control", "no-store");
-import WitchIcon from "@components/witch/WitchIcon.astro";
+import PublicAnalyticsDashboard from "@components/molecules/PublicAnalyticsDashboard.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-const design = activeAppearancePreview()?.purpose === "design";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import { requestProfile } from "@utils/preview";
-import { section } from "@utils/sections";
+import { period, readPublicDashboard } from "@utils/public-analytics-dashboard";
+import { sectionForWidget } from "@utils/widget-sections";
 
-const title = i18n(I18nKey.siteDashboard);
-const [stats, liveProfile] = await Promise.all([
-	section("dashboard").catch(() => ({
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const days = period(Astro.url.searchParams.get("range"));
+const [dashboard, profile, siteSummary] = await Promise.all([
+	readPublicDashboard(days, Astro.request),
+	requestProfile(Astro.request),
+	sectionForWidget(Astro.request, "dashboard").catch(() => ({
 		uptime_days: 0,
 		uptime_hours: 0,
-		total_requests: 0,
-		today_requests: 0,
-		total_visitors: 0,
-		today_visitors: 0,
-		average_requests_per_day: 0,
 		album_count: 0,
 		photo_count: 0,
 		diary_count: 0,
 		article_count: 0,
-		top_pages: [] as { path: string; count: number }[],
+		total_words: 0,
+		content_activity: [] as string[],
 	})),
-	requestProfile(Astro.request),
 ]);
-const appearance = mergeAppearance(liveProfile?.appearance_settings);
-const dashWidgets = resolvePageWidgets(appearance, "dashboard");
-const gridMod = wc3GridModifier(dashWidgets);
-
-const uptimeText = `${stats.uptime_days}d ${stats.uptime_hours}h`;
-const maxPageCount = Math.max(1, ...(stats.top_pages || []).map((p) => p.count || 0));
+const design = activeAppearancePreview()?.purpose === "design";
+const appearance = mergeAppearance(profile?.appearance_settings);
+const widgets = resolvePageWidgets(appearance, "dashboard");
+const gridMod = wc3GridModifier(widgets);
+const sideWidgetIds = [...widgets.left, ...widgets.right].map((w) => w.id);
+const title = i18n(I18nKey.siteDashboard);
 ---
 
-<MainGridLayout title={title} description="查看站点运行情况和内容统计" page="dashboard">
+<MainGridLayout title={title} description="探索本站的访问脉冲、创作节奏与匿名统计" page="dashboard">
 	<div class={`wc3-grid wd-page ${gridMod}`.trim()}>
-		<!-- 左栏（由后台「页面组件」动态驱动） -->
-		{dashWidgets.left.length > 0 && (
-			<div class="wc3-col wc3-left">
-				{[
-					{ cls: "wc3-top-group", list: dashWidgets.left.filter((w) => w.slot !== "sticky") },
-					{ cls: "wc3-sticky-group", list: dashWidgets.left.filter((w) => w.slot === "sticky") },
-				].map((grp) => grp.list.length > 0 && (
-					<div class={grp.cls}>
-						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
-						{w.id === "dash-status" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">运行状态</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item">
-										<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">在线状态</div><div class="wd-st-val">运行中</div></div>
-									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">运行时间</div><div class="wd-st-val">{uptimeText}</div></div>
-									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">公开文章</div><div class="wd-st-val">{stats.article_count}</div></div>
-									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">公开动态</div><div class="wd-st-val">{stats.diary_count}</div></div>
-									</div>
-								</div>
-							</section>
-						)}
-						{w.id === "dash-content" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">内容概览</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">文章数量</div><div class="wd-st-val">{stats.article_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span><div><div class="wd-st-lbl">相册数量</div><div class="wd-st-val">{stats.album_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">照片数量</div><div class="wd-st-val">{stats.photo_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">动态 / 日记数量</div><div class="wd-st-val">{stats.diary_count}</div></div></div>
-								</div>
-							</section>
-						)}
-						{w.id === "dash-today" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">今日流量</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
-								</div>
-							</section>
-						)}
-						{!w.id.startsWith("dash-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
-							</div>
-						))}
-					</div>
-				))}
-			</div>
-		)}
-
-		<!-- 中栏：头部 + 2x2 大指标卡 + 热门页面 -->
-		<div class="wc3-col wc3-center">
-			<section class="wc3-card">
-				<h1 class="wd-h1"><span class="wd-bar"></span>{i18n(I18nKey.siteDashboard)}</h1>
-				<p class="wd-sub">查看站点运行情况和内容统计</p>
-				<div class="wd-badges">
-					<span class="wd-badge wd-badge-green"><WitchIcon name="mdi:circle-small" class="w-4 h-4" /> 在线状态</span>
-					<span class="wd-badge"><WitchIcon name="mdi:clock-outline" class="w-3.5 h-3.5" /> 运行时间 · {uptimeText}</span>
+		{(["left", "center", "right"] as const).map((side) =>
+			side === "center" ? (
+				<div class="wc3-col wc3-center">
+					<PublicAnalyticsDashboard
+						state={dashboard}
+						days={days}
+						avatar={profile?.profile_image}
+						contentActivity={siteSummary.content_activity ?? []}
+						articleCount={siteSummary.article_count ?? 0}
+						diaryCount={siteSummary.diary_count ?? 0}
+						sideWidgetIds={sideWidgetIds}
+						sections={appearance.layout.dashboardSections}
+					/>
 				</div>
-			</section>
-
-			<div class="wd-metrics-grid">
-				<section class="wc3-card wd-metric">
-					<div>
-						<div class="wd-m-lbl">总访客数</div>
-						<div class="wd-m-val">{stats.total_visitors.toLocaleString()}</div>
-						<div class="wd-m-sub">今日访客：{stats.today_visitors.toLocaleString()}</div>
-					</div>
-					<span class="wd-m-ico" style="background:#ec4899"><WitchIcon name="mdi:account-group-outline" class="w-5 h-5" /></span>
-				</section>
-				<section class="wc3-card wd-metric">
-					<div>
-						<div class="wd-m-lbl">总请求数</div>
-						<div class="wd-m-val">{stats.total_requests.toLocaleString()}</div>
-						<div class="wd-m-sub">今日请求：{stats.today_requests.toLocaleString()}</div>
-					</div>
-					<span class="wd-m-ico" style="background:#0ea5e9"><WitchIcon name="mdi:swap-horizontal" class="w-5 h-5" /></span>
-				</section>
-				<section class="wc3-card wd-metric">
-					<div>
-						<div class="wd-m-lbl">运行时间</div>
-						<div class="wd-m-val">{uptimeText}</div>
-						<div class="wd-m-sub">自启动以来的累计运行时间</div>
-					</div>
-					<span class="wd-m-ico" style="background:#a855f7"><WitchIcon name="mdi:clock-time-four-outline" class="w-5 h-5" /></span>
-				</section>
-				<section class="wc3-card wd-metric">
-					<div>
-						<div class="wd-m-lbl">公开文章</div>
-						<div class="wd-m-val">{stats.article_count}</div>
-						<div class="wd-m-sub">访客可直接阅读的文章</div>
-					</div>
-					<span class="wd-m-ico" style="background:#10b981"><WitchIcon name="mdi:chip" class="w-5 h-5" /></span>
-				</section>
-			</div>
-
-			<section class="wc3-card">
-				<h2 class="wd-sec-title"><WitchIcon name="mdi:trending-up" class="w-5 h-5 wd-sec-ico" /> 热门页面</h2>
-				{!stats.top_pages || stats.top_pages.length === 0 ? (
-					<p class="text-50 text-sm">暂无访问统计记录</p>
-				) : (
-					<div class="wd-top-grid">
-						{stats.top_pages.slice(0, 6).map((p, idx) => (
-							<div class="wd-top-item">
-								<div class="wd-top-row">
-									<span class="wd-top-idx">{String(idx + 1).padStart(2, "0")}</span>
-									<span class="wd-top-path" title={p.path}>{p.path}</span>
-									<span class="wd-top-cnt">{p.count.toLocaleString()}次访问</span>
-								</div>
-								<div class="wd-top-bar">
-									<div style={`width:${Math.max(8, Math.round((p.count / maxPageCount) * 100))}%`}></div>
-								</div>
-							</div>
-						))}
-					</div>
-				)}
-			</section>
-		</div>
-
-		<!-- 右栏（由后台「页面组件」动态驱动） -->
-		{dashWidgets.right.length > 0 && (
-			<div class="wc3-col wc3-right">
-				{[
-					{ cls: "wc3-top-group", list: dashWidgets.right.filter((w) => w.slot !== "sticky") },
-					{ cls: "wc3-sticky-group", list: dashWidgets.right.filter((w) => w.slot === "sticky") },
-				].map((grp) => grp.list.length > 0 && (
-					<div class={grp.cls}>
-						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
-						{w.id === "dash-status" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">运行状态</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item">
-										<span class="wd-st-ico wd-ico-green"><WitchIcon name="mdi:check-circle-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">在线状态</div><div class="wd-st-val">运行中</div></div>
+			) : (
+				widgets[side].length > 0 && (
+					<div class={`wc3-col wc3-${side}`}>
+						{[
+							{ cls: "wc3-top-group", list: widgets[side].filter((w) => w.slot !== "sticky") },
+							{ cls: "wc3-sticky-group", list: widgets[side].filter((w) => w.slot === "sticky") },
+						].map(
+							(group) =>
+								group.list.length > 0 && (
+									<div class={group.cls}>
+										{group.list.map((item) => (
+											<div data-design-widget={design ? item.id : undefined} {...widgetItemHostAttrs(item)}>
+												<UniversalWidgetRenderer item={item} useWitchProfile={true} />
+											</div>
+										))}
 									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:clock-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">运行时间</div><div class="wd-st-val">{uptimeText}</div></div>
-									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">公开文章</div><div class="wd-st-val">{stats.article_count}</div></div>
-									</div>
-									<div class="wd-st-item">
-										<span class="wd-st-ico"><WitchIcon name="mdi:message-outline" class="w-4 h-4" /></span>
-										<div><div class="wd-st-lbl">公开动态</div><div class="wd-st-val">{stats.diary_count}</div></div>
-									</div>
-								</div>
-							</section>
+								),
 						)}
-						{w.id === "dash-content" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">内容概览</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:file-document-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">文章数量</div><div class="wd-st-val">{stats.article_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-album" class="w-4 h-4" /></span><div><div class="wd-st-lbl">相册数量</div><div class="wd-st-val">{stats.album_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:image-multiple-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">照片数量</div><div class="wd-st-val">{stats.photo_count}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:book-open-page-variant-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">动态 / 日记数量</div><div class="wd-st-val">{stats.diary_count}</div></div></div>
-								</div>
-							</section>
-						)}
-						{w.id === "dash-today" && (
-							<section class="wc3-card">
-								<h3 class="wd-side-title">今日流量</h3>
-								<div class="wd-status-list">
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:swap-horizontal" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日请求</div><div class="wd-st-val">{stats.today_requests.toLocaleString()}</div></div></div>
-									<div class="wd-st-item"><span class="wd-st-ico"><WitchIcon name="mdi:account-outline" class="w-4 h-4" /></span><div><div class="wd-st-lbl">今日访客</div><div class="wd-st-val">{stats.today_visitors.toLocaleString()}</div></div></div>
-								</div>
-							</section>
-						)}
-						{!w.id.startsWith("dash-") && <UniversalWidgetRenderer item={w} useWitchProfile={true} />}
-							</div>
-						))}
 					</div>
-				))}
-			</div>
+				)
+			),
 		)}
 	</div>
 </MainGridLayout>
-
-<style>
-	.wd-side-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 0.85rem; }
-	.wd-status-list { display: flex; flex-direction: column; gap: 0.65rem; }
-	.wd-st-item {
-		display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0.8rem;
-		border-radius: var(--wc3-radius); background: color-mix(in srgb, var(--primary) 7%, transparent);
-	}
-	.wd-st-ico {
-		width: 2rem; height: 2rem; border-radius: 0.55rem;
-		background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary);
-		display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-	}
-	.wd-ico-green { background: rgba(16, 185, 129, 0.16); color: #059669; }
-	.wd-st-lbl { font-size: 0.72rem; opacity: 0.65; }
-	.wd-st-val { font-size: 0.95rem; font-weight: 800; }
-	.wd-h1 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.45rem; font-weight: 800; margin: 0; }
-	.wd-bar { width: 4px; height: 1.35rem; border-radius: 999px; background: var(--primary); }
-	.wd-sub { font-size: 0.82rem; opacity: 0.65; margin: 0.25rem 0 0; }
-	.wd-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
-	.wd-badge {
-		display: inline-flex; align-items: center; gap: 0.25rem;
-		font-size: 0.74rem; font-weight: 600; padding: 0.22rem 0.7rem;
-		border-radius: 999px; background: var(--wc3-accent-bg); color: var(--primary);
-	}
-	.wd-badge-green { background: rgba(16, 185, 129, 0.14); color: #059669; }
-	.wd-metrics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-	@media (max-width: 640px) { .wd-metrics-grid { grid-template-columns: minmax(0, 1fr); } }
-	.wd-metric { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-	.wd-m-lbl { font-size: 0.82rem; opacity: 0.7; }
-	.wd-m-val { font-size: 1.8rem; font-weight: 800; margin: 0.25rem 0; line-height: 1.15; }
-	.wd-m-sub { font-size: 0.74rem; opacity: 0.6; }
-	.wd-m-ico {
-		width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; color: #fff;
-		display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-	}
-	.wd-sec-title { display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; margin: 0 0 0.9rem; }
-	.wd-sec-ico { color: var(--primary); }
-	.wd-top-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
-	@media (max-width: 640px) { .wd-top-grid { grid-template-columns: minmax(0, 1fr); } }
-	.wd-top-item { padding: 0.65rem 0.75rem; border-radius: 0.75rem; background: color-mix(in srgb, var(--primary) 5%, transparent); }
-	.wd-top-row { display: flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; margin-bottom: 0.4rem; }
-	.wd-top-idx { background: var(--primary); color: #fff; font-weight: 800; font-size: 0.68rem; padding: 0.1rem 0.35rem; border-radius: 0.35rem; flex-shrink: 0; }
-	.wd-top-path { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-	.wd-top-cnt { opacity: 0.62; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-	.wd-top-bar { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
-	.wd-top-bar > div { height: 100%; border-radius: 999px; background: var(--primary); }
-</style>

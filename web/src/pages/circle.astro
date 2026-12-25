@@ -9,6 +9,8 @@ import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
+import {cardInstanceId} from "@utils/card-instance-id";
 import { requestProfile } from "@utils/preview";
 import { section, type FriendCirclePayload } from "@utils/sections";
 
@@ -64,7 +66,7 @@ const pageTitle = "朋友圈";
 const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋友们的精神角落。";
 ---
 
-<MainGridLayout title={pageTitle} description={pageDescription} page="circle">
+<MainGridLayout title={pageTitle} description={pageDescription} page="circle" centerCardInstances={design?[]:articles.map(row=>cardInstanceId("circle-article",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid fc-page ${gridMod}`.trim()} data-circle-root>
 		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
 		{circleWidgets.left.length > 0 && (
@@ -75,7 +77,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "circle-stats" && (
 							<section class="wc3-card fc-stat-widget">
 								<div class="fc-widget-head">
@@ -207,7 +209,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 
 		<!-- ==================== 中栏：Hero + 3D 随机一篇文章 + 搜索排序 + 2列楼层文章网格 + 分页 ==================== -->
 		<div class="wc3-col wc3-center">
-			<section class="wc3-card fc-hero-card">
+			<section class="wc3-card fc-hero-card" data-center-card="circle-hero">
 				<div class="fc-hero-top">
 					<div class="fc-hero-heading">
 						<span class="fc-hero-icon">
@@ -237,7 +239,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 			<!-- 3D 倾斜「随机一篇文章」卡片 (Firefly-hyde 灵感) -->
 			{articles.length > 0 && (
 				<section class="fc-random-wrap" id="fc-random-card">
-					<div class="fc-random-card" id="fc-random-tilt">
+					<div class="fc-random-card" data-center-card="circle-random" id="fc-random-tilt">
 						<div class="fc-random-sheen" aria-hidden="true"></div>
 						<div class="fc-random-top">
 							<span class="fc-random-tag">
@@ -280,7 +282,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 			)}
 
 			<!-- 搜索与排序栏 -->
-			<section class="wc3-card fc-toolbar">
+			<section class="wc3-card fc-toolbar" data-center-card="circle-toolbar">
 				<div class="fc-search-box">
 					<span class="fc-search-ico" aria-hidden="true"><WitchIcon name="mdi:magnify" class="w-4 h-4" /></span>
 					<input
@@ -306,7 +308,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 					</div>
 				) : (
 					articles.slice(0, 12).map((art, idx) => (
-						<article class={`fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`}>
+						<article data-center-card="circle-article" data-center-card-instance={design?undefined:cardInstanceId("circle-article",art.id)} class={`fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`}>
 							<span class="fc-floor" aria-hidden="true">#{String(idx + 1).padStart(2, "0")}</span>
 							{art.friend_avatar && (
 								<img
@@ -356,7 +358,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 			</section>
 
 			<!-- 分页控制栏 -->
-			<nav class="wc3-card fc-pagination" id="fc-pagination" aria-label="朋友圈分页" style={articles.length <= 12 ? "display: none;" : ""}>
+			<nav class="wc3-card fc-pagination" data-center-card="circle-pagination" id="fc-pagination" aria-label="朋友圈分页" style={articles.length <= 12 ? "display: none;" : ""}>
 				<button type="button" class="fc-btn fc-btn-soft" id="fc-prev-page" disabled>上一页</button>
 				<span class="fc-page-info" id="fc-page-info">第 1 / {Math.max(1, Math.ceil(articles.length / 12))} 页</span>
 				<button type="button" class="fc-btn fc-btn-soft" id="fc-next-page">下一页</button>
@@ -372,7 +374,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "circle-stats" && (
 							<section class="wc3-card fc-stat-widget">
 								<div class="fc-widget-head">

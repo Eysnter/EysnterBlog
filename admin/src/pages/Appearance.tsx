@@ -38,6 +38,8 @@ import { useToast } from '../components/useToast';
 import {studioLocalAsset, type StudioGroup} from '../components/StudioSettingsGroups';
 import {createPortal} from 'react-dom';
 import PageWidgetsManager from '../components/PageWidgetsManager';
+import { SiteSkinPresetSection, CreativeAtmosphereSection } from '../components/AppearanceSkinAndEffects';
+import type { DashboardSectionPref } from '../components/WidgetStudioExtras';
 import {StyleChoices} from '../components/StyleChoices';
 import AppearanceLivePreview from '../components/AppearanceLivePreview';
 import {ArticleStyleSample} from '../components/StyleThumbnail';
@@ -45,7 +47,16 @@ import {
   DEFAULT_PAGE_WIDGETS,
   clonePageWidgets,
   normalizeAdminPageWidgets,
+  sanitizeCustomWidgets,
+  sanitizeCenterCardBackgrounds,
+  sanitizeCardBgPresets,
+  applyCenterCardBackgroundChange,
+  clearSideBackgrounds,
+  findDuplicateSideBackgrounds,
+  type CenterCardBackgrounds,
+  type CardBgPreset,
   WIDGET_CATALOG_MAP,
+  type CustomWidgetDef,
   type PageWidgetId,
   type PageWidgetScope,
   type PageWidgetsConfig,
@@ -131,6 +142,7 @@ export interface AppearanceSettings {
     texturePreset: 'none' | 'starlight' | 'cyber-dots' | 'topography' | 'geometric' | 'sakura';
     textureOpacity: number;
     textureMotion: boolean;
+    skinPreset: 'default' | 'sakura-story' | 'starlight-neon' | 'qinglan-scroll' | 'sunset-amber' | 'minimal-paper';
   };
   banner: {
     desktopImages: string[];
@@ -172,6 +184,10 @@ export interface AppearanceSettings {
     showTitleAccentBar: boolean;
     brandIconMode: BrandIconMode;
     brandCustomIcon: string;
+    showCategoryBar: boolean;
+    dashboardSections: DashboardSectionPref[];
+  centerCardBackgrounds: CenterCardBackgrounds;
+  cardBgPresets: CardBgPreset[];
   };
   sidebar: {
     enable: boolean;
@@ -251,7 +267,21 @@ export interface AppearanceSettings {
       texture: boolean;
     };
     customCss: string;
+    particles: {
+      enable: boolean;
+      style: 'sakura' | 'stardust' | 'snow' | 'firefly';
+      density: 'low' | 'medium' | 'high';
+    };
+    calendarMilestones: Array<{ month: number; day: number; label: string; emoji?: string }>;
+    greetingSignature: string;
+    comments: {
+      enable: boolean;
+      requireModeration: boolean;
+      guestbookWelcome: string;
+      blockedKeywords: string;
+    };
   };
+  customWidgets: CustomWidgetDef[];
   pageWidgets: PageWidgetsConfig;
   /** 后台管理界面样式（由「系统 → 后台样式」维护，保存博客外观时原样透传保留） */
   adminUi?: Record<string, unknown>;
@@ -275,6 +305,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     texturePreset: 'starlight',
     textureOpacity: 0.12,
     textureMotion: true,
+    skinPreset: 'default',
   },
   banner: {
     desktopImages: [],
@@ -316,6 +347,17 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     showTitleAccentBar: true,
     brandIconMode: 'accent',
     brandCustomIcon: '',
+    showCategoryBar: true,
+    centerCardBackgrounds: {},
+    cardBgPresets: [],
+    dashboardSections: [
+      { id: 'metrics', visible: true },
+      { id: 'trend', visible: true },
+      { id: 'rhythm', visible: true },
+      { id: 'activity', visible: true },
+      { id: 'donuts', visible: true },
+      { id: 'map', visible: true },
+    ],
   },
   sidebar: {
     enable: true,
@@ -410,7 +452,21 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
       texture: true,
     },
     customCss: '',
+    particles: {
+      enable: true,
+      style: 'sakura',
+      density: 'low',
+    },
+    calendarMilestones: [{ month: 3, day: 20, label: '博客建站纪念日', emoji: '🎂' }],
+    greetingSignature: '',
+    comments: {
+      enable: true,
+      requireModeration: false,
+      guestbookWelcome: '欢迎来到 Eysnter 的星光留言板！无论路过打卡、交流技术还是交换友链，都欢迎留下你的脚印 ✨',
+      blockedKeywords: '',
+    },
   },
+  customWidgets: [],
   pageWidgets: clonePageWidgets(DEFAULT_PAGE_WIDGETS),
 };
 
@@ -892,6 +948,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
     layout: {
       ...DEFAULT_SETTINGS.layout,
       ...(s.layout || {}),
+      listMode: ["grid", "grid-2", "grid-3"].includes(String(s.layout?.listMode)) ? "grid" : "list",
       coverCategoryBadgeMode:
         s.layout?.coverCategoryBadgeMode === 'off' ||
         s.layout?.coverCategoryBadgeMode === 'cover-only' ||
@@ -900,6 +957,12 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
           : s.layout?.showCoverCategoryBadge
             ? 'cover-only'
             : 'off',
+      showCategoryBar: typeof s.layout?.showCategoryBar === 'boolean' ? s.layout.showCategoryBar : true,
+      centerCardBackgrounds: sanitizeCenterCardBackgrounds(s.layout?.centerCardBackgrounds),
+        cardBgPresets: sanitizeCardBgPresets(s.layout?.cardBgPresets),
+        dashboardSections: Array.isArray(s.layout?.dashboardSections) && s.layout!.dashboardSections.length > 0
+        ? s.layout!.dashboardSections
+        : DEFAULT_SETTINGS.layout.dashboardSections.map((x) => ({ ...x })),
     },
     sidebar: {
       ...DEFAULT_SETTINGS.sidebar,
@@ -933,7 +996,20 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
         ...(s.extras?.mascot || {}),
         model: 'langcore',
       },
+      particles: {
+        ...DEFAULT_SETTINGS.extras.particles,
+        ...(s.extras?.particles || {}),
+      },
+      calendarMilestones: Array.isArray(s.extras?.calendarMilestones)
+        ? s.extras!.calendarMilestones
+        : DEFAULT_SETTINGS.extras.calendarMilestones.map((m) => ({ ...m })),
+      greetingSignature: typeof s.extras?.greetingSignature === 'string' ? s.extras.greetingSignature : '',
+      comments: {
+        ...DEFAULT_SETTINGS.extras.comments,
+        ...(s.extras?.comments || {}),
+      },
     },
+    customWidgets: sanitizeCustomWidgets(s.customWidgets),
     pageWidgets: normalizeAdminPageWidgets(
       s.pageWidgets,
       fullWidgets,
@@ -2772,7 +2848,6 @@ export default function Appearance() {
               <Sparkles size={18} />
               全站卡片边框高亮与文章卡片悬停交互
             </h2>
-
             <div className="appearance-field">
               <label>全站任意卡片悬停高亮边框（文章卡 + 侧栏资料/公告/统计/日历/标签/音乐等全部卡片）</label>
               <StyleChoices kind="border-hover" label="卡片悬停高亮边框" options={GLOBAL_CARD_BORDER_OPTIONS} value={settings.layout.globalCardBorderHover} onChange={v=>setSettings(p=>({...p,layout:{...p.layout,globalCardBorderHover:v}}))}/>
@@ -3560,7 +3635,7 @@ export default function Appearance() {
       </header>
 
       {/* 1. 配色与背景 */}
-      {activeTab === 'theme' && <>{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
+      {activeTab === 'theme' && <><SiteSkinPresetSection settings={settings} setSettings={setSettings} />{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
 
       {/* 2. 页面与列表布局 */}
       {activeTab === 'layout' && <>{renderGroup('geometry')}{renderGroup('cardDetails')}{renderGroup('feed')}{renderGroup('sides')}</>}
@@ -3572,6 +3647,31 @@ export default function Appearance() {
             fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
             onConfigure={(id,scope,col)=>setWidgetTarget({id,scope,col})}
             value={settings.pageWidgets}
+            customWidgets={settings.customWidgets}
+            onCustomWidgetsChange={(nextCustom) =>
+              setSettings((prev) => ({ ...prev, customWidgets: nextCustom }))
+            }
+            centerConfig={{
+              showCategoryBar: settings.layout.showCategoryBar,
+              dashboardSections: settings.layout.dashboardSections,
+              backgrounds:settings.layout.centerCardBackgrounds,
+              presets:settings.layout.cardBgPresets,
+              onPresets:(v)=>setSettings(prev=>({...prev,layout:{...prev.layout,cardBgPresets:sanitizeCardBgPresets(v)}})),
+              onChangeCenterBg:async(key,bg,target)=>{
+                if(target&&!await confirmation.request({title:'批量应用中央卡片背景？',message:target==='page'?'将修改当前页面所有主栏卡片的通用背景，保留每篇文章独立配置与左右栏。':'将修改所有页面主栏卡片的通用背景，保留每篇文章独立配置与左右栏。',confirmText:'确认应用主栏',cancelText:'取消'}))return;
+                setSettings(prev=>({...prev,layout:{...prev.layout,centerCardBackgrounds:applyCenterCardBackgroundChange(prev.layout.centerCardBackgrounds,key,bg,target)}}));
+              },
+              onRepairSideBg:async(scope)=>{
+                const ids=findDuplicateSideBackgrounds(settings.pageWidgets[scope],settings.layout.centerCardBackgrounds,scope);
+                if(!ids.length)return;
+                if(!await confirmation.request({title:'清除重复的左右栏背景？',message:'将恢复 '+ids.length+' 张与主栏完全相同的左右栏卡片背景为默认值；保留位置、内容、其他自定义背景及主栏设置。',confirmText:'仅清理重复背景',cancelText:'取消'}))return;
+                setSettings(prev=>({...prev,pageWidgets:{...prev.pageWidgets,[scope]:clearSideBackgrounds(prev.pageWidgets[scope],findDuplicateSideBackgrounds(prev.pageWidgets[scope],prev.layout.centerCardBackgrounds,scope))}}));
+              },
+              onChangeCategoryBar: (v) =>
+                setSettings((prev) => ({ ...prev, layout: { ...prev.layout, showCategoryBar: v } })),
+              onChangeDashboardSections: (v) =>
+                setSettings((prev) => ({ ...prev, layout: { ...prev.layout, dashboardSections: v } })),
+            }}
             appearance={{
               theme:settings.theme,banner:settings.banner,fonts:settings.fonts,layout:settings.layout,
               sidebar:{side:settings.sidebar.side,enable:settings.sidebar.enable,arrangement:settings.sidebar.arrangement,
@@ -3926,6 +4026,8 @@ export default function Appearance() {
               </>
             )}
           </section>
+
+          <CreativeAtmosphereSection settings={settings} setSettings={setSettings} />
 
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">访客显示设置面板权限</h2>

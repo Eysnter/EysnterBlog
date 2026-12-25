@@ -1,4 +1,5 @@
 import { unified } from "@astrojs/markdown-remark";
+import { visit } from "unist-util-visit";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeComponents from "rehype-components"; /* Render the custom directive content */
 import rehypeKatex from "rehype-katex";
@@ -217,3 +218,20 @@ export function createSiteMarkdownProcessor(
  * 避免两处配置漂移。
  */
 export const siteMarkdownProcessor = createSiteMarkdownProcessor();
+
+/** DB article source is untrusted. Do not load the project-file expansion
+ * parser or directory readers; static file-based Markdown retains them.
+ * Pass original fenced metadata through the HAST code node as bounded data,
+ * not executable code. The EC wrapper validates all metadata before use. */
+function carryDatabaseFenceMetadata() {
+ return tree=>visit(tree,"element",node=>{
+  if(node.tagName==="code"&&typeof node.data?.meta==="string"&&node.data.meta.length<=2048){
+   node.properties={...node.properties,"data-ec-meta":Buffer.from(node.data.meta,"utf8").toString("base64url")};
+  }
+ });
+}
+export function createDatabaseMarkdownProcessor() {
+ const remarkPlugins=siteRemarkPlugins.filter(plugin=>plugin!==remarkIncludes)
+  .map(plugin=>plugin===remarkCodeTree?[remarkCodeTree,{allowDirectoryImports:false}]:plugin);
+ return unified({remarkPlugins,rehypePlugins:[carryDatabaseFenceMetadata,...siteRehypePlugins]});
+}

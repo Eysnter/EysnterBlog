@@ -1,18 +1,18 @@
 import { defineMiddleware } from "astro:middleware";
 import { GET as getWorkbenchFrame } from "./pages/_workbench-frame";
+import { LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT, workbenchIngress } from "./utils/workbench-ingress";
 import { activeAppearancePreview, projectAppearanceDraft, runAppearancePreview } from "@utils/appearance-preview-context";
 import { readArticles } from "@utils/preview";
 import { DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
-import { inlineAppearancePreviewFonts } from "@utils/appearance-preview-fonts";
+import { inlineAppearancePreviewFonts, previewFontDelivery, absoluteAppearancePreviewFonts, workbenchAppearancePreviewFonts, serveWorkbenchFont, compactDesignPreviewHtml } from "@utils/appearance-preview-fonts";
 
 const ROUTE="/_appearance-preview";
-const ORIGINS=new Set(["http://127.0.0.1:15173","http://localhost:15173"]);
-const HOSTS=new Set(["127.0.0.1","localhost"]);
+const ORIGINS=new Set([...LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT]);
+
 const PAGES:Record<string,string>={home:"/",default:"/about/",friends:"/friends/",circle:"/circle/",music:"/music/",skills:"/skills/",dashboard:"/dashboard/"};
 const MAX_BYTES=64*1024;
 const MAX_HTML=8*1024*1024;
 const endpoint=(pathname:string)=>pathname===ROUTE||pathname===ROUTE+"/";
-const localAddress=(address:string)=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(address);
 function headers(origin?:string){const h=new Headers({"Cache-Control":"private, no-store, max-age=0","Vary":"Origin","Content-Type":"application/json; charset=utf-8","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"});if(origin&&ORIGINS.has(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(payload:unknown,status:number,origin?:string){return new Response(JSON.stringify(payload),{status,headers:headers(origin)})}
 async function readBody(request:Request):Promise<unknown>{
@@ -25,7 +25,8 @@ async function readBody(request:Request):Promise<unknown>{
  return JSON.parse(new TextDecoder().decode(data));
 }
 export const onRequest=defineMiddleware(async(context,next)=>{
- // Astro skips underscore-prefixed page files. The local-only broker is
+ const font=serveWorkbenchFont(context.url.pathname,context.request.method);if(font)return font;
+ // Astro skips underscore-prefixed page files. The restricted broker is
  // deliberately dispatched here, just like the appearance preview endpoint.
  if(context.url.pathname==="/_workbench-frame"||context.url.pathname==="/_workbench-frame/"){
   if(context.request.method!=="GET")return new Response("Not found",{status:404,headers:{"Cache-Control":"no-store"}});
@@ -34,9 +35,10 @@ export const onRequest=defineMiddleware(async(context,next)=>{
 
  if(!endpoint(context.url.pathname)||activeAppearancePreview())return next();
  const request=context.request,origin=request.headers.get("origin")||"";
- let local=false;try{local=localAddress(context.clientAddress)}catch{}
- // This is intentionally only an admin local-development feature. Do not honor forwarding headers.
- if(!local||!HOSTS.has(context.url.hostname)||!ORIGINS.has(origin)||request.headers.has("forwarded")||request.headers.has("x-forwarded-for")||request.headers.has("x-forwarded-host")||request.headers.has("authorization")||request.headers.has("cookie")||process.env.BLOG_PUBLIC_ORIGIN)return reply({error:"preview unavailable"},403);
+ let address="";try{address=context.clientAddress}catch{}
+ // Allow only the existing loopback or explicitly configured production pair.
+ const ingress=workbenchIngress(request, context.url, address, process.env, "preview");
+ if(!ingress)return reply({error:"preview unavailable"},403);
  if(request.method==="OPTIONS"){
   if(request.headers.get("access-control-request-method")!=="POST")return reply({error:"method not allowed"},405,origin);
   const requested=(request.headers.get("access-control-request-headers")||"").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
@@ -72,9 +74,12 @@ export const onRequest=defineMiddleware(async(context,next)=>{
    const rewriteRequest=new Request(new URL(path,context.url.origin),{method:"GET",headers:{Accept:"text/html"}});
    const response=await context.rewrite(rewriteRequest);
    if(response.status!==200||!response.headers.get("content-type")?.includes("text/html"))return reply({error:"public page unavailable"},purpose==="design"&&response.status===503?503:502,origin);
-   const html=await response.text();
+   const fullHtml=await response.text();
+   const html=purpose==='design'?compactDesignPreviewHtml(fullHtml):fullHtml;
    if(html.length>MAX_HTML||!html.includes("data-appearance-preview="))return reply({error:"preview render unavailable"},502,origin);
-   return reply({html:inlineAppearancePreviewFonts(html,MAX_HTML),path,purpose},200,origin);
+   // Production font URLs are public immutable assets, not per-draft payloads.
+   const fonts=previewFontDelivery(ingress.frontOrigin,process.env);
+   return reply({html:fonts==="public"?absoluteAppearancePreviewFonts(html):purpose==="design"?workbenchAppearancePreviewFonts(html,ingress.frontOrigin):inlineAppearancePreviewFonts(html,MAX_HTML),path,purpose},200,origin);
   });
  }catch(error){
   if(error instanceof Error&&error.message==="size")return reply({error:"preview draft too large"},413,origin);

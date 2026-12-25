@@ -33,12 +33,13 @@ const categoryBars = Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1])
 const recentFive=allTracks.slice(0,5);
 import PortableVinyl from "./PortableVinyl.svelte";
 import {musicConfig, resolveMusicOptions} from "@/config/musicConfig";
+import {availableMusicOptions} from "@utils/music/default-local-assets";
 import {activeAppearancePreview} from "@utils/appearance-preview-context";
 const design=activeAppearancePreview()?.purpose==="design";
 const options=resolveMusicOptions(musicConfig);
 const seen=new Set<string>();
 const playlist=allTracks.filter(t=>{if(!t.id||!t.src||seen.has(t.id))return false;seen.add(t.id);return true}).map(t=>({id:String(t.id),title:t.title,artist:t.artist,source:t.src!,cover:t.cover,duration:t.duration}));
-const playerOptions = options ? {...options,...(playlist.length?{provider:"local" as const,playlist}:{}),...(design?{meting:undefined}: {})} : null;
+const playerOptions = availableMusicOptions(options ? {...options,...(playlist.length?{provider:"local" as const,playlist}:{}),...(design?{meting:undefined}: {})} : null);
 ---
 {w.id === "music-overview" && (
 							<section class="wc3-card">

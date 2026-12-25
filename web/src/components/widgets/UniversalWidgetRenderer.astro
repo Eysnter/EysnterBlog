@@ -3,14 +3,19 @@ import Announcement from "@components/molecules/Announcement.astro";
 import Calendar from "@components/molecules/Calendar.astro";
 import Categories from "@components/molecules/Categories.astro";
 import LatestMoments from "@components/molecules/LatestMoments.astro";
+import RecentCommentsWidget from "@components/molecules/RecentCommentsWidget.astro";
 import QuoteOfTheDay from "@components/molecules/QuoteOfTheDay.astro";
+import TimeProgressWidget from "@components/molecules/TimeProgressWidget.astro";
+import GreetingCardWidget from "@components/molecules/GreetingCardWidget.astro";
+import CustomFreeformWidget from "@components/molecules/CustomFreeformWidget.astro";
 import Series from "@components/molecules/Series.astro";
 import SiteStats from "@components/molecules/SiteStats.astro";
+import VisitStats from "@components/molecules/VisitStats.astro";
 import Tags from "@components/molecules/Tags.astro";
 import WeatherWidget from "@components/molecules/WeatherWidget.astro";
 import Profile from "@components/organisms/Profile.astro";
 import DedicatedWidgetRenderer from "./DedicatedWidgetRenderer.astro";
-import {isUniversalWidgetId} from "@utils/page-widgets";
+import {isCustomWidgetId, isUniversalWidgetId} from "@utils/page-widgets";
 import { musicConfig, resolveMusicOptions } from "@/config/musicConfig";
 import type { PageWidgetItem } from "@utils/page-widgets";
 import type { SidebarWidget } from "@/types/sidebarConfig";
@@ -37,14 +42,19 @@ const widgetConfig = {
 ---
 
 {item.id === "profile" && <Profile />}
-{!isUniversalWidgetId(item.id)&&<DedicatedWidgetRenderer item={item}/>}
+{isCustomWidgetId(item.id) && <CustomFreeformWidget id={item.id} />}
+{!isUniversalWidgetId(item.id) && !isCustomWidgetId(item.id) && <DedicatedWidgetRenderer item={item}/>}
 {item.id === "announcement" && <Announcement />}
 {item.id === "categories" && <Categories widget={widgetConfig as Extract<SidebarWidget, { type: "categories" }>} />}
 {item.id === "series" && <Series widget={widgetConfig as Extract<SidebarWidget, { type: "series" }>} />}
 {item.id === "tags" && <Tags widget={widgetConfig as Extract<SidebarWidget, { type: "tags" }>} />}
 {item.id === "stats" && <SiteStats widget={widgetConfig as Extract<SidebarWidget, { type: "stats" }>} />}
+{item.id === "visit-stats" && <VisitStats />}
 {item.id === "calendar" && <Calendar widget={widgetConfig as Extract<SidebarWidget, { type: "calendar" }>} />}
 {item.id === "music" && MusicSidebar && <MusicSidebar widget={widgetConfig as Extract<SidebarWidget, { type: "music" }>} />}
 {item.id === "latest-moments" && <LatestMoments widget={widgetConfig as Extract<SidebarWidget, { type: "latest-moments" }>} />}
+{item.id === "recent-comments" && <RecentCommentsWidget widget={widgetConfig as Extract<SidebarWidget, { type: "recent-comments" }>} />}
 {item.id === "weather" && <WeatherWidget />}
 {item.id === "quote" && <QuoteOfTheDay />}
+{item.id === "time-progress" && <TimeProgressWidget />}
+{item.id === "greeting-card" && <GreetingCardWidget />}

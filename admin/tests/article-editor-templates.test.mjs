@@ -37,3 +37,17 @@ test('unknown commands, oversized selections and empty gallery do not mutate edi
  assert.equal(articleTemplate('code','ts','a'.repeat(120001)),undefined);
  assert.equal(articleTemplate('grid'),undefined);
 });
+test('video insertion includes complete preload-auto DSL and selects the editable placeholder',()=>{
+ const variants=[['bilibili','bvid','VIDEO_ID',' p=1'],['youtube','id','VIDEO_ID',''],['acfun','acid','VIDEO_ID',''],['artplayer','src','VIDEO_URL','']];
+ for(const [command,key,placeholder,part] of variants){
+  const result=articleTemplate(command);
+  assert.equal(result.text,`::${command}{${key}="${placeholder}" title="\u793a\u4f8b"${part} preload="auto"}`);
+  assert.equal(result.text.slice(result.selectStart,result.selectEnd),placeholder);
+ }
+});
+test('video selected identifiers match the actual provider grammar and unsafe input is rejected',()=>{
+ for(const [command,value] of [['bilibili','BV1fK4y1s7Qf'],['youtube','AbCdEfGhI_2'],['acfun','ac12345'],['artplayer','https://example.invalid/demo.mp4'],['artplayer','/assets/demo.mp4']]){
+  const result=articleTemplate(command,undefined,value);assert.ok(result,command);assert.equal(result.text.slice(result.selectStart,result.selectEnd),value);assert.match(result.text,/preload="auto"/);
+ }
+ for(const [command,value] of [['bilibili','BV_bad'],['youtube','short'],['acfun','not-acfun'],['artplayer','javascript:alert(1)'],['artplayer','https://'],['artplayer','//bad.invalid/test'],['artplayer','https://user:password@example.invalid/'],['youtube','abc" preload="auto'],['bilibili','BV1fK4y1s7Qf\n::github{}']])assert.equal(articleTemplate(command,undefined,value),undefined,command+' '+value);
+});

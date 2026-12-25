@@ -2,7 +2,7 @@ import re
 from typing import List, Optional, Tuple
 
 from loguru import logger
-from sqlalchemy import desc, or_
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -20,6 +20,11 @@ from app.services.minio_service import minio_service as _minio_singleton
 from app.services.storage_cleanup import discard_object
 
 
+def admin_article_order_date():
+    """Unscheduled drafts use their creation date; explicit dates retain priority."""
+    return func.coalesce(MDFile.published, func.date(MDFile.created_at))
+
+
 class MDFileService:
     """MD文件服务类"""
 
@@ -33,6 +38,7 @@ class MDFileService:
         user_id: Optional[int] = None,
         refresh_url: bool = True,
         check_permission: bool = True,
+        repair_proxy_url: bool = True,
     ) -> MDFile:
         """获取MD文件
 
@@ -71,7 +77,7 @@ class MDFileService:
             db.commit()
 
         # 设置proxy_url（如果尚未设置）
-        if not file.proxy_url:
+        if repair_proxy_url and not file.proxy_url:
             file.proxy_url = f"{MD_PROXY_URL_PREFIX}{file_id}"
             db.commit()
 
@@ -86,6 +92,7 @@ class MDFileService:
         is_public: Optional[bool] = None,
         search: Optional[str] = None,
         refresh_private_urls: bool = True,
+        admin_date_fallback: bool = False,
     ) -> Tuple[List[MDFile], int]:
         """获取MD文件列表"""
         query = db.query(MDFile)
@@ -117,7 +124,7 @@ class MDFileService:
             query.order_by(
                 desc(MDFile.pinned),
                 desc(MDFile.sort_order),
-                desc(MDFile.published),
+                desc(admin_article_order_date() if admin_date_fallback else MDFile.published),
                 desc(MDFile.created_at),
                 desc(MDFile.id),
             )
@@ -341,7 +348,8 @@ class MDFileService:
         self, db: Session, file_id: int, user_id: Optional[int] = None
     ) -> str:
         """获取MD文件内容"""
-        file = self.get_file(db, file_id, user_id)
+        # Reading storage bytes does not need a signed URL or a database repair.
+        file = self.get_file(db, file_id, user_id, refresh_url=False, repair_proxy_url=False)
 
         # 直接从object_name指向的位置获取内容
         # 由于修复后的object_name会根据公开状态指向正确的位置
@@ -379,3 +387,5 @@ class MDFileService:
         """写入文件的代理 URL（首次代理访问时回填；调用方负责提交会话生命周期）"""
         db.query(MDFile).filter(MDFile.id == file_id).update({"proxy_url": proxy_url})
         db.commit()
+
+

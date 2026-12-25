@@ -39,3 +39,6 @@
 .article-markdown-source-editor .cm-article-marker-tip{background:color-mix(in srgb,#56a283 22%,transparent)}
 .article-markdown-source-editor .cm-article-underline{text-decoration:underline;text-decoration-color:var(--aw-accent,#ad5278)}
 .article-markdown-source-editor .cm-article-wavy{text-decoration:underline wavy var(--aw-accent,#ad5278)}
+.article-markdown-source-editor .cm-article-dsl-directive{color:var(--ac-source-keyword);font-weight:650}
+.article-markdown-source-editor .cm-article-dsl-annotation{color:var(--ac-source-type);font-weight:600}
+.article-markdown-source-editor .cm-article-dsl-math{color:var(--ac-source-function)}

@@ -8,6 +8,8 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { normalizePageSize } from "../utils/pagination";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { DESIGN_COVER } from "@utils/design-preview-fixtures";
+import { articleCenterCardInstance } from "@utils/card-instance-id";
+import { readPublicArticleVisits } from "@utils/public-article-visits";
 const design = activeAppearancePreview()?.purpose === "design";
 
 export const prerender = false;
@@ -35,13 +37,14 @@ const resolveCover = (p: Article) => {
 };
 const data=posts.slice(start,start+size).map(p=>({id:p.slug,url:"/posts/"+p.slug+"/",data:{...p,image:resolveCover(p),updated:new Date(p.updated),published:new Date(p.published)}}));
 const page={data,start,end:start+data.length-1,size,total:posts.length,currentPage,lastPage,url:{current:link(currentPage),prev:currentPage>1?link(currentPage-1):undefined,next:currentPage<lastPage?link(currentPage+1):undefined,first:"/",last:link(lastPage)}};
+const articleVisits=await readPublicArticleVisits(posts.slice(start,start+size).map(post=>post.id),profile);
 const len = page.data.length;
 const sampleFeed = design && activeAppearancePreview()?.feedEmpty === true;
 ---
 
-<MainGridLayout page="home">
+<MainGridLayout page="home" centerCardInstances={data.map(p=>articleCenterCardInstance(p.data as unknown as Record<string,unknown>,design)).filter((id):id is NonNullable<typeof id>=>!!id)}>
     {sampleFeed && <p class="text-sm opacity-75 mb-3" data-design-feed-empty>暂无公开文章 · 以下为设计预览样例，不会发布。</p>}
     {!len && <p>暂无公开文章</p>}
-    <PostPage page={page} layout={appearance.layout}></PostPage>
+    <PostPage page={page} layout={appearance.layout} articleVisits={articleVisits}></PostPage>
     <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
 </MainGridLayout>

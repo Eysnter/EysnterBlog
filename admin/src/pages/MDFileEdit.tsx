@@ -4,8 +4,10 @@ import { ChevronLeft, Sparkles, Loader2, Maximize2, Minimize2, Settings2, PanelL
 import { MdService } from '../services';
 import type { MDFileCreate, MDFileUpdate, MDFileWithContent } from '../services';
 import { aiApi } from '../services/aiApi';
-import { parseFrontmatter, serializeFrontmatter, type FrontmatterMeta } from '../utils/frontmatter';
+import { parseFrontmatter, serializeFrontmatter, mergeArticleServerMetadata, type FrontmatterMeta } from '../utils/frontmatter';
 import { requestError } from '../utils/requestError';
+import { articleServerFingerprint, savedArticleServerFingerprint } from '../utils/articleServerVersion';
+import { useToast } from '../components/useToast';
 import { getCurrentUser } from '../utils/auth';
 import { emptyArticleForm, useArticleLocalDraft, type ArticleForm } from '../utils/articleLocalDraft';
 import ArticleStudioPreview from '../components/ArticleStudioPreview';
@@ -81,6 +83,8 @@ function LeaveEditor({onStay,onLeave,saving,local}:{onStay:()=>void;onLeave:()=>
 function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   const isEdit = !!id;
   const pending = useRef(false);
+  const serverFingerprint=useRef<string|null>(null);
+  const toast=useToast();
   const original = useRef<{ content: string; meta: FrontmatterMeta } | undefined>(undefined);
   const [ready, setReady] = useState(!isEdit);
   const [attempt, setAttempt] = useState(0);
@@ -104,6 +108,19 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   const [mobileMore,setMobileMore]=useState(false);
   const mobileMoreButton=useRef<HTMLButtonElement>(null),mobileMoreMenu=useRef<HTMLDivElement>(null);
   const metadataDialog=useRef<HTMLDialogElement>(null);
+  const [settingsForm,setSettingsForm]=useState<ArticleForm|null>(null);
+  const settings=settingsForm??formData, settingsSession=useRef(0);
+  const [settingsTab,setSettingsTab]=useState<'basic'|'cover'|'publish'|'advanced'>('basic');
+  const [taxonomy,setTaxonomy]=useState<{categories:string[];subcategories:string[];tags:string[]}>({categories:[],subcategories:[],tags:[]});
+  const [newTag,setNewTag]=useState('');
+  function openSettings(){settingsSession.current++;setSettingsForm({...formData});setSettingsTab('basic');setNewTag('');setMetadata(true)}
+  function closeSettings(){settingsSession.current++;setMetadata(false);setSettingsForm(null)}
+  function updateSettings(edit:(prev:ArticleForm)=>ArticleForm){setSettingsForm(prev=>prev?edit(prev):prev)}
+  function applySettings(){if(!settingsForm||aiTagging)return;setFormData(prev=>({...settingsForm,content:prev.content}));closeSettings()}
+  function addTag(raw:string){const items=[...new Set(raw.split(/[,，]/).map(x=>x.trim()).filter(Boolean))];if(!items.length)return;updateSettings(prev=>({...prev,tags:[...new Set([...prev.tags.split(/[,，]/).map(x=>x.trim()).filter(Boolean),...items])].join(', ')}));setNewTag('')}
+  useEffect(()=>{if(!metadata)return;let active=true;const req=MdService.listMdFilesApiV1MdFilesGet(0,100);void req.then(result=>{if(!active)return;const values=(input:(string|null|undefined)[])=>[...new Set(input.map(x=>(x??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN')).slice(0,100);setTaxonomy({categories:values(result.files.map(f=>f.category)),subcategories:values(result.files.map(f=>f.subcategory)),tags:values(result.files.flatMap(f=>(f.tags??'').split(/[,，]/)))})}).catch(()=>{});return()=>{active=false;req.cancel()}},[metadata]);
+  const [sourceFont,setSourceFont]=useState(()=>{try{const n=Number(localStorage.getItem('eysnter:article-editor-font:v1'));return n>=12&&n<=24?n:15}catch{return 15}});
+  function changeSourceFont(n:number){setSourceFont(n);try{localStorage.setItem('eysnter:article-editor-font:v1',String(n))}catch{/* optional browser preference */}}
   const previewSurface=useRef<HTMLDivElement>(null);
   const [previewWidth,setPreviewWidth]=useState(0),[surfaceWidth,setSurfaceWidth]=useState(720);
   const [approvedOrigins,setApprovedOrigins]=useState<string[]>([]),[imageNotice,setImageNotice]=useState('');
@@ -188,7 +205,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     rememberEditor();
     if(immersiveFallback){setImmersiveFallback(false);return}
     if(document.fullscreenElement===workbench.current){await document.exitFullscreen();return}
-    setMetadata(false);
+    closeSettings();
     if(window.innerWidth>760)setViewMode('split');
     try{if(!workbench.current?.requestFullscreen)throw Error('unsupported');await workbench.current.requestFullscreen()}
     catch{setImmersiveFallback(true)}
@@ -206,7 +223,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
 
 
 
-  const draft=useArticleLocalDraft({userId,articleKey:id??'new',ready:ready&&!loading,serverProtected,form:formData,baseline,revision,onRestore:setFormData});
+  const draft=useArticleLocalDraft({userId,articleKey:id??'new',ready:ready&&!loading,serverProtected:serverProtected||!!settingsForm?.encrypted,form:formData,baseline,revision,onRestore:setFormData});
   const blocker=useBlocker(({currentLocation,nextLocation})=>!bypass.current&&(draft.dirty||pending.current)&&
     (currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search));
   useEffect(()=>{
@@ -233,7 +250,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   const [scrollSync,setScrollSync]=useState(true);
   const [syncTarget,setSyncTarget]=useState<{line:number;sequence:number}>();
   const syncSequence=useRef(0),lastSentLine=useRef<number|null>(null);
-  const editorScrollFrame=useRef(0),editorCursorUntil=useRef(0);
+  const editorScrollFrame=useRef(0),editorCursorUntil=useRef(0),previewFollowFrame=useRef(0);
   const expectedEditorScroll=useRef<{top:number;until:number}|null>(null);
   const composing=useRef(false),compositionBase=useRef<ArticleEditorSnapshot|null>(null);
   const editHistory=useRef(new ArticleEditorHistory(formData.content));
@@ -428,7 +445,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   }
   function handleComposition(active:boolean){
     const editor=sourceEditorRef.current;
-    if(active){composing.current=true;compositionBase.current=editor?editorSnapshot(editor):null;editHistory.current.breakGroup();return}
+    if(active){cancelPreviewFollow();composing.current=true;compositionBase.current=editor?editorSnapshot(editor):null;editHistory.current.breakGroup();return}
     composing.current=false;
     if(editor&&compositionBase.current){
       editHistory.current.record(compositionBase.current,editorSnapshot(editor),'composition');
@@ -487,7 +504,9 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   function updateProgress(editor:ArticleSourceHandle){
     setSourceProgress(Math.round(100*editor.getScrollTop()/Math.max(1,editor.getScrollHeight()-editor.getViewportHeight())));
   }
+  function cancelPreviewFollow(){if(previewFollowFrame.current)cancelAnimationFrame(previewFollowFrame.current);previewFollowFrame.current=0;}
   function markEditorScrollIntent(){
+    cancelPreviewFollow();
     expectedEditorScroll.current=null;editorCursorUntil.current=0;
   }
   function followPreview(line:number,explicitDirectory=false){
@@ -495,10 +514,23 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     const editor=sourceEditorRef.current;if(!editor?.isVisible())return;
     if(editorScrollFrame.current){cancelAnimationFrame(editorScrollFrame.current);editorScrollFrame.current=0;}
     lastSentLine.current=null;
+    cancelPreviewFollow();
+    // CodeMirror estimates offscreen wrapped blocks; after a long jump its
+    // measured geometry may settle a few frames later. Align again without
+    // changing selection or feeding programmatic scroll back to preview.
+    let passes=0;
+    const settle=()=>{
+      if(!editor.isVisible()||composing.current||(!syncActiveRef.current&&!explicitDirectory)){previewFollowFrame.current=0;return}
+      const desired=Math.max(0,Math.min(editor.getScrollHeight()-editor.getViewportHeight(),editor.scrollTopForLine(line)));
+      if(Math.abs(editor.getScrollTop()-desired)>1)setEditorScroll(editor,desired);
+      previewFollowFrame.current=++passes<5?requestAnimationFrame(settle):0;
+    };
+    previewFollowFrame.current=requestAnimationFrame(settle);
     setEditorScroll(editor,editor.scrollTopForLine(line));
     updateHeading(Math.floor(line)-1);
   }
   function followCursor(editor:ArticleSourceHandle,force=false){
+    cancelPreviewFollow();
     if(composing.current)return;
     expectedEditorScroll.current=null;
     editorCursorUntil.current=performance.now()+220;
@@ -509,6 +541,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     sendEditorLine(line,force);
   }
   function rememberEditor(){
+    cancelPreviewFollow();
     const editor=sourceEditorRef.current;
     if(editor?.isVisible())snapshot.current={...editor.getSelection(),scroll:editor.getScrollTop(),line:editor.getVisibleSourceLine(),width:editor.getViewportWidth()};
   }
@@ -532,6 +565,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     setOutline(false);focusFeature(directoryButton);
   }
   const jumpToHeading = (heading: HeadingItem) => {
+    cancelPreviewFollow();
     const editor=sourceEditorRef.current;if(!editor)return;
     let position=0;
     const lines=editor.getValue().split('\n');
@@ -543,6 +577,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     sendEditorLine(heading.line+1,true);
   };
   const handleEditorScroll = () => {
+    if(previewFollowFrame.current)return;
     const editor=sourceEditorRef.current;if(!editor?.isVisible())return;
     const expected=expectedEditorScroll.current;
     if(expected&&performance.now()<expected.until&&Math.abs(editor.getScrollTop()-expected.top)<2)return;
@@ -564,7 +599,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     });
     return()=>cancelAnimationFrame(raf);
   },[syncActive,fullscreen]);
-  useEffect(()=>()=>{if(editorScrollFrame.current)cancelAnimationFrame(editorScrollFrame.current)},[]);
+  useEffect(()=>()=>{if(editorScrollFrame.current)cancelAnimationFrame(editorScrollFrame.current);if(previewFollowFrame.current)cancelAnimationFrame(previewFollowFrame.current)},[]);
 
   useEffect(() => {
     if (!id) return;
@@ -574,19 +609,10 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
         const file: MDFileWithContent = await MdService.getMdFileContentApiV1MdFilesFileIdContentGet(Number(id));
         if (!active) return;
         if (file.id !== Number(id) || typeof file.content !== 'string') throw new Error('返回的文章内容不完整');
-        const { meta, body, hasPinned, hasEncrypted } = parseFrontmatter(file.content);
-        const initial = {
-          ...meta,
-          title: meta.title || file.title || '',
-          description: meta.description || file.description || '',
-          tags: meta.tags.length ? meta.tags : (file.tags || '').split(/[,，]/).map(t => t.trim()).filter(Boolean),
-          published: (meta.published || file.published || '').slice(0, 10),
-          category: (meta.category || file.category || '').trim(),
-          subcategory: (meta.subcategory || file.subcategory || '').trim(),
-          pinned: hasPinned ? meta.pinned : !!file.pinned,
-          encrypted: !!file.encrypted || (hasEncrypted && meta.encrypted),
-        };
-        original.current = { content: file.content, meta: initial };
+        const { meta, body } = parseFrontmatter(file.content);
+        const initial = mergeArticleServerMetadata(meta,file);
+        original.current = { content: file.content, meta };
+        serverFingerprint.current=articleServerFingerprint(file);
         const next={...initial,tags:initial.tags.join(', '),content:body,filename:file.original_filename||'',is_public:!!file.is_public};
         setFormData(next);setBaseline(next);setRevision(revisionOf(file));setServerProtected(!!file.encrypted);setServerChanged(false);
         setReady(true);
@@ -601,13 +627,13 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   }, [id, attempt]);
 
   const handleGenerateMeta = async () => {
-    if (aiTagging) return;
+    if (aiTagging||!settingsForm) return; const session=settingsSession.current;
     const hasExisting =
-      formData.title.trim() ||
-      formData.description.trim() ||
-      formData.category.trim() ||
-      formData.subcategory.trim() ||
-      formData.tags.trim();
+      settings.title.trim() ||
+      settings.description.trim() ||
+      settings.category.trim() ||
+      settings.subcategory.trim() ||
+      settings.tags.trim();
     // AI 生成基于正文，结果应完整覆盖元数据字段；已有内容时需用户确认，避免误覆盖手填值
     if (hasExisting && !confirm('将根据正文重新生成标题、描述、分类、二级目录、标签并覆盖现有内容，确定？')) {
       return;
@@ -615,8 +641,8 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     setAiTagging(true);
     setError('');
     try {
-      const meta = await aiApi.generateMeta(formData.title, formData.content);
-      setFormData((prev) => ({
+      const meta = await aiApi.generateMeta(settings.title, settings.content);
+      if(session!==settingsSession.current)return; updateSettings((prev) => ({
         ...prev,
         title: meta.title || prev.title,
         description: meta.description || prev.description,
@@ -627,7 +653,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
       }));
     } catch (err: unknown) {
       console.error('AI 生成元数据失败:', err);
-      setError('AI 生成失败,请稍后重试');
+      if(session===settingsSession.current)setError('AI 生成失败,请稍后重试');
     } finally {
       setAiTagging(false);
     }
@@ -648,7 +674,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
 
   // 表单提交与 Ctrl+S 快捷键都会触发：只依赖 preventDefault，兼容两类事件
   const handleSubmit = async (e: { preventDefault(): void }) => {
-    if(tableSession||templateSession||revisionDialogOpen){e.preventDefault();return}
+    if(metadata||tableSession||templateSession||revisionDialogOpen){e.preventDefault();return}
     e.preventDefault();
     if (!ready || loading || draft.candidate || unlocated || serverChanged || pending.current || aiTagging || (isEdit && !original.current)) return;
     if (!formData.title.trim() || formData.title.length > 200) {
@@ -667,7 +693,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
       if (isEdit && id) {
         // Preserve the newer server version if it changed while this tab was editing.
         const latest=await MdService.getMdFileContentApiV1MdFilesFileIdContentGet(Number(id));
-        if(latest.id!==Number(id)||latest.content!==original.current?.content||(revision!=='|'&&revisionOf(latest)!==revision)||!!latest.is_public!==baseline.is_public){
+        if(latest.id!==Number(id)||latest.content!==original.current?.content||serverFingerprint.current!==articleServerFingerprint(latest)){
           draft.flush();setServerChanged(true);setError('服务器版本已更新，本次没有覆盖。请先核对最新版本。');return;
         }
         const updateData: MDFileUpdate = {
@@ -683,8 +709,8 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
           is_public: formData.is_public,
         };
         const saved=await MdService.updateMdFileApiV1MdFilesFileIdPut(Number(id), updateData);
-        original.current={content,meta};setCompareLatest(false);draft.markSaved();setBaseline({...formData});setRevision(saved?revisionOf(saved):'|');setServerProtected(saved?.encrypted??formData.encrypted);
-        setLastSaved(new Date().toLocaleTimeString('zh-CN'));
+        original.current={content,meta};serverFingerprint.current=savedArticleServerFingerprint(latest,updateData,saved);setCompareLatest(false);draft.markSaved();setBaseline({...formData});setRevision(saved?revisionOf(saved):'|');setServerProtected(saved?.encrypted??formData.encrypted);
+        setLastSaved(new Date().toLocaleTimeString('zh-CN'));toast.success(formData.is_public?'文章已保存':'私有草稿已保存');
       } else {
         const createData: MDFileCreate = {
           title: formData.title,
@@ -701,7 +727,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
         };
         const saved=await MdService.createMdFileApiV1MdFilesPost(createData);
         if(!saved||!Number.isSafeInteger(saved.id)||saved.id<1){setUnlocated(true);setError('已收到创建成功响应，但缺少文章编号；请到文章列表核对，勿重复创建。');return}
-        draft.markSaved();bypass.current=true;
+        draft.markSaved();bypass.current=true;toast.success(formData.is_public?'文章已发布':'私有草稿已创建，已进入编辑页');
         navigate('/md-files/'+saved.id+'/edit',{replace:true,state:{savedArticleId:saved.id,articleSavedAt:Date.now()}});
       }
 
@@ -757,7 +783,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
             <span className="md-stat-pill" title="预计阅读时长">
               约 {readTimeMin} 分钟
             </span>
-            <span className="md-shortcut-pill">Ctrl+S 保存</span>
+
           </div>
 
           {!isEdit?<button type="button" ref={templateButton} className="wc-btn wc-btn-secondary aw-feature-button" aria-label="文章模板" title="文章模板" disabled={!ready||loading||saving||!!draft.candidate} onClick={()=>void openTemplateDialog()}><LayoutTemplate size={16}/><span>文章模板</span></button>:!protectedArticle?<button type="button" ref={historyButton} className="wc-btn wc-btn-secondary aw-feature-button" aria-label="版本历史" title={protectedArticle?'受保护文章不开放版本比较':'版本历史'} disabled={!ready||loading||saving||!!draft.candidate||serverChanged||protectedArticle} onClick={()=>void openRevisionDialog()}><History size={16}/><span>版本历史</span></button>:null}
@@ -783,7 +809,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
             onClick={handleSubmit}
             disabled={!ready || loading || saving || aiTagging || !!draft.candidate || unlocated || serverChanged}
           >
-            {saving ? '保存中...' : '保存文章'}
+            {saving ? '保存中...' : formData.is_public&&!baseline.is_public?'发布文章':'保存文章'}
           </button>
         </div>
       </div>
@@ -827,47 +853,47 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
                       />
                     </div>
 
-                  <button type="button" className="wc-btn wc-btn-secondary aw-meta-toggle" aria-expanded={metadata} aria-controls="aw-article-settings" aria-label="文章设置" title="文章设置" onClick={()=>setMetadata(v=>!v)}><Settings2 size={16}/><span>文章设置</span></button>
+                  <button type="button" className="wc-btn wc-btn-secondary aw-meta-toggle" aria-expanded={metadata} aria-controls="aw-article-settings" aria-label="文章设置" title="文章设置" onClick={openSettings}><Settings2 size={16}/><span>文章设置</span></button>
                   <span className="aw-visibility">{formData.is_public?'保存后公开':'私有文章'}{formData.encrypted?' · 加密':''}{formData.pinned?' · 置顶':''}</span>
                 </div>
                 <dialog ref={metadataDialog} id="aw-article-settings" className="aw-metadata" aria-labelledby="aw-settings-title"
-                  onCancel={e=>{e.preventDefault();setMetadata(false)}} onClose={()=>setMetadata(false)} onClick={e=>{if(e.target===e.currentTarget)setMetadata(false)}}>
+                  onCancel={e=>{e.preventDefault();closeSettings()}} onClose={()=>closeSettings()} onClick={e=>{if(e.target===e.currentTarget)closeSettings()}}>
                   <div className="aw-settings-sheet">
-                    <header className="aw-settings-header"><div><h2 id="aw-settings-title">文章设置</h2><p>仅修改当前草稿，保存文章后生效</p></div><button type="button" className="aw-icon-button aw-settings-close" aria-label="关闭文章设置" onClick={()=>setMetadata(false)}><X size={19}/></button></header>
-                    <div className="aw-settings-body">
+                    <header className="aw-settings-header"><div><h2 id="aw-settings-title">文章设置</h2><p>应用到当前草稿，不会立即保存到博客</p></div><button type="button" className="aw-icon-button aw-settings-close" aria-label="关闭文章设置" onClick={()=>closeSettings()}><X size={19}/></button></header>
+                    <nav className="aw-settings-tabs" aria-label="文章设置分类">{([{id:'basic',label:'基本信息'},{id:'cover',label:'封面与排版'},{id:'publish',label:'发布设置'},{id:'advanced',label:'高级设置'}] as const).map(({id,label})=><button type="button" key={id} aria-pressed={settingsTab===id} onClick={()=>setSettingsTab(id)}>{label}</button>)}</nav><div className="aw-settings-body">
                       {error&&<div className="wc-alert wc-alert-error" role="alert">{error}</div>}
-                      <section className="aw-settings-group" aria-labelledby="aw-basic"><h3 id="aw-basic"><FileText size={16}/>基本信息</h3>
-                        {!isEdit&&<div className="wc-field"><label className="wc-label" htmlFor="filename">文件名<span className="wc-required">*</span></label><input id="filename" className="wc-input" value={formData.filename} onChange={e=>setFormData(prev=>({...prev,filename:e.target.value}))} placeholder="例如：my-article.md" required/></div>}
-                        <div className="wc-field"><label className="wc-label" htmlFor="description">文章摘要</label><textarea id="description" className="wc-textarea" value={formData.description} onChange={e=>setFormData(prev=>({...prev,description:e.target.value}))} rows={3} placeholder="用于文章列表的简短介绍"/></div>
+                      {settingsTab==='basic'&&<><section className="aw-settings-group" aria-labelledby="aw-basic"><h3 id="aw-basic"><FileText size={16}/>基本信息</h3>
+                        <div className="wc-field"><label className="wc-label" htmlFor="settings-title">文章标题</label><input id="settings-title" className="wc-input" value={settings.title} onChange={e=>updateSettings(prev=>({...prev,title:e.target.value}))} maxLength={200}/></div>
+                        <div className="wc-field"><label className="wc-label" htmlFor="description">文章摘要</label><textarea id="description" className="wc-textarea" value={settings.description} onChange={e=>updateSettings(prev=>({...prev,description:e.target.value}))} rows={3} placeholder="用于文章列表的简短介绍"/></div>
                       </section>
                       <section className="aw-settings-group" aria-labelledby="aw-taxonomy"><h3 id="aw-taxonomy"><Tags size={16}/>分类与标签</h3>
-                        <div className="aw-settings-grid"><div className="wc-field"><label className="wc-label" htmlFor="category">分类</label><input id="category" className="wc-input" value={formData.category} onChange={e=>setFormData(prev=>({...prev,category:e.target.value}))} placeholder="例如：技术"/></div>
-                          <div className="wc-field"><label className="wc-label" htmlFor="subcategory">二级目录</label><input id="subcategory" className="wc-input" value={formData.subcategory} onChange={e=>setFormData(prev=>({...prev,subcategory:e.target.value}))} placeholder="例如：前端"/></div></div>
-                        <div className="wc-field"><label className="wc-label" htmlFor="tags">标签</label><input id="tags" className="wc-input" value={formData.tags} onChange={e=>setFormData(prev=>({...prev,tags:e.target.value}))} placeholder="多个标签用逗号分隔"/></div>
-                        <div className="aw-settings-ai"><small>根据正文生成标题、摘要和分类标签，需手动确认。</small><button type="button" className="wc-btn wc-btn-secondary" onClick={handleGenerateMeta} disabled={aiTagging||!formData.content.trim()}><Sparkles size={15}/>{aiTagging?'生成中...':'AI 生成'}</button></div>
+                        <div className="aw-settings-grid"><div className="wc-field"><label className="wc-label" htmlFor="category">分类</label><input id="category" list="aw-category-options" className="wc-input" value={settings.category} onChange={e=>updateSettings(prev=>({...prev,category:e.target.value}))} placeholder="例如：技术"/></div>
+                          <div className="wc-field"><label className="wc-label" htmlFor="subcategory">二级目录</label><input id="subcategory" list="aw-subcategory-options" className="wc-input" value={settings.subcategory} onChange={e=>updateSettings(prev=>({...prev,subcategory:e.target.value}))} placeholder="例如：前端"/></div></div>
+                        <div className="wc-field"><label className="wc-label" htmlFor="tags">标签</label><input id="tags" className="wc-input" value={settings.tags} onChange={e=>updateSettings(prev=>({...prev,tags:e.target.value}))} placeholder="多个标签用逗号分隔"/></div>
+                        <datalist id="aw-category-options">{taxonomy.categories.map(value=><option key={value} value={value}/>)}</datalist><datalist id="aw-subcategory-options">{taxonomy.subcategories.map(value=><option key={value} value={value}/>)}</datalist><div className="aw-add-tag"><input aria-label="添加标签" className="wc-input" list="aw-tag-options" value={newTag} onChange={e=>setNewTag(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag(newTag)}}} placeholder="选择或输入新标签"/><datalist id="aw-tag-options">{taxonomy.tags.map(value=><option key={value} value={value}/>)}</datalist><button type="button" className="wc-btn wc-btn-secondary" disabled={!newTag.trim()} onClick={()=>addTag(newTag)}>添加</button></div><div className="aw-settings-ai"><small>根据正文生成标题、摘要和分类标签，需手动确认。</small><button type="button" className="wc-btn wc-btn-secondary" onClick={handleGenerateMeta} disabled={aiTagging||!settings.content.trim()}><Sparkles size={15}/>{aiTagging?'生成中...':'AI 生成'}</button></div>
                       </section>
-                      <section className="aw-settings-group" aria-labelledby="aw-cover"><h3 id="aw-cover"><ImageIcon size={16}/>封面与显示</h3>
-                        <div className="wc-field"><label htmlFor="image" className="wc-label">封面图片 URL（可选）</label><input id="image" className="wc-input" type="text" value={formData.image} onChange={e=>setFormData(prev=>({...prev,image:e.target.value}))} placeholder="https://img.eysnter.cn/... 或留空"/></div>
-                        <label className="wc-check aw-settings-check"><span><strong>显示封面</strong><small>按文章设置显示封面图</small></span><input type="checkbox" aria-label="显示封面" checked={formData.showCover} onChange={e=>setFormData(prev=>({...prev,showCover:e.target.checked}))}/></label>
+                      </>}{settingsTab==='cover'&&<section className="aw-settings-group" aria-labelledby="aw-cover"><h3 id="aw-cover"><ImageIcon size={16}/>封面与排版</h3>
+                        <div className="wc-field"><label htmlFor="image" className="wc-label">封面图片 URL（可选）</label><input id="image" className="wc-input" type="text" value={settings.image} onChange={e=>updateSettings(prev=>({...prev,image:e.target.value}))} placeholder="https://img.eysnter.cn/... 或留空"/></div>
+                        <label className="wc-check aw-settings-check"><span><strong>显示封面</strong><small>按文章设置显示封面图</small></span><input type="checkbox" aria-label="显示封面" checked={settings.showCover} onChange={e=>updateSettings(prev=>({...prev,showCover:e.target.checked}))}/></label>
                       </section>
-                      <section className="aw-settings-group" aria-labelledby="aw-publish"><h3 id="aw-publish"><ShieldCheck size={16}/>发布与权限</h3>
-                        <label className="wc-check aw-settings-check"><span><strong>公开发布</strong><small>保存公开文章前会再次确认</small></span><input type="checkbox" aria-label="公开发布" checked={formData.is_public} onChange={e=>setFormData(prev=>({...prev,is_public:e.target.checked}))}/></label>
-                        <label className="wc-check aw-settings-check"><span><strong>首页置顶</strong><small>公开文章可优先显示</small></span><input type="checkbox" aria-label="首页置顶" checked={formData.pinned} onChange={e=>setFormData(prev=>({...prev,pinned:e.target.checked}))}/></label>
-                        <label className="wc-check aw-settings-check"><span><strong>加密存储</strong><small>加密正文不暂存在本机浏览器</small></span><input type="checkbox" aria-label="加密存储" checked={formData.encrypted} onChange={e=>setFormData(prev=>({...prev,encrypted:e.target.checked}))}/></label>
-                      </section>
+                      }{settingsTab==='publish'&&<section className="aw-settings-group" aria-labelledby="aw-publish"><h3 id="aw-publish"><ShieldCheck size={16}/>发布设置</h3><div className="wc-field"><label htmlFor="published" className="wc-label">发布日期</label><input id="published" className="wc-input" type="date" value={settings.published} onChange={e=>updateSettings(prev=>({...prev,published:e.target.value}))}/></div>
+                        <label className="wc-check aw-settings-check"><span><strong>公开发布</strong><small>保存公开文章前会再次确认</small></span><input type="checkbox" aria-label="公开发布" checked={settings.is_public} onChange={e=>updateSettings(prev=>({...prev,is_public:e.target.checked}))}/></label>
+                        <label className="wc-check aw-settings-check"><span><strong>首页置顶</strong><small>公开文章可优先显示</small></span><input type="checkbox" aria-label="首页置顶" checked={settings.pinned} onChange={e=>updateSettings(prev=>({...prev,pinned:e.target.checked}))}/></label>
+                        </section>}{settingsTab==='advanced'&&<section className="aw-settings-group"><h3><Settings2 size={16}/>高级设置</h3><div className="wc-field"><label className="wc-label" htmlFor="filename">文件名</label><input id="filename" className="wc-input" value={settings.filename} readOnly={isEdit} onChange={e=>updateSettings(prev=>({...prev,filename:e.target.value}))} placeholder="留空时使用文章标题"/></div><label className="wc-check aw-settings-check"><span><strong>加密存储</strong><small>加密正文不暂存在本机浏览器；不等同于私有可见性</small></span><input type="checkbox" aria-label="加密存储" checked={settings.encrypted} onChange={e=>updateSettings(prev=>({...prev,encrypted:e.target.checked}))}/></label>
+                      </section>}
                     </div>
-                    <footer className="aw-settings-footer"><span>修改保留在当前草稿</span><button type="button" className="wc-btn wc-btn-primary" onClick={()=>setMetadata(false)}>完成</button></footer>
+                    <footer className="aw-settings-footer"><span>仅应用草稿</span><button type="button" className="wc-btn wc-btn-secondary" onClick={closeSettings}>取消</button><button type="button" className="wc-btn wc-btn-primary" disabled={aiTagging} onClick={applySettings}>应用设置</button></footer>
                   </div>
                 </dialog>
                   <div className="aw-workspace" ref={splitRoot} data-mode={effectiveMode} data-resizing={resizing} style={{'--aw-split':split+'%'} as CSSProperties}>
                     <section className="aw-pane aw-editor" aria-label="Markdown 编辑" hidden={effectiveMode==='preview'}>
                       <header className="aw-pane-header"><span><strong>Markdown</strong><small>正文写作</small></span><div className="aw-editor-controls">{effectiveMode==='split'&&<button type="button" className="aw-icon-button aw-scroll-sync" aria-label="滚动同步" aria-pressed={scrollSync} title={scrollSync?'滚动同步已开启，编辑区优先':'滚动同步已关闭，点击开启'} onClick={()=>setScrollSync(v=>!v)}>{scrollSync?<Link2 size={16}/>:<Unlink2 size={16}/>}滚动同步</button>}<button type="button" className="aw-icon-button" ref={directoryButton} aria-label="文章目录开关" aria-expanded={outline} onClick={()=>setOutline(v=>!v)}><List size={16}/>目录</button></div></header>
                       <ArticleEditorToolbar onCommand={runEditorCommand} canUndo={editHistory.current.canUndo} canRedo={editHistory.current.canRedo} disabled={saving||!!draft.candidate||unlocated} assists={editorAssists} onAssistChange={(key,enabled)=>setEditorAssists(prev=>({...prev,[key]:enabled}))}/>
-                      <div className="aw-editor-content">
+                      <div className="aw-editor-content" style={{'--aw-source-font-size':sourceFont+'px'} as CSSProperties}>
                         <ArticleMarkdownSourceEditor ref={sourceEditorRef} value={formData.content} disabled={saving||!!draft.candidate||unlocated} smartInput={editorAssists.smartInput} folding={editorAssists.folding} selectionHighlight={editorAssists.highlight} onFoldChange={()=>{markEditorScrollIntent();handleEditorScroll()}} onChange={handleEditorChange} onScroll={handleEditorScroll} onScrollIntent={markEditorScrollIntent} onSelection={handleEditorSelection} onComposition={handleComposition} onKeyDown={handleEditorKeyDown} onHistoryUndo={()=>runEditorCommand('undo')} onHistoryRedo={()=>runEditorCommand('redo')}/>
                         {effectiveMode==='edit'&&outline&&<ArticleSourceOutline headings={headings} activeLine={activeHeadingLine} progress={sourceProgress} onJump={jumpToHeading} onClose={closeSourceDirectory}/>}
                       </div>
-                      <footer className="aw-pane-footer"><span>{wordCount.toLocaleString('zh-CN')} 字 · 约 {readTimeMin} 分钟</span>{editorNotice&&<span className="aw-source-notice" role="status">{editorNotice}</span>}<span>Ctrl+S 保存</span></footer>
+                      <footer className="aw-pane-footer"><label className="aw-source-font">编辑字号 <input type="range" aria-label="编辑字号" min={12} max={24} step={1} value={sourceFont} onChange={e=>changeSourceFont(Number(e.target.value))}/><output>{sourceFont}px</output></label>{editorNotice&&<span className="aw-source-notice" role="status">{editorNotice}</span>}<span>Ctrl+S 保存</span></footer>
                     </section>
                     {effectiveMode==='split'&&<div className="aw-divider" role="separator" tabIndex={0} aria-label="调整编辑与预览宽度" aria-orientation="vertical" aria-valuemin={28} aria-valuemax={68} aria-valuenow={split}
                       onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();adjustSplit(e.key==='Home'?28:e.key==='End'?68:split+(e.key==='ArrowLeft'?-3:3))}}

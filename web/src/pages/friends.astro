@@ -6,12 +6,15 @@ import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import FriendAvatarMarquee from "@components/friends/FriendAvatarMarquee.astro";
+import FriendStarPortal from "@components/friends/FriendStarPortal.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { profileConfig, siteConfig } from "@/config";
 import { friendsConfig } from "@/config/friendsConfig";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
+import {cardInstanceId} from "@utils/card-instance-id";
 import { requestProfile } from "@utils/preview";
 import {
 	section,
@@ -95,7 +98,7 @@ const siteCardPayload = {
 };
 ---
 
-<MainGridLayout title={pageTitle} description={pageDescription} page="friends">
+<MainGridLayout title={pageTitle} description={pageDescription} page="friends" centerCardInstances={design?[]:friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid fr-page ${gridMod}`.trim()} data-friends-root>
 		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
 		{friendWidgets.left.length > 0 && (
@@ -106,7 +109,7 @@ const siteCardPayload = {
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "friend-site-card" && (
 							<section class="wc3-card fr-site-card">
 								<div class="fr-widget-head fr-site-head">
@@ -288,7 +291,7 @@ const siteCardPayload = {
 
 		<!-- ==================== 中栏：Hero + 头像跑马灯 + 筛选 + 友链网格 + 自助申请 ==================== -->
 		<div class="wc3-col wc3-center">
-			<section class="wc3-card fr-hero-card">
+			<section class="wc3-card fr-hero-card" data-center-card="friends-hero">
 				<div class="fr-hero-top">
 					<div class="fr-hero-heading">
 						<span class="fr-pinwheel" aria-hidden="true">
@@ -305,9 +308,13 @@ const siteCardPayload = {
 						</div>
 					</div>
 					<div class="fr-hero-btns">
-						<button type="button" class="fr-btn fr-btn-soft" id="fr-random-visit-top">
-							<WitchIcon name="mdi:dice-multiple-outline" class="w-4 h-4" />
-							随机访问
+						<button type="button" class="fr-btn fr-btn-soft" id="fr-star-portal-btn">
+							<WitchIcon name="mdi:orbit" class="w-4 h-4" />
+							星轨传送门
+						</button>
+						<button type="button" class="fr-btn fr-btn-soft" id="fr-probe-health-btn" title="实时检测友链延迟状态">
+							<WitchIcon name="mdi:pulse" class="w-4 h-4" />
+							测速探针
 						</button>
 						<a href="/circle/" class="fr-btn fr-btn-soft">
 							<WitchIcon name="mdi:rss" class="w-4 h-4" />
@@ -321,10 +328,11 @@ const siteCardPayload = {
 				</div>
 
 				<FriendAvatarMarquee friends={friends} />
+				<FriendStarPortal friends={friends} />
 			</section>
 
 			<!-- 搜索与筛选条 -->
-			<section class="wc3-card fr-filter-card">
+			<section class="wc3-card fr-filter-card" data-center-card="friends-filter">
 				<div class="fr-search-row">
 					<div class="fr-search-box">
 						<span class="fr-search-ico" aria-hidden="true"><WitchIcon name="mdi:magnify" class="w-4 h-4" /></span>
@@ -368,7 +376,7 @@ const siteCardPayload = {
 								href={friend.siteurl}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="fr-card"
+								class="fr-card" data-center-card="friends-card" data-center-card-instance={design?undefined:cardInstanceId("friends-card",friend.id)}
 								data-friend-card
 								data-name={friend.title.toLowerCase()}
 								data-desc={(friend.desc || "").toLowerCase()}
@@ -416,7 +424,10 @@ const siteCardPayload = {
 									</div>
 
 									<div class="fr-card-body">
-										<div class="fr-card-name">{friend.title}</div>
+										<div class="fr-card-name-row">
+											<div class="fr-card-name">{friend.title}</div>
+											{friend.id && <span class="fr-latency-pill" data-friend-latency={String(friend.id)}>检测中</span>}
+										</div>
 										<p class="fr-card-desc">{friend.desc || "欢迎来访这个精彩的小站～"}</p>
 										{tagList.length > 0 && (
 											<div class="fr-card-tags">
@@ -440,7 +451,7 @@ const siteCardPayload = {
 			</div>
 
 			<!-- ==================== 自助申请友链卡片 ==================== -->
-			<section class="wc3-card fr-apply-card" id="apply">
+			<section class="wc3-card fr-apply-card" data-center-card="friends-apply" id="apply">
 				<div class="fr-apply-head">
 					<div>
 						<h2 class="fr-h2">
@@ -555,7 +566,7 @@ const siteCardPayload = {
 				].map((grp) => grp.list.length > 0 && (
 					<div class={grp.cls}>
 						{grp.list.map((w) => (
-							<div data-design-widget={design ? w.id : undefined}>
+							<div data-design-widget={design ? w.id : undefined} {...widgetItemHostAttrs(w)}>
 						{w.id === "friend-site-card" && (
 							<section class="wc3-card fr-site-card">
 								<div class="fr-widget-head fr-site-head">

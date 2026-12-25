@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
+from app.core.site_defaults import DEFAULT_SITE_NAME, DEFAULT_PROFILE_IMAGE
+from app.schemas.visit_analytics import VisitConfig
 
 
 class SiteConfigBase(BaseModel):
@@ -19,7 +21,8 @@ class SiteConfigBase(BaseModel):
 class SiteConfigCreate(SiteConfigBase):
     """创建站点配置"""
 
-    site_name: str = Field(..., description="站点名称", max_length=100)
+    site_name: str = Field(DEFAULT_SITE_NAME, description="站点名称", max_length=100)
+    profile_image: Optional[str] = Field(DEFAULT_PROFILE_IMAGE, description="个人头像URL", max_length=500)
 
 
 class SiteConfigUpdate(SiteConfigBase):
@@ -50,7 +53,11 @@ class SiteConfigPublic(BaseModel):
     site_icon: Optional[str] = None
     profile_image: Optional[str] = None
     appearance_settings: Optional[Dict[str, Any]] = None
+    visitAnalytics: VisitConfig = Field(default_factory=VisitConfig)
     rss_url: str = Field(..., description="RSS订阅链接")
 
     class Config:
         from_attributes = True
+
+
+

@@ -14,6 +14,9 @@ def register_all_tasks(scheduler: TaskScheduler) -> None:
     新增任务只需在这里添加一行 scheduler.add_job(...)
     """
 
+    from app.services.visit_analytics import scheduled_visit_analytics_cleanup
+    scheduler.add_job(name="visit_analytics_retention", func=scheduled_visit_analytics_cleanup,
+                      trigger="interval", description="访问统计90天保留期限清理", hours=6)
     # ==================== MinIO ====================
 
     from app.tasks.minio_tasks import refresh_minio_urls
@@ -72,3 +75,4 @@ def register_all_tasks(scheduler: TaskScheduler) -> None:
     #     description="任务描述",
     #     hours=1,  # interval 参数
     # )
+

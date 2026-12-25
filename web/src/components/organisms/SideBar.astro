@@ -14,10 +14,15 @@ import Announcement from "@components/molecules/Announcement.astro";
 import Calendar from "@components/molecules/Calendar.astro";
 import Categories from "@components/molecules/Categories.astro";
 import LatestMoments from "@components/molecules/LatestMoments.astro";
+import RecentCommentsWidget from "@components/molecules/RecentCommentsWidget.astro";
 import QuoteOfTheDay from "@components/molecules/QuoteOfTheDay.astro";
+import TimeProgressWidget from "@components/molecules/TimeProgressWidget.astro";
+import GreetingCardWidget from "@components/molecules/GreetingCardWidget.astro";
+import CustomFreeformWidget from "@components/molecules/CustomFreeformWidget.astro";
 import Series from "@components/molecules/Series.astro";
 import SidebarTOC from "@components/molecules/SidebarTOC.astro";
 import SiteStats from "@components/molecules/SiteStats.astro";
+import VisitStats from "@components/molecules/VisitStats.astro";
 import Tags from "@components/molecules/Tags.astro";
 import WeatherWidget from "@components/molecules/WeatherWidget.astro";
 import I18nKey from "@i18n/i18nKey";
@@ -34,7 +39,8 @@ import type {
 } from "@/types/sidebarConfig";
 import Profile from "./Profile.astro";
 import DedicatedWidgetRenderer from "@components/widgets/DedicatedWidgetRenderer.astro";
-import {isUniversalWidgetId,type UniversalWidgetId} from "@utils/page-widgets";
+import {isCustomWidgetId, isUniversalWidgetId, type UniversalWidgetId} from "@utils/page-widgets";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 
@@ -87,12 +93,16 @@ const componentMap = {
 	series: Series,
 	announcement: Announcement,
 	stats: SiteStats,
+	"visit-stats": VisitStats,
 	calendar: Calendar,
 	toc: SidebarTOC,
 	music: MusicSidebar,
 	"latest-moments": LatestMoments,
+	"recent-comments": RecentCommentsWidget,
 	weather: WeatherWidget,
 	quote: QuoteOfTheDay,
+	"time-progress": TimeProgressWidget,
+	"greeting-card": GreetingCardWidget,
 } satisfies Record<UniversalWidgetId, unknown>;
 
 type WidgetRenderer = (props: Record<string, unknown>) => unknown;
@@ -136,13 +146,14 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 						data-sidebar-pages={pagesToAttribute(widget.pages)}
 						data-design-widget={design && isVisible(widget) && !["friends","circle","music","skills","dashboard"].includes(String(currentPage)) ? widget.type : undefined}
 						class:list={["sidebar-widget", { hidden: !isVisible(widget) }]}
+						{...widgetItemHostAttrs({...widget,id:widget.type})}
 					>
 						{Component ? <Component
 							widget={widget}
 							appearance={widget.type === "toc" ? appearance : undefined}
 							headings={widget.type === "toc" ? headings : undefined}
 							priority={widget.type === "profile" && currentPage === "about"}
-						/> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot}}/>}
+						/> : isCustomWidgetId(widget.type) ? <CustomFreeformWidget id={widget.type} /> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot,...("collapseAfter" in widget&&typeof widget.collapseAfter==="number"?{collapseAfter:widget.collapseAfter}:{})}}/>}
 					</div>
 				);
 			})}
@@ -164,6 +175,7 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 						data-sidebar-pages={pagesToAttribute(widget.pages)}
 						data-design-widget={design && isVisible(widget) && !["friends","circle","music","skills","dashboard"].includes(String(currentPage)) ? widget.type : undefined}
 						class:list={["sidebar-widget", { hidden: !isVisible(widget) }]}
+						{...widgetItemHostAttrs({...widget,id:widget.type})}
 					>
 						{Component ? <Component
 							widget={widget}
@@ -172,7 +184,7 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 							priority={widget.type === "profile" && currentPage === "about"}
 							class="onload-animation"
 							style={`animation-delay: ${animationDelay(index)}`}
-						/> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot}}/>}
+						/> : isCustomWidgetId(widget.type) ? <CustomFreeformWidget id={widget.type} /> : <DedicatedWidgetRenderer item={{id:widget.type,slot:widget.slot,...("collapseAfter" in widget&&typeof widget.collapseAfter==="number"?{collapseAfter:widget.collapseAfter}:{})}}/>}
 					</div>
 				);
 			})}
@@ -195,6 +207,8 @@ const hasVisibleSticky = stickyWidgets.some(isVisible);
 			overflow-y: auto
 			overscroll-behavior: contain
 			scrollbar-width: none
+			// Reserve the hover halo outside the configured card width.
+			width: calc(100% + 8px)
 			padding: 4px
 			margin: -4px
 			&::-webkit-scrollbar

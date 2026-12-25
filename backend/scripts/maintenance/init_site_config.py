@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.database import SessionLocal
+from app.core.site_defaults import DEFAULT_SITE_NAME
 from app.schemas.site_config import SiteConfigCreate
 from app.services.site_config import site_config_service
 
@@ -24,7 +25,7 @@ def init_site_config():
 
         # 创建默认站点配置
         default_config = SiteConfigCreate(
-            site_name="WitchCat",
+            site_name=DEFAULT_SITE_NAME,
             site_signature="你的博客签名",
             site_announcement="欢迎来到我的博客，分享技术、生活和思考",
             is_active=True,
@@ -41,3 +42,4 @@ def init_site_config():
 
 if __name__ == "__main__":
     init_site_config()
+

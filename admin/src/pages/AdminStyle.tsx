@@ -16,6 +16,7 @@ import { useToast } from '../components/useToast';
 import { HUE_PRESETS, getHue, setHue } from '../utils/hue';
 import { getTheme, setTheme } from '../utils/theme';
 import {
+  ADMIN_UI_STYLE_EVENT,
   DEFAULT_ADMIN_UI_STYLE,
   applyAdminUiStyle,
   fetchAdminUiStyleFromServer,
@@ -24,11 +25,13 @@ import {
   type AdminBgMode,
   type AdminCardRadius,
   type AdminContentWidth,
+  type AdminCozyNavStyle,
+  type AdminCozyPalette,
   type AdminDensity,
-  type AdminIslandPosition,
   type AdminUiStyle,
 } from '../utils/adminUiStyle';
 import AdminFontSettings from '../components/AdminFontSettings';
+import { PaletteSwatchDot } from '../components/CozyIcons';
 import './AdminStyle.css';
 
 export default function AdminStyle() {
@@ -40,7 +43,20 @@ export default function AdminStyle() {
   const [liveTheme, setLiveTheme] = useState<'light' | 'dark'>(getTheme);
   const [liveHue, setLiveHue] = useState<number>(getHue);
   const fileRef = useRef<HTMLInputElement>(null);
+  const internalUpdateRef = useRef(false);
   const toast = useToast();
+
+  useEffect(() => {
+    const onExternalStyle = (ev: Event) => {
+      if (internalUpdateRef.current) return;
+      const detail = (ev as CustomEvent<AdminUiStyle>).detail;
+      if (!detail) return;
+      setStyle(detail);
+      setSavedSnapshot(detail);
+    };
+    window.addEventListener(ADMIN_UI_STYLE_EVENT, onExternalStyle);
+    return () => window.removeEventListener(ADMIN_UI_STYLE_EVENT, onExternalStyle);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -67,11 +83,32 @@ export default function AdminStyle() {
     [style, savedSnapshot],
   );
 
+  // 色板与导航位置立即应用并保存。
+  const updateModeImmediately = async (patch: Partial<AdminUiStyle>, label: string) => {
+    const next = { ...style, ...patch };
+    const saveTask = saveAdminUiStyleToServer(next);
+    setStyle(next);
+    setSavedSnapshot(next);
+    internalUpdateRef.current = true;
+    applyAdminUiStyle(next, { persistLocal: true });
+    internalUpdateRef.current = false;
+    try {
+      const saved = await saveTask;
+      setStyle(saved);
+      setSavedSnapshot(saved);
+      toast.success(label);
+    } catch {
+      toast.error('同步到服务器失败，当前已在本地生效');
+    }
+  };
+
   // 任何项变动都实时预览（不写入 localStorage，保存后正式持久化）
   const updateStyle = (patch: Partial<AdminUiStyle>) => {
     const next = { ...style, ...patch };
     setStyle(next);
+    internalUpdateRef.current = true;
     applyAdminUiStyle(next, { persistLocal: false });
+    internalUpdateRef.current = false;
   };
 
   const handleSave = async () => {
@@ -185,7 +222,65 @@ export default function AdminStyle() {
         </div>
       </header>
 
+      {/* 0. 双形态后台外壳与 Cozy 手账皮肤（置顶显示） */}
+      <section className="wc-card admin-style-card" style={{ marginBottom: 16 }}>
+        <h2 className="admin-style-card-title">
+          <Sparkles size={17} /> Cozy 手账工作台
+        </h2>
+        <p className="admin-style-hint">在同一套手账工作台中自定义柔彩色板和导航位置。</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 14 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>
+                柔彩色板
+              </div>
+              <div className="admin-style-seg" role="radiogroup" aria-label="Cozy 柔彩色板">
+                {(
+                  [
+                    { value: 'peach', label: '樱花轻氧' },
+                    { value: 'latte', label: '奶油拿铁' },
+                    { value: 'mint', label: '森屿薄荷' },
+                  ] as { value: AdminCozyPalette; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`admin-style-seg-btn ${style.cozyPalette === opt.value ? 'active' : ''}`}
+                    onClick={() => void updateModeImmediately({ cozyPalette: opt.value }, `已切换色板：${opt.label}`)}
+                  >
+                    <PaletteSwatchDot palette={opt.value} size={11} />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>
+                主导航位置
+              </div>
+              <div className="admin-style-seg" role="radiogroup" aria-label="Cozy 主导航风格">
+                {(
+                  [
+                    { value: 'notebook', label: '顶部轻盈导航栏' },
+                    { value: 'dock', label: '底部悬浮胶囊 Dock' },
+                  ] as { value: AdminCozyNavStyle; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`admin-style-seg-btn ${style.cozyNavStyle === opt.value ? 'active' : ''}`}
+                    onClick={() => void updateModeImmediately({ cozyNavStyle: opt.value }, `已切换主导航：${opt.label}`)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+      </section>
+
       <AdminFontSettings />
+
       <div className="admin-style-grid">
         {/* 1. 背景与壁纸 */}
         <section className="wc-card admin-style-card">
@@ -196,7 +291,7 @@ export default function AdminStyle() {
           <div className="admin-style-seg" role="radiogroup" aria-label="背景模式">
             {(
               [
-                { value: 'default', label: '默认插画' },
+                { value: 'default', label: '主题柔光' },
                 { value: 'custom', label: '自定义壁纸' },
                 { value: 'gradient', label: '纯色渐变' },
               ] as { value: AdminBgMode; label: string }[]
@@ -409,31 +504,8 @@ export default function AdminStyle() {
         {/* 4. 布局与悬浮球 */}
         <section className="wc-card admin-style-card">
           <h2 className="admin-style-card-title">
-            <LayoutIcon size={17} /> 布局与快捷球
+            <LayoutIcon size={17} /> 布局与显示密度
           </h2>
-
-          <div className="admin-style-field">
-            <label>快捷悬浮球位置</label>
-            <div className="admin-style-seg">
-              {(
-                [
-                  { value: 'top-right', label: '右上角避让' },
-                  { value: 'top-center', label: '顶部居中' },
-                  { value: 'hidden', label: '隐藏悬浮球' },
-                ] as { value: AdminIslandPosition; label: string }[]
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`admin-style-seg-btn ${style.islandPosition === opt.value ? 'active' : ''}`}
-                  onClick={() => updateStyle({ islandPosition: opt.value })}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <span className="admin-style-hint">默认停靠右上角，不再遮挡页面标题；也支持按住拖拽</span>
-          </div>
 
           <div className="admin-style-field">
             <label>内容区最大宽度</label>
@@ -477,22 +549,6 @@ export default function AdminStyle() {
               ))}
             </div>
           </div>
-
-          <label className="admin-style-toggle-row">
-            <div>
-              <strong>进入后台默认展开侧边栏</strong>
-              <span>关闭后进入后台默认以极简图标栏展示</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={style.sidebarDefaultExpanded}
-              className={`admin-style-switch ${style.sidebarDefaultExpanded ? 'on' : ''}`}
-              onClick={() =>
-                updateStyle({ sidebarDefaultExpanded: !style.sidebarDefaultExpanded })
-              }
-            />
-          </label>
         </section>
       </div>
 

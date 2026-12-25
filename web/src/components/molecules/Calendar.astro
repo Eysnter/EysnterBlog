@@ -15,7 +15,12 @@ import type { CalendarWidget } from "@/types/sidebarConfig";
 import CalendarView from "./CalendarView.svelte";
 import WidgetLayout from "./WidgetLayout.astro";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
 const design = activeAppearancePreview()?.purpose === "design";
+const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const milestones = appearance.extras.calendarMilestones;
 // Match CalendarView's local calendar month instead of UTC's month boundary.
 // These are fictional, already-elapsed publication dates used only in design.
 const now = new Date();
@@ -61,5 +66,6 @@ const dataUrl = url(CALENDAR_DATA_PATH);
 		backTodayLabel={i18n(I18nKey.calendarBackToday)}
 		prevMonthLabel={i18n(I18nKey.calendarPrevMonth)}
 		nextMonthLabel={i18n(I18nKey.calendarNextMonth)}
+		{milestones}
 	/>
 </WidgetLayout>

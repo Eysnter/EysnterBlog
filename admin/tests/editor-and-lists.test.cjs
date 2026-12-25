@@ -77,6 +77,8 @@ test('article save waits for the current route, retry and in-flight write', asyn
     'react-router-dom': { useParams: () => ({ id }), useNavigate: () => () => {}, useBlocker: () => ({ state: 'unblocked' }) },
     '../utils/auth': { getCurrentUser: async () => ({ id: 17 }) },
     '../utils/articleLocalDraft': load('src/utils/articleLocalDraft.ts'),
+    '../utils/articleServerVersion': load('src/utils/articleServerVersion.ts'),
+    '../components/useToast': { useToast: () => ({ success: () => {} }) },
     '../components/ArticleStudioPreview': { default: () => null },
     '../utils/articleImagePolicy': { collectExternalImageOrigins: () => [] },
     '../utils/articleEditorLineMap': load('src/utils/articleEditorLineMap.ts'),

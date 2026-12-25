@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users,
   Activity,
@@ -178,11 +179,12 @@ export default function VisitorAnalytics() {
         <div className="wc-page-heading">
           <div className="wc-accent-bar" />
           <div>
-            <h1 className="wc-page-title">访客分析</h1>
+            <h1 className="wc-page-title">请求日志 / 运维分析</h1>
             <p className="wc-page-subtitle">流量趋势、访问时段、内容消费与来源构成（已排除服务器自身流量）</p>
           </div>
         </div>
         <div className="wc-page-actions">
+          <Link to="/visitors" className="wc-btn wc-btn-secondary">返回页面统计</Link>
           <div className="wc-tabs">
             {DAY_OPTIONS.map((option) => (
               <button

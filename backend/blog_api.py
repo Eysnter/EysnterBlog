@@ -7,8 +7,15 @@ from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import engine, get_db
 from app.models.md_file import MDFile
+from app.models.md_file_revision import MDFileRevision
+from app.models.refresh_session import RefreshSession
+from app.models.site_bill import SiteBill
+from app.models.site_changelog import SiteChangelog
+from app.models.site_comment import SiteComment
 from app.api.v1 import md_files, auth, users, site_config, md_file_archive
 from app.services.published_articles import published
+from app.api.v1 import visit_analytics, visit_analytics_advanced
+from app.services.visit_analytics import ensure_schema as ensure_visit_schema, install_collector_access_filter
 from app.core.config import settings
 
 import os
@@ -20,7 +27,7 @@ from public_sections import assets, router as public_sections
 from app.middleware.request_stats import RequestStatsMiddleware
 from app.middleware.request_context import RequestContextMiddleware
 from app.middleware.logging import LoggingMiddleware
-from app.api.v1 import (admin, ai, albums, anime_watchlist, diaries, game_showcase,
+from app.api.v1 import (admin, ai, albums, anime_watchlist, bills, changelogs, comments, diaries, game_showcase,
     links, md_cache_simple, music_libraries, music_tracks, projects, proxy,
     resource_links, scheduler_api, simple_about, site_stats, skills, sponsors,
     system_logs, timelines)
@@ -36,7 +43,21 @@ from app.tasks.scheduled_tasks import register_all_tasks
 
 @asynccontextmanager
 async def lifespan(app):
+    # Only these explicitly owned additive tables; never rebuild existing core schema.
+    with engine.begin() as conn:
+        RefreshSession.__table__.create(conn, checkfirst=True)
+        MDFileRevision.__table__.create(conn, checkfirst=True)
+        SiteChangelog.__table__.create(conn, checkfirst=True)
+        SiteBill.__table__.create(conn, checkfirst=True)
+        SiteComment.__table__.create(conn, checkfirst=True)
+    with Session(engine) as seed_db:
+        changelogs.seed_initial_changelogs(seed_db)
+        bills.seed_initial_bills(seed_db)
+        from app.services.comment_service import seed_initial_comments
+        seed_initial_comments(seed_db)
     ensure_friend_schema(engine)
+    ensure_visit_schema(engine)
+    install_collector_access_filter()
     register_all_tasks(scheduler)
     await scheduler.start()
     try:
@@ -49,6 +70,8 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.add_exception_handler(CustomException, custom_exception_handler)
 app.include_router(public_sections)
 app.include_router(site_config.router, prefix='/api/v1/site-config')
+app.include_router(visit_analytics.router, prefix='/api/v1/visit-analytics')
+app.include_router(visit_analytics_advanced.router, prefix='/api/v1/visit-analytics')
 app.include_router(auth.router, prefix='/api/v1/auth')
 app.include_router(users.router, prefix='/api/v1/users')
 
@@ -76,6 +99,7 @@ async def branding_asset(key: str, db: Session = Depends(get_db)):
 
 for path, module in {
     "admin": admin, "ai": ai, "albums": albums, "anime-watchlist": anime_watchlist,
+    "bills": bills, "changelogs": changelogs, "comments": comments,
     "diaries": diaries, "game-showcase": game_showcase, "links": links,
     "md-cache-simple": md_cache_simple, "music-libraries": music_libraries,
     "music-tracks": music_tracks, "projects": projects, "proxy": proxy,
@@ -137,3 +161,6 @@ def legacy_article(slug: str, db: Session = Depends(get_db)):
         if row and row.original_filename == filename and next(published(db, article_id), None):
             return {'id': article_id}
     raise HTTPException(404)
+
+
+

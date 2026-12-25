@@ -34,3 +34,5 @@ export declare const siteMarkdownProcessor: SiteMarkdownProcessor;
 export declare function createSiteMarkdownProcessor(
 	extensions?: MarkdownExtensions,
 ): SiteMarkdownProcessor;
+
+export declare function createDatabaseMarkdownProcessor(): SiteMarkdownProcessor;

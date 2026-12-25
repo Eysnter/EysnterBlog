@@ -1,0 +1,16 @@
+---
+import MetaIcon from "@components/atoms/display/MetaIcon.astro";
+import type { ArticleVisitMetrics } from "@utils/article-visit-metrics";
+interface Props { metrics?:ArticleVisitMetrics; compact?:boolean }
+const {metrics,compact=false}=Astro.props;
+const format=(n:number)=>n.toLocaleString("zh-CN");
+---
+{metrics&&<span class:list={["article-visit-label",{"article-visit-label--compact":compact}]} data-article-visit-metrics title="近30天页面浏览次数；访客为每日匿名去重估算">
+ {!compact&&<MetaIcon icon="material-symbols:visibility-outline-rounded"/>}
+ <span>近30天浏览 {format(metrics.pageviews)} · 访客 {format(metrics.visitors)}</span>
+</span>}
+<style>
+.article-visit-label{display:inline-flex;align-items:center;gap:.5rem;min-width:0;color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+.article-visit-label>span{overflow-wrap:anywhere}
+.article-visit-label--compact{font-size:inherit;gap:.25rem}
+</style>

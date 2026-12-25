@@ -15,10 +15,14 @@ export type PageWidgetId =
   | 'latest-moments'
   | 'weather'
   | 'quote'
+  | 'time-progress'
+  | 'greeting-card'
+  | 'recent-comments'
   | 'categories'
   | 'series'
   | 'tags'
   | 'stats'
+  | 'visit-stats'
   | 'calendar'
   | 'toc'
   | 'friend-site-card'
@@ -43,12 +47,275 @@ export type PageWidgetId =
   | 'skill-projects'
   | 'dash-status'
   | 'dash-content'
-  | 'dash-today';
+  | 'dash-today'
+  | 'dash-traffic'
+  | 'dash-activity'
+  | 'dash-popular'
+  | 'dash-sources'
+  | 'dash-devices'
+  | 'dash-browsers'
+  | 'dash-regions'
+  | 'dash-rhythm'
+  | `custom:${string}`;
+
+export type CustomWidgetId = `custom:${string}`;
+export type WidgetSurfaceStyle = 'default' | 'glass' | 'borderless' | 'flat';
+
+export interface WidgetVisibility {
+  desktop?: boolean;
+  tablet?: boolean;
+  mobile?: boolean;
+}
+
+export interface CustomWidgetDef {
+  id: CustomWidgetId;
+  name: string;
+  kind: 'markdown' | 'poster' | 'links' | 'countdown';
+  content: string;
+  imageUrl?: string;
+  targetDate?: string;
+  linkUrl?: string;
+  linkText?: string;
+}
+
+export function isCustomWidgetId(id: string): id is CustomWidgetId {
+  return /^custom:[a-z0-9_-]{1,32}$/.test(id);
+}
+
+export function sanitizeWidgetVisibility(raw: unknown): WidgetVisibility | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const desktop = obj.desktop !== false;
+  const tablet = obj.tablet !== false;
+  const mobile = obj.mobile !== false;
+  if (desktop && tablet && mobile) return undefined;
+  return { desktop, tablet, mobile };
+}
+
+export function sanitizeCustomWidgets(raw: unknown): CustomWidgetDef[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CustomWidgetDef[] = [];
+  for (const entry of raw.slice(0, 24)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Record<string, unknown>;
+    const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+    if (!isCustomWidgetId(id) || seen.has(id)) continue;
+    seen.add(id);
+    const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 40) : '';
+    if (!name) continue;
+    const kind =
+      obj.kind === 'poster' || obj.kind === 'links' || obj.kind === 'countdown'
+        ? obj.kind
+        : 'markdown';
+    const content = typeof obj.content === 'string' ? obj.content.slice(0, 4000) : '';
+    const imageUrl =
+      typeof obj.imageUrl === 'string' && /^(?:https?:\/\/|\/)/i.test(obj.imageUrl.trim())
+        ? obj.imageUrl.trim().slice(0, 800)
+        : '';
+    const targetDate =
+      typeof obj.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.targetDate.trim())
+        ? obj.targetDate.trim()
+        : '';
+    const linkUrl =
+      typeof obj.linkUrl === 'string' && /^(?:https?:\/\/|\/)/i.test(obj.linkUrl.trim())
+        ? obj.linkUrl.trim().slice(0, 800)
+        : '';
+    const linkText = typeof obj.linkText === 'string' ? obj.linkText.trim().slice(0, 40) : '';
+    out.push({
+      id,
+      name,
+      kind,
+      content,
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(targetDate ? { targetDate } : {}),
+      ...(linkUrl ? { linkUrl } : {}),
+      ...(linkText ? { linkText } : {}),
+    });
+  }
+  return out;
+}
+
+export function customWidgetToCatalogEntry(def: CustomWidgetDef): WidgetCatalogEntry {
+  const kindMap: Record<CustomWidgetDef['kind'], string> = {
+    markdown: '自定义图文卡',
+    poster: '自定义海报/二维码卡',
+    links: '自定义快捷链接卡',
+    countdown: '自定义纪念日倒计时',
+  };
+  return {
+    id: def.id,
+    name: def.name,
+    desc: kindMap[def.kind],
+    category: 'global',
+    categoryLabel: '自由卡片',
+    iconKey: def.kind === 'countdown' ? 'clock' : def.kind === 'links' ? 'compass' : 'layers',
+  };
+}
+
+export function resolveWidgetCatalogEntry(
+  id: PageWidgetId,
+  customWidgets: readonly CustomWidgetDef[] = [],
+): WidgetCatalogEntry {
+  const builtin = WIDGET_CATALOG_MAP[id];
+  if (builtin) return builtin;
+  const custom = customWidgets.find((w) => w.id === id);
+  if (custom) return customWidgetToCatalogEntry(custom);
+  return {
+    id,
+    name: id.startsWith('custom:') ? `自由卡片 (${id.slice(7)})` : id,
+    desc: '自定义自由卡片',
+    category: 'global',
+    categoryLabel: '自由卡片',
+    iconKey: 'layers',
+  };
+}
+
+export type WidgetCardBgMode = 'default' | 'color' | 'gradient' | 'image' | 'inherit' | 'transparent';
+export type WidgetCardBgPosition = 'right' | 'center' | 'cover' | 'left';
+
+export interface WidgetCardBg {
+  /** False pauses decoration without discarding the saved background. */
+  enabled?: boolean;
+  mode: WidgetCardBgMode;
+  color?: string;
+  gradient?: string;
+  imageUrl?: string;
+  imagePos?: WidgetCardBgPosition;
+  imageX?: number;
+  imageY?: number;
+  scale?: number;
+  blur?: number;
+  mobileHide?: boolean;
+  veilStrength?: number;
+  opacity?: number;
+}
+
+export interface WidgetBgGradientPreset {
+  id: string;
+  label: string;
+  light: string;
+  dark: string;
+}
+
+export const WIDGET_BG_GRADIENT_PRESETS: WidgetBgGradientPreset[] = [
+  {"id":"island-paper","label":"奶油手账","light":"repeating-linear-gradient(0deg, #b8957330 0 1px, transparent 1px 18px), repeating-linear-gradient(90deg, #b8957330 0 1px, transparent 1px 18px), linear-gradient(135deg, #fffaf0, #f7f3df)","dark":"repeating-linear-gradient(0deg, #f4e3c51b 0 1px, transparent 1px 18px), repeating-linear-gradient(90deg, #f4e3c51b 0 1px, transparent 1px 18px), linear-gradient(135deg, #322c26, #3d332c)"},
+  {"id":"island-dots","label":"薄荷波点","light":"radial-gradient(circle, #88c5ad66 1px, transparent 2px) 0 0 / 18px 18px, linear-gradient(145deg, #effaf4, #e0f2ec)","dark":"radial-gradient(circle, #88c5ad4d 1px, transparent 2px) 0 0 / 18px 18px, linear-gradient(145deg, #152d2c, #233f39)"},
+  {"id":"island-gingham","label":"樱粉格纹","light":"repeating-linear-gradient(0deg, #eab5c444 0 10px, transparent 10px 20px), repeating-linear-gradient(90deg, #eab5c444 0 10px, transparent 10px 20px), linear-gradient(135deg, #fff5f8, #f9e6eb)","dark":"repeating-linear-gradient(0deg, #f0b5c424 0 10px, transparent 10px 20px), repeating-linear-gradient(90deg, #f0b5c424 0 10px, transparent 10px 20px), linear-gradient(135deg, #37242e, #462e3b)"},
+  {"id":"island-sunshine","label":"暖阳纸绘","light":"radial-gradient(circle at 15% 15%, #fff 0, #fff5 22%, transparent 35%), linear-gradient(135deg, #fff9e6, #fbe3c9)","dark":"radial-gradient(circle at 15% 15%, #ffe4b72b 0, transparent 35%), linear-gradient(135deg, #342c24, #48352b)"},
+  {
+    id: 'sakura-mist',
+    label: '樱粉晨雾',
+    light: 'linear-gradient(135deg, #fff1f7 0%, #fce4f0 55%, #f7d4e7 100%)',
+    dark: 'linear-gradient(135deg, #381e2e 0%, #2c182a 55%, #401e34 100%)',
+  },
+  {
+    id: 'sky-mint',
+    label: '晴空薄荷',
+    light: 'linear-gradient(135deg, #eefaff 0%, #e7f8f4 55%, #dcf2fc 100%)',
+    dark: 'linear-gradient(135deg, #162e38 0%, #16302e 55%, #182a3a 100%)',
+  },
+  {
+    id: 'violet-nebula',
+    label: '紫罗兰星云',
+    light: 'linear-gradient(135deg, #f5f0ff 0%, #ece8ff 55%, #f6e8fc 100%)',
+    dark: 'linear-gradient(135deg, #2a2040 0%, #221c38 55%, #32203e 100%)',
+  },
+  {
+    id: 'warm-sunset',
+    label: '暖杏落日',
+    light: 'linear-gradient(135deg, #fff7ed 0%, #feebe0 55%, #fde2e8 100%)',
+    dark: 'linear-gradient(135deg, #3a241a 0%, #341e20 55%, #3a1c26 100%)',
+  },
+  {
+    id: 'aurora-ice',
+    label: '极光冰蓝',
+    light: 'linear-gradient(135deg, #f0f7ff 0%, #eaf3ff 55%, #f1ecff 100%)',
+    dark: 'linear-gradient(135deg, #18263a 0%, #1c2438 55%, #24203c 100%)',
+  },
+  {
+    id: 'midnight-ink',
+    label: '静谧暮灰',
+    light: 'linear-gradient(135deg, #f2f4f9 0%, #e8ecf5 55%, #e0e6f2 100%)',
+    dark: 'linear-gradient(135deg, #181c28 0%, #1e2332 55%, #161a26 100%)',
+  },
+];
+
+export const WIDGET_BG_COLOR_PRESETS: Array<{ label: string; color: string }> = [
+  { label: '樱花浅粉', color: '#fdf1f6' },
+  { label: '薄荷冰绿', color: '#eef9f4' },
+  { label: '晴空淡蓝', color: '#eef6ff' },
+  { label: '薰衣草紫', color: '#f5f0ff' },
+  { label: '奶油暖杏', color: '#fff6eb' },
+  { label: '柔雾月白', color: '#f3f4f8' },
+  { label: '夜樱深紫', color: '#2b2030' },
+  { label: '深海静蓝', color: '#1b2636' },
+];
+
+export const WIDGET_BG_IMAGE_PRESETS: Array<{ id: string; label: string; url: string }> = [
+  { id: 'ae-pv', label: '绯樱少女 · 暖光', url: '/images/analytics/summary/summary-pageviews.webp' },
+  { id: 'ae-today-pv', label: '晴空少女 · 阅读', url: '/images/analytics/summary/summary-today-pageviews.webp' },
+  { id: 'ae-today-uv', label: '花瓣少女 · 轻盈', url: '/images/analytics/summary/summary-today-visitors.webp' },
+  { id: 'ae-uv', label: '星夜少女 · 柔和', url: '/images/analytics/summary/summary-visitors.webp' },
+  { id: 'ae-hero', label: '樱瓣星光 · 横幅', url: '/images/analytics/analytics-hero.png' },
+];
+
+const SAFE_BG_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/;
+const SAFE_BG_GRADIENT_KEY_RE = /^[a-z0-9-]{1,40}$/;
+const SAFE_BG_GRADIENT_CSS_RE = /^(?:linear|radial)-gradient\([^;{}<>\\]{6,220}\)$/;
+
+function clampBgInt(raw: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function sanitizeWidgetCardBg(raw: unknown): WidgetCardBg | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const mode = obj.mode;
+  if (mode === 'default' && obj.enabled === false) return { mode, enabled:false };
+  if (mode === 'inherit' || mode === 'transparent') return { mode, ...(obj.enabled===false?{enabled:false}:{}) };
+  if (mode !== 'color' && mode !== 'gradient' && mode !== 'image') return undefined;
+  const out: WidgetCardBg = { mode, ...(obj.enabled===false?{enabled:false}:{}) };
+  if (mode === 'color') {
+    const color = typeof obj.color === 'string' ? obj.color.trim() : '';
+    out.color = SAFE_BG_COLOR_RE.test(color) ? color : '#fdf1f6';
+    out.opacity = clampBgInt(obj.opacity, 15, 100, 92);
+  } else if (mode === 'gradient') {
+    const gradient = typeof obj.gradient === 'string' ? obj.gradient.trim() : '';
+    const isSafeCss = SAFE_BG_GRADIENT_CSS_RE.test(gradient) && !/url\s*\(|expression|@import/i.test(gradient);
+    out.gradient = SAFE_BG_GRADIENT_KEY_RE.test(gradient) || isSafeCss ? gradient : 'sakura-mist';
+    out.opacity = clampBgInt(obj.opacity, 15, 100, 95);
+  } else {
+    const url = typeof obj.imageUrl === 'string' ? obj.imageUrl.trim() : '';
+    if (url && url.length <= 1000 && !/[\u0000-\u001f"'\\)\n\r]/.test(url) && /^(?:https?:\/\/|\/)/i.test(url)) {
+      out.imageUrl = url;
+    }
+    out.imagePos =
+      obj.imagePos === 'center' || obj.imagePos === 'cover' || (obj.imagePos === 'right' || obj.imagePos === 'left')
+        ? obj.imagePos
+        : 'right';
+    out.veilStrength = clampBgInt(obj.veilStrength, 0, 95, 72);
+    out.opacity = clampBgInt(obj.opacity, 20, 100, 88);
+    if (typeof obj.imageX === "number") out.imageX = clampBgInt(obj.imageX,0,100,50);
+    if (typeof obj.imageY === "number") out.imageY = clampBgInt(obj.imageY,0,100,50);
+    if (typeof obj.scale === "number") out.scale = clampBgInt(obj.scale,100,200,100);
+    if (typeof obj.blur === "number") out.blur = clampBgInt(obj.blur,0,16,0);
+    if (obj.mobileHide === true) out.mobileHide = true;
+  }
+  return out;
+}
 
 export interface PageWidgetItem {
   id: PageWidgetId;
   slot: 'top' | 'sticky';
   collapseAfter?: number;
+  cardBg?: WidgetCardBg;
+  visibility?: WidgetVisibility;
+  customTitle?: string;
+  defaultCollapsed?: boolean;
+  surfaceStyle?: WidgetSurfaceStyle;
 }
 
 export interface PageWidgetLayout {
@@ -133,7 +400,7 @@ export const PAGE_SCOPE_LIST: PageScopeMeta[] = [
     key: 'dashboard',
     label: '站点仪表盘',
     routeHint: '/dashboard/',
-    desc: '站点仪表盘独立三栏页面，支持编排运行状态、内容概览、今日流量及通用组件',
+    desc: '站点仪表盘独立三栏页面，支持编排运行状态、内容概览和七种独立统计卡片，均可跨页使用',
     hasDedicated: true,
   },
 ];
@@ -203,6 +470,9 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
     iconKey: 'bar-chart',
   },
   {
+    id: 'visit-stats', name: '访问统计', desc: '近30日浏览量、匿名访客估计、会话及平均停留；仅公开统计开启时显示数据', category: 'global', categoryLabel: '全站通用', iconKey: 'bar-chart',
+  },
+  {
     id: 'calendar',
     name: '月度文章日历',
     desc: '以月历高亮标记发文日期，点击有文日期直接展开当日文章列表',
@@ -235,6 +505,32 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'quote',
+  },
+  {
+    id: 'time-progress',
+    name: '时光刻度',
+    desc: '今日/本周/本月/今年流光进度条 + 建站生命刻度，直观感知时间流动',
+    category: 'global',
+    categoryLabel: '全站通用',
+    iconKey: 'clock',
+  },
+  {
+    id: 'greeting-card',
+    name: '星语问候',
+    desc: '随昼夜时段、二十四节气与站点纪念日自动变幻氛围的动态问候卡片',
+    category: 'global',
+    categoryLabel: '全站通用',
+    iconKey: 'quote',
+  },
+  {
+    id: 'recent-comments',
+    name: '最新评论',
+    desc: '实时展示全站最新文章评论与留言板动态，支持配置显示条数',
+    category: 'global',
+    categoryLabel: '全站通用',
+    iconKey: 'moments',
+    collapsible: true,
+    defaultCollapseAfter: 4,
   },
   {
     id: 'toc',
@@ -434,11 +730,19 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'dash-today',
     name: '今日流量速览',
-    desc: '实时展示站点今日请求量与今日独立访客数',
+    desc: '展示今日浏览量与匿名日访客估计',
     category: 'dashboard',
     categoryLabel: '源自仪表盘',
     iconKey: 'trending-up',
   },
+  {id:'dash-traffic',name:'访客趋势',desc:'最近七天浏览量与访客趋势',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'trending-up'},
+  {id:'dash-activity',name:'访客活跃时间',desc:'公开活跃时间热力图',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'calendar'},
+  {id:'dash-popular',name:'热门内容',desc:'热门公开页面与文章排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'book',collapsible:true,defaultCollapseAfter:4},
+  {id:'dash-sources',name:'访问来源',desc:'公开来源域名排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'link',collapsible:true,defaultCollapseAfter:4},
+  {id:'dash-devices',name:'设备分布',desc:'手机、电脑和平板浏览量构成',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'monitor',collapsible:true,defaultCollapseAfter:4},
+  {id:'dash-browsers',name:'浏览器偏好',desc:'交互式圆环展示访客浏览器浏览量分布',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:4},
+  {id:'dash-regions',name:'访客地域分布',desc:'中国轮廓地图 + TOP 访客地域匿名聚合排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:5},
+  {id:'dash-rhythm',name:'创作更新节奏',desc:'展示最近更新频率、连续活跃天数与累计创作产出',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'activity'},
 ];
 
 export const WIDGET_CATALOG_MAP: Record<PageWidgetId, WidgetCatalogEntry> =
@@ -536,13 +840,13 @@ export const DEFAULT_PAGE_WIDGETS: PageWidgetsConfig = {
     ],
   },
   dashboard: {
-    left: [
-      { id: 'profile', slot: 'top' },
-      { id: 'dash-status', slot: 'top' },
-    ],
+    left: [],
     right: [
-      { id: 'dash-content', slot: 'top' },
-      { id: 'dash-today', slot: 'top' },
+      { id: 'dash-devices', slot: 'top', collapseAfter: 4 },
+      { id: 'dash-browsers', slot: 'top', collapseAfter: 4 },
+      { id: 'dash-regions', slot: 'top', collapseAfter: 5 },
+      { id: 'dash-sources', slot: 'top', collapseAfter: 4 },
+      { id: 'dash-status', slot: 'top' },
     ],
   },
 };
@@ -552,19 +856,95 @@ export function clonePageWidgets(src: PageWidgetsConfig = DEFAULT_PAGE_WIDGETS):
   for (const meta of PAGE_SCOPE_LIST) {
     const scope = meta.key;
     out[scope] = {
-      left: (src[scope]?.left || []).map((item) => ({ ...item })),
-      right: (src[scope]?.right || []).map((item) => ({ ...item })),
+      left: (src[scope]?.left || []).map((item) => ({
+        ...item,
+        ...(item.cardBg ? { cardBg: { ...item.cardBg } } : {}),
+        ...(item.visibility ? { visibility: { ...item.visibility } } : {}),
+      })),
+      right: (src[scope]?.right || []).map((item) => ({
+        ...item,
+        ...(item.cardBg ? { cardBg: { ...item.cardBg } } : {}),
+        ...(item.visibility ? { visibility: { ...item.visibility } } : {}),
+      })),
     };
   }
   return out;
 }
 
-export function getAvailableWidgetsForScope(scope: PageWidgetScope): WidgetCatalogEntry[] {
-  return WIDGET_CATALOG.filter((entry) => {
+export function getAvailableWidgetsForScope(
+  scope: PageWidgetScope,
+  customWidgets: readonly CustomWidgetDef[] = [],
+): WidgetCatalogEntry[] {
+  const builtins = WIDGET_CATALOG.filter((entry) => {
     if (!entry.onlyScopes) return true;
     return entry.onlyScopes.includes(scope);
   });
+  return [...builtins, ...customWidgets.map(customWidgetToCatalogEntry)];
 }
+
+export interface BuiltinLayoutPreset {
+  id: string;
+  name: string;
+  desc: string;
+  build: () => PageWidgetsConfig;
+}
+
+export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
+  {
+    id: 'anime-full',
+    name: '二次元星愿全装',
+    desc: '双栏满载：资料卡 + 星语问候 + 时光刻度 + 音乐 + 节气日历 + 最新动态，部分卡片自带柔雾插画背景',
+    build: () => {
+      const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
+      cfg.home = {
+        left: [
+          { id: 'profile', slot: 'top', cardBg: { mode: 'image', imageUrl: '/images/analytics/summary/summary-pageviews.webp', imagePos: 'right', veilStrength: 68, opacity: 90 } },
+          { id: 'greeting-card', slot: 'top', cardBg: { mode: 'gradient', gradient: 'sakura-mist', opacity: 95 } },
+          { id: 'music', slot: 'top' },
+          { id: 'announcement', slot: 'top' },
+          { id: 'categories', slot: 'sticky', collapseAfter: 5 },
+          { id: 'tags', slot: 'sticky', collapseAfter: 12 },
+        ],
+        right: [
+          { id: 'time-progress', slot: 'top', cardBg: { mode: 'gradient', gradient: 'sky-mint', opacity: 94 } },
+          { id: 'stats', slot: 'top' },
+          { id: 'calendar', slot: 'top' },
+          { id: 'latest-moments', slot: 'sticky', collapseAfter: 3 },
+        ],
+      };
+      return cfg;
+    },
+  },
+  {
+    id: 'focus-reading',
+    name: '极简专注阅读',
+    desc: '主页留白清爽、文章页仅保留目录与简介，减少视觉干扰',
+    build: () => {
+      const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
+      cfg.home = {
+        left: [
+          { id: 'profile', slot: 'top' },
+          { id: 'categories', slot: 'sticky', collapseAfter: 6 },
+        ],
+        right: [
+          { id: 'time-progress', slot: 'top' },
+          { id: 'tags', slot: 'sticky', collapseAfter: 10 },
+        ],
+      };
+      cfg.post = {
+        left: [{ id: 'profile', slot: 'top' }],
+        right: [{ id: 'toc', slot: 'sticky' }],
+      };
+      return cfg;
+    },
+  },
+  {
+    id: 'factory-balanced',
+    name: '标准均衡双栏',
+    desc: '回到系统默认均衡排布，不附带自定义卡片背景',
+    build: () => clonePageWidgets(DEFAULT_PAGE_WIDGETS),
+  },
+];
 
 export function normalizeAdminPageWidgets(
   raw: unknown,
@@ -631,7 +1011,7 @@ export function normalizeAdminPageWidgets(
         if (!item || typeof item !== 'object') continue;
         const rec = item as Record<string, unknown>;
         const id = typeof rec.id === 'string' ? (rec.id as PageWidgetId) : null;
-        if (!id || !allowed.has(id) || seen.has(id)) continue;
+        if (!id || (!allowed.has(id) && !isCustomWidgetId(id)) || seen.has(id)) continue;
         seen.add(id);
         const next: PageWidgetItem = {
           id,
@@ -639,6 +1019,23 @@ export function normalizeAdminPageWidgets(
         };
         if (typeof rec.collapseAfter === 'number' && Number.isFinite(rec.collapseAfter)) {
           next.collapseAfter = Math.max(1, Math.min(50, Math.round(rec.collapseAfter)));
+        }
+        const cardBg = sanitizeWidgetCardBg(rec.cardBg);
+        if (cardBg) {
+          next.cardBg = cardBg;
+        }
+        const visibility = sanitizeWidgetVisibility(rec.visibility);
+        if (visibility) {
+          next.visibility = visibility;
+        }
+        if (typeof rec.customTitle === 'string' && rec.customTitle.trim()) {
+          next.customTitle = rec.customTitle.trim().slice(0, 40);
+        }
+        if (rec.defaultCollapsed === true) {
+          next.defaultCollapsed = true;
+        }
+        if (rec.surfaceStyle === 'glass' || rec.surfaceStyle === 'borderless' || rec.surfaceStyle === 'flat') {
+          next.surfaceStyle = rec.surfaceStyle;
         }
         out.push(next);
       }
@@ -649,6 +1046,233 @@ export function normalizeAdminPageWidgets(
       left: cleanList(sObj.left),
       right: cleanList(sObj.right),
     };
+  }
+  return result;
+}
+
+export const CENTER_CARD_CATALOG = [
+  {
+    "scope": "dashboard",
+    "id": "dashboard-hero",
+    "label": "统计横幅"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-visitors",
+    "label": "累计访客"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-pageviews",
+    "label": "累计浏览"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-today-visitors",
+    "label": "今日访客"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-today-pageviews",
+    "label": "今日浏览"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-trend",
+    "label": "访问趋势"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-rhythm",
+    "label": "创作节奏"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-activity",
+    "label": "访问活跃度"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-devices",
+    "label": "设备分布"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-browsers",
+    "label": "浏览器偏好"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-sources",
+    "label": "流量来源"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-region",
+    "label": "地域分布"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-popular",
+    "label": "热门文章"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-footer",
+    "label": "统计页页脚"
+  },
+  {
+    "scope": "dashboard",
+    "id": "dashboard-empty",
+    "label": "统计空状态"
+  },
+  {
+    "scope":"post",
+    "id":"post-body-card",
+    "label":"文章正文卡片"
+  },
+  {
+    "scope": "home",
+    "id": "home-post-card",
+    "label": "文章列表卡片（统一）"
+  },
+  {
+    "scope": "friends",
+    "id": "friends-hero",
+    "label": "友人账横幅"
+  },
+  {
+    "scope": "friends",
+    "id": "friends-filter",
+    "label": "友链筛选"
+  },
+  {
+    "scope": "friends",
+    "id": "friends-card",
+    "label": "友链卡片（统一）"
+  },
+  {
+    "scope": "friends",
+    "id": "friends-apply",
+    "label": "友链申请"
+  },
+  {
+    "scope": "circle",
+    "id": "circle-hero",
+    "label": "朋友圈横幅"
+  },
+  {
+    "scope": "circle",
+    "id": "circle-random",
+    "label": "随机文章"
+  },
+  {
+    "scope": "circle",
+    "id": "circle-toolbar",
+    "label": "朋友圈工具栏"
+  },
+  {
+    "scope": "circle",
+    "id": "circle-article",
+    "label": "朋友圈文章（统一）"
+  },
+  {
+    "scope": "circle",
+    "id": "circle-pagination",
+    "label": "朋友圈分页"
+  },
+  {
+    "scope": "music",
+    "id": "music-header",
+    "label": "音乐馆横幅"
+  },
+  {
+    "scope": "music",
+    "id": "music-playlists",
+    "label": "推荐歌单"
+  },
+  {
+    "scope": "music",
+    "id": "music-playlist-card",
+    "label": "歌单卡片（统一）"
+  },
+  {
+    "scope": "music",
+    "id": "music-tracks",
+    "label": "曲目列表"
+  },
+  {
+    "scope": "skills",
+    "id": "skills-main",
+    "label": "技能展示主卡片"
+  }
+] as const;
+
+export type CenterCardId = (typeof CENTER_CARD_CATALOG)[number]['id'];
+export type CenterCardInstanceId = `${'home-post-card'|'friends-card'|'circle-article'|'music-playlist-card'}--${string}`;
+export type CenterCardSelectionId = CenterCardId | CenterCardInstanceId;
+export type CenterCardKey = CenterCardSelectionId | `${CenterCardSelectionId}:dark`;
+export type CenterCardBackgrounds = Partial<Record<CenterCardKey, WidgetCardBg>>;
+const CENTER_IDS=new Set<string>(CENTER_CARD_CATALOG.map(c=>c.id));
+const INSTANCE_RE=/^(home-post-card|friends-card|circle-article|music-playlist-card)--[a-f0-9]{24}$/;
+export function centerCardBaseId(raw:unknown): CenterCardId|undefined {
+  if(typeof raw!=='string')return undefined;
+  const key=raw.replace(/:dark$/,'');
+  if(CENTER_IDS.has(key))return key as CenterCardId;
+  const match=key.match(INSTANCE_RE);
+  return match?match[1] as CenterCardId:undefined;
+}
+export function isCenterCardSelection(raw:unknown):raw is CenterCardSelectionId {
+  return typeof raw==='string'&&!raw.endsWith(':dark')&&!!centerCardBaseId(raw);
+}
+export interface CardBgPreset { name: string; background: WidgetCardBg }
+export function sanitizeCenterCardBackgrounds(raw: unknown): CenterCardBackgrounds {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const source = raw as Record<string, unknown>;
+  const result: CenterCardBackgrounds = {};
+  for (const { id } of CENTER_CARD_CATALOG) {
+    for (const key of [id, id + ':dark'] as const) {
+      if(key.endsWith(":dark") && (source[key] as WidgetCardBg | undefined)?.mode==="default"){result[key as keyof CenterCardBackgrounds]={mode:"default",...((source[key] as WidgetCardBg).enabled===false?{enabled:false}:{})};continue;}
+      const bg = sanitizeWidgetCardBg(source[key]);
+      if (bg && (bg.mode !== 'image' || bg.imageUrl)) result[key as keyof CenterCardBackgrounds] = bg;
+    }
+  }
+  let count=0;
+  for(const [key,value] of Object.entries(source)){
+    if(!INSTANCE_RE.test(key.replace(/:dark$/,'')) || count>=500)continue;
+    if((value as WidgetCardBg | undefined)?.mode==='default'){result[key as CenterCardKey]={mode:'default',...((value as WidgetCardBg).enabled===false?{enabled:false}:{})};count++;continue;}
+    const bg=sanitizeWidgetCardBg(value);
+    if(bg&&(bg.mode!=='image'||bg.imageUrl)){result[key as CenterCardKey]=bg;count++}
+  }
+  return result;
+}
+export function applyCenterCardBackgroundChange(current:CenterCardBackgrounds,key:CenterCardKey,bg?:WidgetCardBg,target?:'page'|'all'):CenterCardBackgrounds {
+  const base=centerCardBaseId(key);if(!base)return current;
+  const dark=key.endsWith(':dark'),scope=CENTER_CARD_CATALOG.find(c=>c.id===base)?.scope;
+  const keys:CenterCardKey[]=target?CENTER_CARD_CATALOG.filter(c=>target==='all'||c.scope===scope).map(c=>(c.id+(dark?':dark':'')) as CenterCardKey):[key];
+  const next={...current};
+  for(const k of keys){if(bg&&(bg.mode!=='default'||bg.enabled===false||k.endsWith(':dark')||k.includes('--')))next[k]={...bg};else delete next[k];}
+  return next;
+}
+/** Only suggest a repair when at least two sidebar cards match an existing main-card background byte-for-byte after normalization. Do not mutate saved settings. */
+export function findDuplicateSideBackgrounds(layout:PageWidgetLayout,backgrounds:CenterCardBackgrounds,scope:PageWidgetScope):PageWidgetId[]{
+  const signature=(bg?:WidgetCardBg)=>{const normalized=sanitizeWidgetCardBg(bg);return normalized?JSON.stringify(normalized):''};
+  const allowed=new Set(CENTER_CARD_CATALOG.filter(c=>c.scope===scope).map(c=>signature(backgrounds[c.id])).filter(Boolean));
+  const groups=new Map<string,PageWidgetId[]>();
+  for(const item of [...layout.left,...layout.right]){const key=signature(item.cardBg);if(!key||!allowed.has(key))continue;groups.set(key,[...(groups.get(key)||[]),item.id]);}
+  return [...new Set([...groups.values()].filter(ids=>ids.length>=2).flat())];
+}
+export function clearSideBackgrounds(layout:PageWidgetLayout,ids:readonly PageWidgetId[]):PageWidgetLayout{
+  const selected=new Set(ids);const clean=(items:PageWidgetItem[])=>items.map(item=>{if(!selected.has(item.id))return item;const result={...item};delete result.cardBg;return result});
+  return {left:clean(layout.left),right:clean(layout.right)};
+}
+export function sanitizeCardBgPresets(raw: unknown): CardBgPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const result: CardBgPreset[] = [];
+  for (const entry of raw.slice(0,24)) {
+    const name = typeof entry?.name === 'string' ? entry.name.trim().slice(0,32) : '';
+    const background = sanitizeWidgetCardBg(entry?.background);
+    if (name && background && (background.mode !== 'image' || background.imageUrl) && !result.some(p=>p.name===name)) result.push({name,background});
   }
   return result;
 }

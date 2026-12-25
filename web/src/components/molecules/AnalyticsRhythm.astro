@@ -1,0 +1,1050 @@
+---
+import WitchIcon from "@components/witch/WitchIcon.astro";
+
+interface Props {
+	timestamps: string[];
+	articleCount?: number;
+	diaryCount?: number;
+	compact?: boolean;
+}
+
+const { timestamps = [], articleCount = 0, diaryCount = 0, compact = false } = Astro.props;
+const sorted = timestamps
+	.map((t) => new Date(t).getTime())
+	.filter((n) => Number.isFinite(n))
+	.sort((a, b) => b - a);
+
+const fmtDuration = (sec: number) => {
+	const mins = Math.max(1, Math.round(sec / 60));
+	if (mins < 60) return `约 ${mins} 分钟`;
+	const hrs = Math.round(mins / 60);
+	if (hrs < 24) return `约 ${hrs} 小时`;
+	const d = Math.floor(hrs / 24);
+	const rem = hrs % 24;
+	return rem ? `约 ${d} 天 ${rem} 小时` : `约 ${d} 天`;
+};
+
+const fmtDateTime = (ms: number) =>
+	new Intl.DateTimeFormat("zh-CN", {
+		timeZone: "Asia/Shanghai",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(new Date(ms));
+
+const dayKeyOf = (ms: number) => {
+	const parts = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Shanghai",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(new Date(ms));
+	return parts;
+};
+
+const daySet = new Set(sorted.map(dayKeyOf));
+const uniqueDays = [...daySet].sort();
+let streakDays = 0;
+if (uniqueDays.length > 0) {
+	const cur = new Date(`${uniqueDays[uniqueDays.length - 1]}T12:00:00Z`);
+	while (daySet.has(dayKeyOf(cur.getTime()))) {
+		streakDays += 1;
+		cur.setUTCDate(cur.getUTCDate() - 1);
+	}
+}
+
+const latestMs = sorted[0] ?? 0;
+const latestAgeSec = latestMs ? Math.max(0, (Date.now() - latestMs) / 1000) : 0;
+const latestBadge = !latestMs ? "待记录" : latestAgeSec < 60 ? "刚刚" : `${fmtDuration(latestAgeSec)}前`;
+const latestText = latestMs ? fmtDateTime(latestMs) : "—";
+
+const intervals = sorted.slice(0, -1).map((v, i) => Math.max(60, (v - sorted[i + 1]) / 1000));
+const latestInterval = intervals.length ? fmtDuration(intervals[0]) : sorted.length === 1 ? "首次更新" : "—";
+const avgInterval = intervals.length
+	? fmtDuration(intervals.reduce((s, x) => s + x, 0) / intervals.length)
+	: "—";
+---
+
+<section
+	class:list={["wc3-card", "ae-rhythm", compact && "is-compact"]}
+	data-ae-rhythm
+  data-center-card={compact?undefined:"dashboard-rhythm"}
+	data-timestamps={JSON.stringify(sorted)}
+	data-compact={compact ? "true" : "false"}
+	aria-label="创作与更新节奏"
+>
+	{compact ? (
+		<div class="ae-rhythm-compact">
+			<header class="ae-rhythm-compact__head">
+				<div>
+					<p class="ae-kicker">RHYTHM</p>
+					<h3>创作节奏</h3>
+				</div>
+				<span class="ae-badge">{sorted.length ? `近一年 ${sorted.length} 次` : "待更新"}</span>
+			</header>
+			<div class="ae-rhythm-compact__stats">
+				<div><span>最近更新</span><strong>{latestBadge}</strong></div>
+				<div><span>连续活跃</span><strong>{streakDays ? `${streakDays} 天` : "—"}</strong></div>
+				<div><span>平均节奏</span><strong>{avgInterval}</strong></div>
+				<div><span>累计产出</span><strong>{articleCount + diaryCount} 篇</strong></div>
+			</div>
+			<a class="ae-rhythm-compact__link" href="/dashboard/">进入完整热力图与小蛇蛇 →</a>
+		</div>
+	) : (
+		<>
+			<header class="ae-rhythm__header">
+				<div class="ae-rhythm__heading">
+					<p class="ae-kicker">OPERATIONS / RHYTHM</p>
+					<div class="ae-rhythm__title-row">
+						<h2>创作与更新节奏</h2>
+						<span class="ae-badge ae-rhythm__status">{sorted.length ? "持续更新中" : "待记录"}</span>
+					</div>
+					<p class="ae-rhythm__desc">按本站公开文章、日记与相册更新记录统计活动密度</p>
+				</div>
+				<div class="ae-rhythm__art" aria-hidden="true">
+					<p>持续热爱，<br />一直在更新！</p>
+					<span>♥</span>
+					<img src="/images/analytics/push-rhythm-character.png" alt="" loading="eager" decoding="async" />
+				</div>
+			</header>
+
+			<div class="ae-rhythm__metrics">
+				<div class="ae-rm ae-rm--latest ae-rm--blue">
+					<span class="ae-rm__ico" aria-hidden="true"><WitchIcon name="mdi:clock-outline" class="w-5 h-5" /></span>
+					<span class="ae-rm__copy">
+						<span>最近一次更新</span>
+						<strong>{latestText}</strong>
+					</span>
+					<em>{latestBadge}</em>
+				</div>
+				<div class="ae-rm ae-rm--pink">
+					<span class="ae-rm__ico" aria-hidden="true"><WitchIcon name="mdi:calendar-month-outline" class="w-5 h-5" /></span>
+					<span class="ae-rm__copy">
+						<span>最近间隔</span>
+						<strong>{latestInterval}</strong>
+						<small>保持活跃 ✦</small>
+					</span>
+				</div>
+				<div class="ae-rm ae-rm--blue">
+					<span class="ae-rm__ico" aria-hidden="true"><WitchIcon name="mdi:chart-bar" class="w-5 h-5" /></span>
+					<span class="ae-rm__copy">
+						<span>平均节奏</span>
+						<strong>{avgInterval}</strong>
+						<small>基于近一年更新</small>
+					</span>
+				</div>
+				<div class="ae-rm ae-rm--violet">
+					<span class="ae-rm__ico" aria-hidden="true"><WitchIcon name="mdi:fire" class="w-5 h-5" /></span>
+					<span class="ae-rm__copy">
+						<span>连续更新</span>
+						<strong>{streakDays ? `${streakDays} 天` : "—"}</strong>
+						<small>{streakDays > 1 ? "保持连续记录！" : "继续加油！"}</small>
+					</span>
+				</div>
+			</div>
+
+			<div class="ae-rhythm__board">
+				<div class="ae-rhythm__bar">
+					<div class="ae-rhythm__board-title">
+						<strong>更新热力图</strong>
+						<span title="每格代表一天，颜色越深表示当天更新越多；点击粉色食物可引导小蛇蛇去吃！">
+							<WitchIcon name="mdi:information-outline" class="w-4 h-4" />
+						</span>
+					</div>
+					<div class="ae-snake-ctrls" aria-label="贪吃蛇设置">
+						<div class="ae-snake-ctrl" role="group" aria-label="蛇速度">
+							<span>蛇速度</span>
+							<div class="ae-snake-opts">
+								<button type="button" data-snake-speed="1" aria-pressed="true">1x</button>
+								<button type="button" data-snake-speed="2" aria-pressed="false">2x</button>
+								<button type="button" data-snake-speed="5" aria-pressed="false">5x</button>
+							</div>
+						</div>
+						<div class="ae-snake-ctrl" role="group" aria-label="食物容量">
+							<span>食物容量</span>
+							<div class="ae-snake-opts">
+								<button type="button" data-snake-food="1" aria-pressed="true" title="吃一个食物增长 1 格">1x</button>
+								<button type="button" data-snake-food="2" aria-pressed="false" title="吃一个食物增长 2 格">2x</button>
+								<button type="button" data-snake-food="5" aria-pressed="false" title="吃一个食物增长 5 格">5x</button>
+							</div>
+						</div>
+					</div>
+					<div class="ae-rhythm__modes" role="group" aria-label="热力图粒度">
+						<button type="button" data-rhythm-mode="daily" aria-pressed="true">每日</button>
+						<button type="button" data-rhythm-mode="weekly" aria-pressed="false">每周</button>
+						<button type="button" data-rhythm-mode="cumulative" aria-pressed="false">累计</button>
+					</div>
+				</div>
+
+				<div class="ae-rhythm__scroll" data-rhythm-scroll>
+					<div class="ae-rhythm__grid" data-rhythm-grid role="grid" aria-label="近一年博客更新热力图"></div>
+					<div class="ae-rhythm__months" data-rhythm-months aria-hidden="true"></div>
+				</div>
+
+				<div class="ae-rhythm__foot">
+					<span class="ae-rhythm__source">
+						<WitchIcon name="mdi:book-open-variant-outline" class="w-4 h-4" />
+						<span>博客公开文章 ({articleCount}) · 日记 ({diaryCount}) · 按北京时间聚合</span>
+					</span>
+					<span class="ae-rhythm__legend" aria-label="更新次数图例">
+						<span>少</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>多</span>
+					</span>
+					<strong class="ae-rhythm__total">近一年 {sorted.length} 次</strong>
+				</div>
+
+				<div class="ae-rhythm__msg">
+					<span class="ae-rhythm__msg-ico" aria-hidden="true"><WitchIcon name="mdi:lightbulb-on-outline" class="w-4 h-4" /></span>
+					<div>
+						<strong data-rhythm-detail>快来和小蛇蛇交互一下（点击粉色方块喂它吃食物）。</strong>
+						<span>「每一次更新，都是让想法变成现实的一小步。」</span>
+					</div>
+					<span class="ae-rhythm__plane" aria-hidden="true"><WitchIcon name="mdi:send-outline" class="w-6 h-6" /></span>
+				</div>
+			</div>
+		</>
+	)}
+</section>
+
+<script>
+	(() => {
+		const tz = "Asia/Shanghai";
+		const partsFmt = new Intl.DateTimeFormat("zh-CN", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+		const labelFmt = new Intl.DateTimeFormat("zh-CN", { timeZone: tz, year: "numeric", month: "numeric", day: "numeric" });
+		const monthFmt = new Intl.DateTimeFormat("zh-CN", { timeZone: tz, month: "numeric" });
+
+		const dateKey = (val: Date | number) => {
+			const m = Object.fromEntries(partsFmt.formatToParts(new Date(val)).map((p) => [p.type, p.value]));
+			return `${m.year}-${m.month}-${m.day}`;
+		};
+
+		const cleanups = new WeakMap<HTMLElement, () => void>();
+
+		const initRhythmPanel = (panel: HTMLElement) => {
+			if (panel.dataset.compact === "true") return;
+			cleanups.get(panel)?.();
+
+			const grid = panel.querySelector<HTMLElement>("[data-rhythm-grid]");
+			const monthsEl = panel.querySelector<HTMLElement>("[data-rhythm-months]");
+			const scrollEl = panel.querySelector<HTMLElement>("[data-rhythm-scroll]");
+			const detailEl = panel.querySelector<HTMLElement>("[data-rhythm-detail]");
+			if (!grid || !monthsEl) return;
+
+			let timestamps: number[] = [];
+			try {
+				timestamps = JSON.parse(panel.dataset.timestamps || "[]").map(Number).filter(Number.isFinite);
+			} catch {}
+
+			const defaultMsg = "快来和小蛇蛇交互一下（点击粉色方块喂它吃食物）。";
+			let mode: "daily" | "weekly" | "cumulative" = "daily";
+			let speedMult = 1;
+			let foodGrowth = 1;
+			let timer = 0;
+			let resetTimer = 0;
+			let round = 0;
+			let cells: HTMLButtonElement[] = [];
+			let emptySet = new Set<number>();
+			let snake: number[] = [];
+			let food = new Set<number>();
+			let targetFood: number | null = null;
+			const rows = 7;
+
+			const rand = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+
+			const clearSnakeClasses = () => {
+				cells.forEach((c) => {
+					c.classList.remove("is-snake", "is-snake-head", "is-snake-food", "is-snake-target");
+					c.style.removeProperty("--snake-fade");
+				});
+			};
+
+			const paintSnake = () => {
+				clearSnakeClasses();
+				const sSet = new Set(snake);
+				cells.forEach((c, idx) => {
+					if (c.disabled || c.dataset.level !== "0") return;
+					if (food.has(idx)) {
+						c.classList.add("is-snake-food");
+						if (targetFood === idx) c.classList.add("is-snake-target");
+					}
+					if (sSet.has(idx)) {
+						c.classList.add("is-snake");
+						const seg = snake.indexOf(idx);
+						const fade = snake.length > 1 ? Math.round((seg / (snake.length - 1)) * 68) : 0;
+						c.style.setProperty("--snake-fade", `${fade}%`);
+					}
+					if (snake[0] === idx) c.classList.add("is-snake-head");
+				});
+			};
+
+			const neighbours = (idx: number) => {
+				const col = Math.floor(idx / rows);
+				const row = idx % rows;
+				const colCount = Math.max(1, Math.ceil(cells.length / rows));
+				return [
+					[col - 1, row],
+					[col + 1, row],
+					[col, row - 1],
+					[col, row + 1],
+				]
+					.filter(([nc, nr]) => nc >= 0 && nc < colCount && nr >= 0 && nr < rows)
+					.map(([nc, nr]) => nc * rows + nr)
+					.filter((ni) => emptySet.has(ni));
+			};
+
+			const spawnFood = () => {
+				const avail = [...emptySet].filter((i) => !food.has(i) && !snake.includes(i));
+				if (!avail.length) return false;
+				food.add(rand(avail));
+				return true;
+			};
+
+			const createSnake = () => {
+				const heads = [...emptySet].sort(() => Math.random() - 0.5);
+				for (const h of heads) {
+					const necks = neighbours(h).sort(() => Math.random() - 0.5);
+					for (const n of necks) {
+						const tails = neighbours(n).filter((i) => i !== h).sort(() => Math.random() - 0.5);
+						if (tails.length) return [h, n, tails[0]];
+					}
+				}
+				return heads.length ? [heads[0]] : [];
+			};
+
+			const nextStep = (): number | null => {
+				if (!snake.length) return null;
+				const head = snake[0];
+				const blocked = new Set(snake);
+				const queue: { i: number; first: number | null }[] = [{ i: head, first: null }];
+				const seen = new Set([head]);
+				const goals = targetFood !== null && food.has(targetFood) ? new Set([targetFood]) : food;
+				while (queue.length) {
+					const cur = queue.shift()!;
+					for (const nb of neighbours(cur.i)) {
+						if (seen.has(nb) || blocked.has(nb)) continue;
+						const first = cur.first ?? nb;
+						if (goals.has(nb)) return first;
+						seen.add(nb);
+						queue.push({ i: nb, first });
+					}
+				}
+				if (targetFood !== null && food.has(targetFood)) {
+					targetFood = null;
+					return nextStep();
+				}
+				const safe = neighbours(head).filter((i) => !blocked.has(i));
+				return safe.length ? rand(safe) : null;
+			};
+
+			const startRound = () => {
+				if (!emptySet.size) {
+					snake = [];
+					food = new Set();
+					paintSnake();
+					return;
+				}
+				snake = createSnake().slice(0, 3);
+				food = new Set();
+				targetFood = null;
+				while (food.size < 10 && spawnFood()) {}
+				paintSnake();
+			};
+
+			const endRound = () => {
+				const r = round;
+				snake = [];
+				food = new Set();
+				targetFood = null;
+				paintSnake();
+				window.clearTimeout(resetTimer);
+				resetTimer = window.setTimeout(() => {
+					if (r === round) startRound();
+				}, 420);
+			};
+
+			const extendSnake = (amt: number) => {
+				for (let k = 1; k < amt; k++) {
+					const tail = snake[snake.length - 1];
+					const avail = neighbours(tail).filter((i) => !snake.includes(i) && !food.has(i));
+					if (!avail.length) return false;
+					snake.push(rand(avail));
+				}
+				return true;
+			};
+
+			const tickSnake = () => {
+				if (!snake.length) return;
+				const nxt = nextStep();
+				if (nxt === null || snake.includes(nxt)) {
+					endRound();
+					return;
+				}
+				const ate = food.has(nxt);
+				snake.unshift(nxt);
+				if (ate) {
+					food.delete(nxt);
+					targetFood = null;
+					if (!extendSnake(foodGrowth)) {
+						endRound();
+						return;
+					}
+					spawnFood();
+				} else {
+					snake.pop();
+				}
+				paintSnake();
+			};
+
+			const startTimer = () => {
+				window.clearInterval(timer);
+				if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+				timer = window.setInterval(tickSnake, 800 / speedMult);
+			};
+
+			const computeWeeks = () => {
+				const w = scrollEl?.clientWidth || panel.clientWidth || 640;
+				const candidates = [26, 30, 36, 42, 48, 52];
+				return candidates.reduce((best, c) => (w - 24 >= c * 11.5 ? c : best), 26);
+			};
+
+			const renderGrid = () => {
+				window.clearInterval(timer);
+				window.clearTimeout(resetTimer);
+				round += 1;
+
+				const weeks = computeWeeks();
+				const availW = Math.max(260, (scrollEl?.clientWidth || panel.clientWidth || 640) - 24);
+				const gap = 3;
+				const cellSz = Math.max(9.5, (availW - gap * (weeks - 1)) / weeks);
+				const gridW = cellSz * weeks + gap * (weeks - 1);
+
+				const todayParts = Object.fromEntries(partsFmt.formatToParts(new Date()).map((p) => [p.type, p.value]));
+				const today = new Date(Date.UTC(Number(todayParts.year), Number(todayParts.month) - 1, Number(todayParts.day), 12));
+				const todayKey = dateKey(today);
+				const curWeekStart = new Date(today);
+				curWeekStart.setUTCDate(curWeekStart.getUTCDate() - curWeekStart.getUTCDay());
+				const firstDay = new Date(curWeekStart);
+				firstDay.setUTCDate(firstDay.getUTCDate() - (weeks - 1) * 7);
+
+				const dailyCounts = new Map<string, number>();
+				const weekCounts = new Map<string, number>();
+				for (const ms of timestamps) {
+					const dk = dateKey(ms);
+					dailyCounts.set(dk, (dailyCounts.get(dk) || 0) + 1);
+					const [yy, mm, dd] = dk.split("-").map(Number);
+					const dObj = new Date(Date.UTC(yy, mm - 1, dd, 12));
+					dObj.setUTCDate(dObj.getUTCDate() - dObj.getUTCDay());
+					const wk = dateKey(dObj);
+					weekCounts.set(wk, (weekCounts.get(wk) || 0) + 1);
+				}
+
+				const maxWeek = Math.max(1, ...weekCounts.values());
+				const totalWeek = [...weekCounts.values()].reduce((s, n) => s + n, 0) || 1;
+				let cum = 0;
+
+				grid.style.gridTemplateColumns = `repeat(${weeks}, ${cellSz}px)`;
+				grid.style.gridTemplateRows = `repeat(7, ${cellSz}px)`;
+				grid.style.width = `${gridW}px`;
+				monthsEl.style.gridTemplateColumns = `repeat(${weeks}, ${cellSz}px)`;
+				monthsEl.style.width = `${gridW}px`;
+				grid.replaceChildren();
+				monthsEl.replaceChildren();
+				cells = [];
+
+				const showDetail = (d: Date, cnt: number) => {
+					if (!detailEl) return;
+					const lbl = labelFmt.format(d);
+					if (mode === "weekly") detailEl.textContent = cnt ? `${lbl} 当周 · ${cnt} 次更新` : `${lbl} 当周 · 暂无更新`;
+					else if (mode === "cumulative") detailEl.textContent = `${lbl} · 累计 ${cnt} 次更新`;
+					else detailEl.textContent = cnt ? `${lbl} · ${cnt} 次更新` : `${lbl} · 暂无更新`;
+				};
+
+				for (let wk = 0; wk < weeks; wk++) {
+					const wkStart = new Date(firstDay);
+					wkStart.setUTCDate(firstDay.getUTCDate() + wk * 7);
+					const prevWk = wk > 0 ? new Date(firstDay) : null;
+					if (prevWk) prevWk.setUTCDate(firstDay.getUTCDate() + (wk - 1) * 7);
+					if (wk === 0 || monthFmt.format(wkStart) !== monthFmt.format(prevWk!)) {
+						const mSpan = document.createElement("span");
+						mSpan.textContent = monthFmt.format(wkStart);
+						mSpan.style.gridColumn = String(wk + 1);
+						monthsEl.append(mSpan);
+					}
+
+					if (mode === "daily") {
+						for (let dow = 0; dow < 7; dow++) {
+							const d = new Date(wkStart);
+							d.setUTCDate(wkStart.getUTCDate() + dow);
+							const k = dateKey(d);
+							const cnt = dailyCounts.get(k) || 0;
+							const isFuture = d > today;
+							const btn = document.createElement("button");
+							btn.type = "button";
+							btn.className = "ae-rhythm__cell";
+							btn.dataset.level = isFuture ? "future" : String(Math.min(4, cnt));
+							btn.disabled = isFuture;
+							if (k === todayKey) btn.classList.add("is-today");
+							btn.title = `${labelFmt.format(d)}：${isFuture ? "尚未到达" : cnt ? `${cnt} 次更新` : "暂无更新"}`;
+							const cellIdx = cells.length;
+							btn.addEventListener("pointerenter", () => showDetail(d, cnt));
+							btn.addEventListener("click", () => {
+								if (food.has(cellIdx)) {
+									targetFood = cellIdx;
+									paintSnake();
+									if (detailEl) detailEl.textContent = "已锁定目标食物！小蛇蛇正全速赶来 🐍";
+								}
+							});
+							grid.append(btn);
+							cells.push(btn);
+						}
+					} else {
+						const wc = weekCounts.get(dateKey(wkStart)) || 0;
+						cum += wc;
+						const pCnt = mode === "cumulative" ? cum : wc;
+						const activeRows = mode === "weekly" ? Math.ceil((wc / maxWeek) * 7) : Math.ceil((cum / totalWeek) * 7);
+						for (let r = 0; r < 7; r++) {
+							const filled = r >= 7 - activeRows && pCnt > 0;
+							const btn = document.createElement("button");
+							btn.type = "button";
+							btn.className = "ae-rhythm__cell";
+							btn.dataset.level = filled ? "4" : "0";
+							if (wk === weeks - 1) btn.classList.add("is-today");
+							btn.title = `${labelFmt.format(wkStart)}：${pCnt} 次更新`;
+							const cellIdx = cells.length;
+							btn.addEventListener("pointerenter", () => showDetail(wkStart, pCnt));
+							btn.addEventListener("click", () => {
+								if (food.has(cellIdx)) {
+									targetFood = cellIdx;
+									paintSnake();
+								}
+							});
+							grid.append(btn);
+							cells.push(btn);
+						}
+					}
+				}
+
+				emptySet = new Set(
+					cells.map((c, i) => (!c.disabled && c.dataset.level === "0" ? i : -1)).filter((i) => i >= 0),
+				);
+				startRound();
+				startTimer();
+			};
+
+			const resetDetail = () => {
+				if (detailEl) detailEl.textContent = defaultMsg;
+			};
+			grid.addEventListener("pointerleave", resetDetail);
+
+			const modeBtns = [...panel.querySelectorAll<HTMLButtonElement>("[data-rhythm-mode]")];
+			modeBtns.forEach((b) => {
+				b.addEventListener("click", () => {
+					mode = (b.dataset.rhythmMode as typeof mode) || "daily";
+					modeBtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+					renderGrid();
+				});
+			});
+			const speedBtns = [...panel.querySelectorAll<HTMLButtonElement>("[data-snake-speed]")];
+			speedBtns.forEach((b) => {
+				b.addEventListener("click", () => {
+					speedMult = Number(b.dataset.snakeSpeed) || 1;
+					speedBtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+					startTimer();
+				});
+			});
+			const foodBtns = [...panel.querySelectorAll<HTMLButtonElement>("[data-snake-food]")];
+			foodBtns.forEach((b) => {
+				b.addEventListener("click", () => {
+					foodGrowth = Number(b.dataset.snakeFood) || 1;
+					foodBtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+				});
+			});
+
+			const onReplay = () => renderGrid();
+			window.addEventListener("eysnter-analytics-replay", onReplay);
+			let lastW = Math.round(scrollEl?.getBoundingClientRect().width || 0);
+			const ro = typeof ResizeObserver === "function" && scrollEl
+				? new ResizeObserver(() => {
+					const nw = Math.round(scrollEl.getBoundingClientRect().width);
+					if (Math.abs(nw - lastW) > 16) {
+						lastW = nw;
+						renderGrid();
+					}
+				})
+				: null;
+			if (ro && scrollEl) ro.observe(scrollEl);
+
+			renderGrid();
+			cleanups.set(panel, () => {
+				window.clearInterval(timer);
+				window.clearTimeout(resetTimer);
+				window.removeEventListener("eysnter-analytics-replay", onReplay);
+				ro?.disconnect();
+			});
+		};
+
+		const boot = () => {
+			document.querySelectorAll<HTMLElement>("[data-ae-rhythm]").forEach(initRhythmPanel);
+		};
+		boot();
+		document.addEventListener("astro:page-load", boot);
+		document.addEventListener("swup:contentReplaced", boot);
+	})();
+</script>
+
+<style>
+	.ae-rhythm {
+		--ae-blue: #2d7cff;
+		--ae-pink: #ee83a7;
+		--ae-violet: #866de8;
+		position: relative;
+		overflow: hidden;
+		padding: 0;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 48%, transparent);
+		container-type: inline-size;
+		min-width: 0;
+	}
+	:global(.dark) .ae-rhythm {
+		--ae-blue: #6ea7ff;
+		--ae-violet: #b0a0ff;
+	}
+	.ae-kicker {
+		margin: 0 0 0.34rem;
+		color: var(--ae-blue);
+		font-size: 0.62rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+	}
+	.ae-badge {
+		padding: 0.3rem 0.6rem;
+		border-radius: 0.5rem;
+		color: var(--ae-blue);
+		background: color-mix(in srgb, var(--ae-blue) 11%, transparent);
+		font-size: 0.66rem;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+
+	.ae-rhythm__header {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		min-height: 9.2rem;
+		padding: 1.35rem 1.35rem 0.85rem;
+	}
+	.ae-rhythm__header::before {
+		content: "";
+		position: absolute;
+		top: -5rem;
+		right: 5rem;
+		width: 13.5rem;
+		height: 8.5rem;
+		border: 1px solid color-mix(in srgb, var(--ae-blue) 18%, transparent);
+		border-radius: 50%;
+		transform: rotate(-13deg);
+		pointer-events: none;
+	}
+	.ae-rhythm__heading {
+		position: relative;
+		z-index: 2;
+		max-width: 62%;
+	}
+	.ae-rhythm__title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+	}
+	.ae-rhythm__heading h2 {
+		margin: 0;
+		font-size: clamp(1.35rem, 3vw, 1.85rem);
+		font-weight: 850;
+		letter-spacing: -0.03em;
+		color: var(--on-surface);
+	}
+	.ae-rhythm__desc {
+		margin: 0.38rem 0 0;
+		font-size: 0.78rem;
+		color: var(--on-surface-variant);
+		line-height: 1.5;
+	}
+	.ae-rhythm__status {
+		position: relative;
+		z-index: 3;
+	}
+	.ae-rhythm__art {
+		position: absolute;
+		z-index: 0;
+		top: 0;
+		right: 1rem;
+		bottom: 0;
+		width: min(42%, 14.5rem);
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.ae-rhythm__art p {
+		position: absolute;
+		z-index: 2;
+		top: 0.65rem;
+		left: 0.15rem;
+		margin: 0;
+		color: color-mix(in srgb, var(--ae-blue) 74%, var(--on-surface));
+		font-size: 0.82rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		line-height: 1.5;
+		text-align: center;
+		transform: rotate(-7deg);
+	}
+	.ae-rhythm__art > span {
+		position: absolute;
+		z-index: 2;
+		top: 0.25rem;
+		right: 2.2rem;
+		color: #f58baa;
+		font-size: 1.15rem;
+		transform: rotate(12deg);
+	}
+	.ae-rhythm__art img {
+		position: absolute;
+		z-index: 1;
+		right: -0.2rem;
+		bottom: -1.1rem;
+		width: min(100%, 13.5rem);
+		max-height: 11.4rem;
+		object-fit: contain;
+		object-position: bottom center;
+		filter: drop-shadow(0 0.7rem 0.9rem rgb(45 124 255 / 0.14));
+		transition: transform 450ms ease;
+	}
+	.ae-rhythm:hover .ae-rhythm__art img {
+		transform: translateY(-0.22rem) rotate(1deg);
+	}
+
+	.ae-rhythm__metrics {
+		position: relative;
+		z-index: 2;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.65rem;
+		margin: 0 1.35rem;
+	}
+	.ae-rm {
+		--rm-accent: var(--ae-blue);
+		position: relative;
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr);
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 4.65rem;
+		padding: 0.68rem 0.72rem;
+		border-radius: 0.82rem;
+		background: color-mix(in srgb, var(--rm-accent) 8%, var(--card-bg, #fff));
+		min-width: 0;
+	}
+	.ae-rm--blue { --rm-accent: var(--ae-blue); }
+	.ae-rm--pink { --rm-accent: var(--ae-pink); }
+	.ae-rm--violet { --rm-accent: var(--ae-violet); }
+	.ae-rm__ico {
+		width: 2rem;
+		height: 2rem;
+		display: grid;
+		place-items: center;
+		color: var(--rm-accent);
+	}
+	.ae-rm__copy { min-width: 0; display: block; }
+	.ae-rm__copy > span {
+		display: block;
+		font-size: 0.68rem;
+		color: var(--on-surface-variant);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-rm__copy strong {
+		display: block;
+		margin-top: 0.2rem;
+		font-size: 0.96rem;
+		font-weight: 850;
+		color: var(--on-surface);
+		font-variant-numeric: tabular-nums;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ae-rm--latest .ae-rm__copy strong { font-size: 0.76rem; }
+	.ae-rm__copy small {
+		display: block;
+		margin-top: 0.16rem;
+		font-size: 0.62rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-rm--latest em {
+		position: absolute;
+		top: 0.35rem;
+		right: 0.45rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.26rem;
+		padding: 0.18rem 0.48rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, #35b97d 45%, transparent);
+		background: color-mix(in srgb, #35b97d 14%, var(--card-bg, #fff));
+		color: #146f4e;
+		font-size: 0.6rem;
+		font-style: normal;
+		font-weight: 800;
+	}
+	:global(.dark) .ae-rm--latest em { color: #6ee7b7; }
+	.ae-rm--latest em::before {
+		content: "";
+		width: 0.32rem;
+		height: 0.32rem;
+		border-radius: 50%;
+		background: #35b97d;
+	}
+
+	.ae-rhythm__board {
+		margin: 1rem 1.35rem 1.25rem;
+		padding: 0.95rem 0 0.05rem;
+		border-radius: 0.88rem;
+		background: color-mix(in srgb, var(--surface-container, #f1f5f9) 55%, var(--card-bg, #fff));
+	}
+	.ae-rhythm__bar {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0 1rem;
+	}
+	.ae-rhythm__board-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		color: var(--on-surface);
+		font-size: 0.8rem;
+	}
+	.ae-rhythm__board-title span {
+		display: inline-flex;
+		color: var(--on-surface-variant);
+		cursor: help;
+	}
+	.ae-snake-ctrls {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.9rem;
+		flex-wrap: wrap;
+	}
+	.ae-snake-ctrl {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.36rem;
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-snake-opts {
+		display: inline-flex;
+		gap: 0.14rem;
+		padding: 0.14rem;
+		border-radius: 0.42rem;
+		border: 1px solid color-mix(in srgb, var(--outline-variant) 65%, transparent);
+		background: color-mix(in srgb, var(--card-bg, #fff) 72%, transparent);
+	}
+	.ae-snake-opts button {
+		min-width: 1.55rem;
+		padding: 0.18rem 0.28rem;
+		border: 1px solid transparent;
+		border-radius: 0.28rem;
+		background: transparent;
+		color: var(--on-surface-variant);
+		font-size: 0.62rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.ae-snake-opts button[aria-pressed="true"] {
+		color: var(--primary);
+		border-color: var(--primary);
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		font-weight: 850;
+	}
+	.ae-rhythm__modes {
+		display: inline-flex;
+		gap: 0.6rem;
+		justify-self: end;
+	}
+	.ae-rhythm__modes button {
+		border: 0;
+		padding: 0;
+		background: transparent;
+		color: var(--on-surface-variant);
+		font-size: 0.7rem;
+		cursor: pointer;
+	}
+	.ae-rhythm__modes button[aria-pressed="true"] {
+		color: var(--on-surface);
+		font-weight: 800;
+	}
+
+	.ae-rhythm__scroll {
+		margin-top: 0.75rem;
+		padding: 0.22rem 1rem 0.3rem;
+		overflow-x: auto;
+		scrollbar-width: thin;
+	}
+	.ae-rhythm__grid {
+		display: grid;
+		grid-auto-flow: column;
+		gap: 3px;
+	}
+	.ae-rhythm__months {
+		display: grid;
+		gap: 3px;
+		height: 0.9rem;
+		margin-top: 0.36rem;
+		color: var(--on-surface-variant);
+		font-size: 0.58rem;
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell) {
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 2.5px;
+		background: color-mix(in srgb, var(--on-surface) 9%, var(--card-bg, #fff));
+		cursor: pointer;
+		transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell[data-level="1"]) { background: color-mix(in srgb, var(--ae-blue) 28%, var(--card-bg, #fff)); }
+	.ae-rhythm__grid :global(.ae-rhythm__cell[data-level="2"]) { background: color-mix(in srgb, var(--ae-blue) 48%, var(--card-bg, #fff)); }
+	.ae-rhythm__grid :global(.ae-rhythm__cell[data-level="3"]) { background: color-mix(in srgb, var(--ae-blue) 68%, var(--card-bg, #fff)); }
+	.ae-rhythm__grid :global(.ae-rhythm__cell[data-level="4"]) { background: color-mix(in srgb, var(--ae-blue) 90%, var(--card-bg, #fff)); }
+	.ae-rhythm__grid :global(.ae-rhythm__cell[data-level="future"]) { opacity: 0.22; cursor: default; }
+	.ae-rhythm__grid :global(.ae-rhythm__cell.is-today) { box-shadow: inset 0 0 0 1px var(--ae-blue); }
+	.ae-rhythm__grid :global(.ae-rhythm__cell.is-snake) {
+		background: color-mix(in srgb, #ef79a5 calc(100% - var(--snake-fade, 0%)), #ffe9f2 var(--snake-fade, 0%));
+		box-shadow: 0 0 0 1px color-mix(in srgb, #f39bbb 72%, white), 0 0 6px color-mix(in srgb, #f39bbb 42%, transparent);
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell.is-snake-head) {
+		background: #ef79a5;
+		box-shadow: 0 0 0 1px #ffd6e6, 0 0 8px rgb(239 121 165 / 0.55);
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell.is-snake-food) {
+		background: #ffd6e6;
+		box-shadow: 0 0 0 1px #ff9fc2, 0 0 7px rgb(255 159 194 / 0.55);
+		animation: ae-food-pulse 1.4s ease-in-out infinite;
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell.is-snake-target) {
+		background: #ff8fb8;
+		box-shadow: 0 0 0 2px #ff699f, 0 0 10px rgb(255 105 159 / 0.65);
+	}
+	.ae-rhythm__grid :global(.ae-rhythm__cell:not(:disabled):hover) {
+		transform: scale(1.22);
+		z-index: 2;
+	}
+	@keyframes ae-food-pulse {
+		0%, 100% { opacity: 0.78; }
+		50% { opacity: 1; }
+	}
+
+	.ae-rhythm__foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+		margin: 0.65rem 1rem 0;
+		padding: 0.62rem 0 0.72rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 45%, transparent);
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-rhythm__source {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.36rem;
+	}
+	.ae-rhythm__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.22rem;
+	}
+	.ae-rhythm__legend i {
+		display: block;
+		width: 0.62rem;
+		height: 0.62rem;
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--on-surface) 9%, var(--card-bg, #fff));
+	}
+	.ae-rhythm__legend i[data-level="1"] { background: color-mix(in srgb, var(--ae-blue) 28%, var(--card-bg, #fff)); }
+	.ae-rhythm__legend i[data-level="2"] { background: color-mix(in srgb, var(--ae-blue) 48%, var(--card-bg, #fff)); }
+	.ae-rhythm__legend i[data-level="3"] { background: color-mix(in srgb, var(--ae-blue) 68%, var(--card-bg, #fff)); }
+	.ae-rhythm__legend i[data-level="4"] { background: color-mix(in srgb, var(--ae-blue) 90%, var(--card-bg, #fff)); }
+	.ae-rhythm__total {
+		color: var(--ae-blue);
+		font-weight: 850;
+	}
+
+	.ae-rhythm__msg {
+		position: relative;
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+		align-items: center;
+		gap: 0.65rem;
+		margin: 0.8rem 1rem 0.9rem;
+		padding: 0.75rem 0.9rem;
+		border-radius: 0.85rem;
+		background: linear-gradient(100deg, color-mix(in srgb, var(--ae-blue) 7%, var(--card-bg, #fff)), color-mix(in srgb, var(--ae-blue) 2%, var(--card-bg, #fff)));
+	}
+	.ae-rhythm__msg-ico {
+		width: 2rem;
+		height: 2rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		color: #ee83a7;
+		background: color-mix(in srgb, #ffb3cd 28%, var(--card-bg, #fff));
+	}
+	.ae-rhythm__msg strong {
+		display: block;
+		font-size: 0.78rem;
+		font-weight: 820;
+		color: var(--on-surface);
+	}
+	.ae-rhythm__msg div > span {
+		display: block;
+		margin-top: 0.18rem;
+		font-size: 0.64rem;
+		color: var(--on-surface-variant);
+	}
+	.ae-rhythm__plane {
+		justify-self: end;
+		color: var(--ae-blue);
+		opacity: 0.7;
+		transform: rotate(-18deg);
+	}
+
+	.is-compact { padding: 0.95rem; }
+	.ae-rhythm-compact { display: grid; gap: 0.72rem; }
+	.ae-rhythm-compact__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+	.ae-rhythm-compact__head h3 { margin: 0; font-size: 0.98rem; font-weight: 850; }
+	.ae-rhythm-compact__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.48rem; }
+	.ae-rhythm-compact__stats > div {
+		padding: 0.52rem 0.62rem;
+		border-radius: 0.62rem;
+		background: color-mix(in srgb, var(--ae-blue) 7%, var(--card-bg, #fff));
+	}
+	.ae-rhythm-compact__stats span { display: block; font-size: 0.62rem; color: var(--on-surface-variant); }
+	.ae-rhythm-compact__stats strong { display: block; margin-top: 0.18rem; font-size: 0.84rem; font-weight: 820; }
+	.ae-rhythm-compact__link { font-size: 0.7rem; font-weight: 750; color: var(--ae-blue); text-decoration: none; text-align: right; }
+
+	@container (max-width: 680px) {
+		.ae-rhythm__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.ae-rhythm__bar { grid-template-columns: minmax(0, 1fr) auto; }
+		.ae-snake-ctrls { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+		.ae-rhythm__art { width: min(44%, 10.5rem); opacity: 0.88; }
+		.ae-rhythm__art p { font-size: 0.68rem; }
+	}
+</style>

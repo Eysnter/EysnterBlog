@@ -1,5 +1,6 @@
 const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
 import {getCategoryUrl} from "./url-utils";
+import {siteConfig} from "../config/siteConfig";
 import { activeAppearancePreview, appearanceForPreview } from "./appearance-preview-context";
 import { designFeed } from "./design-preview-fixtures";
 export interface Article {
@@ -27,8 +28,11 @@ export async function readProfile(request?:Request):Promise<{
  site_signature?:string;
  profile_image?:string;
  appearance_settings?:Record<string, unknown>;
+ visitAnalytics?:{enabled?:boolean;publicEnabled?:boolean;articlePublicEnabled?:boolean;performanceEnabled?:boolean;eventKeys?:string[]};
 }> {
  const headers=new Headers();
+ // Server-owned deployment origin selects this site; never trust a browser-supplied Origin.
+ if(process.env.BLOG_PUBLIC_ORIGIN)headers.set("origin",process.env.BLOG_PUBLIC_ORIGIN);
  if(request && !activeAppearancePreview()){
   headers.set("x-blog-page",encodeURI(new URL(request.url).pathname).slice(0,500));
   headers.set("user-agent",request.headers.get("user-agent")||"");
@@ -38,6 +42,7 @@ export async function readProfile(request?:Request):Promise<{
  const res=await fetch(apiOrigin+"/api/v1/site-config/public",{headers,cache:"no-store",signal:AbortSignal.timeout(3000)});
  if(!res.ok) throw new Error("Site config unavailable");
  const profile=await res.json();
+ if(typeof profile.site_name!=="string"||!profile.site_name.trim())profile.site_name=siteConfig.title;
  if (profile.site_announcement) {
   profile.site_announcement = profile.site_announcement
    .replace(/<\/?br\s*\/?>/gi, "\n")
@@ -45,7 +50,8 @@ export async function readProfile(request?:Request):Promise<{
    .trim();
  }
  for(const key of ["profile_image","site_icon"]){
-  const src=profile[key]||"";
+  const src=typeof profile[key]==="string"?profile[key]:"";
+  if(key==="profile_image"&&src==="/images/default-profile.png")continue;
   const asset=src.split("/api/v1/proxy/oss/")[1];
   profile[key]=asset?.startsWith("site_images/") ? "/media/assets/"+asset+"/" : /^https:\/\//.test(src)?src:undefined;
  }

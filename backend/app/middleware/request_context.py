@@ -29,6 +29,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         self.environment = getattr(settings, "ENVIRONMENT", "production")
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+            return await call_next(request)
         # 生成请求ID
         request_id = self._get_or_generate_request_id(request)
         set_request_id(request_id)
@@ -200,3 +202,4 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         from app.core.rate_limit import client_ip
 
         return client_ip(request)
+

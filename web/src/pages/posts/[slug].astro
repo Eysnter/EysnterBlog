@@ -7,10 +7,15 @@ import { legacyPost } from "../../utils/legacy-post";
 import Markdown from "@components/content/Markdown.astro";
 import Card from "@components/atoms/display/Card.svelte";
 import { mergeAppearance } from "@utils/appearance";
+import { formatInstantDateInSiteTimeZone } from "@utils/content-date";
+import { buildPostNavigation, emptyNavigation } from "@utils/post-visibility";
 import { readArticles, requestArticles, requestProfile, unavailable, type Article } from "../../utils/preview";
 import { profileConfig } from "@/config";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { designArticle, DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
+import {readPublicArticleVisits} from "@utils/public-article-visits";
+import ArticleVisitLabel from "@components/atoms/blog/ArticleVisitLabel.astro";
+import NativeComments from "@components/organisms/comment/NativeComments.astro";
 
 const match = /^article-([1-9]\d{0,9})$/.exec(Astro.params.slug || "");
 const design = activeAppearancePreview()?.purpose === "design" && Astro.params.slug === DESIGN_ARTICLE_SLUG;
@@ -31,6 +36,7 @@ const { html, css, packs, scripts, headings } = await renderRevision(article.rev
 });
 const words = article.words || article.body.replace(/\s+/g, "").length;
 const readMinutes = Math.max(1, Math.ceil(words / 250));
+const visitMetrics=(await readPublicArticleVisits([article.id],profile)).get(article.id);
 
 const coverPolicy = appearance.layout.globalCoverDisplay;
 const displayCover =
@@ -74,37 +80,63 @@ const randomPosts = appearance.article.discoveryEnable && appearance.article.ran
 			.map((x) => x.p)
 	: [];
 const authorName = profile?.site_name || profileConfig.name;
+// Reuse the public index's actual reading order (pinned/manual/date).
+// Do not manufacture neighbours when the list is unavailable or missing this post.
+const navigation = buildPostNavigation(allPosts.map((post) => ({
+ id: String(post.id),
+ data: { title: post.title },
+ url: `/posts/${post.slug}/`,
+}))).get(String(article.id)) ?? emptyNavigation;
+const updatedDay = Number.isFinite(updatedMs)
+ ? formatInstantDateInSiteTimeZone(new Date(updatedMs))
+ : "";
+const showUpdatedDate = updatedDay && updatedDay !== article.published
+ && updatedDay > article.published;
+
 ---
-<MainGridLayout headings={headings} title={article.title} description={article.description} postCategory={article.category} page="post" setOGTypeArticle={true}>
+<MainGridLayout headings={headings} title={article.title} description={article.description} ogImage={displayCover || `/og/${article.slug}.svg`} postCategory={article.category} page="post" setOGTypeArticle={true}>
  {css && <style slot="head" is:inline data-swup-optional="expressive-code" set:html={css} />}
  {packs.map(({ pack, css: packCss }) => <style slot="head" is:inline data-swup-optional={pack} set:html={packCss} />)}
  {scripts.map((js) => <script type="module" is:inline data-swup-optional="expressive-code-js" set:html={js} />)}
  <Card color="var(--card-bg)" radius="l" class="post-card px-6 md:px-9 py-6 w-full">
   <article data-revision={article.revision}>
    <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
-    <div class="flex items-center gap-4 text-xs opacity-65">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--on-surface-variant)]">
      <span>📝 {words} 字</span>
-     <span>⏱ {readMinutes} 分钟</span>
+     <span>⏱ 预计阅读 {readMinutes} 分钟</span>
     </div>
-    {appearance.article.shareEnable && (
-     <button
-      id="copy-post-link"
-      type="button"
-      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] transition cursor-pointer"
-     >
-      🔗 复制文章链接
-     </button>
-    )}
+    <div class="flex items-center gap-2">
+     {appearance.extras.comments.enable && (
+      <a
+       href="#native-comments"
+       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition no-underline"
+      >
+       💬 直达评论
+      </a>
+     )}
+     {appearance.article.shareEnable && (
+      <button
+       id="copy-post-link"
+       data-visit-event={design?undefined:"copy_post_link"}
+       type="button"
+       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] transition cursor-pointer"
+      >
+       🔗 复制文章链接
+      </button>
+     )}
+    </div>
    </div>
    <h1 class="text-3xl font-bold mb-3 flex items-center gap-2.5">
     <span class="inline-block w-1 h-7 rounded-full bg-[var(--primary)] shrink-0"></span>
-    <span>{article.title}</span>
+    <span class="min-w-0 break-words">{article.title}</span>
    </h1>
-   <p class="mb-6 text-sm opacity-75">
-    {article.published}
-    {article.category && ` · ${article.category}`}
-    {article.tags.length > 0 && ` · ${article.tags.join(" / ")}`}
-   </p>
+   <div class="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-sm text-[var(--on-surface-variant)]">
+    <span>发布 <time datetime={article.published}>{article.published}</time></span>
+    {showUpdatedDate && <span>更新 <time datetime={article.updated}>{updatedDay}</time></span>}
+    {article.category && <span class="min-w-0 break-words">{article.category}</span>}
+    <ArticleVisitLabel metrics={visitMetrics} compact/>
+    {article.tags.length > 0 && <span class="min-w-0 break-words">{article.tags.join(" / ")}</span>}
+   </div>
    {showOutdatedNotice && (
     <div class="mb-6 px-4 py-3 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)] border-l-4 border-[var(--primary)] text-sm text-[var(--on-surface-variant)]">
      提示：本文最后更新于 {daysSinceUpdate} 天前，部分技术细节或链接可能已发生变化，请结合最新文档参考阅读。
@@ -167,4 +199,34 @@ const authorName = profile?.site_name || profileConfig.name;
    )}
   </article>
  </Card>
+ {(navigation.next || navigation.prev) && (
+  <nav aria-label="文章导航" class="reader-post-nav mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+   {navigation.next && (
+    <Card href={navigation.next.url} color="var(--card-bg)" radius="l" class="reader-post-nav__link min-w-0 p-4 !flex items-center gap-3">
+     <span class="reader-post-nav__arrow text-[var(--primary)] shrink-0 text-xl" aria-hidden="true">←</span>
+     <span class="flex flex-col min-w-0 gap-1">
+      <span class="text-xs text-[var(--on-surface-variant)]">上一篇</span>
+      <span class="font-semibold text-sm break-words">{navigation.next.title}</span>
+     </span>
+    </Card>
+   )}
+   {navigation.prev && (
+    <Card href={navigation.prev.url} color="var(--card-bg)" radius="l" class="reader-post-nav__link reader-post-nav__next sm:col-start-2 min-w-0 p-4 !flex items-center justify-end gap-3">
+     <span class="flex flex-col min-w-0 gap-1 text-right">
+      <span class="text-xs text-[var(--on-surface-variant)]">下一篇</span>
+      <span class="font-semibold text-sm break-words">{navigation.prev.title}</span>
+     </span>
+     <span class="reader-post-nav__arrow text-[var(--primary)] shrink-0 text-xl" aria-hidden="true">→</span>
+    </Card>
+   )}
+  </nav>
+ )}
+ <NativeComments
+  pageKey={`post:${article.slug}`}
+  pageTitle={article.title}
+  heading="文章评论"
+  enabled={appearance.extras.comments.enable}
+  requireModeration={appearance.extras.comments.requireModeration}
+  designPreview={design}
+ />
 </MainGridLayout>

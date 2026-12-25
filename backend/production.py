@@ -19,4 +19,9 @@ def ready():
         conn.execute(text("SELECT sort_order FROM md_files LIMIT 0"))
         conn.execute(text("SELECT appearance_settings FROM site_configs LIMIT 0"))
         conn.execute(text("SELECT pinned, gallery_images, location FROM diaries LIMIT 0"))
+        conn.execute(text('SELECT file_id, source_etag FROM md_file_revisions LIMIT 0'))
+        conn.execute(text('SELECT jti, expires_at FROM refresh_sessions LIMIT 0'))
+        conn.execute(text('SELECT id, origin FROM visit_analytics_sites LIMIT 0'))
+        conn.execute(text('SELECT performance_enabled, article_public_enabled FROM visit_analytics_settings LIMIT 0'))
+        conn.execute(text('SELECT site_id, last_active_at, country, province FROM visit_analytics_views LIMIT 0'))
     return {"ready": True}

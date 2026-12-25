@@ -1,0 +1,32 @@
+---
+import type {Rank} from "@utils/public-analytics-dashboard";
+interface Props {title:string;subtitle:string;items:Rank[];color?:string;ring?:boolean;empty?:string;compact?:boolean;limit?:number}
+const {title,subtitle,items,color="var(--primary)",ring=false,empty="暂无足够的汇总数据",compact=false,limit=compact?4:8}=Astro.props;
+const labels:Record<string,string>={direct:"直接访问",desktop:"电脑",mobile:"手机",tablet:"平板",other:"其他",chrome:"Chrome",edge:"Edge",firefox:"Firefox",safari:"Safari","/":"首页","/archive/":"文章归档","/dashboard/":"站点统计","/categories/":"分类","/tags/":"标签","/friends/":"友人账","/circle/":"朋友圈","/about/":"关于本站","/projects/":"项目展示","/skills/":"技能展示","/moments/":"动态","/albums/":"相册"};
+const total=items.reduce((s,item)=>s+item.count,0);
+const colors=["#6990dc","#2caa91","#e7af51","#ad8fe0","#df81a1","#8ba5a4"];
+const visible=items.slice(0,Math.max(1,Math.min(30,Math.round(limit))));
+let start=0;
+const segments=items.slice(0,5).map((row,i)=>{const from=start;start+=row.count/Math.max(total,1)*100;return `${colors[i]} ${from}% ${start}%`});
+if(start<100)segments.push(`${colors[5]} ${start}% 100%`);
+const pct=(n:number)=>Math.round(n/Math.max(1,total)*100);
+const safe=(href?:string)=>href&&/^\/(?:[a-z-]+\/|posts\/article-[1-9][0-9]*\/)?$/.test(href)?href:undefined;
+---
+<section class:list={["wc3-card","ranking",ring&&"distribution",compact&&"compact"]} data-center-card={!compact?"dashboard-popular":undefined} style={`--rank-accent:${color}`}>
+ <header><div><h2>{title}</h2><p>{subtitle}</p></div><span class="rank-icon" aria-hidden="true">{ring?"◉":"≋"}</span></header>
+ {items.length===0?<div class="empty">{empty}</div>:<div class:list={["rank-body",ring&&"with-ring"]}>
+  {ring&&<div class="donut" style={`background:conic-gradient(${segments.join(",")})`} role="img" aria-label={title}><div><strong>{total.toLocaleString("zh-CN")}</strong><span>已公开浏览量</span></div></div>}
+  <ol>{visible.map((row,i)=><li>
+   <div class="rank-head"><span class="rank-index" style={`--item-color:${ring?colors[Math.min(i,5)]:color}`}>{ring?"":String(i+1).padStart(2,"0")}</span><span class="rank-label" title={labels[row.name]??row.name}>{safe(row.href)?<a href={safe(row.href)}>{labels[row.name]??row.name}</a>:labels[row.name]??row.name}</span><strong>{row.count.toLocaleString("zh-CN")}</strong><span class="rank-pct">{pct(row.count)}%</span></div>
+   <div class="track"><div style={`width:${pct(row.count)}%;background:${ring?colors[Math.min(i,5)]:color}`}></div></div>
+  </li>)}</ol>
+ </div>}
+</section>
+<style>
+.ranking{display:grid;align-content:start;gap:1rem;min-width:0;container-type:inline-size;padding:1.1rem;border:1px solid color-mix(in srgb,var(--outline-variant) 38%,transparent)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem}h2{font-size:1.02rem;font-weight:800;line-height:1.35}p,.empty{font-size:.75rem;color:var(--on-surface-variant)}p{margin-top:.22rem}.rank-icon{color:var(--rank-accent);font-size:1.4rem;line-height:1.1}.empty{min-height:82px;display:grid;place-items:center;text-align:center}
+.rank-body{display:grid;gap:1rem;min-width:0}.with-ring{grid-template-columns:minmax(95px,.7fr) minmax(0,1fr);align-items:center}.donut{width:min(180px,100%);aspect-ratio:1;margin:0 auto;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--outline-variant) 30%,transparent)}.donut>div{background:var(--surface);color:var(--on-surface);width:73%;height:73%;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.25rem}.donut strong{font-size:clamp(1rem,2.4cqw,1.4rem);font-family:var(--font-body,inherit);font-variant-numeric:tabular-nums}.donut span{font-size:.6rem;color:var(--on-surface-variant);text-align:center}
+ol{display:grid;gap:.76rem;list-style:none;padding:0;margin:0;min-width:0}.rank-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:.4rem;font-size:.79rem}.rank-label{min-width:0;overflow-wrap:anywhere;color:var(--on-surface)}.rank-label a:hover{color:var(--primary);text-decoration:underline}.rank-index{font-family:var(--font-body,inherit);font-size:.67rem;font-weight:700;min-width:1.45rem;text-align:center;line-height:1.45rem;border-radius:.4rem;background:color-mix(in srgb,var(--item-color) 14%,transparent);color:var(--on-surface)}.distribution .rank-index{min-width:.5rem;width:.5rem;height:.5rem;border-radius:2px;background:var(--item-color)}.rank-head strong{font-variant-numeric:tabular-nums;white-space:nowrap}.rank-pct{font-size:.67rem;color:var(--on-surface-variant);text-align:right;min-width:2rem}.track{height:.29rem;border-radius:1rem;background:color-mix(in srgb,var(--rank-accent) 12%,transparent);margin-top:.35rem;overflow:hidden}.track>div{height:100%;border-radius:inherit}
+.compact{padding:.85rem;gap:.75rem}.compact .rank-head{font-size:.72rem;gap:.3rem}.compact .rank-index{font-size:.6rem;min-width:1.1rem;line-height:1.1rem}.compact.distribution .rank-index{min-width:.5rem}.compact .rank-pct{min-width:1.7rem}.compact .donut{width:min(108px,100%)}
+@container(max-width:360px){.with-ring{grid-template-columns:minmax(0,1fr)}.donut{width:118px}.rank-head{gap:.3rem}.rank-index{min-width:1.15rem}.rank-pct{min-width:1.6rem}}
+</style>
