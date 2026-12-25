@@ -413,10 +413,10 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		};
 
 		if (side === "right" && isPostPage && headings.length > 0) {
-			pushUnique({ id: "toc" });
+			pushUnique({ id: "toc", slot: "sticky" });
 		}
 		if (side === "right" && showHudClock) {
-			pushUnique({ id: "island-clock" });
+			pushUnique({ id: "island-clock", slot: "top" });
 		}
 
 		for (const item of configuredList || []) {
@@ -879,5 +879,13 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		}
 	};
 
-	return <>{renderList.map((w) => renderWidget(w))}</>;
+	const topWidgets = useMemo(() => renderList.filter((w) => w.slot !== "sticky"), [renderList]);
+	const stickyWidgets = useMemo(() => renderList.filter((w) => w.slot === "sticky"), [renderList]);
+
+	return (
+		<>
+			{topWidgets.length > 0 && <div className="ij-col-flow">{topWidgets.map((w) => renderWidget(w))}</div>}
+			{stickyWidgets.length > 0 && <div className="ij-col-sticky">{stickyWidgets.map((w) => renderWidget(w))}</div>}
+		</>
+	);
 };

@@ -34,6 +34,7 @@ export interface IslandThemeSettings {
 	showTornEdge: boolean;
 	showHighlighter: boolean;
 	showHudClock: boolean;
+	showHomeCarousel: boolean;
 	collapseEmptySidebars: boolean;
 	cursor: IslandCursorStyle;
 }
@@ -306,6 +307,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showTornEdge: true,
 		showHighlighter: true,
 		showHudClock: true,
+		showHomeCarousel: true,
 		collapseEmptySidebars: false,
 		cursor: "system",
 	},
@@ -603,6 +605,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			showTornEdge: asBool(isl.showTornEdge, DEFAULT_APPEARANCE.island.showTornEdge),
 			showHighlighter: asBool(isl.showHighlighter, DEFAULT_APPEARANCE.island.showHighlighter),
 			showHudClock: asBool(isl.showHudClock, DEFAULT_APPEARANCE.island.showHudClock),
+			showHomeCarousel: asBool(isl.showHomeCarousel, DEFAULT_APPEARANCE.island.showHomeCarousel),
 			collapseEmptySidebars: asBool(isl.collapseEmptySidebars, DEFAULT_APPEARANCE.island.collapseEmptySidebars),
 			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
 				? asStr(isl.cursor)
@@ -1187,6 +1190,90 @@ const RADIUS_SCALES: Record<CardRadiusPreset, { s: string; m: string; l: string;
 	rounded: { s: "10px", m: "16px", l: "22px", xl: "32px" },
 	pill: { s: "12px", m: "20px", l: "28px", xl: "36px" },
 };
+
+/** 专用于海岛手账风（Style 2）的字体与字号透传 CSS，与样式一完全隔离 */
+export function buildIslandTypographyCss(fonts: AppearanceSettings["fonts"]): string {
+	const fontFaces: string[] = [];
+	const seen = new Set<string>();
+	const addLocal = (lf?: LocalFontFaceSpec) => {
+		if (!lf || seen.has(lf.family)) return;
+		seen.add(lf.family);
+		const w = lf.weight ? `font-weight:${lf.weight};` : "";
+		fontFaces.push(`@font-face{font-family:"${lf.family}";src:url("${lf.url}") format("${lf.format}");${w}font-display:swap;}`);
+	};
+
+	const sansParts: string[] = [];
+	if (fonts.latinPreset === "custom" && fonts.latinCustomUrl) {
+		const u = safeCssUrl(fonts.latinCustomUrl);
+		if (u) {
+			const name = safeCssFontName(fonts.latinCustomName, "CustomLatinFont");
+			fontFaces.push(`@font-face{font-family:"${name}";src:url("${u}")${detectFontFormat(u)};font-display:swap;}`);
+			sansParts.push(`"${name}"`);
+		}
+	} else if (fonts.latinPreset !== "default" && LATIN_PRESETS[fonts.latinPreset]?.family) {
+		const spec = LATIN_PRESETS[fonts.latinPreset];
+		addLocal(spec.localFace);
+		sansParts.push(spec.family);
+	}
+
+	if (fonts.cjkPreset === "custom" && fonts.cjkCustomUrl) {
+		const u = safeCssUrl(fonts.cjkCustomUrl);
+		if (u) {
+			const name = safeCssFontName(fonts.cjkCustomName, "CustomCJKFont");
+			fontFaces.push(`@font-face{font-family:"${name}";src:url("${u}")${detectFontFormat(u)};font-display:swap;}`);
+			sansParts.push(`"${name}"`);
+		}
+	} else if (fonts.cjkPreset !== "default" && CJK_PRESETS[fonts.cjkPreset]?.family) {
+		const spec = CJK_PRESETS[fonts.cjkPreset];
+		addLocal(spec.localFace);
+		sansParts.push(spec.family);
+	}
+
+	let monoFamily = "";
+	if (fonts.monoPreset === "custom" && fonts.monoCustomUrl) {
+		const u = safeCssUrl(fonts.monoCustomUrl);
+		if (u) {
+			const name = safeCssFontName(fonts.monoCustomName, "CustomMonoFont");
+			fontFaces.push(`@font-face{font-family:"${name}";src:url("${u}")${detectFontFormat(u)};font-display:swap;}`);
+			monoFamily = `"${name}", "JetBrains Mono", ui-monospace, monospace`;
+		}
+	} else if (fonts.monoPreset !== "default" && MONO_PRESETS[fonts.monoPreset]?.family) {
+		const spec = MONO_PRESETS[fonts.monoPreset];
+		addLocal(spec.localFace);
+		monoFamily = `${spec.family}, "JetBrains Mono", ui-monospace, monospace`;
+	}
+
+	let headingFamily = "";
+	if (fonts.headingPreset && fonts.headingPreset !== "inherit" && fonts.headingPreset !== "default") {
+		const hSpec = CJK_PRESETS[fonts.headingPreset];
+		if (hSpec?.family) {
+			addLocal(hSpec.localFace);
+			headingFamily = `${hSpec.family}, Nunito, "Noto Sans SC", sans-serif`;
+		}
+	}
+
+	const rules: string[] = [...fontFaces];
+	if (sansParts.length > 0) {
+		const fullSans = `${sansParts.join(", ")}, Nunito, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;
+		rules.push(`html[data-site-theme="island-journal"], html[data-site-theme="island-journal"] body.ij-body { font-family: ${fullSans}; }`);
+	}
+	if (headingFamily) {
+		rules.push(`html[data-site-theme="island-journal"] h1, html[data-site-theme="island-journal"] h2, html[data-site-theme="island-journal"] h3, html[data-site-theme="island-journal"] .ij-welcome-title { font-family: ${headingFamily}; }`);
+	}
+	if (monoFamily) {
+		rules.push(`html[data-site-theme="island-journal"] { --m3e-font-mono-family: ${monoFamily}; } html[data-site-theme="island-journal"] code, html[data-site-theme="island-journal"] pre { font-family: ${monoFamily}; }`);
+	}
+	if (fonts.baseFontSize && fonts.baseFontSize !== 16) {
+		rules.push(`html[data-site-theme="island-journal"] { font-size: ${fonts.baseFontSize}px; }`);
+	}
+	if (fonts.articleLineHeight && fonts.articleLineHeight !== 1.75) {
+		rules.push(`html[data-site-theme="island-journal"] .ij-prose { line-height: ${fonts.articleLineHeight}; }`);
+	}
+	if (fonts.codeFontSize && fonts.codeFontSize !== 14) {
+		rules.push(`html[data-site-theme="island-journal"] .ij-prose code, html[data-site-theme="island-journal"] .ij-prose pre { font-size: ${fonts.codeFontSize}px; }`);
+	}
+	return rules.join("\n");
+}
 
 /** 生成前台 SSR 注入的个性化 CSS（页宽、侧栏宽度、字体、字号、圆角、正文宽度、卡片悬停动画、代码行号、动效与自定义 CSS） */
 export function buildAppearanceCss(a: AppearanceSettings, resolvedPageWidth?: string): string {

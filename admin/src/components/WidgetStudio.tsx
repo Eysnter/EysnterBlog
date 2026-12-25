@@ -12,6 +12,8 @@ import WidgetCardBgEditor, { cardBgSummary } from './WidgetCardBgEditor';
 import CenterCardBackgroundPanel from './CenterCardBackgroundPanel';
 import {CENTER_CARD_CATALOG,centerCardBaseId,isCenterCardSelection,findDuplicateSideBackgrounds,type CenterCardSelectionId,type CenterCardBackgrounds,type CardBgPreset} from '../utils/pageWidgetsCatalog';
 import { CenterSectionsEditor, CustomWidgetInlineEditor, WidgetAppearanceTweaks, type DashboardSectionPref } from './WidgetStudioExtras';
+import { StudioIslandCanvas, StudioIslandInspector } from './StudioIslandPreview';
+import { DEFAULT_ISLAND_SETTINGS, type IslandThemeSettings } from '../pages/Appearance';
 import './WidgetStudio.css';
 
 type Col='left'|'right';
@@ -22,7 +24,9 @@ export type StudioProps={
   customWidgets?:CustomWidgetDef[]; onCustomWidgetsChange?:(next:CustomWidgetDef[])=>void;
   onSyncStyleToAllPages?:(id:Id,item:Item)=>void; onApplyBgToScope?:(cardBg:Item['cardBg'])=>void;
   centerConfig?:{showCategoryBar:boolean;dashboardSections:DashboardSectionPref[];onChangeCategoryBar:(v:boolean)=>void;onChangeDashboardSections:(v:DashboardSectionPref[])=>void;backgrounds:CenterCardBackgrounds;presets:CardBgPreset[];onChangeCenterBg:(key:keyof CenterCardBackgrounds,bg?:Item["cardBg"],target?:"page"|"all")=>void;onPresets:(v:CardBgPreset[])=>void;onRepairSideBg:(scope:Scope)=>void};
-  appearance:{sidebar:{side:Col;enable:boolean;arrangement:string;profileCardStyle:string;tagChipStyle:string;[key:string]:unknown};article:Record<string,unknown>} & Pick<AppearanceSettings,'layout'|'theme'|'banner'|'fonts'>;
+  appearance:{sidebar:{side:Col;enable:boolean;arrangement:string;profileCardStyle:string;tagChipStyle:string;[key:string]:unknown};article:Record<string,unknown>;island?:IslandThemeSettings} & Pick<AppearanceSettings,'layout'|'theme'|'banner'|'fonts'>;
+  island?:IslandThemeSettings;
+  onChangeIsland?:(next:IslandThemeSettings)=>void;
   renderContext:(context:StudioContext,scope:Scope,palettePreview?:{primary?:string;ink?:string;muted?:string;soft?:string;surface?:string;page?:string})=>ReactNode;
   renderQuick:(id:Id)=>ReactNode; icon:(key:string,size?:number)=>ReactNode;
 };
@@ -34,8 +38,11 @@ const deviceSizes:Record<Device,ReadonlyArray<readonly [number,number]>>={
 };
 const opposite=(col:Col):Col=>col==='left'?'right':'left';
 const automaticDevice=():Device=>window.innerWidth<=600?'mobile':window.matchMedia('(pointer:coarse)').matches&&window.innerWidth<=1024?'tablet':'desktop';
-export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,customWidgets=[],onCustomWidgetsChange,onSyncStyleToAllPages,onApplyBgToScope,centerConfig,appearance,renderQuick,renderContext,icon}:StudioProps) {
+export default function WidgetStudio({fullscreenActions,navigation,scope,layout,onLayout,onConfigure,customWidgets=[],onCustomWidgetsChange,onSyncStyleToAllPages,onApplyBgToScope,centerConfig,appearance,island,onChangeIsland,renderQuick,renderContext,icon}:StudioProps) {
   const metaOf=(id:Id)=>resolveWidgetCatalogEntry(id,customWidgets);
+  const [canvasTheme,setCanvasTheme]=useState<'shirone'|'island-journal'>('shirone');
+  const effectiveIsland=island??appearance.island??DEFAULT_ISLAND_SETTINGS;
+  const isIslandCanvas=canvasTheme==='island-journal';
   const [selected,setSelected]=useState<Id|null>(null);
   const [context,setContext]=useState<StudioContext|'center'>('widget');
   const [centerSelected,setCenterSelected]=useState<CenterCardSelectionId|null>(null);
@@ -249,6 +256,10 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     {full&&<div className="ws-full-history" aria-label="全屏草稿操作">{fullscreenActions}</div>}
     <header className="ws-command" aria-label="画布工具">
       <div className="ws-command-start">{navigation}<span className="ws-tool-rule" aria-hidden="true"/>
+        <div className="ws-modes" role="group" aria-label="画布风格切换">
+          <button type="button" aria-pressed={!isIslandCanvas} onClick={()=>setCanvasTheme('shirone')}>Shirone</button>
+          <button type="button" aria-pressed={isIslandCanvas} onClick={()=>setCanvasTheme('island-journal')}>海岛手账</button>
+        </div>
         <button ref={libraryButton} type="button" className="ws-toggle ws-library-toggle" aria-label="组件库" aria-controls={base+'-library'} aria-expanded={panel==='library'} onClick={e=>panel==='library'?closePanel():showPanel('library',e.currentTarget)}><PanelLeftOpen size={16}/><span>组件库</span></button>
         <button ref={inspectorButton} type="button" className="ws-toggle ws-inspector-toggle" aria-label="组件属性" aria-controls={base+'-inspector'} aria-expanded={panel==='inspector'&&context==='widget'} onClick={e=>{if(panel==='inspector'&&context==='widget'){closePanel();return}setContext('widget');setCenterSelected(null);setCenterDark(null);if(!chosen)setSelected(ordered.left[0]?.id??ordered.right[0]?.id??null);showPanel('inspector',e.currentTarget)}}><SlidersHorizontal size={16}/><span>属性</span></button>
         <div className="ws-context-tools">{(hasCenterCards||scope==='home'||scope==='dashboard')&&centerConfig&&<button type="button" aria-label="主栏模块" title="调整中央主栏模块顺序与显隐" className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context==='center'} onClick={e=>{if(panel==='inspector'&&context==='center')closePanel();else inspect('center',e.currentTarget)}}><LayoutGrid size={15}/><span>主栏</span></button>}{([['page','页面布局',PanelsTopLeft],['theme','全局主题',Palette]] as const).map(([kind,label,Icon])=><button type="button" key={kind} aria-label={label} title={label} className="ws-toggle ws-context-toggle" aria-expanded={panel==='inspector'&&context===kind} onClick={e=>{if(panel==='inspector'&&context===kind)closePanel();else inspect(kind,e.currentTarget)}}><Icon size={15}/><span>{kind==='theme'?'主题':'页面'}</span></button>)}</div>
@@ -265,6 +276,19 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
         onCreateCustomWidget={onCustomWidgetsChange?(def)=>{onCustomWidgetsChange([...customWidgets,def]);place(def.id,column,layout[column].length)}:undefined}
         onChoose={id=>{if(where(id)){locate(id);return}place(id,column,layout[column].length);locate(id)}}/>
       <section className="ws-canvas" aria-label="页面画布" inert={compactDrawers&&panel!=='canvas'}>
+        {isIslandCanvas ? (
+          <StudioIslandCanvas
+            scope={scope}
+            device={device}
+            dark={dark}
+            layout={layout}
+            customWidgets={customWidgets}
+            appearance={appearance as unknown as Record<string, unknown>}
+            island={effectiveIsland}
+            selectedWidgetId={selected}
+            onSelectWidget={(id, trigger) => select(id, trigger)}
+          />
+        ) : (
         <div className="ws-viewport" ref={frame} onDragOverCapture={edgePan} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))stopPan()}} data-device={device} data-readable={readable} data-zoom-mode={zoom}><div className="ws-paper-window" data-content-focused={focused} style={{width:shownWidth}}><div className="ws-paper" data-logical-width={paperWidth} data-logical-height={paperHeight} data-special={special} data-main-side={mainSide} data-single={appearance.sidebar.arrangement==='single'&&!special} data-disabled={!appearance.sidebar.enable&&!special} data-design-theme={dark?'dark':'light'} style={{...geometry,width:paperWidth,zoom:scale}}
           onClick={e=>{const target=e.target as Element;if(target.closest('button,article,iframe,.ws-body-sample'))return;inspect('page',studio.current?.querySelector<HTMLElement>('[aria-label="页面布局"]')??e.currentTarget)}}>
           <StudioWallpaper appearance={appearance} preview={preview} device={device} scope={scope}/><div className="ws-site-inner"><div inert><StudioPageHeader scope={scope} device={device} preview={preview} appearance={appearance}/></div>
@@ -274,15 +298,16 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
               {editableArticle&&!hasCenterCards&&context!=='article'&&<button className="ws-select-body" type="button" aria-label={'选择：'+bodyLabel} onClick={e=>inspect('article',e.currentTarget.closest('.ws-body-sample')?.querySelector<HTMLElement>('.ws-body-label')??e.currentTarget)}/>}
               <PageContentPreview scope={scope} device={device} appearance={appearance} preview={preview} centerSelected={context==='center'?centerSelected:null} onCenterSelect={hasCenterCards?selectCenter:undefined}/>
             </div></div>{columnView('right')}<StudioWidgetLayer gridRef={gridRef} data={preview.data} enabled/></div></div></div></div></div>
+        )}
         {(!special&&(!appearance.sidebar.enable||appearance.sidebar.arrangement==='single'||device!=='desktop'))&&<div className="ws-breakpoint">{!appearance.sidebar.enable?'全站侧栏已关闭。':device==='desktop'?'当前为单栏布局，副栏不会展示。':'此宽度下正文优先显示，副栏按博客规则隐藏。'} {narrow?'可在组件库配置隐藏卡。':'隐藏的组件仍可通过组件库定位。'}</div>}<footer className="ws-proof"><span className="ws-preview-size"><select aria-label="预览视口尺寸" title="仅改变预览设备，不会保存到博客" value={preset[device]} onChange={e=>setPreset(p=>({...p,[device]:e.target.value}))}>
           <option value="auto">自动 · {device==='desktop'?'桌面':device==='tablet'?'平板':'手机'}视口</option>
           {deviceSizes[device].map(([w,h])=><option key={w} value={w+'x'+h}>{w} × {h}</option>)}
         </select><span data-studio-dimensions="" title={focused?"自动适配：将页面有效内容铺满画布，逻辑分辨率不变。":"跟随分辨率：保留所选设备比例和博客自身边距，只缩放显示；原寸模式可以横向滚动。"}>{paperWidth} × {paperHeight}px · {Math.round(scale*100)}%{!narrow&&(zoom==='readable'?' · 自动适配':zoom==='device'?' · 跟随分辨率':'')}</span>{narrow&&device==='desktop'&&scale<.5&&<button type="button" className="ws-size-original" onClick={()=>setZoom('1')} title="桌面缩略预览，原寸可横向滚动">原寸</button>}</span><span role="status" title="设计草稿保存后才影响博客">{preview.status==='ready'?(narrow?'设计示例':'设计示例 · 未保存不影响博客'):preview.status==='loading'?'生成中…':narrow?'示例暂不可用':'设计示例暂不可用 · 可以继续调整布局'}</span></footer>
       </section>
       {compactDrawers&&panel!=='canvas'&&<button type="button" tabIndex={-1} className="ws-panel-scrim" aria-label="返回画布" onClick={()=>closePanel()}/>}
-      <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
-        {context==='center'&&centerConfig?<><CenterCardBackgroundPanel scope={scope} selected={centerSelected} dark={dark} backgrounds={centerConfig.backgrounds} presets={centerConfig.presets} onSelect={setCenterSelected} onDark={setCenterDark} onChange={centerConfig.onChangeCenterBg} onPresets={centerConfig.onPresets} repairCount={findDuplicateSideBackgrounds(layout,centerConfig.backgrounds,scope).length} onRepair={()=>centerConfig.onRepairSideBg(scope)}/>{!centerSelected&&(scope==='dashboard'||scope==='home')&&<CenterSectionsEditor scope={scope} showCategoryBar={centerConfig.showCategoryBar} dashboardSections={centerConfig.dashboardSections} onChangeCategoryBar={centerConfig.onChangeCategoryBar} onChangeDashboardSections={centerConfig.onChangeDashboardSections}/>}</>:context!=='widget'?renderContext(context as StudioContext,scope,preview.status==='ready'?preview.data?.theme:undefined):chosen&&col&&chosenMeta?<><div className="ws-ident"><span>{icon(chosenMeta.iconKey,18)}</span><div><strong>{chosen.customTitle||chosenMeta.name}</strong><small>{chosenMeta.categoryLabel}</small></div></div>
-        <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id} defaultOpen={hasOwnSettings?'settings':'cardBg'} sections={[
+      <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{isIslandCanvas&&context!=='widget'?'海岛手账设置':titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
+        {isIslandCanvas&&context!=='widget'&&onChangeIsland?<StudioIslandInspector island={effectiveIsland} onChange={onChangeIsland}/>:context==='center'&&centerConfig?<><CenterCardBackgroundPanel scope={scope} selected={centerSelected} dark={dark} backgrounds={centerConfig.backgrounds} presets={centerConfig.presets} onSelect={setCenterSelected} onDark={setCenterDark} onChange={centerConfig.onChangeCenterBg} onPresets={centerConfig.onPresets} repairCount={findDuplicateSideBackgrounds(layout,centerConfig.backgrounds,scope).length} onRepair={()=>centerConfig.onRepairSideBg(scope)}/>{!centerSelected&&(scope==='dashboard'||scope==='home')&&<CenterSectionsEditor scope={scope} showCategoryBar={centerConfig.showCategoryBar} dashboardSections={centerConfig.dashboardSections} onChangeCategoryBar={centerConfig.onChangeCategoryBar} onChangeDashboardSections={centerConfig.onChangeDashboardSections}/>}</>:context!=='widget'?renderContext(context as StudioContext,scope,preview.status==='ready'?preview.data?.theme:undefined):chosen&&col&&chosenMeta?<><div className="ws-ident"><span>{icon(chosenMeta.iconKey,18)}</span><div><strong>{chosen.customTitle||chosenMeta.name}</strong><small>{chosenMeta.categoryLabel}</small></div></div>
+        <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id+':'+canvasTheme} defaultOpen={hasOwnSettings?'settings':isIslandCanvas?'location':'cardBg'} sections={[
           ...(hasOwnSettings?[{key:'settings',title:chosenCustomDef?'自由卡片内容':'组件设置',content:<div className="ws-widget-group">
             {chosenCustomDef&&onCustomWidgetsChange?<CustomWidgetInlineEditor def={chosenCustomDef} onUpdate={nextDef=>onCustomWidgetsChange(customWidgets.map(w=>w.id===nextDef.id?nextDef:w))} onDelete={(delId:CustomWidgetId)=>{onCustomWidgetsChange(customWidgets.filter(w=>w.id!==delId));remove()}}/>:<>
             {renderQuick(chosen.id)}
@@ -291,8 +316,8 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
             <WidgetDefaultActions scope={scope} id={chosen.id}/>
             </>}
           </div>}]:[]),
-          {key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
-          {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>},
+          ...(!isIslandCanvas?[{key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
+          {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>}]:[]),
           {key:'location',title:'本页位置',summary:names[col]+' · 第 '+(pos+1)+' 项',content:<div className="ws-widget-group">
             <div className="ws-widget-moves"><button type="button" aria-label="上移" disabled={pos<1} onClick={()=>place(chosen.id,col,pos-1,true)}><ArrowUp size={14}/>上移</button><button type="button" aria-label="下移" disabled={pos>=layout[col].length-1} onClick={()=>place(chosen.id,col,pos+2,true)}><ArrowDown size={14}/>下移</button><button type="button" aria-label={'移到'+names[opposite(col)]} onClick={()=>place(chosen.id,opposite(col),layout[opposite(col)].length)}><ArrowLeftRight size={14}/>移到{names[opposite(col)]}</button></div>
             <label className="ws-field">停靠方式<select aria-label="停靠方式" value={chosen.slot} onChange={e=>changeItem({slot:e.target.value as Item['slot']})}><option value="top">随页面滚动</option><option value="sticky">粘性停靠</option></select></label><WidgetSlotDefault scope={scope} id={chosen.id}/>

@@ -531,17 +531,25 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
+	align-self: stretch;
+}
+
+.ij-col-flow,
+.ij-col-sticky {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
 }
 
 @media (min-width: 1024px) {
-	.ij-col-left {
+	.ij-col-left .ij-col-sticky {
 		position: sticky;
 		top: 86px;
 	}
 }
 
 @media (min-width: 1280px) {
-	.ij-col-right {
+	.ij-col-right .ij-col-sticky {
 		position: sticky;
 		top: 86px;
 	}

@@ -137,6 +137,7 @@ export interface IslandThemeSettings {
   showTornEdge: boolean;
   showHighlighter: boolean;
   showHudClock: boolean;
+  showHomeCarousel: boolean;
   collapseEmptySidebars: boolean;
   cursor: IslandCursorStyle;
 }
@@ -149,6 +150,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   showTornEdge: true,
   showHighlighter: true,
   showHudClock: true,
+  showHomeCarousel: true,
   collapseEmptySidebars: false,
   cursor: 'system',
 };
@@ -1525,10 +1527,54 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   </dialog></InspectorDefaultsProvider>;
 }
 
+type ThemeScopeKind = 'shared' | 'shirone' | 'island';
+type ThemeScopeFilter = 'all' | ThemeScopeKind;
+
+const THEME_SCOPE_BADGE: Record<ThemeScopeKind, { label: string; bg: string; color: string }> = {
+  shared: { label: '双主题共用', bg: 'rgba(16, 185, 129, 0.12)', color: '#0f766e' },
+  shirone: { label: '仅样式一 · Shirone', bg: 'rgba(119, 81, 180, 0.12)', color: '#6b42b0' },
+  island: { label: '仅样式二 · 海岛手账风', bg: 'rgba(245, 158, 11, 0.15)', color: '#a16207' },
+};
+
+function ScopeBlock({
+  scope,
+  filter,
+  children,
+}: {
+  scope: ThemeScopeKind;
+  filter: ThemeScopeFilter;
+  children: React.ReactNode;
+}) {
+  if (filter !== 'all' && filter !== scope) return null;
+  const meta = THEME_SCOPE_BADGE[scope];
+  return (
+    <div style={{ position: 'relative' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '2px 10px',
+            borderRadius: 999,
+            fontSize: 11.5,
+            fontWeight: 700,
+            background: meta.bg,
+            color: meta.color,
+          }}
+        >
+          {meta.label}
+        </span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 type AppearanceDraft={settings:AppearanceSettings;desktopUrlInput:string;mobileUrlInput:string};
 const draftOf=(settings:AppearanceSettings):AppearanceDraft=>({settings,desktopUrlInput:'',mobileUrlInput:''});
 export default function Appearance() {
   const [widgetTarget,setWidgetTarget] = useState<WidgetTarget|null>(null);
+  const [themeScopeFilter, setThemeScopeFilter] = useState<ThemeScopeFilter>('all');
   const [searchParams] = useSearchParams();
   const activeTab: TabKey = resolveTabKey(searchParams.get('tab'));
   // On a phone, keep primary actions beside the title instead of wrapping
@@ -3672,11 +3718,79 @@ export default function Appearance() {
         </div>}
       </header>
 
+      {activeTab !== 'widgets' && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            borderRadius: 14,
+            border: '1px solid var(--hairline, #e6e1ee)',
+            background: 'var(--bg-primary, #fff)',
+            marginBottom: 14,
+          }}
+        >
+          <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            当前默认风格：
+            <strong style={{ color: 'var(--text-primary)', marginLeft: 4 }}>
+              {settings.theme.siteTheme === 'island-journal' ? '样式二 · 海岛手账风' : '样式一 · Shirone 原版'}
+            </strong>
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="按主题作用域筛选配置">
+            {([
+              ['all', '全部配置'],
+              ['shared', '双主题共用'],
+              ['shirone', '仅样式一 Shirone'],
+              ['island', '仅样式二 海岛风'],
+            ] as const).map(([val, label]) => {
+              const active = themeScopeFilter === val;
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setThemeScopeFilter(val)}
+                  style={{
+                    border: active ? '1.5px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e2dce9)',
+                    background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 10%, var(--bg-primary, #fff))' : 'var(--bg-secondary, #f8f7fb)',
+                    color: active ? 'var(--primary-600, #7751b4)' : 'var(--text-secondary)',
+                    borderRadius: 999,
+                    padding: '4px 11px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 1. 配色与背景 */}
-      {activeTab === 'theme' && <><SiteSkinPresetSection settings={settings} setSettings={setSettings} /><IslandThemeSettingsSection settings={settings} setSettings={setSettings} />{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
+      {activeTab === 'theme' && (
+        <>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}><SiteSkinPresetSection settings={settings} setSettings={setSettings} /></ScopeBlock>
+          <ScopeBlock scope="island" filter={themeScopeFilter}><IslandThemeSettingsSection settings={settings} setSettings={setSettings} /></ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('palette')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('texture')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('banner')}</ScopeBlock>
+        </>
+      )}
 
       {/* 2. 页面与列表布局 */}
-      {activeTab === 'layout' && <>{renderGroup('geometry')}{renderGroup('cardDetails')}{renderGroup('feed')}{renderGroup('sides')}</>}
+      {activeTab === 'layout' && (
+        <>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('geometry')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('cardDetails')}</ScopeBlock>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('feed')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('sides')}</ScopeBlock>
+        </>
+      )}
 
       {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
       {activeTab === 'widgets' && (
@@ -3711,12 +3825,16 @@ export default function Appearance() {
                 setSettings((prev) => ({ ...prev, layout: { ...prev.layout, dashboardSections: v } })),
             }}
             appearance={{
-              theme:settings.theme,banner:settings.banner,fonts:settings.fonts,layout:settings.layout,
+              theme:settings.theme,island:settings.island,banner:settings.banner,fonts:settings.fonts,layout:settings.layout,
               sidebar:{side:settings.sidebar.side,enable:settings.sidebar.enable,arrangement:settings.sidebar.arrangement,
                 profileCardStyle:settings.sidebar.profileCardStyle,tagChipStyle:settings.sidebar.tagChipStyle,tagSortMode:settings.sidebar.tagSortMode,
                 announcementClosable:settings.sidebar.announcementClosable,socialLinks:settings.sidebar.socialLinks.map(({icon,name})=>({icon,name}))},
               article:{...settings.article,licenseUrl:undefined},
             }}
+            island={settings.island}
+            onChangeIsland={(nextIsland) =>
+              setSettings((prev) => ({ ...prev, island: nextIsland }))
+            }
             renderContext={(context,scope,palettePreview)=><StudioContextControls context={context} scope={scope} settings={settings} setSettings={setSettings}
               options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS,style:M3_STYLES,texture:TEXTURE_PRESETS}}
               renderGroup={group=>renderGroup(group,true,palettePreview)}/>}
@@ -3741,7 +3859,16 @@ export default function Appearance() {
       )}
 
       {/* 4. 字体与文章（字体排版 + 文章目录 TOC + 代码块 + 版权推荐） */}
-      {activeTab === 'article' && <>{renderGroup('entry')}{renderGroup('families')}{renderGroup('typeScale')}{renderGroup('contents')}{renderGroup('code')}{renderGroup('reading')}</>}
+      {activeTab === 'article' && (
+        <>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('entry')}</ScopeBlock>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('families')}</ScopeBlock>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('typeScale')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('contents')}</ScopeBlock>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('code')}</ScopeBlock>
+          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('reading')}</ScopeBlock>
+        </>
+      )}
 
       {/* 5. 高级与配置（建站日期/交互/页脚/CSS + 缓存推送/导入导出/重置） */}
       {activeTab === 'manage' && (

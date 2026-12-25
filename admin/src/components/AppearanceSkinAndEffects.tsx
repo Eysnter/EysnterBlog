@@ -360,6 +360,7 @@ export function IslandThemeSettingsSection({
           { key: 'showTornEdge' as const, label: '显示撕纸波浪边装饰', desc: '在页头与欢迎卡底部显示手账撕纸锯齿' },
           { key: 'showHighlighter' as const, label: '显示荧光笔划痕下划线', desc: '文章标题与推荐链接使用荧光笔高亮' },
           { key: 'showHudClock' as const, label: '右侧栏显示岛屿时钟 HUD', desc: '右上角显示海岛风格实时时钟卡片' },
+          { key: 'showHomeCarousel' as const, label: '首页显示置顶文章轮播', desc: '在海岛首页第 1 页展示手撕纸精选轮播卡片' },
           { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中', desc: '页面组件某侧清空时不再补默认卡，直接居中主栏' },
         ].map((item) => (
           <label

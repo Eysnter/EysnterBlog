@@ -67,6 +67,8 @@ interface PageWidgetsManagerProps {
   centerConfig?: StudioProps['centerConfig'];
   fullscreenActions?:StudioProps['fullscreenActions'];
   appearance:StudioProps['appearance'];
+  island?:StudioProps['island'];
+  onChangeIsland?:StudioProps['onChangeIsland'];
   renderQuick:StudioProps['renderQuick'];
   renderContext:StudioProps['renderContext'];
   onConfigure: (id: PageWidgetId, scope: PageWidgetScope, col: "left" | "right") => void;
@@ -118,7 +120,7 @@ export default function PageWidgetsManager({
   customWidgets = [],
   onCustomWidgetsChange,
   centerConfig,
-  appearance, renderQuick, renderContext, fullscreenActions,
+  appearance, island, onChangeIsland, renderQuick, renderContext, fullscreenActions,
   onConfigure,
   onChange,
   onNotify,
@@ -462,7 +464,7 @@ export default function PageWidgetsManager({
       {confirmation.dialog}
       {mode==='list' && <div className="pwm-list-navigation">{navigation}</div>}
       {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
-      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={centerConfig} appearance={appearance} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
+      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={centerConfig} appearance={appearance} island={island} onChangeIsland={onChangeIsland} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
         {(['left', 'right'] as const).map((colKey) => {
           const items = currentLayout[colKey] || [];
           const isLeft = colKey === 'left';

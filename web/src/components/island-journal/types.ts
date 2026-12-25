@@ -89,6 +89,7 @@ export interface IslandCustomWidget {
 
 export interface IslandWidgetPlacement {
 	id: string;
+	slot?: "top" | "sticky";
 	customTitle?: string;
 	collapseAfter?: number;
 }

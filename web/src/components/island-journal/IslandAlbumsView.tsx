@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, Modal, NoData, Tag, Title, type CardProps } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
-import type { AlbumGroup, AlbumIndexItem } from "@/types/album";
+import { decryptProtectedContent } from "@utils/password-protection";
+import type { AlbumGroup, AlbumIndexItem, AlbumPhoto } from "@/types/album";
+import type { ProtectedPayload } from "@/types/protectedContent";
 
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = ["default", "app-pink", "app-teal", "app-yellow", "app-green", "app-orange"];
 
@@ -199,6 +201,121 @@ export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }
 					)}
 				</Modal>
 			)}
+		</div>
+	);
+};
+
+interface IslandProtectedAlbumViewProps {
+	album: Omit<AlbumGroup, "photos" | "layout" | "columns">;
+	payload: ProtectedPayload;
+	scope: string;
+	hint?: string;
+}
+
+export const IslandProtectedAlbumView: React.FC<IslandProtectedAlbumViewProps> = ({
+	album,
+	payload,
+	scope,
+	hint,
+}) => {
+	const [password, setPassword] = useState("");
+	const [error, setError] = useState("");
+	const [unlocking, setUnlocking] = useState(false);
+	const [photos, setPhotos] = useState<AlbumPhoto[] | null>(null);
+
+	useEffect(() => {
+		try {
+			const cached = sessionStorage.getItem(`island_unlock:${scope}`);
+			if (cached) {
+				const parsed = JSON.parse(cached);
+				if (Array.isArray(parsed)) setPhotos(parsed as AlbumPhoto[]);
+			}
+		} catch {}
+	}, [scope]);
+
+	const handleUnlock = async (e: React.SyntheticEvent) => {
+		e.preventDefault();
+		if (!password.trim()) {
+			setError("请输入访问密码");
+			return;
+		}
+		setUnlocking(true);
+		setError("");
+		try {
+			const plaintext = await decryptProtectedContent(payload, password.trim(), scope);
+			const parsed = JSON.parse(plaintext);
+			if (!Array.isArray(parsed)) throw new Error("invalid");
+			setPhotos(parsed as AlbumPhoto[]);
+			try {
+				sessionStorage.setItem(`island_unlock:${scope}`, plaintext);
+			} catch {}
+		} catch {
+			setError("密码不正确，请再试一次");
+		} finally {
+			setUnlocking(false);
+		}
+	};
+
+	if (photos) {
+		return <IslandAlbumDetailView album={{ ...album, layout: "grid", columns: 3, photos }} />;
+	}
+
+	return (
+		<div style={{ display: "grid", gap: 20 }}>
+			<div className="ij-tape-wrap">
+				<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
+				<div className="ij-torn-card" style={{ padding: "24px 26px" }}>
+					<div className="ij-welcome-row">
+						<div>
+							<h1 className="ij-welcome-title">
+								<IslandIcon name="albums" size={24} />
+								<span>{album.title}</span>
+							</h1>
+							<p className="ij-welcome-sub">
+								{album.description || "这是一本加密私密相册，输入密码即可翻阅拍立得照片墙。"}
+							</p>
+						</div>
+						<a href="/albums/">
+							<Button type="default" size="small" icon={<IslandIcon name="arrow-left" size={15} />}>
+								返回相册列表
+							</Button>
+						</a>
+					</div>
+				</div>
+				<div className="ij-torn-edge" aria-hidden="true" />
+			</div>
+
+			<Card pattern="app-yellow" className="ij-widget-card" style={{ padding: "28px 24px", maxWidth: 520, margin: "0 auto", width: "100%" }}>
+				<form onSubmit={handleUnlock} style={{ display: "grid", gap: 14 }}>
+					<div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 900, color: "var(--ij-ink-strong)" }}>
+						<IslandIcon name="bookmark" size={20} />
+						<span>输入口令解锁相册</span>
+					</div>
+					{hint && (
+						<div style={{ fontSize: 13, color: "var(--ij-ink-soft)", padding: "8px 12px", borderRadius: 12, background: "var(--ij-paper)" }}>
+							密码提示：{hint}
+						</div>
+					)}
+					<div className="ij-comment-inputs">
+						<Input
+							type="password"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
+							placeholder="请输入相册访问密码..."
+							allowClear
+							onClear={() => setPassword("")}
+						/>
+					</div>
+					{error && (
+						<div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--error)" }}>{error}</div>
+					)}
+					<div style={{ display: "flex", justifyContent: "flex-end" }}>
+						<Button type="primary" htmlType="submit" disabled={unlocking}>
+							{unlocking ? "正在解锁..." : "解锁翻阅"}
+						</Button>
+					</div>
+				</form>
+			</Card>
 		</div>
 	);
 };

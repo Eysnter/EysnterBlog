@@ -10,7 +10,7 @@ import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
-import { IslandAlbumDetailView } from "@components/island-journal/IslandAlbumsView";
+import { IslandAlbumDetailView, IslandProtectedAlbumView } from "@components/island-journal/IslandAlbumsView";
 import { mergeAppearance } from "@utils/appearance";
 import { resolveSiteTheme } from "@utils/site-theme";
 import { requestProfile } from "@utils/preview";
@@ -39,9 +39,28 @@ if (resolvedAlbum.password) {
 }
 ---
 
-{siteTheme === "island-journal" && !payload ? (
+{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={resolvedAlbum.title} description={resolvedAlbum.description || resolvedAlbum.title}>
-		<IslandAlbumDetailView client:load album={resolvedAlbum} />
+		{payload ? (
+			<IslandProtectedAlbumView
+				client:load
+				album={{
+					id: resolvedAlbum.id,
+					title: resolvedAlbum.title,
+					description: resolvedAlbum.description,
+					date: resolvedAlbum.date,
+					location: resolvedAlbum.location,
+					cover: resolvedAlbum.cover,
+					tags: resolvedAlbum.tags,
+					hidden: resolvedAlbum.hidden,
+				}}
+				payload={payload}
+				scope={scope}
+				hint={resolvedAlbum.passwordHint}
+			/>
+		) : (
+			<IslandAlbumDetailView client:load album={resolvedAlbum} />
+		)}
 	</IslandJournalLayout>
 ) : (
 <MainGridLayout

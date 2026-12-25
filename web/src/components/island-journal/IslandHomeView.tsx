@@ -12,6 +12,7 @@ interface IslandHomeViewProps {
 	currentPage: number;
 	pageSize: number;
 	totalPosts: number;
+	showHomeCarousel?: boolean;
 }
 
 const CARD_PATTERNS: NonNullable<CardProps["pattern"]>[] = [
@@ -34,6 +35,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 	currentPage,
 	pageSize,
 	totalPosts,
+	showHomeCarousel = true,
 }) => {
 	const [activeCat, setActiveCat] = useState<string>("");
 
@@ -99,7 +101,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 			</Card>
 
 			{/* Torn-Paper Featured Carousel (Homepage page 1) */}
-			{currentPage === 1 && featuredPosts.length > 0 && (
+			{showHomeCarousel && currentPage === 1 && featuredPosts.length > 0 && (
 				<div className="ij-tape-wrap">
 					<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 					<div className="ij-torn-card">

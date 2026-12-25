@@ -14,7 +14,15 @@ import type {
 } from "@components/island-journal/types";
 import { navBarConfig } from "@/config/navBarConfig";
 import { expressiveCodeConfig, profileConfig, siteConfig } from "@/config";
-import { mergeAppearance, resolvePageWidgets, type PageWidgetScope } from "@utils/appearance";
+import {
+	buildIslandTypographyCss,
+	getExternalFontLinks,
+	mergeAppearance,
+	resolvePageWidgets,
+	sanitizeCustomCss,
+	sanitizeFooterHtml,
+	type PageWidgetScope,
+} from "@utils/appearance";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { resolveAsset, resolveImageAsset } from "@utils/asset-utils";
 import { getListedPostsList, getSeriesCatalog } from "@utils/content-utils";
@@ -180,6 +188,7 @@ const leftWidgetsClean = resolvedWidgets.left
 	.filter((w) => !isDedicatedScopedWidget(w.id))
 	.map((w) => ({
 		id: w.id,
+		slot: w.slot,
 		customTitle: w.customTitle,
 		collapseAfter: w.collapseAfter,
 	}));
@@ -188,6 +197,7 @@ const rightWidgetsClean = resolvedWidgets.right
 	.filter((w) => !isDedicatedScopedWidget(w.id))
 	.map((w) => ({
 		id: w.id,
+		slot: w.slot,
 		customTitle: w.customTitle,
 		collapseAfter: w.collapseAfter,
 	}));
@@ -261,8 +271,16 @@ const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !adminPrev
 const analyticsPerf = analyticsEnabled && profile?.visitAnalytics?.performanceEnabled === true;
 const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnalytics?.eventKeys).join(",") : undefined;
 const rightClickMode = adminPreview ? "native" : appearance.extras.rightClickMode || "native";
-const customCss = !adminPreview ? (appearance.extras.customCss || "").trim() : "";
-const footerCustomHtml = !adminPreview ? (appearance.extras.footerCustomHtml || "").trim() : "";
+const customCss = !adminPreview ? sanitizeCustomCss(appearance.extras.customCss || "") : "";
+const footerCustomHtml = !adminPreview ? sanitizeFooterHtml(appearance.extras.footerCustomHtml || "") : "";
+const externalFontLinks = getExternalFontLinks(appearance.fonts);
+const islandTypographyCss = buildIslandTypographyCss(appearance.fonts);
+const cursorClasses =
+	!adminPreview && islandCfg.cursor === "island-raindrop"
+		? ["animal-cursor", "animal-cursor--scoped", "animal-cursor--raindrop"]
+		: !adminPreview && islandCfg.cursor === "island-default"
+			? ["animal-cursor", "animal-cursor--scoped"]
+			: [];
 ---
 
 <!DOCTYPE html>
@@ -301,6 +319,8 @@ const footerCustomHtml = !adminPreview ? (appearance.extras.footerCustomHtml || 
 		<meta name="twitter:description" content={pageDescription} />
 		{absoluteOgImage && <meta name="twitter:image" content={absoluteOgImage} />}
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
+		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
+		{islandTypographyCss && <style is:inline set:html={islandTypographyCss} />}
 		{customCss && <style is:inline set:html={customCss} />}
 		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
 			(function () {
@@ -318,7 +338,7 @@ const footerCustomHtml = !adminPreview ? (appearance.extras.footerCustomHtml || 
 		</script>
 		<slot name="head" />
 	</head>
-	<body class="ij-body" data-right-click-mode={rightClickMode}>
+	<body class:list={["ij-body", ...cursorClasses]} data-right-click-mode={rightClickMode}>
 		{isPostPage && (
 			<div class="ij-read-progress" aria-hidden="true">
 				<div id="ij-read-progress-fill" class="ij-read-progress__fill" />
