@@ -44,8 +44,10 @@ import {StyleChoices} from '../components/StyleChoices';
 import AppearanceLivePreview from '../components/AppearanceLivePreview';
 import {ArticleStyleSample} from '../components/StyleThumbnail';
 import {
+  DEFAULT_ISLAND_PAGE_WIDGETS,
   DEFAULT_PAGE_WIDGETS,
   clonePageWidgets,
+  normalizeAdminIslandPageWidgets,
   normalizeAdminPageWidgets,
   sanitizeCustomWidgets,
   sanitizeCenterCardBackgrounds,
@@ -318,6 +320,7 @@ export interface AppearanceSettings {
   };
   customWidgets: CustomWidgetDef[];
   pageWidgets: PageWidgetsConfig;
+  islandPageWidgets: PageWidgetsConfig;
   /** 后台管理界面样式（由「系统 → 后台样式」维护，保存博客外观时原样透传保留） */
   adminUi?: Record<string, unknown>;
 }
@@ -507,6 +510,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   },
   customWidgets: [],
   pageWidgets: clonePageWidgets(DEFAULT_PAGE_WIDGETS),
+  islandPageWidgets: clonePageWidgets(DEFAULT_ISLAND_PAGE_WIDGETS),
 };
 
 const SECTION_META: Record<TabKey, { title: string; subtitle: string }> = {
@@ -1055,6 +1059,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
       fullWidgets,
       s.sidebar?.side === 'right' ? 'right' : 'left',
     ),
+    islandPageWidgets: normalizeAdminIslandPageWidgets(s.islandPageWidgets),
     ...(s.adminUi && typeof s.adminUi === 'object' ? { adminUi: s.adminUi } : {}),
   };
 }
@@ -3799,6 +3804,13 @@ export default function Appearance() {
             fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
             onConfigure={(id,scope,col)=>setWidgetTarget({id,scope,col})}
             value={settings.pageWidgets}
+            islandValue={settings.islandPageWidgets}
+            onIslandChange={(nextIslandPageWidgets) =>
+              setSettings((prev) => ({
+                ...prev,
+                islandPageWidgets: nextIslandPageWidgets,
+              }))
+            }
             customWidgets={settings.customWidgets}
             onCustomWidgetsChange={(nextCustom) =>
               setSettings((prev) => ({ ...prev, customWidgets: nextCustom }))

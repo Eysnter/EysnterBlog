@@ -39,9 +39,18 @@ export function liveAppearanceDraft(raw:unknown){
   return {mode:'image',...enabled,imageUrl:safeImg,imagePos:bg.imagePos==='center'||bg.imagePos==='cover'||bg.imagePos==='left'?bg.imagePos:'right',...pick(bg,'imageX imageY scale blur mobileHide'),veilStrength:typeof bg.veilStrength==='number'?bg.veilStrength:72,opacity:typeof bg.opacity==='number'?bg.opacity:88};
  };
  layout.centerCardBackgrounds=Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(object(s.layout).centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:cleanCardBg(bg);return clean?[[id,clean]]:[]}));
- const pageWidgets:Dict={};for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){const data=object(object(s.pageWidgets)[key]);if(Array.isArray(data.left)&&Array.isArray(data.right))pageWidgets[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]))}
+ const cleanWidgetConfig=(rawCfg:unknown)=>{
+  const out:Dict={};
+  for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){
+   const data=object(object(rawCfg)[key]);
+   if(Array.isArray(data.left)&&Array.isArray(data.right))out[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]));
+  }
+  return out;
+ };
+ const pageWidgets=cleanWidgetConfig(s.pageWidgets);
+ const islandPageWidgets=cleanWidgetConfig(s.islandPageWidgets);
  const customWidgets=Array.isArray(s.customWidgets)?(s.customWidgets as unknown[]).slice(0,24).map(x=>{const rec=object(x);return {...pick(rec,'id name kind content targetDate linkText'),imageUrl:textUrl(rec.imageUrl)}}):[];
- return {theme:t,island,banner,layout,fonts,article,sidebar,pageWidgets,customWidgets};
+ return {theme:t,island,banner,layout,fonts,article,sidebar,pageWidgets,islandPageWidgets,customWidgets};
 }
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function rootAttrs(raw:string,tag:'html'|'body'){

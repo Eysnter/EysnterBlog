@@ -5,7 +5,9 @@ import type { SidebarColumn, SidebarConfig, SidebarPage, SidebarWidget } from "@
 import type { TexturePreset } from "@/types/textureConfig";
 import {
 	clonePageWidgetsConfig,
+	DEFAULT_ISLAND_PAGE_WIDGETS,
 	DEFAULT_PAGE_WIDGETS,
+	mergeIslandPageWidgets,
 	mergePageWidgets,
 	isAnalyticsRankWidget,
 	REGULAR_DEFAULT_PAGES,
@@ -274,6 +276,7 @@ export interface AppearanceSettings {
 	};
 	customWidgets: CustomWidgetDef[];
 	pageWidgets: PageWidgetsConfig;
+	islandPageWidgets: PageWidgetsConfig;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -466,6 +469,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 	},
 	customWidgets: [],
 	pageWidgets: clonePageWidgetsConfig(DEFAULT_PAGE_WIDGETS),
+	islandPageWidgets: clonePageWidgetsConfig(DEFAULT_ISLAND_PAGE_WIDGETS),
 };
 
 const VALID_STYLES = new Set<string>([
@@ -890,7 +894,17 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			mergedWidgets,
 			s.side === "right" ? "right" : "left",
 		),
+		islandPageWidgets: mergeIslandPageWidgets(
+			(raw as Record<string, unknown> | null)?.islandPageWidgets,
+		),
 	};
+}
+
+export function resolveIslandPageWidgets(
+	appearance: AppearanceSettings,
+	scope: PageWidgetScope,
+): PageWidgetLayout {
+	return appearance.islandPageWidgets?.[scope] || DEFAULT_ISLAND_PAGE_WIDGETS[scope] || DEFAULT_ISLAND_PAGE_WIDGETS.default;
 }
 
 /** 基于 pageWidgets（home / post / default）生成完整的运行时 SidebarConfig，支持 Swup 无刷新切换不同页面的独立左右组件布局 */

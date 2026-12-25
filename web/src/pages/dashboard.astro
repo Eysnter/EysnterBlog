@@ -35,7 +35,7 @@ const [dashboard, profile, siteSummary] = await Promise.all([
 ]);
 const design = activeAppearancePreview()?.purpose === "design";
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const idx = siteTheme === "island-journal"
 	? await articleIndex(Astro.request).catch(() => ({
 			tags: [] as { name: string; count: number }[],
@@ -64,6 +64,10 @@ const title = i18n(I18nKey.siteDashboard);
 			photoCount={siteSummary.photo_count || 0}
 			categories={(idx?.categories || []).map((c) => ({ name: c.name, count: c.count }))}
 			tags={(idx?.tags || []).map((t) => ({ name: t.name, count: t.count }))}
+			sections={appearance.layout.dashboardSections}
+			sideWidgetIds={sideWidgetIds}
+			contentActivity={siteSummary.content_activity ?? []}
+			designPreview={design}
 		/>
 	</IslandJournalLayout>
 ) : (

@@ -1,10 +1,14 @@
 ---
 import "@components/island-journal/island-journal.css";
 import { IslandHeader } from "@components/island-journal/IslandHeader";
-import { IslandSideWidgets, type IslandHeading } from "@components/island-journal/IslandSideWidgets";
+import type { IslandHeading } from "@components/island-journal/IslandSideWidgets";
+import IslandWidgetColumn from "@components/island-journal/IslandWidgetColumn.astro";
+import { resolveIslandSidebarPlan } from "@components/island-journal/island-sidebar-plan";
+import { centerCardBackgroundCss } from "@utils/widget-card-bg";
 import { IslandFooter } from "@components/island-journal/IslandFooter";
 import MascotStage from "@components/organisms/MascotStage.astro";
 import type {
+	IslandDedicatedData,
 	IslandMusicTrack,
 	IslandNavItem,
 	IslandPostSummary,
@@ -18,7 +22,7 @@ import {
 	buildIslandTypographyCss,
 	getExternalFontLinks,
 	mergeAppearance,
-	resolvePageWidgets,
+	resolveIslandPageWidgets,
 	sanitizeCustomCss,
 	sanitizeFooterHtml,
 	type PageWidgetScope,
@@ -28,10 +32,12 @@ import { resolveAsset, resolveImageAsset } from "@utils/asset-utils";
 import { getListedPostsList, getSeriesCatalog } from "@utils/content-utils";
 import { resolveNavBarLinks } from "@utils/nav-utils";
 import { articleIndex, requestArticles, requestProfile } from "@utils/preview";
-import { section } from "@utils/sections";
+import { readPublicDashboard } from "@utils/public-analytics-dashboard";
+import { section, type FriendCirclePayload, type RichFriendItem } from "@utils/sections";
 import { normaliseSeriesSlug } from "@utils/series-utils";
 import { getTagUrl, toAbsoluteUrl, url } from "@utils/url-utils";
 import { visitEventKeys } from "@utils/visit-analytics-tracker";
+import { sectionForWidget } from "@utils/widget-sections";
 
 interface Props {
 	title?: string;
@@ -42,6 +48,7 @@ interface Props {
 	headings?: IslandHeading[];
 	isPostPage?: boolean;
 	pageScope?: PageWidgetScope;
+	centerCardInstances?: string[];
 }
 
 const {
@@ -53,10 +60,12 @@ const {
 	headings = [],
 	isPostPage = false,
 	pageScope = "default",
+	centerCardInstances = [],
 } = Astro.props;
 
 const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
 const adminPreview = activeAppearancePreview();
+const design = adminPreview?.purpose === "design";
 
 const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw, seriesCatalog, localListedPosts] = await Promise.all([
 	requestProfile(Astro.request).catch(() => null),
@@ -67,18 +76,54 @@ const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw, seriesCatal
 		categories: [],
 		stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
 	})),
-	fetch(`${apiOrigin}/public/comments/recent?limit=5`, { cache: "no-store", signal: AbortSignal.timeout(2500) })
+	design ? Promise.resolve([
+		{id:1,nickname:"示例岛民",content:"这是一条设计预览的留言。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-20T09:00:00Z"},
+		{id:2,nickname:"纸上星光",content:"欢迎一起记录日常。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-18T09:00:00Z"},
+	]) : fetch(`${apiOrigin}/public/comments/recent?limit=50`, { cache: "no-store", signal: AbortSignal.timeout(2500) })
 		.then((r) => (r.ok ? r.json() : []))
 		.catch(() => []),
 	section("music").catch(() => []),
 	section("moments").catch(() => []),
-	getSeriesCatalog().catch(() => new Map()),
-	getListedPostsList().catch(() => []),
+	design ? Promise.resolve(new Map()) : getSeriesCatalog().catch(() => new Map()),
+	design ? Promise.resolve([]) : getListedPostsList().catch(() => []),
 ]);
 
 const appearance = mergeAppearance(profile?.appearance_settings);
 const islandCfg = appearance.island;
-const resolvedWidgets = resolvePageWidgets(appearance, isPostPage ? "post" : pageScope);
+const resolvedWidgets = resolveIslandPageWidgets(appearance, isPostPage ? "post" : pageScope);
+const allActiveWidgetIds = new Set([...resolvedWidgets.left, ...resolvedWidgets.right].map((w) => w.id));
+const needFriends = [...allActiveWidgetIds].some((id) => id.startsWith("friend-"));
+const needCircle = [...allActiveWidgetIds].some((id) => id.startsWith("circle-") || id === "friend-rss-mini");
+const needSkills = [...allActiveWidgetIds].some((id) => id.startsWith("skill-"));
+const needAnalytics = [...allActiveWidgetIds].some((id) => id.startsWith("dash-") || id === "visit-stats");
+
+const [friendsRaw, circleRaw, skillsRaw, projectsRaw, dashboardState, siteSummaryRaw] = await Promise.all([
+	needFriends && !design ? section("friends").catch(() => [] as RichFriendItem[]) : Promise.resolve([] as RichFriendItem[]),
+	needCircle && !design
+		? section("circle").catch(
+				() =>
+					({
+						stats: { total_friends: 0, subscribed_friends: 0, total_articles: 0, recent_week_articles: 0, last_sync_at: null },
+						sources: [],
+						unsubscribed: [],
+						articles: [],
+					}) as FriendCirclePayload,
+			)
+		: Promise.resolve(null),
+	needSkills && !design ? section("skills").catch(() => []) : Promise.resolve([]),
+	needSkills && !design ? section("projects").catch(() => []) : Promise.resolve([]),
+	needAnalytics ? readPublicDashboard(30, Astro.request).catch(() => ({ kind: "unavailable" as const })) : Promise.resolve(null),
+	needAnalytics && !design
+		? sectionForWidget(Astro.request, "dashboard").catch(() => ({
+				uptime_days: 0,
+				album_count: 0,
+				photo_count: 0,
+				diary_count: 0,
+				article_count: 0,
+				total_words: 0,
+			}))
+		: Promise.resolve(null),
+]);
 const siteName = profile?.site_name || siteConfig.title;
 const siteBio = profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。";
 const rawAvatar = profile?.profile_image || profileConfig.avatar || "";
@@ -142,7 +187,7 @@ const musicTracks: IslandMusicTrack[] = (Array.isArray(musicRaw) ? musicRaw : []
 			artist: t.artist || "未知歌手",
 			album: t.album || lib.title,
 			cover: t.cover || lib.cover || "",
-			url: t.url || t.src || "",
+			url: design ? "" : (t.url || t.src || ""),
 			duration: t.duration,
 			category: t.category,
 			play_count: t.play_count,
@@ -150,10 +195,10 @@ const musicTracks: IslandMusicTrack[] = (Array.isArray(musicRaw) ? musicRaw : []
 			playlistTitle: lib.title,
 		})),
 	)
-	.filter((t) => Boolean(t.url))
+	.filter((t) => design || Boolean(t.url))
 	.slice(0, 12);
 
-const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 4).map((m) => ({
+const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 50).map((m) => ({
 	id: m.id,
 	date: String(m.published || "").replace("T", " ").slice(0, 16),
 	text: String((m as { markdown?: string }).markdown || m.html || "")
@@ -163,7 +208,7 @@ const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 4).
 		.slice(0, 90),
 }));
 
-const seriesItems: IslandSeriesItem[] = [];
+const seriesItems: IslandSeriesItem[] = design ? [{name:"示例专栏",slug:"design-preview-markdown",count:3},{name:"写作与学习",slug:"design-preview-learning",count:2}] : [];
 if (seriesCatalog instanceof Map && seriesCatalog.size > 0) {
 	for (const [slug, entity] of seriesCatalog.entries()) {
 		const count = Array.isArray(localListedPosts)
@@ -177,38 +222,13 @@ if (seriesCatalog instanceof Map && seriesCatalog.size > 0) {
 	}
 }
 
-const isDedicatedScopedWidget = (id: string) =>
-	id.startsWith("friend-") ||
-	id.startsWith("circle-") ||
-	id.startsWith("music-") ||
-	id.startsWith("skill-") ||
-	id.startsWith("dash-");
-
-const leftWidgetsClean = resolvedWidgets.left
-	.filter((w) => !isDedicatedScopedWidget(w.id))
-	.map((w) => ({
-		id: w.id,
-		slot: w.slot,
-		customTitle: w.customTitle,
-		collapseAfter: w.collapseAfter,
-	}));
-
-const rightWidgetsClean = resolvedWidgets.right
-	.filter((w) => !isDedicatedScopedWidget(w.id))
-	.map((w) => ({
-		id: w.id,
-		slot: w.slot,
-		customTitle: w.customTitle,
-		collapseAfter: w.collapseAfter,
-	}));
-
 const collapseEmpty = islandCfg.collapseEmptySidebars === true;
-const hasLeftSidebar = !collapseEmpty || leftWidgetsClean.length > 0;
-const hasRightSidebar =
-	!collapseEmpty ||
-	rightWidgetsClean.length > 0 ||
-	islandCfg.showHudClock !== false ||
-	(isPostPage && headings.length > 0);
+const effectiveScope = isPostPage ? "post" : pageScope;
+const plan = resolveIslandSidebarPlan(resolvedWidgets,effectiveScope,{
+ design,enabled:appearance.sidebar.enable,arrangement:appearance.sidebar.arrangement,side:appearance.sidebar.side,
+ collapseEmpty,clock:islandCfg.showHudClock !== false,headings:headings.length>0
+});
+const {left:leftWidgetsClean,right:rightWidgetsClean,hasLeft:hasLeftSidebar,hasRight:hasRightSidebar}=plan;
 
 const stageClass = [
 	"ij-stage",
@@ -223,12 +243,249 @@ const stageClass = [
 	.filter(Boolean)
 	.join(" ");
 
+const siteOrigin = (siteConfig.site || Astro.url.origin).replace(/\/+$/, "");
+const dedicated: IslandDedicatedData = {
+	siteUrl: `${siteOrigin}/`,
+	siteRss: `${siteOrigin}/rss.xml`,
+};
+
+if (needFriends) {
+	if (design) {
+		dedicated.friends = {
+			total: 12,
+			recommended: 4,
+			subscribed: 9,
+			healthy: 11,
+			tags: [{ name: "前端开发", count: 5 }, { name: "设计手账", count: 4 }, { name: "生活随笔", count: 3 }],
+			recentArticles: [
+				{ title: "海岛手账主题配色笔记", link: "/friends/", author: "示例友人", published: "2026-01-19" },
+				{ title: "Astro SSR 性能优化小结", link: "/friends/", author: "纸上星光", published: "2026-01-16" },
+			],
+		};
+	} else {
+		const flist = Array.isArray(friendsRaw) ? friendsRaw : [];
+		const tagCounts = new Map<string, number>();
+		for (const f of flist) {
+			for (const t of Array.isArray(f.tags) ? f.tags : []) {
+				if (t) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+			}
+		}
+		dedicated.friends = {
+			total: flist.length,
+			recommended: flist.filter((f) => Boolean(f.is_recommended)).length,
+			subscribed: flist.filter((f) => f.rss_status === "ok" || Boolean(f.rss_url)).length,
+			healthy: flist.filter((f) => f.rss_status !== "error").length,
+			tags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
+			recentArticles: (Array.isArray(circleRaw?.articles) ? circleRaw.articles : []).slice(0, 6).map((a) => ({
+				title: a.title,
+				link: a.article_url,
+				author: a.friend_name || "友人",
+				published: String(a.published_at || "").slice(0, 10),
+			})),
+		};
+	}
+}
+
+if (needCircle) {
+	if (design) {
+		dedicated.circle = {
+			totalArticles: 58,
+			subscribedFriends: 8,
+			recentWeekArticles: 6,
+			totalFriends: 12,
+			lastSyncAt: "2026-01-20 09:00",
+			sources: [
+				{ name: "Hyde Blog", count: 14, latest: "2026-01-19" },
+				{ name: "星辰笔记", count: 10, latest: "2026-01-17" },
+				{ name: "雨雪冰屋", count: 8, latest: "2026-01-14" },
+			],
+			unsubscribed: ["示例小站"],
+		};
+	} else if (circleRaw) {
+		dedicated.circle = {
+			totalArticles: circleRaw.stats?.total_articles || 0,
+			subscribedFriends: circleRaw.stats?.subscribed_friends || 0,
+			recentWeekArticles: circleRaw.stats?.recent_week_articles || 0,
+			totalFriends: circleRaw.stats?.total_friends || 0,
+			lastSyncAt: circleRaw.stats?.last_sync_at || null,
+			sources: (Array.isArray(circleRaw.sources) ? circleRaw.sources : []).map((s) => ({
+				name: s.name,
+				avatar: s.avatar || undefined,
+				count: Number(s.article_count || 0),
+				latest: s.last_article_at ? String(s.last_article_at).slice(0, 10) : undefined,
+			})),
+			unsubscribed: (Array.isArray(circleRaw.unsubscribed) ? circleRaw.unsubscribed : []).map((u) =>
+				typeof u === "string" ? u : u.name,
+			),
+		};
+	}
+}
+
+if (Array.isArray(musicRaw)) {
+	const allTracks = musicRaw.flatMap((lib) =>
+		(lib.tracks || []).map((t) => ({
+			id: t.id,
+			title: t.title || "未命名曲目",
+			artist: t.artist || "未知歌手",
+			album: t.album || lib.title,
+			cover: t.cover || lib.cover || "",
+			url: design ? "" : (t.url || t.src || ""),
+			duration: Number(t.duration || 0),
+			category: t.category || "",
+			play_count: Number(t.play_count || 0),
+			is_favorite: Boolean(t.is_favorite),
+			playlistTitle: lib.title,
+		})),
+	);
+	const catMap = new Map<string, number>();
+	for (const t of allTracks) {
+		const c = t.category || t.playlistTitle || "精选";
+		catMap.set(c, (catMap.get(c) || 0) + 1);
+	}
+	dedicated.music = {
+		playlistCount: musicRaw.length,
+		trackCount: allTracks.length,
+		favoriteCount: allTracks.filter((t) => t.is_favorite).length,
+		totalDurationSec: allTracks.reduce((sum, t) => sum + (Number.isFinite(t.duration) ? t.duration : 0), 0),
+		categories: [...catMap.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
+		playlists: musicRaw.map((lib) => ({
+			id: String(lib.id || lib.title),
+			title: lib.title,
+			cover: lib.cover || "",
+			count: (lib.tracks || []).length,
+		})),
+		recentTracks: allTracks.slice().sort((a, b) => (b.play_count || 0) - (a.play_count || 0)).slice(0, 6),
+	};
+}
+
+if (needSkills) {
+	if (design) {
+		dedicated.skills = {
+			total: 18,
+			totalDays: 4200,
+			avgYears: "2.4",
+			projectCount: 6,
+			levels: [
+				{ label: "精通", count: 6, pct: 33 },
+				{ label: "熟练", count: 8, pct: 44 },
+				{ label: "进阶", count: 4, pct: 23 },
+			],
+			categories: [{ name: "前端工程", count: 7 }, { name: "后端服务", count: 6 }, { name: "UI 设计", count: 5 }],
+			topLearning: [
+				{ id: 1, name: "TypeScript", days: 780, level: "精通" },
+				{ id: 2, name: "Astro / React", days: 520, level: "精通" },
+				{ id: 3, name: "FastAPI", days: 410, level: "熟练" },
+			],
+			projects: [{ name: "EysnterBlog", desc: "双主题现代全栈博客系统", url: "/projects/" }],
+		};
+	} else {
+		const srows = (Array.isArray(skillsRaw) ? skillsRaw : []) as {
+			id: number;
+			name: string;
+			category?: string;
+			level?: string;
+			learning_days?: number;
+			project_ids?: number[];
+		}[];
+		const totalSkills = srows.length;
+		const totalDays = srows.reduce((sum, s) => sum + (s.learning_days || 0), 0);
+		const levelMap = new Map<string, number>();
+		const catMap = new Map<string, number>();
+		for (const s of srows) {
+			const lv = s.level || "熟练";
+			levelMap.set(lv, (levelMap.get(lv) || 0) + 1);
+			const ct = s.category || "综合";
+			catMap.set(ct, (catMap.get(ct) || 0) + 1);
+		}
+		const projRows = (Array.isArray(projectsRaw) ? projectsRaw : []) as {
+			title?: string;
+			name?: string;
+			description?: string;
+			url?: string;
+			demo_url?: string;
+			repo_url?: string;
+		}[];
+		dedicated.skills = {
+			total: totalSkills,
+			totalDays,
+			avgYears: totalSkills > 0 ? (totalDays / totalSkills / 365).toFixed(1) : "0.0",
+			projectCount: new Set(srows.flatMap((s) => s.project_ids || [])).size || projRows.length,
+			levels: [...levelMap.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({
+				label,
+				count,
+				pct: totalSkills > 0 ? Math.round((count / totalSkills) * 100) : 0,
+			})),
+			categories: [...catMap.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
+			topLearning: srows
+				.slice()
+				.sort((a, b) => (b.learning_days || 0) - (a.learning_days || 0))
+				.slice(0, 5)
+				.map((s) => ({ id: s.id, name: s.name, days: s.learning_days || 0, level: s.level })),
+			projects: projRows.slice(0, 4).map((p) => ({
+				name: p.title || p.name || "项目",
+				desc: p.description || "",
+				url: p.url || p.demo_url || p.repo_url || "/projects/",
+			})),
+		};
+	}
+}
+
+if (needAnalytics) {
+	const report = dashboardState && (dashboardState.kind === "ready" || dashboardState.kind === "demo") ? dashboardState.report : null;
+	const trend = report?.trend || [];
+	const last = trend[trend.length - 1];
+	const prev = trend[trend.length - 2];
+	const monthMap = new Map<string, number>();
+	for (const p of posts) {
+		const ym = String(p.published || "").slice(0, 7);
+		if (/^\d{4}-\d{2}$/.test(ym)) monthMap.set(ym, (monthMap.get(ym) || 0) + 1);
+	}
+	const monthlyRhythm = [...monthMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6).map(([month, count]) => ({ month, count }));
+	const isPreviewDemo = Boolean(adminPreview) && !report;
+	dedicated.analytics = {
+		isDemo: isPreviewDemo || dashboardState?.kind === "demo",
+		online: report ? report.online : isPreviewDemo ? 6 : null,
+		todayPv: last?.pageviews ?? (isPreviewDemo ? 68 : 0),
+		todayUv: last?.visitors ?? (isPreviewDemo ? 31 : 0),
+		yesterdayPv: prev?.pageviews ?? (isPreviewDemo ? 51 : 0),
+		yesterdayUv: prev?.visitors ?? (isPreviewDemo ? 23 : 0),
+		rangePv: report?.pageviews ?? (isPreviewDemo ? 1795 : 0),
+		rangeUv: report?.visitors ?? (isPreviewDemo ? 811 : 0),
+		allTimePv: report?.allTimePageviews ?? (isPreviewDemo ? 8460 : 0),
+		allTimeUv: report?.allTimeVisitors ?? (isPreviewDemo ? 2853 : 0),
+		diaryCount: siteSummaryRaw?.diary_count || latestMoments.length,
+		albumCount: siteSummaryRaw?.album_count || 0,
+		photoCount: siteSummaryRaw?.photo_count || 0,
+		popular: report
+			? report.articles.length > 0
+				? report.articles.map((a) => ({ name: a.title, count: a.pageviews, href: a.path }))
+				: report.pages
+			: isPreviewDemo
+				? [
+						{ name: "首页 /", count: 460, href: "/" },
+						{ name: "归档 /archive/", count: 138, href: "/archive/" },
+						{ name: "友人账 /friends/", count: 94, href: "/friends/" },
+					]
+				: [],
+		sources: report?.sources || (isPreviewDemo ? [{ name: "直接访问", count: 240 }, { name: "GitHub", count: 84 }, { name: "Google", count: 62 }] : []),
+		devices: report?.devices || (isPreviewDemo ? [{ name: "Desktop", count: 240 }, { name: "Mobile", count: 120 }, { name: "Tablet", count: 24 }] : []),
+		browsers: report?.browsers || (isPreviewDemo ? [{ name: "Chrome", count: 160 }, { name: "Edge", count: 72 }, { name: "Safari", count: 58 }] : []),
+		regions: report?.countries || (isPreviewDemo ? [{ name: "中国", count: 240 }, { name: "日本", count: 60 }, { name: "新加坡", count: 28 }] : []),
+		monthlyRhythm,
+		recentPosts: posts.slice(0, 5).map((p) => ({
+			title: p.title,
+			url: `/posts/${p.slug}/`,
+			published: p.published.slice(0, 10),
+		})),
+	};
+}
+
 const sidebarData: IslandSidebarData = {
 	profile: {
 		siteName,
 		bio: siteBio,
 		avatar: avatarSrc,
-		announcement: profile?.site_announcement || "",
+		announcement: profile?.site_announcement || (design ? "欢迎来到本站！这是设计预览中的公告示例。" : ""),
 		socialLinks: appearance.sidebar.socialLinks || [],
 		siteStartDate: appearance.extras.siteStartDate || "2025-03-20",
 		greetingSignature: appearance.extras.greetingSignature || siteBio,
@@ -246,7 +503,7 @@ const sidebarData: IslandSidebarData = {
 		.sort((a, b) => b.count - a.count)
 		.map((t) => ({ name: t.name, count: t.count, url: getTagUrl(t.name) })),
 	series: seriesItems,
-	calendarEvents: posts.slice(0, 60).map((p) => ({
+	calendarEvents: design ? [3,8,16,24].filter(day=>day<new Date().getDate()).map((day,i)=>({title:"示例文章 "+(i+1),date:new Date(new Date().getFullYear(),new Date().getMonth(),day,12).toISOString().slice(0,10),url:"/posts/design-preview-markdown/"})) : posts.slice(0, 60).map((p) => ({
 		title: p.title,
 		date: p.published.slice(0, 10),
 		url: `/posts/${p.slug}/`,
@@ -257,6 +514,7 @@ const sidebarData: IslandSidebarData = {
 	customWidgets: appearance.customWidgets || [],
 	leftWidgets: leftWidgetsClean,
 	rightWidgets: rightWidgetsClean,
+	dedicated,
 };
 
 const pageTitle = title ? `${title} · ${siteName}` : siteName;
@@ -271,6 +529,7 @@ const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !adminPrev
 const analyticsPerf = analyticsEnabled && profile?.visitAnalytics?.performanceEnabled === true;
 const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnalytics?.eventKeys).join(",") : undefined;
 const rightClickMode = adminPreview ? "native" : appearance.extras.rightClickMode || "native";
+const centerCss = centerCardBackgroundCss(appearance.layout.centerCardBackgrounds,effectiveScope,centerCardInstances);
 const customCss = !adminPreview ? sanitizeCustomCss(appearance.extras.customCss || "") : "";
 const footerCustomHtml = !adminPreview ? sanitizeFooterHtml(appearance.extras.footerCustomHtml || "") : "";
 const externalFontLinks = getExternalFontLinks(appearance.fonts);
@@ -321,6 +580,7 @@ const cursorClasses =
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
 		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
 		{islandTypographyCss && <style is:inline set:html={islandTypographyCss} />}
+		{centerCss && <style is:inline set:html={"html[data-site-theme=\"island-journal\"] #swup-container{--card-bg:var(--ij-paper)}"+centerCss} />}
 		{customCss && <style is:inline set:html={customCss} />}
 		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
 			(function () {
@@ -361,14 +621,7 @@ const cursorClasses =
 		<div class={stageClass}>
 			{hasLeftSidebar && (
 				<aside class="ij-col-left" aria-label="左侧海岛信息栏">
-					<IslandSideWidgets
-						client:load
-						side="left"
-						data={sidebarData}
-						showHudClock={islandCfg.showHudClock}
-						collapseEmptySidebars={collapseEmpty}
-						isPreview={Boolean(adminPreview)}
-					/>
+					<IslandWidgetColumn items={leftWidgetsClean} data={sidebarData} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} />
 				</aside>
 			)}
 
@@ -384,16 +637,7 @@ const cursorClasses =
 
 			{hasRightSidebar && (
 				<aside class="ij-col-right" aria-label="右侧海岛工具栏">
-					<IslandSideWidgets
-						client:load
-						side="right"
-						data={sidebarData}
-						headings={headings}
-						isPostPage={isPostPage}
-						showHudClock={islandCfg.showHudClock}
-						collapseEmptySidebars={collapseEmpty}
-						isPreview={Boolean(adminPreview)}
-					/>
+					<IslandWidgetColumn items={rightWidgetsClean} data={sidebarData} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} />
 				</aside>
 			)}
 		</div>

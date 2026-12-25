@@ -89,7 +89,7 @@ function getWatermark(f: RichFriendItem): string {
 const pageTitle = "友人账";
 const pageDescription = "遇见志同道合的伙伴，欢迎交换友链，提交后由站长审核加入。";
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const friendWidgets = resolvePageWidgets(appearance, "friends");
 const gridMod = wc3GridModifier(friendWidgets);
 
@@ -103,11 +103,12 @@ const siteCardPayload = {
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends">
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends" centerCardInstances={design ? [] : friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 		<IslandFriendsView
 			client:load
 			friends={friends.map((f) => ({
 				id: f.id,
+				centerCardInstance: design ? undefined : cardInstanceId("friends-card", f.id),
 				name: f.title,
 				url: f.siteurl,
 				avatar: f.imgurl,

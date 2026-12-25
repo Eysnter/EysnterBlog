@@ -14,6 +14,7 @@ import {
 	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { renderIslandDedicatedWidget } from "./IslandDedicatedWidgets";
 import type { IslandCustomWidget, IslandMusicTrack, IslandSidebarData, IslandWidgetPlacement } from "./types";
 
 const NOOK_TAG_COLORS: TagColor[] = [
@@ -46,12 +47,10 @@ export interface IslandHeading {
 }
 
 interface IslandSideWidgetsProps {
-	side: "left" | "right";
+	item: IslandWidgetPlacement;
 	data: IslandSidebarData;
 	headings?: IslandHeading[];
 	isPostPage?: boolean;
-	showHudClock?: boolean;
-	collapseEmptySidebars?: boolean;
 	isPreview?: boolean;
 }
 
@@ -164,10 +163,11 @@ const MiniMusicWidget: React.FC<{ tracks: IslandMusicTrack[]; title?: string }> 
 	);
 };
 
-const WeatherWidget: React.FC<{ title?: string }> = ({ title }) => {
+const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean }> = ({ title, isPreview }) => {
 	const [weather, setWeather] = useState<{ temp: string; desc: string; city: string } | null>(null);
 
 	useEffect(() => {
+		if (isPreview) return;
 		let cancelled = false;
 		fetch("https://wttr.in/?format=j1", { signal: AbortSignal.timeout(3500) })
 			.then((r) => (r.ok ? r.json() : null))
@@ -185,7 +185,7 @@ const WeatherWidget: React.FC<{ title?: string }> = ({ title }) => {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [isPreview]);
 
 	return (
 		<Card pattern="app-blue" className="ij-widget-card">
@@ -341,12 +341,10 @@ const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string
 };
 
 export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
-	side,
+	item,
 	data,
 	headings = [],
 	isPostPage = false,
-	showHudClock = true,
-	collapseEmptySidebars = false,
 	isPreview = false,
 }) => {
 	const [selectedDate, setSelectedDate] = useState<string>("");
@@ -358,7 +356,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 	}, []);
 
 	useEffect(() => {
-		if (!isPostPage || headings.length === 0) return;
+		if (item.id !== "toc" || !isPostPage || headings.length === 0) return;
 		const targets = headings
 			.filter((h) => h.depth >= 1 && h.depth <= 3)
 			.map((h) => document.getElementById(h.slug))
@@ -378,7 +376,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		);
 		targets.forEach((el) => observer.observe(el));
 		return () => observer.disconnect();
-	}, [isPostPage, headings]);
+	}, [item.id, isPostPage, headings]);
 
 	const calendarEvents = useMemo<CalendarEvent[]>(() => {
 		return data.calendarEvents.map((ev, idx) => ({
@@ -400,53 +398,6 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		return m;
 	}, [data.customWidgets]);
 
-	const configuredList: IslandWidgetPlacement[] = side === "left" ? data.leftWidgets : data.rightWidgets;
-
-	// Build final deduplicated render list respecting Admin page widgets while keeping Island defaults rich
-	const renderList = useMemo<IslandWidgetPlacement[]>(() => {
-		const seen = new Set<string>();
-		const out: IslandWidgetPlacement[] = [];
-		const pushUnique = (item: IslandWidgetPlacement) => {
-			if (seen.has(item.id)) return;
-			seen.add(item.id);
-			out.push(item);
-		};
-
-		if (side === "right" && isPostPage && headings.length > 0) {
-			pushUnique({ id: "toc", slot: "sticky" });
-		}
-		if (side === "right" && showHudClock) {
-			pushUnique({ id: "island-clock", slot: "top" });
-		}
-
-		for (const item of configuredList || []) {
-			// Skip page-specific dedicated widgets that live inside the main Island views
-			if (
-				item.id.startsWith("friend-") ||
-				item.id.startsWith("circle-") ||
-				item.id.startsWith("music-") ||
-				item.id.startsWith("skill-") ||
-				item.id.startsWith("dash-")
-			) {
-				continue;
-			}
-			pushUnique(item);
-		}
-
-		// Graceful defaults if a column was left empty (unless Admin chose to collapse empty sidebars)
-		if (!collapseEmptySidebars && out.length === 0 && side === "left") {
-			pushUnique({ id: "profile" });
-			if (data.profile.announcement) pushUnique({ id: "announcement" });
-			if (data.categories.length > 0) pushUnique({ id: "categories" });
-		}
-		if (!collapseEmptySidebars && out.length <= (showHudClock ? 1 : 0) && side === "right") {
-			pushUnique({ id: "stats" });
-			if (!isPostPage) pushUnique({ id: "calendar" });
-			if (data.tags.length > 0) pushUnique({ id: "tags" });
-		}
-		return out;
-	}, [configuredList, side, isPostPage, headings.length, showHudClock, collapseEmptySidebars, data.profile.announcement, data.categories.length, data.tags.length]);
-
 	const renderWidget = (w: IslandWidgetPlacement) => {
 		const id = w.id;
 		const title = w.customTitle;
@@ -454,7 +405,12 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		if (id.startsWith("custom:")) {
 			const def = customMap.get(id);
 			if (!def) return null;
-			return <CustomWidgetCard key={id} def={def} customTitle={title} mounted={mounted} />;
+			return <CustomWidgetCard key={id} def={def} customTitle={title} mounted={mounted || isPreview} />;
+		}
+
+		const dedicatedNode = renderIslandDedicatedWidget(w, data, isPreview);
+		if (dedicatedNode !== undefined) {
+			return dedicatedNode;
 		}
 
 		switch (id) {
@@ -468,12 +424,13 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 									className="ij-polaroid"
 									style={{ width: 98, height: 98, padding: 6, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
 								>
+									{isPreview && data.profile.avatar ? <img src={data.profile.avatar} alt={data.profile.siteName} referrerPolicy="no-referrer" style={{width:82,height:82,borderRadius:"50%",objectFit:"cover"}} /> :
 									<Avatar size={82} src={data.profile.avatar || undefined} alt={data.profile.siteName}>
 										{data.profile.siteName.slice(0, 1)}
-									</Avatar>
+									</Avatar>}
 								</div>
 								<div style={{ fontSize: 17, fontWeight: 800, color: "var(--ij-ink-strong)", marginBottom: 4 }}>
-									{data.profile.siteName}
+									{title || data.profile.siteName}
 								</div>
 								<p style={{ margin: "0 0 12px", fontSize: 12.5, color: "var(--ij-ink-soft)", lineHeight: 1.6 }}>
 									{data.profile.bio}
@@ -529,7 +486,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 				return <MiniMusicWidget key={id} tracks={data.musicTracks || []} title={title} />;
 
 			case "weather":
-				return <WeatherWidget key={id} title={title} />;
+				return <WeatherWidget key={id} title={title} isPreview={isPreview} />;
 
 			case "quote":
 				return <QuoteWidget key={id} title={title} />;
@@ -685,7 +642,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							</a>
 						</div>
 						<div className="ij-tag-cloud">
-							{data.tags.slice(0, Math.max(12, (w.collapseAfter || 6) * 2)).map((tag, idx) => (
+							{data.tags.slice(0, w.collapseAfter || 6).map((tag, idx) => (
 								<a key={tag.name} href={tag.url}>
 									<Tag size="small" variant="soft" color={NOOK_TAG_COLORS[idx % NOOK_TAG_COLORS.length]}>
 										#{tag.name} ({tag.count})
@@ -697,7 +654,6 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 				);
 
 			case "stats":
-			case "visit-stats":
 				return (
 					<Card key={id} pattern="app-yellow" className="ij-widget-card">
 						<div className="ij-widget-head">
@@ -711,26 +667,26 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						</div>
 						<div className="ij-stat-grid">
 							<div className="ij-stat-tile">
-								<CountUp end={data.stats.posts} isCounting={true} duration={1.1} variant="island" size="small" />
+								{isPreview ? <strong style={{fontSize:20}}>{data.stats.posts}</strong> : <CountUp end={data.stats.posts} isCounting={true} duration={1.1} variant="island" size="small" />}
 								<div className="ij-stat-label">公开文章</div>
 							</div>
 							<div className="ij-stat-tile">
-								<CountUp end={data.stats.days} isCounting={true} duration={1.2} variant="island" size="small" />
+								{isPreview ? <strong style={{fontSize:20}}>{data.stats.days}</strong> : <CountUp end={data.stats.days} isCounting={true} duration={1.2} variant="island" size="small" />}
 								<div className="ij-stat-label">航行天数</div>
 							</div>
 							<div className="ij-stat-tile">
-								<CountUp
-									end={Math.max(1, Math.round(data.stats.words / 1000))}
+								{isPreview ? <strong style={{fontSize:20}}>{Math.round(data.stats.words / 1000)}k</strong> : <CountUp
+									end={Math.round(data.stats.words / 1000)}
 									isCounting={true}
 									duration={1.3}
 									variant="island"
 									size="small"
 									suffix="k"
-								/>
+								/>}
 								<div className="ij-stat-label">累计字数</div>
 							</div>
 							<div className="ij-stat-tile">
-								<CountUp end={data.stats.tags} isCounting={true} duration={1.1} variant="island" size="small" />
+								{isPreview ? <strong style={{fontSize:20}}>{data.stats.tags}</strong> : <CountUp end={data.stats.tags} isCounting={true} duration={1.1} variant="island" size="small" />}
 								<div className="ij-stat-label">手账标签</div>
 							</div>
 						</div>
@@ -746,7 +702,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 								<span>{title || "创作日历"}</span>
 							</span>
 						</div>
-						{mounted ? (
+						{mounted || isPreview ? (
 							<Calendar
 								events={calendarEvents}
 								showEventTime={false}
@@ -803,7 +759,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							<NoData variant="simple" size="small" title="暂无日记" />
 						) : (
 							<div style={{ display: "grid", gap: 8 }}>
-								{data.latestMoments.slice(0, 3).map((m) => (
+								{data.latestMoments.slice(0, w.collapseAfter || 3).map((m) => (
 									<a
 										key={m.id}
 										href="/moments/"
@@ -843,7 +799,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							<NoData variant="simple" size="small" title="还没有新留言" />
 						) : (
 							<div style={{ display: "grid", gap: 8 }}>
-								{data.recentComments.slice(0, 4).map((c) => {
+								{data.recentComments.slice(0, w.collapseAfter || 4).map((c) => {
 									const cleanKey = c.page_key.replace(/^post:/, "");
 									const href = c.page_key === "guestbook" ? "/guestbook/" : `/posts/${cleanKey}/#island-comments`;
 									return (
@@ -879,13 +835,5 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		}
 	};
 
-	const topWidgets = useMemo(() => renderList.filter((w) => w.slot !== "sticky"), [renderList]);
-	const stickyWidgets = useMemo(() => renderList.filter((w) => w.slot === "sticky"), [renderList]);
-
-	return (
-		<>
-			{topWidgets.length > 0 && <div className="ij-col-flow">{topWidgets.map((w) => renderWidget(w))}</div>}
-			{stickyWidgets.length > 0 && <div className="ij-col-sticky">{stickyWidgets.map((w) => renderWidget(w))}</div>}
-		</>
-	);
+	return renderWidget(item);
 };

@@ -10,9 +10,15 @@ export interface PublicImageAsset { src:string; srcSet?:string; alt:string; }
 export interface PublicWidgetContent { title:string; lines:string[]; rows:[string,string][]; image?:PublicImageAsset; fragment?:string; }
 export interface PublicPostCard { title:string; description:string; meta:string[]; tags:string[]; pinned:boolean; cover?:PublicImageAsset; }
 export interface PublicTocHeading { text:string; level:number; }
-export interface NativeWidgetContext{htmlStart:string;bodyStart:string;styles:string;scope:PageWidgetScope;path:string}
+export type StudioSiteTheme='shirone'|'island-journal';
+export interface NativeWidgetContext{htmlStart:string;bodyStart:string;styles:string;scope:PageWidgetScope;path:string;siteTheme?:StudioSiteTheme}
 export interface WidgetStudioPublicData {
  origin:string;
+ siteTheme?:StudioSiteTheme;
+ paperPattern?:'dots'|'grid'|'sprinkles'|'plain';
+ headerDocument?:string;
+ islandClock?:PublicWidgetContent;
+ islandClockDocument?:string;
  name:string;
  nav:{title:string;active:boolean;group:boolean}[];
  brandImage?:PublicImageAsset;
@@ -42,7 +48,7 @@ const MAX_HTML=9_000_000;
 // requested immediately whenever a presentation field changes or data is invalidated.
 const CACHE_TTL=90_000;
 const cache=new PreviewMemoryCache<WidgetStudioPublicData>({ttl:CACHE_TTL,limit:8,maxBytes:32_000_000});
-const TEMPLATE_VERSION='design-native-v3';
+const TEMPLATE_VERSION='design-native-v4';
 if(typeof window!=='undefined'){
  window.addEventListener(PUBLIC_PREVIEW_INVALIDATED,event=>cache.clear((event as CustomEvent<{reason?:string}>).detail?.reason==='mutation'));
  window.addEventListener('pagehide',()=>cache.clear());
@@ -114,7 +120,11 @@ function layoutHTML(raw:string,template:HTMLTemplateElement,scope:PageWidgetScop
  const context=special&&center!==container?'<div id="swup-container" data-current-page="'+scope+'"><div class="wc3-grid">'+center.outerHTML+'</div></div>':center.outerHTML;
  const reset='<style>html[data-appearance-preview],body{height:auto!important;width:100%!important;min-height:1px!important;margin:0!important;padding:0!important;background:transparent!important;overflow:auto!important;display:block!important;visibility:visible!important;content-visibility:visible!important}body::before,body::after{display:none!important}#main-grid,#main-content-column,#swup-container,.wc3-grid,.wc3-center{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;display:block!important;grid-template-columns:1fr!important;position:static!important;padding:0!important}#swup-container{min-height:0!important;height:auto!important;opacity:1!important;transform:none!important}html[data-appearance-preview]{scrollbar-gutter:stable}.wc3-center>*,#swup-container>*{max-width:100%!important}*{animation:none!important;transition:none!important}#floating-controls,.mascot-root,[data-mascot-stage]{display:none!important}</style>';
  const mobileCenter=device!=='desktop'?'<style>html[data-appearance-preview]{scrollbar-gutter:auto!important;scrollbar-width:none!important}html[data-appearance-preview] body{scrollbar-width:none!important}html[data-appearance-preview]::-webkit-scrollbar,html[data-appearance-preview] body::-webkit-scrollbar{display:none!important}</style>':'';
- return safePreviewDocument(htmlStart+'<head>'+styles+reset+mobileCenter+(select(container,'#post-list')?centerPostLayoutStyle(device,appearance):'')+'</head>'+bodyStart+'<main id="main-grid"><div id="main-content-column">'+context+'</div></main></body></html>',path);
+ // Native viewport media queries must follow the selected full device rather
+ // than the width of the isolated center column.
+ const island=appearance.theme.siteTheme==='island-journal';
+ const islandCenter=island?'<style>html[data-appearance-preview][data-site-theme="island-journal"],html[data-appearance-preview][data-site-theme="island-journal"] body{scrollbar-gutter:auto!important;scrollbar-width:none!important}html[data-appearance-preview][data-site-theme="island-journal"]::-webkit-scrollbar,html[data-appearance-preview][data-site-theme="island-journal"] body::-webkit-scrollbar{display:none!important}#swup-container.ij-col-main{display:flex!important;flex-direction:column!important;gap:20px!important;overflow:visible!important}'+(device==='mobile'?'.ij-post-grid{grid-template-columns:minmax(0,1fr)!important}.ij-featured-slide--with-cover{grid-template-columns:minmax(0,1fr)!important}.ij-featured-slide{padding:18px 46px 66px!important}.ij-article-sheet{padding:26px 24px 32px!important}':'.ij-post-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ij-featured-slide--with-cover{grid-template-columns:220px minmax(0,1fr)!important}.ij-featured-slide{padding:22px 64px 52px!important}.ij-article-sheet{padding:34px 40px 42px!important}')+'</style>':'';
+ return safePreviewDocument(htmlStart+'<head>'+styles+reset+mobileCenter+islandCenter+(!island&&select(container,'#post-list')?centerPostLayoutStyle(device,appearance):'')+'</head>'+bodyStart+'<main id="main-grid"><div id="main-content-column">'+context+'</div></main></body></html>',path);
 }
 /** Activate only a height-reporting script in the already sanitized design
  * center document. Neither arbitrary page scripts nor navigation are enabled. */
@@ -136,6 +146,13 @@ export function measuredCenterDocument(cleaned:string,nonce:string,channel:strin
 // any sibling, active script, network action, or authenticated admin DOM.
 function widgetFragment(element:Element){
  let node=element.cloneNode(true) as Element;
+ // Shared fallback widgets render their custom title with public hydration.
+ // Apply that same safe text-only change to the scriptless Island design clone.
+ if(node.matches('.ij-shared-widget[data-widget-custom-title]')){
+  const title=node.getAttribute('data-widget-custom-title');
+  const label=node.querySelector(".widget-layout__header span,.wc3-card h3,.wc3-card [class$='-widget-title'],.wc3-card [class$='-side-title'],.ae-card-title");
+  if(title&&label)label.textContent=title;
+ }
  const unhide=(e:Element)=>{if(e.hasAttribute('data-sidebar-pages')||e.hasAttribute('data-design-widget')){e.removeAttribute('data-sidebar-pages');e.removeAttribute('hidden');e.classList.remove('hidden')}};
  unhide(node);
  let ancestor=element.parentElement;
@@ -149,7 +166,10 @@ function widgetFragment(element:Element){
 export function nativeWidgetDocument(context:NativeWidgetContext,fragment:string){
  const {htmlStart,bodyStart,styles,scope,path}=context;
  const reset='<style>html[data-appearance-preview],body{height:auto!important;width:100%!important;min-height:1px!important;margin:0!important;padding:0!important;background:transparent!important;overflow:auto!important;display:block!important;visibility:visible!important;content-visibility:visible!important}body::before,body::after{display:none!important}#main-grid,#main-content-column,#swup-container,.wc3-grid,.wc3-col,#content-wrapper,.wc3-top-group,.wc3-sticky-group,.wc3-sticky-slot,#sidebar,#sidebar-secondary,.sidebar-top,.sidebar-sticky,.sidebar-widget,[data-sidebar-group]{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;display:block!important;grid-template-columns:1fr!important;position:static!important;top:auto!important;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important;content-visibility:visible!important;contain:none!important;padding:0!important;gap:0!important}#swup-container{min-height:0!important;opacity:1!important;transform:none!important}.wc3-card,widget-layout{margin:0!important;max-width:100%!important}widget-layout{display:block!important}*{animation:none!important;transition:none!important}.fr-my-avatar{object-fit:contain!important;object-position:center!important}</style>';
- return safePreviewDocument(htmlStart+'<head>'+styles+reset+'</head>'+bodyStart+'<main id="main-grid" data-current-page="'+scope+'">'+fragment+'</main></body></html>',path);
+ // Strip only the page/column geometry from cloned Island ancestors. Native
+ // cards retain their actual theme styles, padding, tape and border.
+ const islandReset=context.siteTheme==='island-journal'?'<style>html[data-appearance-preview][data-site-theme="island-journal"],html[data-appearance-preview][data-site-theme="island-journal"] body{scrollbar-gutter:auto!important;scrollbar-width:none!important;overflow:hidden!important}html[data-appearance-preview][data-site-theme="island-journal"]::-webkit-scrollbar,html[data-appearance-preview][data-site-theme="island-journal"] body::-webkit-scrollbar{display:none!important}.ij-stage,.ij-col-left,.ij-col-right,.ij-col-flow,.ij-col-sticky,[data-design-widget],[data-design-island-clock]{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;gap:0!important;position:static!important;top:auto!important;display:block!important;overflow:visible!important;visibility:visible!important;grid-template-columns:1fr!important}.ij-widget-card{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin:0!important}.ij-tape-wrap{width:100%!important;box-sizing:border-box!important;overflow:visible!important}</style>':'';
+ return safePreviewDocument(htmlStart+'<head>'+styles+reset+islandReset+'</head>'+bodyStart+'<main id="main-grid" data-current-page="'+scope+'">'+fragment+'</main></body></html>',path);
 }
 /** Fixed, nonce-authorized layout-only program. Public content never supplies
  * code, selectors or event handlers. The opaque frame has no same-origin
@@ -169,8 +189,8 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  function cardFor(slot){
   const wrapper=slot.querySelector("[data-design-widget]")||slot;
   // Prefer the actually painted border-box instead of a transparent widget-layout.
-  if(wrapper.matches(".m3-profile,.wc3-card,.m3-card,.wpc-card"))return wrapper;
-  return wrapper.querySelector(".m3-profile,.wc3-card,.wpc-card")||wrapper.querySelector(".m3-card")||wrapper.querySelector("widget-layout")||(wrapper!==slot?wrapper:slot.firstElementChild);
+  if(wrapper.matches(".ij-widget-card,.m3-profile,.wc3-card,.m3-card,.wpc-card"))return wrapper;
+  return wrapper.querySelector(".ij-widget-card,.m3-profile,.wc3-card,.wpc-card")||wrapper.querySelector(".m3-card")||wrapper.querySelector("widget-layout")||(wrapper!==slot?wrapper:slot.firstElementChild);
  }
  const cards=new Map([...slotMap].map(([id,slot])=>[id,cardFor(slot)]));
  let placements=new Map(),lastSeq=0,raf=0,lastReport="";
@@ -201,8 +221,9 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
    rows.push({id,width:bounds.width,height:contentHeight});
   }
   const rem=Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const key=JSON.stringify([lastSeq,rows,rem]);
-  if(key!==lastReport){lastReport=key;emit({type:"measure",seq:lastSeq,rows,rem})}
+  const gap=document.documentElement.dataset.siteTheme==="island-journal"?18:rem;
+  const key=JSON.stringify([lastSeq,rows,rem,gap]);
+  if(key!==lastReport){lastReport=key;emit({type:"measure",seq:lastSeq,rows,rem,gap})}
  }
  const observer=new ResizeObserver(schedule);
  for(const [id,card] of cards){if(card)observer.observe(card);const slot=slotMap.get(id);if(slot&&slot!==card)observer.observe(slot)}
@@ -252,8 +273,28 @@ export function measuredWidgetDocument(context:NativeWidgetContext,fragment:stri
  return withPolicy.slice(0,end)+script+withPolicy.slice(end);
 }
 
+function islandHeaderDocument(template:HTMLTemplateElement,context:NativeWidgetContext){
+ const header=select(template.content,'.ij-header-shell');
+ if(!header)return;
+ const reset='<style>html[data-appearance-preview],html[data-appearance-preview] body.ij-body{background:transparent!important;height:auto!important;min-height:1px!important;margin:0!important;padding:0!important;overflow:hidden!important;scrollbar-gutter:auto!important;scrollbar-width:none!important}html[data-appearance-preview]::-webkit-scrollbar,html[data-appearance-preview] body::-webkit-scrollbar{display:none!important}#swup-container{display:flow-root!important;padding:0 0 8px!important;margin:0!important;min-height:0!important;max-width:none!important;box-sizing:border-box!important;width:100%!important}.ij-header-shell{position:static!important;margin:12px auto 0!important}*{animation:none!important;transition:none!important}</style>';
+ return safePreviewDocument(context.htmlStart+'<head>'+context.styles+reset+'</head>'+context.bodyStart+'<div id="swup-container">'+header.outerHTML+'</div></body></html>',context.path);
+}
+function islandThemePalette(mode:Mode,accent:string):NonNullable<WidgetStudioPublicData['theme']>{
+ // Native CSS token values for the surrounding canvas and temporary fallback.
+ // Painted center/sidebar/header fragments use the real linked theme CSS.
+ const dark=mode==='dark';
+ const colors:Record<string,[string,string,string,string]>={
+  mint:['#19c8b9','#36d8c9','#e6f9f6','rgba(54,216,201,.14)'],
+  peach:['#e8778c','#f792a5','#fde8ec','rgba(247,146,165,.16)'],
+  amber:['#df922d','#f6b756','#fdf2dd','rgba(246,183,86,.16)'],
+  matcha:['#5ea565','#82cc89','#e7f4e8','rgba(130,204,137,.16)'],
+  lavender:['#8c72d6','#b29df0','#efeafd','rgba(178,157,240,.16)'],
+ };
+ const [light,night,soft,nightSoft]=colors[accent]||colors.mint;
+ return dark?{primary:night,ink:'#f0e5d1',muted:'#b8aa92',soft:nightSoft,surface:'#24211b',page:'#1a1814'}:{primary:light,ink:'#794f27',muted:'#94846c',soft,surface:'#fcfaf2',page:'#f6f3e7'};
+}
 function genericCard(el:Element,origin:string):PublicWidgetContent{
- const title=txt(select(el,'h2,h3,h4,.widget-layout__header span,[class$="-widget-title"],[class$="-side-title"]'),80);
+ const title=txt(select(el,'h2,h3,h4,.widget-layout__header span,.ij-widget-head-title,[class$="-widget-title"],[class$="-side-title"]'),80);
  const rows:[string,string][]=[];
  for(const label of all(el,'.m3-site-stats__label,[class$="-lbl"],[class$="-label"],[class$="-name"]')){
   const p=label.parentElement;
@@ -280,26 +321,32 @@ function categoryRows(el:Element|null):[string,string][]{
 /** Estimate from the native rendered rows, not the truncated generic text summary. */
 function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,appearance:ReturnType<typeof projection>,device:Device):WidgetStudioPublicData{
  const origin=previewOrigin();
+ const siteTheme:StudioSiteTheme=appearance.theme.siteTheme==='island-journal'?'island-journal':'shirone';
+ const island=siteTheme==='island-journal';
  if(raw.length>MAX_HTML)throw Error('preview too large');
  const template=document.createElement('template');template.innerHTML=raw;
  // All traversal stays disconnected from the authenticated admin document.
  // The central iframe is prepared with the existing stringent sanitizer.
  const centerDocument=layoutHTML(raw,template,scope,path,device,appearance);
  const styles=all(template.content,'link[rel="stylesheet"],style').map(e=>e.outerHTML).join('');
- const widgetContext:NativeWidgetContext={styles,scope,path,htmlStart:raw.match(/<html\b[^>]*>/i)?.[0]||'<html>',bodyStart:raw.match(/<body\b[^>]*>/i)?.[0]||'<body>'};
- const root=template.content,navbar=select(root,'#navbar');
- const brand=select(navbar,'a[href="/"],a[href="https://blog.eysnter.cn/"],div > a.group');
- const profile=select(root,'[data-design-widget=profile] .m3-profile')??select(root,'.m3-profile--reference')??select(root,'.m3-profile')??select(root,'.wpc-avatar-wrap')?.parentElement;
- const profileName=txt(select(profile,'.m3-profile__name,.wpc-name,.m3-profile--minimal .truncate'),120)||txt(select(brand,'span.text-lg'),120)||txt(brand,120);
+ const widgetContext:NativeWidgetContext={styles,scope,path,siteTheme,htmlStart:raw.match(/<html\b[^>]*>/i)?.[0]||'<html>',bodyStart:raw.match(/<body\b[^>]*>/i)?.[0]||'<body>'};
+ const root=template.content,navbar=select(root,island?'.ij-header-shell':'#navbar');
+ const headerDocument=island?islandHeaderDocument(template,widgetContext):undefined;
+ const clockMarker=island?select(root,'[data-design-island-clock]'):null;
+ const islandClock=clockMarker?{...genericCard(clockMarker,origin),fragment:widgetFragment(clockMarker)}:undefined;
+ const islandClockDocument=islandClock?.fragment?nativeWidgetDocument(widgetContext,'<div id="swup-container">'+islandClock.fragment+'</div>'):undefined;
+ const brand=select(navbar,island?'.ij-brand':'a[href="/"],a[href="https://blog.eysnter.cn/"],div > a.group');
+ const profile=(island?select(root,'[data-design-widget=profile]'):null)??select(root,'[data-design-widget=profile] .m3-profile')??select(root,'.m3-profile--reference')??select(root,'.m3-profile')??select(root,'.wpc-avatar-wrap')?.parentElement;
+ const profileName=txt(select(profile,'.ij-profile-name,.m3-profile__name,.wpc-name,.m3-profile--minimal .truncate'),120)||txt(select(brand,'span.text-lg'),120)||txt(brand,120);
  const name=txt(select(brand,'span.text-lg'),120)||txt(brand,120)||profileName;
- const nav=all(navbar,'.top-app-bar__nav-group > .top-app-bar__nav-link').map(e=>({title:txt(e,40),active:e.classList.contains('top-app-bar__nav-link--active'),group:e.tagName==='BUTTON'})).filter(row=>row.title).slice(0,12);
- const posts=all(root,'#swup-container .m3-blog-postcard,article.m3-blog-postcard').slice(0,10).map(post=>({
-   title:txt(select(post,'.m3-blog-postcard__title'),200),
-   description:txt(select(post,'.m3-blog-postcard__desc'),300),
-   meta:unique(all(post,'.m3-blog-postmeta__item, .m3-blog-postcard__plain-meta > span, .m3-blog-postcard__plain-meta > a').map(x=>txt(x,80)),5),
+ const nav=all(navbar,island?'.ij-nav-desktop .ij-nav-pill':'.top-app-bar__nav-group > .top-app-bar__nav-link').map(e=>({title:txt(e,40),active:e.classList.contains(island?'is-active':'top-app-bar__nav-link--active'),group:e.tagName==='BUTTON'})).filter(row=>row.title).slice(0,12);
+ const posts=all(root,island?'#swup-container .ij-post-card':'#swup-container .m3-blog-postcard,article.m3-blog-postcard').slice(0,10).map(post=>({
+   title:txt(select(post,'.ij-post-title,.m3-blog-postcard__title'),200),
+   description:txt(select(post,'.ij-post-excerpt,.m3-blog-postcard__desc'),300),
+   meta:unique(all(post,'.ij-post-date,.m3-blog-postmeta__item, .m3-blog-postcard__plain-meta > span, .m3-blog-postcard__plain-meta > a').map(x=>txt(x,80)),5),
    tags:unique(texts(post,'.m3-blog-postcard__tags a,.m3-blog-postcard__tags .m3-chip',12).map(value=>value.replace(/^\s*(?:#\s*)+/,'').trim()),12),
    pinned:Boolean(select(post,'.m3-blog-postcard__pin')),
-   cover:image(select(post,'.m3-blog-postcard__cover img'),origin),
+   cover:image(select(post,'.ij-post-cover-wrap img,.m3-blog-postcard__cover img'),origin),
  })).filter(card=>card.title);
  const requested=appearance.pageWidgets[scope];
  const requestedIds=[...(requested?.left??[]),...(requested?.right??[])].map(item=>item.id);
@@ -331,7 +378,9 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
  const coverSide=postList?.classList.contains('m3e-post-list--cover-left')?'left' as const:'right' as const;
  const palette=(mode==='dark'?raw.match(/:root\.dark\{[^}]*--mc-primary:[^}]*\}/):raw.match(/:root\{[^}]*--mc-primary:[^}]*\}/))?.[0]||'';
  const color=(key:string)=>palette.match(new RegExp('--mc-'+key+':(#[0-9a-fA-F]{6})[;}]'))?.[1];
- const theme={primary:color('primary'),ink:color('on-surface'),muted:color('on-surface-variant'),soft:color('primary-container'),surface:color('surface'),page:color('surface-container-lowest')||color('surface')};
+ const theme=island?islandThemePalette(mode,String(appearance.island.accent||'mint')):{primary:color('primary'),ink:color('on-surface'),muted:color('on-surface-variant'),soft:color('primary-container'),surface:color('surface'),page:color('surface-container-lowest')||color('surface')};
+ const requestedPaper=appearance.island.paperPattern;
+ const paperPattern=island?(requestedPaper==='grid'||requestedPaper==='sprinkles'||requestedPaper==='plain'?requestedPaper:'dots'):undefined;
  // Design renderer explicitly verifies the current local static asset before
  // marking it valid. Missing marker, failed paths, external/remote uploads are
  // absent rather than represented by an I/O placeholder or reserved height.
@@ -341,14 +390,15 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
 
  const articleTitle=txt(select(center,'article h1,h1'),200);
  const centerLines=unique(all(select(center,'.wc3-center')??center,'h1,h2,h3,p').map(e=>txt(e,180)),12);
- return {origin,name,nav,brandImage:image(select(brand,'img'),origin),profile:{name:profileName,bio:txt(select(profile,'.m3-profile__bio,.wpc-bio,.m3-profile--minimal .line-clamp-2'),180),avatar:image(select(profile,'img.m3-profile__ref-avatar,img.m3-profile__round-avatar,.m3-profile__avatar-link img,img.wpc-avatar,img[alt="Profile Image of the Author"]'),origin),social:unique(all(profile,'a[title],a[aria-label]').filter(e=>!e.querySelector('img')).map(e=>normalize(e.getAttribute('title')||e.getAttribute('aria-label'),40)),8),stats:designProfileStats(root).length?designProfileStats(root):texts(profile,'.m3-profile__ref-stats span:not([aria-hidden="true"])',6)},posts,postLayout,coverSide,theme,banner,widgets,widgetContext,tags,categories,series,moments,stats,calendar,toc,announcement,articleTitle,centerLines,centerDocument};
+ return {origin,siteTheme,paperPattern,headerDocument,islandClock,islandClockDocument,name,nav,brandImage:image(select(brand,'img'),origin),profile:{name:profileName,bio:txt(select(profile,'.m3-profile__bio,.wpc-bio,.m3-profile--minimal .line-clamp-2'),180),avatar:image(select(profile,'.ij-polaroid img,img.m3-profile__ref-avatar,img.m3-profile__round-avatar,.m3-profile__avatar-link img,img.wpc-avatar,img[alt="Profile Image of the Author"]'),origin),social:unique(all(profile,'a[title],a[aria-label]').filter(e=>!e.querySelector('img')).map(e=>normalize(e.getAttribute('title')||e.getAttribute('aria-label'),40)),8),stats:designProfileStats(root).length?designProfileStats(root):texts(profile,'.m3-profile__ref-stats span:not([aria-hidden="true"])',6)},posts,postLayout,coverSide,theme,banner,widgets,widgetContext,tags,categories,series,moments,stats,calendar,toc,announcement,articleTitle,centerLines,centerDocument};
 }
 type Device='desktop'|'tablet'|'mobile';
 type Mode='light'|'dark';
 function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  const draft=liveAppearanceDraft(appearance);
+ const siteTheme:StudioSiteTheme=!articleOnly&&draft.theme.siteTheme==='island-journal'?'island-journal':'shirone';
   const customIds=Array.isArray(draft.customWidgets)?draft.customWidgets.map(w=>String((w as Record<string,unknown>).id||'')).filter((id):id is PageWidgetId=>/^custom:[a-z0-9_-]{1,32}$/.test(id)):[];
-  const supplied=draft.pageWidgets[scope] as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[]}|undefined;
+  const supplied=(siteTheme==='island-journal'&&draft.islandPageWidgets?.[scope]?draft.islandPageWidgets[scope]:draft.pageWidgets[scope]) as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[]}|undefined;
  const current=[...(supplied?.left||[]),...(supplied?.right||[])];
  const layout=articleOnly?{left:[],right:[]}:fixedLayout(scope,current.map(item=>item.id),customIds);
  const scopes=CENTER_CARD_CATALOG.filter(card=>card.scope===scope).map(card=>card.id);
@@ -366,10 +416,11 @@ function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  // the canvas applies the draft positions itself. Use reference presentation for
  // the source profile so name/signature/avatar/stats can be reused in every skin.
  return {
-  theme:draft.theme,banner:draft.banner,layout:{...draft.layout,centerCardBackgrounds:activeBackgrounds} as Record<string,unknown>,fonts:draft.fonts,
+  theme:{...draft.theme,siteTheme} as typeof draft.theme & {siteTheme:StudioSiteTheme},island:siteTheme==='island-journal'?draft.island:{},banner:draft.banner,layout:{...draft.layout,centerCardBackgrounds:activeBackgrounds} as Record<string,unknown>,fonts:draft.fonts,
   sidebar:{...draft.sidebar,enable:!articleOnly,arrangement:'dual',side:'left',profileCardStyle:draft.sidebar.profileCardStyle||'reference',tagChipStyle:draft.sidebar.tagChipStyle||'shirone',tagSortMode:draft.sidebar.tagSortMode||'count',announcementClosable:draft.sidebar.announcementClosable??true},
   article:{...draft.article,tocStyle:draft.article.tocStyle||'tree',tocDepth:draft.article.tocDepth||6,tocDefaultExpand:draft.article.tocDefaultExpand||'all',tocShowToolbar:draft.article.tocShowToolbar??true},
   pageWidgets:{[scope]:layout},
+  islandPageWidgets:{[scope]:layout},
   customWidgets:draft.customWidgets.filter(def=>current.some(item=>item.id===(def as Record<string,unknown>).id))
  };
 }
@@ -379,10 +430,12 @@ async function load(scope:PageWidgetScope,signal:AbortSignal,appearance:ReturnTy
  const mode=effectiveMode||(selected==='dark'||selected==='light'?selected:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
  // Design fixture is mandatory; never fall back to rendering live friend's data
  // from an older renderer, nor send credentials, raw draft text or admin data.
- const response=await fetch(previewOrigin()+'/_appearance-preview/',{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({page:scope,purpose:'design',mode,viewport:device==='desktop'?'desktop':'mobile',appearance})});
+ const response=await fetch(previewOrigin()+'/_appearance-preview/',{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({page:scope,purpose:'design',siteTheme:appearance.theme.siteTheme,mode,viewport:device==='desktop'?'desktop':'mobile',appearance})});
  if(!response.ok)throw Error('preview unavailable');
  const json=await response.json();
  if(json.purpose!=='design'||typeof json.html!=='string'||typeof json.path!=='string'||!/^\/(?!\/)/.test(json.path)||!/(?:data-appearance-preview-purpose=["']design["'])/.test(json.html))throw Error('bad design preview');
+ const renderedIsland=/<html\b[^>]*\bdata-site-theme=["']island-journal["']/i.test(json.html);
+ if(renderedIsland!==(appearance.theme.siteTheme==='island-journal'))throw Error('preview theme mismatch');
  return parsePublicHTML(json.html,json.path,scope,mode,appearance,device);
 }
 export function useWidgetStudioPublicPreview(scope:PageWidgetScope,appearance?:unknown,device:Device='desktop',enabled=true,effectiveMode?:Mode,articleOnly=false):WidgetStudioPublicPreview{
@@ -390,7 +443,7 @@ export function useWidgetStudioPublicPreview(scope:PageWidgetScope,appearance?:u
  const selected=projected.theme.defaultMode;
  const mode=effectiveMode||(selected==='dark'||selected==='light'?selected:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
  const serialized=JSON.stringify(projected);
- const family=JSON.stringify([TEMPLATE_VERSION,location.origin,previewOrigin(),scope,device,mode,articleOnly]);
+ const family=JSON.stringify([TEMPLATE_VERSION,location.origin,previewOrigin(),scope,device,mode,articleOnly,projected.theme.siteTheme]);
  const key=family+':'+serialized;
  const [revision,bump]=useState(0);
  const [state,setState]=useState<{family:string;key:string;generation:number;expires:number;preview:WidgetStudioPublicPreview}>();

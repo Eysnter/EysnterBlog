@@ -4,6 +4,7 @@ import { IslandIcon } from "./IslandIcon";
 
 export interface IslandFriendCardItem {
 	id: number;
+	centerCardInstance?: string;
 	name: string;
 	url: string;
 	avatar?: string;
@@ -172,7 +173,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 			{/* Torn-paper Hero */}
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
+				<div className="ij-torn-card" data-center-card="friends-hero" style={{ padding: "22px 24px" }}>
 					<div className="ij-welcome-row">
 						<div>
 							<h1 className="ij-welcome-title">
@@ -225,7 +226,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 			</Card>
 
 			{/* Search & Tag Filter */}
-			<div style={{ display: "grid", gap: 10 }}>
+			<div data-center-card="friends-filter" style={{ display: "grid", gap: 10 }}>
 				<div className="ij-comment-inputs">
 					<Input
 						value={search}
@@ -280,7 +281,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 							rel="noopener noreferrer"
 							style={{ display: "block" }}
 						>
-							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
+							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card" data-center-card="friends-card" data-center-card-instance={friend.centerCardInstance}>
 								<div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
 									<Avatar size={50} src={friend.avatar || undefined} alt={friend.name}>
 										{friend.name.slice(0, 1)}
@@ -332,7 +333,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 			<Divider type="dashed-brown" />
 
 			{/* Application Status Lookup */}
-			<Card pattern="default" className="ij-widget-card">
+			<Card pattern="default" className="ij-widget-card" data-center-card="friends-apply">
 				<div className="ij-widget-head">
 					<span className="ij-widget-head-title">
 						<IslandIcon name="search" size={17} />

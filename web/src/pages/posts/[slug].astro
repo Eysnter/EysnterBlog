@@ -35,7 +35,7 @@ if (!article) return unavailable(404);
 Astro.response.headers.set("Cache-Control", "no-store");
 
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const { html, css, packs, scripts, headings } = await renderRevision(article.revision, article.body, {
 	lightTheme: appearance.article.codeLightTheme,
 	darkTheme: appearance.article.codeDarkTheme,
@@ -112,7 +112,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
   {css && <style slot="head" is:inline set:html={css} />}
   {packs.map(({ css: packCss }) => <style slot="head" is:inline set:html={packCss} />)}
   {scripts.map((js) => <script type="module" is:inline set:html={js} />)}
-  <article class="ij-article-sheet" data-revision={article.revision}>
+  <article class="ij-article-sheet" data-center-card="post-body-card" data-revision={article.revision}>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--ij-ink-soft);">
      <span>发布 <time datetime={article.published}>{article.published}</time></span>
@@ -225,11 +225,13 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
    )}
   </article>
 
-  <IslandArticleNav
-   client:load
-   prev={navigation.next ? { title: navigation.next.title, url: navigation.next.url } : null}
-   next={navigation.prev ? { title: navigation.prev.title, url: navigation.prev.url } : null}
-  />
+  {(navigation.prev || navigation.next) && (
+   <IslandArticleNav
+    client:load
+    prev={navigation.next ? { title: navigation.next.title, url: navigation.next.url } : null}
+    next={navigation.prev ? { title: navigation.prev.title, url: navigation.prev.url } : null}
+   />
+  )}
 
   <IslandComments
    client:load

@@ -75,3 +75,11 @@
 .wsp-center-stack{position:relative;width:100%;min-width:0}
 .wsp-center-staging{position:absolute;inset:0 auto auto 0;width:100%;display:block;border:0;visibility:hidden;pointer-events:none;background:transparent;overflow:auto}
 
+
+/* Native header and optional clock use the same credentialless, measured design
+ * document as the center, without impersonating editable component cards. */
+.wsp-aux-stack{position:relative;width:100%;min-width:0;pointer-events:none}
+.wsp-native-header,.wsp-native-clock,.wsp-aux-staging{display:block;width:100%;border:0;pointer-events:none;background:transparent;overflow:hidden}
+.wsp-aux-staging{position:absolute;inset:0 auto auto 0;visibility:hidden}
+.wsp-island-header,.wsp-island-clock{width:100%;min-width:0;pointer-events:none}
+.wsp-island-header-placeholder{margin:12px 16px 8px;min-height:54px;display:grid;place-items:center;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--ws-design-ink) 15%,transparent);border-radius:999px;background:var(--ws-design-surface);color:var(--ws-design-ink);font-size:14px}

@@ -11,7 +11,7 @@ export { useWidgetStudioPublicPreview };
 export type { WidgetStudioPublicPreview };
 type SidebarDraft={profileCardStyle?:string;tagChipStyle?:string;tagSortMode?:string;announcementClosable?:boolean;socialLinks?:{icon?:string;name?:string}[]};
 type ArticleDraft={tocStyle?:string;tocBadgeStyle?:string;tocDepth?:number;tocMaxDepth?:number;tocDefaultExpand?:string;tocShowToolbar?:boolean;tocIndicatorMode?:string;tocShowNumbers?:boolean};
-type Draft={sidebar?:SidebarDraft;article?:ArticleDraft;layout?:{listMode?:string;coverPosition?:string};theme?:{wallpaperMode?:string;fullscreenLayout?:'classic'|'hero';overlayOpacity?:number;overlayBlur?:number;overlayCardOpacity?:number;fullscreenBlurRampEnable?:boolean};fonts?:{baseFontSize?:number;cardTitleSize?:number};banner?:{desktopImages?:string[];mobileImages?:string[];homeTextEnable?:boolean;homeTitle?:string;homeSubtitles?:string[];wavesEnable?:boolean}};
+type Draft={sidebar?:SidebarDraft;article?:ArticleDraft;layout?:{listMode?:string;coverPosition?:string};theme?:{siteTheme?:'shirone'|'island-journal';wallpaperMode?:string;fullscreenLayout?:'classic'|'hero';overlayOpacity?:number;overlayBlur?:number;overlayCardOpacity?:number;fullscreenBlurRampEnable?:boolean};fonts?:{baseFontSize?:number;cardTitleSize?:number};banner?:{desktopImages?:string[];mobileImages?:string[];homeTextEnable?:boolean;homeTitle?:string;homeSubtitles?:string[];wavesEnable?:boolean}};
 type Device='desktop'|'tablet'|'mobile';
 const themeStyle=(data?:WidgetStudioPublicData)=>data?.theme?Object.fromEntries(Object.entries({'--wsp-primary':data.theme.primary,'--wsp-ink':data.theme.ink,'--wsp-muted':data.theme.muted,'--wsp-soft':data.theme.soft,'--wsp-bg':data.theme.surface,'--wsp-page':data.theme.page}).filter(([,v])=>!!v)):undefined;
 const draftTextStyle=(data:WidgetStudioPublicData|undefined,draft:Draft):CSSProperties=>{
@@ -35,13 +35,13 @@ function PublicImage({asset,origin,alt,position='center',fit='cover'}:{asset?:Pu
 // Keep the last painted center document visible until the replacement sends a
 // validated height message. Keyed frames preserve their actual DOM and loading
 // state when promoted; rapid draft edits cancel only the staging frame.
-function PreviewFrame({doc,height,centerSelected,onCenterSelect}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void}){
+function PreviewFrame({doc,height,centerSelected,onCenterSelect,area='center'}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;area?:'center'|'header'|'clock'}){
  const seq=useRef(0);
  const [layers,setLayers]=useState<{active:{id:number;doc:string};staging?:{id:number;doc:string}}>(()=>({active:{id:seq.current++,doc}}));
  useLayoutEffect(()=>{setLayers(old=>old.active.doc===doc?(old.staging?{active:old.active}:old):old.staging?.doc===doc?old:{active:old.active,staging:{id:seq.current++,doc}})},[doc]);
- return <div className="wsp-center-stack">{[layers.active,...(layers.staging?[layers.staging]:[])].map(layer=><PreviewFrameLayer key={layer.id} doc={layer.doc} height={height} staging={layer.id!==layers.active.id} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onPaint={()=>setLayers(old=>old.staging?.id===layer.id?{active:old.staging}:old)}/>)}</div>;
+ return <div className={area==='center'?'wsp-center-stack':'wsp-aux-stack'}>{[layers.active,...(layers.staging?[layers.staging]:[])].map(layer=><PreviewFrameLayer key={layer.id} doc={layer.doc} height={height} area={area} staging={layer.id!==layers.active.id} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onPaint={()=>setLayers(old=>old.staging?.id===layer.id?{active:old.staging}:old)}/>)}</div>;
 }
-function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onPaint}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;staging:boolean;onPaint:()=>void}){
+function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onPaint,area}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;staging:boolean;onPaint:()=>void;area:'center'|'header'|'clock'}){
  const ref=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();const selectRef=useRef(onCenterSelect);selectRef.current=staging?undefined:onCenterSelect;const paintRef=useRef(onPaint);paintRef.current=onPaint;
  const selectedRef=useRef(centerSelected);selectedRef.current=centerSelected;
  const selectionSender=useRef<(()=>void)|null>(null);
@@ -71,7 +71,7 @@ function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onP
   el.addEventListener('load',ask);const timers=[80,350,1000,2500,5000].map(delay=>window.setTimeout(ask,delay));
   return()=>{if(selectionSender.current===syncSelection)selectionSender.current=null;cancelAnimationFrame(paintRaf);window.removeEventListener('message',onMessage);el.removeEventListener('click',forwardClick);el.removeEventListener('load',ask);timers.forEach(timer=>window.clearTimeout(timer));mount.dispose()};
  },[doc,preferTrusted]);
- return <iframe ref={ref} className={staging?"wsp-center-staging":"wsp-live-center"} aria-hidden={staging||undefined} title="公开页面内容预览" sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={staging?-1:0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>;
+ return <iframe ref={ref} className={area==='center'?(staging?"wsp-center-staging":"wsp-live-center"):(staging?'wsp-aux-staging':'wsp-native-'+area)} aria-hidden={staging||area!=='center'||undefined} title={area==='center'?'公开页面内容预览':area==='header'?'站点导航设计预览':'海岛时钟设计预览'} sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={staging||area!=='center'?-1:0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>;
 }
 function Heading({title,close}:{title:string;close?:boolean}){return <div className="wsp-heading"><i/><b>{title}</b>{close&&<X size={16}/>}</div>}
 function EmptyNote({status,text}:{status?:WidgetStudioPublicPreview['status'];text?:string}){return <p className="wsp-empty-note">{status==='loading'?'正在读取公开页面…':status==='unavailable'?'未取得公开内容 · 布局可继续调整':text||'暂无公开内容'}</p>}
@@ -199,6 +199,8 @@ export function PageContentPreview({scope,device='desktop',preview=EMPTY,appeara
 }
 export function StudioWallpaper({device="desktop",scope="home",preview=EMPTY,appearance}:{device?:Device;scope?:PageWidgetScope;preview?:WidgetStudioPublicPreview;appearance?:unknown}){
  const data=preview.data, theme=(appearance as Draft|undefined)?.theme,mode=theme?.wallpaperMode;
+ // Island paper belongs to the editor's outer canvas, not Shirone wallpaper overlays.
+ if(theme?.siteTheme==='island-journal')return null;
  if(mode!=="overlay"&&!(mode==="fullscreen"&&theme?.fullscreenLayout==="hero"))return null;
  const position=data?.banner?.position==="top"?"top":data?.banner?.position==="bottom"?"bottom":"center";
  const usable=!!data?.banner?.image&&credentialless();
@@ -207,8 +209,15 @@ export function StudioWallpaper({device="desktop",scope="home",preview=EMPTY,app
  {mode==="fullscreen"&&scope==="home"&&!!data?.banner?.dim&&<i style={{opacity:data.banner.dim}}/>}{!usable&&<span className="wsp-wallpaper-sample">示意壁纸 · 未加载实际本地图</span>}
  </div></div>;
 }
+export function IslandClockPreview({preview=EMPTY}:{preview?:WidgetStudioPublicPreview}){
+ const doc=preview.data?.islandClockDocument;
+ return doc&&credentialless()?<div className="wsp-island-clock" aria-hidden="true"><PreviewFrame area="clock" doc={doc} height={125}/></div>:null;
+}
 export function StudioPageHeader({scope,device='desktop',preview=EMPTY,appearance}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown}){
  const data=preview.data,draft=(appearance||{}) as Draft;
+ if(draft.theme?.siteTheme==='island-journal'){
+  return <div className="wsp-island-header" data-preview-status={preview.status} aria-hidden="true">{data?.headerDocument&&credentialless()?<PreviewFrame area="header" doc={data.headerDocument} height={device==='desktop'?80:74}/>:<div className="wsp-island-header-placeholder">{data?.name||'海岛手账'} · {preview.status==='loading'?'正在读取导航…':'导航预览暂不可用'}</div>}</div>;
+ }
  const mode=draft.theme?.wallpaperMode||'banner',classic=mode==='fullscreen'&&draft.theme?.fullscreenLayout!=='hero',hero=mode==='fullscreen'&&!classic,home=scope==='home';
  const showBanner=(mode==='banner'||classic)&&(home||device==='desktop');
  const showBannerOnPage=showBanner;

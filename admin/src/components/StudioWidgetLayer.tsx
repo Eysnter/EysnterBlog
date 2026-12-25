@@ -164,8 +164,9 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
    if(msg.type!=='measure'||!connected||msg.seq!==seq||!Array.isArray(msg.rows)||msg.rows.length>MAX_BOXES)return;
    const boxes=new Map(latestGeometry.current.boxes.map(box=>[box.id,box]));
    const measured=new Map<PageWidgetId,{width:number;height:number}>();
-   if(typeof msg.rem==='number'&&Number.isFinite(msg.rem)&&msg.rem>=8&&msg.rem<=40){
-    const gap=round(msg.rem)+'px';if(grid!.style.getPropertyValue('--ws-native-card-gap')!==gap)grid!.style.setProperty('--ws-native-card-gap',gap);
+   const nativeGap=typeof msg.gap==='number'?msg.gap:msg.rem;
+   if(typeof nativeGap==='number'&&Number.isFinite(nativeGap)&&nativeGap>=8&&nativeGap<=40){
+    const gap=round(nativeGap)+'px';if(grid!.style.getPropertyValue('--ws-native-card-gap')!==gap)grid!.style.setProperty('--ws-native-card-gap',gap);
    }
    for(const row of msg.rows){
     if(!row||!catalogId(row.id)||!allowed.has(row.id)||measured.has(row.id)||!finite(row.width)||!finite(row.height)||row.width<1||row.height<1)return;

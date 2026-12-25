@@ -143,6 +143,7 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
   if(Object.keys(clean).length)result[group]=clean;
  }
  if(Object.hasOwn(source,"pageWidgets"))result.pageWidgets=pageWidgets(source.pageWidgets);
+ if(Object.hasOwn(source,"islandPageWidgets"))result.islandPageWidgets=pageWidgets(source.islandPageWidgets);
  if(Array.isArray(source.customWidgets)){
   result.customWidgets=source.customWidgets.slice(0,24).flatMap(entry=>{
    const w=object(entry),id=plainString(w.id,40).trim(),name=plainString(w.name,40).trim();

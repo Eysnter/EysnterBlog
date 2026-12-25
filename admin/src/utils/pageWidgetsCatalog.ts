@@ -1266,6 +1266,146 @@ export function clearSideBackgrounds(layout:PageWidgetLayout,ids:readonly PageWi
   const selected=new Set(ids);const clean=(items:PageWidgetItem[])=>items.map(item=>{if(!selected.has(item.id))return item;const result={...item};delete result.cardBg;return result});
   return {left:clean(layout.left),right:clean(layout.right)};
 }
+export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
+  default: {
+    left: [
+      { id: 'profile', slot: 'top' },
+      { id: 'announcement', slot: 'top' },
+      { id: 'categories', slot: 'sticky', collapseAfter: 6 },
+    ],
+    right: [
+      { id: 'stats', slot: 'top' },
+      { id: 'calendar', slot: 'top' },
+      { id: 'tags', slot: 'sticky', collapseAfter: 8 },
+    ],
+  },
+  home: {
+    left: [
+      { id: 'profile', slot: 'top' },
+      { id: 'announcement', slot: 'top' },
+      { id: 'music', slot: 'top' },
+      { id: 'categories', slot: 'sticky', collapseAfter: 6 },
+    ],
+    right: [
+      { id: 'stats', slot: 'top' },
+      { id: 'calendar', slot: 'top' },
+      { id: 'latest-moments', slot: 'top', collapseAfter: 3 },
+      { id: 'tags', slot: 'sticky', collapseAfter: 8 },
+    ],
+  },
+  post: {
+    left: [
+      { id: 'profile', slot: 'top' },
+      { id: 'categories', slot: 'sticky', collapseAfter: 6 },
+      { id: 'tags', slot: 'sticky', collapseAfter: 8 },
+    ],
+    right: [
+      { id: 'toc', slot: 'sticky' },
+      { id: 'recent-comments', slot: 'top', collapseAfter: 4 },
+    ],
+  },
+  friends: {
+    left: [
+      { id: 'friend-stats', slot: 'top' },
+      { id: 'friend-site-card', slot: 'top' },
+      { id: 'friend-tags', slot: 'sticky' },
+    ],
+    right: [
+      { id: 'friend-rules', slot: 'top' },
+      { id: 'friend-status', slot: 'top' },
+      { id: 'friend-rss-mini', slot: 'sticky' },
+    ],
+  },
+  circle: {
+    left: [
+      { id: 'circle-stats', slot: 'top' },
+      { id: 'circle-sources', slot: 'sticky' },
+    ],
+    right: [
+      { id: 'circle-rank', slot: 'top' },
+      { id: 'circle-unsub', slot: 'sticky' },
+    ],
+  },
+  music: {
+    left: [
+      { id: 'music-overview', slot: 'top' },
+      { id: 'music-playlists', slot: 'sticky' },
+    ],
+    right: [
+      { id: 'music-categories', slot: 'top' },
+      { id: 'music-recent', slot: 'sticky' },
+    ],
+  },
+  skills: {
+    left: [
+      { id: 'skill-summary', slot: 'top' },
+      { id: 'skill-levels', slot: 'sticky' },
+    ],
+    right: [
+      { id: 'skill-categories', slot: 'top' },
+      { id: 'skill-learning', slot: 'top' },
+      { id: 'skill-projects', slot: 'sticky' },
+    ],
+  },
+  dashboard: {
+    left: [
+      { id: 'dash-status', slot: 'top' },
+      { id: 'dash-today', slot: 'top' },
+      { id: 'dash-content', slot: 'sticky' },
+    ],
+    right: [
+      { id: 'dash-traffic', slot: 'top' },
+      { id: 'dash-popular', slot: 'top', collapseAfter: 5 },
+      { id: 'dash-sources', slot: 'sticky', collapseAfter: 4 },
+    ],
+  },
+};
+
+export function normalizeAdminIslandPageWidgets(raw: unknown): PageWidgetsConfig {
+  const result = clonePageWidgets(DEFAULT_ISLAND_PAGE_WIDGETS);
+  if (!raw || typeof raw !== 'object') return result;
+  const obj = raw as Record<string, unknown>;
+  for (const meta of PAGE_SCOPE_LIST) {
+    const scope = meta.key;
+    const rawScope = obj[scope];
+    if (!rawScope || typeof rawScope !== 'object') continue;
+    const allowed = new Set(getAvailableWidgetsForScope(scope).map((w) => w.id));
+    const seen = new Set<string>();
+    const cleanList = (arr: unknown): PageWidgetItem[] => {
+      if (!Array.isArray(arr)) return [];
+      const out: PageWidgetItem[] = [];
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const id = typeof rec.id === 'string' ? (rec.id as PageWidgetId) : null;
+        if (!id || (!allowed.has(id) && !isCustomWidgetId(id)) || seen.has(id)) continue;
+        seen.add(id);
+        const next: PageWidgetItem = {
+          id,
+          slot: rec.slot === 'sticky' ? 'sticky' : 'top',
+        };
+        if (typeof rec.collapseAfter === 'number' && Number.isFinite(rec.collapseAfter)) {
+          next.collapseAfter = Math.max(1, Math.min(50, Math.round(rec.collapseAfter)));
+        }
+        const visibility = sanitizeWidgetVisibility(rec.visibility);
+        if (visibility) next.visibility = visibility;
+        if (typeof rec.customTitle === 'string' && rec.customTitle.trim()) {
+          next.customTitle = rec.customTitle.trim().slice(0, 40);
+        }
+        if (rec.defaultCollapsed === true) next.defaultCollapsed = true;
+        out.push(next);
+      }
+      return out;
+    };
+    const sObj = rawScope as Record<string, unknown>;
+    result[scope] = {
+      left: cleanList(sObj.left),
+      right: cleanList(sObj.right),
+    };
+  }
+  return result;
+}
+
 export function sanitizeCardBgPresets(raw: unknown): CardBgPreset[] {
   if (!Array.isArray(raw)) return [];
   const result: CardBgPreset[] = [];

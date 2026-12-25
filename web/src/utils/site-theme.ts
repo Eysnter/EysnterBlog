@@ -27,6 +27,7 @@ export function resolveSiteTheme(
 	if (preview) {
 		const forced = normalizeSiteTheme(preview.siteTheme);
 		if (forced) return forced;
+		if (preview.purpose === "design") return "shirone";
 		return appearance.theme.siteTheme === "island-journal" ? "island-journal" : "shirone";
 	}
 

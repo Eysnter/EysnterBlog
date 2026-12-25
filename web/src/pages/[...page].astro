@@ -28,7 +28,7 @@ const [posts, profile] = await Promise.all([
 ]);
 if(!posts) return unavailable(503);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const size=design?10:normalizePageSize(appearance.layout.pageSize || postListConfig.pageSize);
 const lastPage=Math.max(1,Math.ceil(posts.length/size));
 if(currentPage>lastPage) return unavailable(404);
@@ -47,6 +47,7 @@ const articleVisits=await readPublicArticleVisits(posts.slice(start,start+size).
 const len = page.data.length;
 const sampleFeed = design && activeAppearancePreview()?.feedEmpty === true;
 
+const islandCardInstances = Object.fromEntries(data.flatMap(p=>{ const instance=articleCenterCardInstance(p.data as unknown as Record<string,unknown>, design); return instance ? [[p.id,instance]] : []; }));
 let islandCategories: { name: string; count: number; url: string }[] = [];
 let islandPosts: IslandPostSummary[] = [];
 let islandFeatured: IslandPostSummary[] = [];
@@ -75,7 +76,8 @@ if (siteTheme === "island-journal") {
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout pageScope="home">
+	<IslandJournalLayout pageScope="home" centerCardInstances={Object.values(islandCardInstances)}>
+		{sampleFeed && <p class="text-sm opacity-75 mb-3" data-design-feed-empty>暂无公开文章 · 以下为设计预览样例，不会发布。</p>}
 		<IslandHomeView
 			client:load
 			siteName={profile?.site_name || siteConfig.title}
@@ -87,6 +89,9 @@ if (siteTheme === "island-journal") {
 			pageSize={size}
 			totalPosts={posts.length}
 			showHomeCarousel={appearance.island.showHomeCarousel !== false}
+			showCategoryBar={appearance.layout.showCategoryBar}
+			centerCardInstances={islandCardInstances}
+			designPreview={design}
 		/>
 	</IslandJournalLayout>
 ) : (

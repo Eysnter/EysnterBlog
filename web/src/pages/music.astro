@@ -26,7 +26,7 @@ const [itemsRaw, liveProfile] = await Promise.all([
 ]);
 const items = itemsRaw || [];
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const musicWidgets = resolvePageWidgets(appearance, "music");
 const gridMod = wc3GridModifier(musicWidgets);
 const hasPlayerWidget = [...musicWidgets.left, ...musicWidgets.right].some((w) => w.id === "music-player");
@@ -67,12 +67,14 @@ const recentFive = allTracks.slice(0, 5);
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={title} description="像海岛黑胶唱片机一样浏览歌单与收听音乐" pageScope="music">
+	<IslandJournalLayout title={title} description="像海岛黑胶唱片机一样浏览歌单与收听音乐" pageScope="music" centerCardInstances={design ? [] : items.map(row=>cardInstanceId("music-playlist-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 		<IslandMusicView
 			client:load
 			title={title}
+			designPreview={design}
 			playlists={items.map((lib, li) => ({
 				id: String(lib.id ?? li),
+				centerCardInstance: design ? undefined : cardInstanceId("music-playlist-card", lib.id),
 				title: lib.title,
 				description: lib.description,
 				cover: lib.cover,
@@ -82,7 +84,7 @@ const recentFive = allTracks.slice(0, 5);
 					artist: t.artist,
 					album: t.album || lib.title,
 					cover: t.cover || lib.cover || "",
-					url: t.url || t.src || "",
+					url: design ? "" : t.url || t.src || "",
 					duration: t.duration,
 					category: t.category,
 					play_count: t.play_count,

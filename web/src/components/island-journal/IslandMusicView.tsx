@@ -5,6 +5,7 @@ import type { IslandMusicTrack } from "./types";
 
 export interface IslandPlaylist {
 	id: string;
+	centerCardInstance?: string;
 	title: string;
 	description?: string;
 	cover?: string;
@@ -14,6 +15,7 @@ export interface IslandPlaylist {
 interface IslandMusicViewProps {
 	title: string;
 	playlists: IslandPlaylist[];
+	designPreview?: boolean;
 }
 
 function fmtDur(sec?: number): string {
@@ -31,7 +33,7 @@ const PLAY_MODE_LABELS: Record<PlayMode, string> = {
 	shuffle: "随机漫游",
 };
 
-export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlists }) => {
+export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlists, designPreview=false }) => {
 	const [activePlaylistIdx, setActivePlaylistIdx] = useState(0);
 	const [query, setQuery] = useState("");
 	const [currentTrack, setCurrentTrack] = useState<IslandMusicTrack | null>(playlists[0]?.tracks?.[0] || null);
@@ -144,7 +146,7 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 			{/* Torn-paper Music Hall Header + Vinyl Player */}
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
+				<div className="ij-torn-card" data-center-card="music-header" style={{ padding: "22px 24px" }}>
 					<div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 20, alignItems: "center" }}>
 						<div
 							style={{
@@ -253,7 +255,7 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 							</div>
 						</div>
 					</div>
-					<audio
+					{!designPreview && <audio
 						ref={audioRef}
 						src={currentTrack?.url || ""}
 						preload="metadata"
@@ -266,14 +268,14 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 						onEnded={handleEnded}
 						onPause={() => setPlaying(false)}
 						onPlay={() => setPlaying(true)}
-					/>
+					/>}
 				</div>
 				<div className="ij-torn-edge" aria-hidden="true" />
 			</div>
 
 			{/* Playlist Switcher Pills */}
 			{playlists.length > 0 && (
-				<Card pattern="app-yellow" className="ij-widget-card">
+				<Card pattern="app-yellow" className="ij-widget-card" data-center-card="music-playlists">
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="playlist" size={18} />
@@ -282,8 +284,8 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 					</div>
 					<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
 						{playlists.map((pl, idx) => (
+							<span key={pl.id || pl.title} data-center-card="music-playlist-card" data-center-card-instance={pl.centerCardInstance} style={{ display: "inline-flex", borderRadius: "999px" }}>
 							<Tag
-								key={pl.id || pl.title}
 								size="medium"
 								variant={activePlaylistIdx === idx ? "solid" : "soft"}
 								color={activePlaylistIdx === idx ? "app-teal" : "app-orange"}
@@ -291,6 +293,7 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 							>
 								{pl.title} ({pl.tracks.length})
 							</Tag>
+							</span>
 						))}
 					</div>
 				</Card>
@@ -312,11 +315,11 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 			</Title>
 
 			{filteredTracks.length === 0 ? (
-				<Card type="dashed" className="ij-widget-card">
+				<Card type="dashed" className="ij-widget-card" data-center-card="music-tracks">
 					<NoData variant="default" size="small" title="当前歌单暂无曲目" />
 				</Card>
 			) : (
-				<Card pattern="default" className="ij-widget-card" style={{ display: "grid", gap: 8 }}>
+				<Card pattern="default" className="ij-widget-card" data-center-card="music-tracks" style={{ display: "grid", gap: 8 }}>
 					{filteredTracks.map((track, idx) => {
 						const active = currentTrack?.id === track.id;
 						return (

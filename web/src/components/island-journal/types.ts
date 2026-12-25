@@ -1,3 +1,5 @@
+import type { PageWidgetId, PageWidgetItem } from "@utils/page-widgets";
+
 export interface IslandNavItem {
 	name: string;
 	url?: string;
@@ -87,11 +89,77 @@ export interface IslandCustomWidget {
 	linkText?: string;
 }
 
-export interface IslandWidgetPlacement {
-	id: string;
-	slot?: "top" | "sticky";
-	customTitle?: string;
-	collapseAfter?: number;
+export type IslandWidgetPlacement = Omit<PageWidgetItem, "id"> & {
+	id: PageWidgetId | "island-clock";
+};
+
+export interface IslandRankRow {
+	name: string;
+	count: number;
+	href?: string;
+}
+
+export interface IslandDedicatedData {
+	siteUrl: string;
+	siteRss: string;
+	friends?: {
+		total: number;
+		recommended: number;
+		subscribed: number;
+		healthy: number;
+		tags: { name: string; count: number }[];
+		recentArticles: { title: string; link: string; author: string; published: string }[];
+	};
+	circle?: {
+		totalArticles: number;
+		subscribedFriends: number;
+		recentWeekArticles: number;
+		totalFriends: number;
+		lastSyncAt?: string | null;
+		sources: { name: string; avatar?: string; count: number; latest?: string }[];
+		unsubscribed: string[];
+	};
+	music?: {
+		playlistCount: number;
+		trackCount: number;
+		favoriteCount: number;
+		totalDurationSec: number;
+		categories: { name: string; count: number }[];
+		playlists: { id: string; title: string; cover?: string; count: number }[];
+		recentTracks: IslandMusicTrack[];
+	};
+	skills?: {
+		total: number;
+		totalDays: number;
+		avgYears: string;
+		projectCount: number;
+		levels: { label: string; count: number; pct: number }[];
+		categories: { name: string; count: number }[];
+		topLearning: { id: number; name: string; days: number; level?: string }[];
+		projects: { name: string; desc: string; url?: string }[];
+	};
+	analytics?: {
+		isDemo?: boolean;
+		online: number | null;
+		todayPv: number;
+		todayUv: number;
+		yesterdayPv: number;
+		yesterdayUv: number;
+		rangePv: number;
+		rangeUv: number;
+		allTimePv: number;
+		allTimeUv: number;
+		diaryCount: number;
+		albumCount: number;
+		photoCount: number;
+		popular: IslandRankRow[];
+		sources: IslandRankRow[];
+		devices: IslandRankRow[];
+		browsers: IslandRankRow[];
+		regions: IslandRankRow[];
+		monthlyRhythm: { month: string; count: number }[];
+		recentPosts: { title: string; url: string; published: string }[];
+	};
 }
 
 export interface IslandSidebarData {
@@ -107,4 +175,5 @@ export interface IslandSidebarData {
 	customWidgets: IslandCustomWidget[];
 	leftWidgets: IslandWidgetPlacement[];
 	rightWidgets: IslandWidgetPlacement[];
+	dedicated?: IslandDedicatedData;
 }

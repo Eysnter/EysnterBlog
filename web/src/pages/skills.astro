@@ -44,7 +44,7 @@ const [rawItemsFetched, liveProfile] = await Promise.all([
 ]);
 const rawItems = (rawItemsFetched || []) as SkillRow[];
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const skillWidgets = resolvePageWidgets(appearance, "skills");
 const gridMod = wc3GridModifier(skillWidgets);
 const totalSkills = rawItems.length;

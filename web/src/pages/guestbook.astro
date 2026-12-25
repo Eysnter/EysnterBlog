@@ -9,12 +9,13 @@ import { resolveSiteTheme } from "@utils/site-theme";
 import NativeComments from "@components/organisms/comment/NativeComments.astro";
 import { mergeAppearance } from "@utils/appearance";
 import { requestProfile } from "@utils/preview";
+
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 
+const design = activeAppearancePreview()?.purpose === "design";
 const profile = await requestProfile(Astro.request).catch(() => null);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const design = activeAppearancePreview()?.purpose === "design";
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const welcomeText = appearance.extras.comments.guestbookWelcome;
 ---
 

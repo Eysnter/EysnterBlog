@@ -4,6 +4,7 @@ import { IslandIcon } from "./IslandIcon";
 
 export interface IslandCircleArticle {
 	id: number;
+	centerCardInstance?: string;
 	title: string;
 	link: string;
 	summary?: string | null;
@@ -88,7 +89,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 			{/* Torn-paper Header */}
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
+				<div className="ij-torn-card" data-center-card="circle-hero" style={{ padding: "22px 24px" }}>
 					<div className="ij-welcome-row">
 						<div>
 							<h1 className="ij-welcome-title">
@@ -111,7 +112,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 
 			{/* Random Spotlight Card */}
 			{spotlight && (
-				<Card pattern="app-yellow" className="ij-widget-card">
+				<Card pattern="app-yellow" className="ij-widget-card" data-center-card="circle-random">
 					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
 						<span className="ij-widget-head-title" style={{ fontSize: 13.5, fontWeight: 800 }}>
 							<IslandIcon name="sparkle" size={18} />
@@ -144,7 +145,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 			)}
 
 			{/* Search & Friend Source Filter */}
-			<div style={{ display: "grid", gap: 10 }}>
+			<div data-center-card="circle-toolbar" style={{ display: "grid", gap: 10 }}>
 				<div className="ij-comment-inputs">
 					<Input
 						value={query}
@@ -208,7 +209,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 							rel="noopener noreferrer"
 							style={{ display: "block" }}
 						>
-							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
+							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card" data-center-card="circle-article" data-center-card-instance={art.centerCardInstance}>
 								<div className="ij-post-meta-top">
 									<div style={{ display: "flex", alignItems: "center", gap: 7 }}>
 										<Avatar size={26} src={art.friend_avatar || undefined}>
@@ -236,7 +237,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 			)}
 
 			{filtered.length > PAGE_SIZE && (
-				<div style={{ display: "flex", justifyContent: "center" }}>
+				<div data-center-card="circle-pagination" style={{ display: "flex", justifyContent: "center" }}>
 					<Pagination
 						total={filtered.length}
 						current={page}

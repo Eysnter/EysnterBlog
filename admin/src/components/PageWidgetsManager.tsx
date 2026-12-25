@@ -44,11 +44,13 @@ import {
 } from 'lucide-react';
 import {
   BUILTIN_LAYOUT_PRESETS,
+  DEFAULT_ISLAND_PAGE_WIDGETS,
   DEFAULT_PAGE_WIDGETS,
   PAGE_SCOPE_LIST,
   WIDGET_CATALOG_MAP,
   WIDGET_CATALOG,
   getAvailableWidgetsForScope,
+  normalizeAdminIslandPageWidgets,
   normalizeAdminPageWidgets,
   type CustomWidgetDef,
   type PageWidgetId,
@@ -62,6 +64,8 @@ import './PageWidgetsManager.css';
 
 interface PageWidgetsManagerProps {
   value: PageWidgetsConfig;
+  islandValue?: PageWidgetsConfig;
+  onIslandChange?: (next: PageWidgetsConfig) => void;
   customWidgets?: CustomWidgetDef[];
   onCustomWidgetsChange?: (next: CustomWidgetDef[]) => void;
   centerConfig?: StudioProps['centerConfig'];
@@ -117,6 +121,8 @@ function renderWidgetIcon(key: string, size = 16) {
 
 export default function PageWidgetsManager({
   value,
+  islandValue,
+  onIslandChange,
   customWidgets = [],
   onCustomWidgetsChange,
   centerConfig,
@@ -127,7 +133,15 @@ export default function PageWidgetsManager({
 }: PageWidgetsManagerProps) {
   const confirmation=useAppearanceConfirmation();
   const [mode,setMode]=useState<'visual'|'list'>('visual');
+  const [activeTheme, setActiveTheme] = useState<'shirone' | 'island-journal'>(() =>
+    appearance.theme.siteTheme === 'island-journal' ? 'island-journal' : 'shirone',
+  );
   const [activeScope, setActiveScope] = useState<PageWidgetScope>('home');
+  const isIslandTheme = activeTheme === 'island-journal';
+  const themeLabel = isIslandTheme ? '海岛手账风' : 'Shirone 原版';
+  const activeConfig = isIslandTheme ? (islandValue ?? value) : value;
+  const activeDefaults = isIslandTheme ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS;
+  const commitConfig = isIslandTheme ? (onIslandChange ?? onChange) : onChange;
   const [pickerCol, setPickerCol] = useState<'left' | 'right' | null>(null);
   const [pickerFilter, setPickerFilter] = useState<'all' | 'dedicated' | 'global'>('all');
   const [pickerQuery, setPickerQuery] = useState('');
@@ -139,7 +153,7 @@ export default function PageWidgetsManager({
     () => PAGE_SCOPE_LIST.find((s) => s.key === activeScope) || PAGE_SCOPE_LIST[0],
     [activeScope],
   );
-  const currentLayout = value[activeScope] || DEFAULT_PAGE_WIDGETS[activeScope];
+  const currentLayout = activeConfig[activeScope] || activeDefaults[activeScope];
 
   useEffect(() => {
     if (!pickerCol) return;
@@ -155,8 +169,8 @@ export default function PageWidgetsManager({
       left: currentLayout.left.map((x) => ({ ...x, ...(x.cardBg ? { cardBg: { ...x.cardBg } } : {}) })),
       right: currentLayout.right.map((x) => ({ ...x, ...(x.cardBg ? { cardBg: { ...x.cardBg } } : {}) })),
     });
-    onChange({
-      ...value,
+    commitConfig({
+      ...activeConfig,
       [activeScope]: nextScopeLayout,
     });
   };
@@ -242,24 +256,43 @@ export default function PageWidgetsManager({
       return old ? {...old, id:factory.id, slot:factory.slot} : {...factory};
     };
     const next={
-      left: DEFAULT_PAGE_WIDGETS[activeScope].left.map(restoreItem),
-      right: DEFAULT_PAGE_WIDGETS[activeScope].right.map(restoreItem),
+      left: activeDefaults[activeScope].left.map(restoreItem),
+      right: activeDefaults[activeScope].right.map(restoreItem),
     };
-    if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.(`「${scopeMeta.label}」已是默认布局`);return;}
+    if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.(`「${themeLabel} · ${scopeMeta.label}」已是默认布局`);return;}
     if(!await confirmation.request({
-      title:'恢复当前页默认布局？',
-      message:`将仅恢复「${scopeMeta.label}」的默认组件列表、左右位置、顺序和停靠。保留组件的专属设置不变，其他页面和全站设置也不会改变。`,
+      title:`恢复「${themeLabel}」当前页默认布局？`,
+      message:`将仅恢复「${themeLabel} · ${scopeMeta.label}」的默认组件列表、左右位置、顺序和停靠，不会影响另一套主题或其他页面。`,
       detail:'这只是本次编辑草稿，可以撤销，点击保存后才会生效。',
       confirmText:'恢复默认',cancelText:'保留现状',danger:true,
     }))return;
-    onChange({...value,[activeScope]:next});
-    onNotify?.(`已恢复「${scopeMeta.label}」默认布局草稿，保存后生效`);
+    commitConfig({...activeConfig,[activeScope]:next});
+    onNotify?.(`已恢复「${themeLabel} · ${scopeMeta.label}」默认布局草稿，保存后生效`);
+  };
+
+  const handleCopyFromOtherTheme = async () => {
+    const otherConfig = isIslandTheme ? value : (islandValue ?? DEFAULT_ISLAND_PAGE_WIDGETS);
+    const otherDefaults = isIslandTheme ? DEFAULT_PAGE_WIDGETS : DEFAULT_ISLAND_PAGE_WIDGETS;
+    const otherLabel = isIslandTheme ? 'Shirone 原版' : '海岛手账风';
+    const src = otherConfig[activeScope] || otherDefaults[activeScope];
+    const next = {
+      left: src.left.map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
+      right: src.right.map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
+    };
+    if (!await confirmation.request({
+      title: `从「${otherLabel}」复制本页布局？`,
+      message: `将把「${otherLabel} · ${scopeMeta.label}」的左右栏组件复制到当前「${themeLabel}」草稿中（两套主题后续仍独立保存）。`,
+      confirmText: '确认复制',
+      cancelText: '取消',
+    })) return;
+    commitConfig({ ...activeConfig, [activeScope]: next });
+    onNotify?.(`已将「${otherLabel} · ${scopeMeta.label}」布局复制到「${themeLabel}」`);
   };
 
   const handleCopyFromScope = async (sourceScope: PageWidgetScope) => {
     if (!sourceScope || sourceScope === activeScope) return;
     const allowed = new Set(getAvailableWidgetsForScope(activeScope).map((w) => w.id));
-    const src = value[sourceScope] || DEFAULT_PAGE_WIDGETS[sourceScope];
+    const src = activeConfig[sourceScope] || activeDefaults[sourceScope];
     const seen = new Set<string>();
     const copyList = (arr: PageWidgetItem[]) =>
       arr
@@ -275,7 +308,7 @@ export default function PageWidgetsManager({
       detail:(skipped>0?`其中 ${skipped} 个不适用于目标页面的组件将跳过。`:'')+'这只是本次编辑草稿，可以撤销，保存后才会生效。',
       confirmText:'复制并替换',cancelText:'保留现状',danger:true,
     }))return;
-    onChange({...value,[activeScope]:next});
+    commitConfig({...activeConfig,[activeScope]:next});
     onNotify?.(`已复制「${srcLabel}」的兼容组件草稿，保存后生效`);
   };
 
@@ -329,30 +362,30 @@ export default function PageWidgetsManager({
       confirmText: '应用方案',
       cancelText: '取消',
     })) return;
-    onChange(preset.build());
-    onNotify?.(`已应用「${preset.name}」布局方案草稿`);
+    commitConfig(preset.build());
+    onNotify?.(`已为「${themeLabel}」应用「${preset.name}」布局方案草稿`);
   };
 
   const handleExportWidgetsJson = () => {
-    const blob = new Blob([JSON.stringify({ pageWidgets: value, customWidgets }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ theme: activeTheme, pageWidgets: activeConfig, customWidgets }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `eysnter-page-widgets-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `eysnter-${activeTheme}-widgets-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify?.('已导出页面组件布局 JSON');
+    onNotify?.(`已导出「${themeLabel}」页面组件布局 JSON`);
   };
 
   const handleImportWidgetsJson = async (file: File) => {
     try {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       const rawPw = parsed.pageWidgets || parsed;
-      onChange(normalizeAdminPageWidgets(rawPw));
+      commitConfig(isIslandTheme ? normalizeAdminIslandPageWidgets(rawPw) : normalizeAdminPageWidgets(rawPw));
       if (Array.isArray(parsed.customWidgets) && onCustomWidgetsChange) {
         onCustomWidgetsChange(parsed.customWidgets as CustomWidgetDef[]);
       }
-      onNotify?.('已导入页面组件布局草稿，点击保存后生效');
+      onNotify?.(`已导入「${themeLabel}」页面组件布局草稿，点击保存后生效`);
     } catch {
       onNotify?.('导入失败：JSON 文件格式无效');
     }
@@ -362,7 +395,7 @@ export default function PageWidgetsManager({
     const next = {} as PageWidgetsConfig;
     let touched = 0;
     for (const s of PAGE_SCOPE_LIST) {
-      const lay = value[s.key] || DEFAULT_PAGE_WIDGETS[s.key];
+      const lay = activeConfig[s.key] || activeDefaults[s.key];
       const syncArr = (arr: PageWidgetItem[]) =>
         arr.map((w) => {
           if (w.id !== widgetId) return { ...w };
@@ -376,8 +409,8 @@ export default function PageWidgetsManager({
         });
       next[s.key] = { left: syncArr(lay.left), right: syncArr(lay.right) };
     }
-    onChange(next);
-    onNotify?.(`已将该卡片的背景与质感同步到全站 ${touched} 处同名组件`);
+    commitConfig(next);
+    onNotify?.(`已将该卡片的背景与质感同步到「${themeLabel}」全站 ${touched} 处同名组件`);
   };
 
   const handleApplyBgToScope = async (cardBg: PageWidgetItem['cardBg']) => {
@@ -389,14 +422,14 @@ export default function PageWidgetsManager({
         else delete nextItem.cardBg;
         return nextItem;
       });
-    onChange({
-      ...value,
+    commitConfig({
+      ...activeConfig,
       [activeScope]: {
         left: applyArr(currentLayout.left),
         right: applyArr(currentLayout.right),
       },
     });
-    onNotify?.(`已将当前背景风格批量应用到「${scopeMeta.label}」全部左右栏卡片`);
+    onNotify?.(`已将当前背景风格批量应用到「${themeLabel} · ${scopeMeta.label}」全部左右栏卡片`);
   };
 
   const navigation = (
@@ -415,8 +448,18 @@ export default function PageWidgetsManager({
       <details className="pwm-layout-menu">
         <summary aria-label="布局选项" title="布局选项"><Settings2 size={15} aria-hidden="true"/><span>布局</span></summary>
         <div className="pwm-layout-popup">
-          <strong>当前页面布局</strong>
+          <strong>{themeLabel} · 独立布局</strong>
           <small>{scopeMeta.label} · 左{currentLayout.left.length} · 右{currentLayout.right.length}</small>
+          <button
+            type="button"
+            className="wc-btn wc-btn-secondary pwm-reset-btn"
+            onClick={(e) => {
+              void handleCopyFromOtherTheme();
+              e.currentTarget.closest('details')?.removeAttribute('open');
+            }}
+          >
+            <Copy size={13} aria-hidden="true" /> 从{isIslandTheme ? 'Shirone' : '海岛手账'}复制本页
+          </button>
           <label className="pwm-copy-wrap">
             <Copy size={13} aria-hidden="true" />
             <select className="pwm-copy-select" value="" aria-label="复制其他页面布局"
@@ -462,9 +505,17 @@ export default function PageWidgetsManager({
   return (
     <div className="pwm-root">
       {confirmation.dialog}
-      {mode==='list' && <div className="pwm-list-navigation">{navigation}</div>}
+      {mode==='list' && (
+        <div className="pwm-list-navigation">
+          {navigation}
+          <div className="ws-modes" role="group" aria-label="列表主题切换">
+            <button type="button" aria-pressed={!isIslandTheme} onClick={() => setActiveTheme('shirone')}>Shirone 独立组件</button>
+            <button type="button" aria-pressed={isIslandTheme} onClick={() => setActiveTheme('island-journal')}>海岛手账独立组件</button>
+          </div>
+        </div>
+      )}
       {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
-      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={centerConfig} appearance={appearance} island={island} onChangeIsland={onChangeIsland} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>onChange({...value,[activeScope]:layout})}/> : <div className="pwm-board">
+      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} canvasTheme={activeTheme} onCanvasThemeChange={setActiveTheme} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={centerConfig} appearance={appearance} island={island} onChangeIsland={onChangeIsland} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>commitConfig({...activeConfig,[activeScope]:layout})}/> : <div className="pwm-board">
         {(['left', 'right'] as const).map((colKey) => {
           const items = currentLayout[colKey] || [];
           const isLeft = colKey === 'left';

@@ -67,7 +67,7 @@ export const IslandSkillsView: React.FC<{
 		<div style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
+				<div className="ij-torn-card" data-center-card="skills-main" style={{ padding: "22px 24px" }}>
 					<div className="ij-welcome-row">
 						<div>
 							<h1 className="ij-welcome-title">

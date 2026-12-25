@@ -424,6 +424,119 @@ export const DEFAULT_PAGE_WIDGETS: PageWidgetsConfig = {
 	},
 };
 
+export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
+	default: {
+		left: [
+			{ id: "profile", slot: "top" },
+			{ id: "announcement", slot: "top" },
+			{ id: "categories", slot: "sticky", collapseAfter: 6 },
+		],
+		right: [
+			{ id: "stats", slot: "top" },
+			{ id: "calendar", slot: "top" },
+			{ id: "tags", slot: "sticky", collapseAfter: 8 },
+		],
+	},
+	home: {
+		left: [
+			{ id: "profile", slot: "top" },
+			{ id: "announcement", slot: "top" },
+			{ id: "music", slot: "top" },
+			{ id: "categories", slot: "sticky", collapseAfter: 6 },
+		],
+		right: [
+			{ id: "stats", slot: "top" },
+			{ id: "calendar", slot: "top" },
+			{ id: "latest-moments", slot: "top", collapseAfter: 3 },
+			{ id: "tags", slot: "sticky", collapseAfter: 8 },
+		],
+	},
+	post: {
+		left: [
+			{ id: "profile", slot: "top" },
+			{ id: "categories", slot: "sticky", collapseAfter: 6 },
+			{ id: "tags", slot: "sticky", collapseAfter: 8 },
+		],
+		right: [
+			{ id: "toc", slot: "sticky" },
+			{ id: "recent-comments", slot: "top", collapseAfter: 4 },
+		],
+	},
+	friends: {
+		left: [
+			{ id: "friend-stats", slot: "top" },
+			{ id: "friend-site-card", slot: "top" },
+			{ id: "friend-tags", slot: "sticky" },
+		],
+		right: [
+			{ id: "friend-rules", slot: "top" },
+			{ id: "friend-status", slot: "top" },
+			{ id: "friend-rss-mini", slot: "sticky" },
+		],
+	},
+	circle: {
+		left: [
+			{ id: "circle-stats", slot: "top" },
+			{ id: "circle-sources", slot: "sticky" },
+		],
+		right: [
+			{ id: "circle-rank", slot: "top" },
+			{ id: "circle-unsub", slot: "sticky" },
+		],
+	},
+	music: {
+		left: [
+			{ id: "music-overview", slot: "top" },
+			{ id: "music-playlists", slot: "sticky" },
+		],
+		right: [
+			{ id: "music-categories", slot: "top" },
+			{ id: "music-recent", slot: "sticky" },
+		],
+	},
+	skills: {
+		left: [
+			{ id: "skill-summary", slot: "top" },
+			{ id: "skill-levels", slot: "sticky" },
+		],
+		right: [
+			{ id: "skill-categories", slot: "top" },
+			{ id: "skill-learning", slot: "top" },
+			{ id: "skill-projects", slot: "sticky" },
+		],
+	},
+	dashboard: {
+		left: [
+			{ id: "dash-status", slot: "top" },
+			{ id: "dash-today", slot: "top" },
+			{ id: "dash-content", slot: "sticky" },
+		],
+		right: [
+			{ id: "dash-traffic", slot: "top" },
+			{ id: "dash-popular", slot: "top", collapseAfter: 5 },
+			{ id: "dash-sources", slot: "sticky", collapseAfter: 4 },
+		],
+	},
+};
+
+export function mergeIslandPageWidgets(raw: unknown): PageWidgetsConfig {
+	const base = clonePageWidgetsConfig(DEFAULT_ISLAND_PAGE_WIDGETS);
+	if (!raw || typeof raw !== "object") return base;
+	const src = raw as Record<string, unknown>;
+	for (const scope of PAGE_WIDGET_SCOPES) {
+		const entry = src[scope];
+		if (!entry || typeof entry !== "object") continue;
+		const obj = entry as Record<string, unknown>;
+		if (!Array.isArray(obj.left) || !Array.isArray(obj.right)) continue;
+		const seen = new Set<string>();
+		base[scope] = {
+			left: sanitizeColumn(scope, obj.left, seen),
+			right: sanitizeColumn(scope, obj.right, seen),
+		};
+	}
+	return base;
+}
+
 export function clonePageWidgetsConfig(src: PageWidgetsConfig = DEFAULT_PAGE_WIDGETS): PageWidgetsConfig {
 	const cloneItem = (item: PageWidgetItem): PageWidgetItem => ({
 		...item,

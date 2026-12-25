@@ -1,0 +1,103 @@
+---
+import { IslandSideWidgets, type IslandHeading } from "./IslandSideWidgets";
+import { isIslandNativeWidget, islandDataForItem } from "./island-sidebar-plan";
+import type { IslandSidebarData, IslandWidgetPlacement } from "./types";
+import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
+import { widgetItemHostAttrs } from "@utils/widget-card-bg";
+import type { PageWidgetItem } from "@utils/page-widgets";
+
+interface Props { items: IslandWidgetPlacement[]; data: IslandSidebarData; design: boolean; preview: boolean; isPostPage: boolean; headings: IslandHeading[]; }
+const {items,data,design,preview,isPostPage,headings}=Astro.props;
+const groups=[{slot:"top",className:"ij-col-flow"},{slot:"sticky",className:"ij-col-sticky"}] as const;
+---
+
+{groups.map(({slot,className})=>{
+ const cards=items.filter(item=>item.slot===slot);
+ return cards.length>0&&(
+ <div class={className}>
+ {cards.map(item=>{
+  const native=isIslandNativeWidget(item.id);
+  const widgetData=islandDataForItem(data,item);
+  const widgetHeadings=item.id==="toc"?headings:[];
+  return (
+   <div class:list={["ij-widget-host",!native&&"ij-shared-widget"]}
+     data-design-widget={design&&item.id!=="island-clock"?item.id:undefined}
+     data-design-island-clock={design&&item.id==="island-clock"?"true":undefined}
+     data-island-widget={item.id}
+     data-island-slot={slot}
+     data-design-profile-posts={design&&item.id==="profile"?data.stats.posts:undefined}
+     data-design-profile-moments={design&&item.id==="profile"?data.latestMoments.length:undefined}
+     data-design-profile-days={design&&item.id==="profile"?data.stats.days:undefined}
+     {...widgetItemHostAttrs(item)}
+     data-widget-collapsed={item.defaultCollapsed?"true":undefined}>
+    {native ? (preview
+      ? <IslandSideWidgets item={item} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} isPreview />
+      : <IslandSideWidgets client:load item={item} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} />
+    ) : <UniversalWidgetRenderer item={item as PageWidgetItem} />}
+   </div>
+  );
+ })}
+ </div>
+ );
+})}
+
+<style is:global>
+/* Shared fallback cards keep island colors and spacing without changing existing native widgets. */
+html[data-site-theme="island-journal"] .ij-widget-host {width:100%;min-width:0;box-sizing:border-box}
+html[data-site-theme="island-journal"] .ij-widget-host > :is(astro-island,widget-layout,friend-site-copy) {display:block;width:100%;min-width:0}
+html[data-site-theme="island-journal"] .ij-widget-host:not(.ij-shared-widget):not(:has(.ij-widget-card)){display:none}
+html[data-site-theme="island-journal"] .ij-col-flow:not(:has(.ij-widget-host:not([hidden]))),html[data-site-theme="island-journal"] .ij-col-sticky:not(:has(.ij-widget-host:not([hidden]))){display:none}
+html[data-site-theme="island-journal"] .ij-shared-widget {
+ --card-bg:var(--ij-paper);--surface:var(--ij-paper);--surface-container:var(--ij-paper-warm);--surface-container-low:var(--ij-paper-warm);--surface-container-high:var(--ij-paper-deep);--surface-container-highest:var(--ij-paper-deep);--on-surface:var(--ij-ink-strong);--on-surface-variant:var(--ij-ink-soft);--primary:var(--ij-mint);--outline:var(--ij-border);--outline-variant:var(--ij-border);--wc3-accent:var(--ij-mint);--wc3-accent-bg:var(--ij-border);--m3-card-bg:var(--ij-paper);--m3e-space-2:8px;--m3e-space-4:16px;--m3e-type-title-medium:700 14px/1.5 inherit;
+}
+html[data-site-theme="island-journal"] .ij-shared-widget :is(.wc3-card,.m3-card,.wpc-card,.card-base) {
+ color:var(--ij-ink);background:var(--ij-paper);border:1px solid var(--ij-border);border-radius:22px;box-shadow:var(--ij-shadow-card);min-width:0;box-sizing:border-box
+}
+html[data-site-theme="island-journal"] .ij-shared-widget .wc3-card{padding:16px 18px}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-surface="glass"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {
+ background:color-mix(in srgb,var(--ij-paper) 72%,transparent)!important;backdrop-filter:blur(14px) saturate(1.3);border-color:color-mix(in srgb,var(--ij-mint) 22%,var(--ij-border))!important
+}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-surface="borderless"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {border-color:transparent!important;box-shadow:none!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-surface="flat"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {box-shadow:none!important;background:color-mix(in srgb,var(--ij-mint) 6%,var(--ij-paper))!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-bg="transparent"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {background:transparent!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-bg="inherit"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {background:var(--ij-paper)!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-bg="color"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {background:color-mix(in srgb,var(--wbg-color) var(--wbg-alpha,92%),var(--ij-paper))!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host:is([data-widget-bg="gradient"],[data-widget-bg="image"]) :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base){position:relative;isolation:isolate;background:var(--ij-paper)!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host:is([data-widget-bg="gradient"],[data-widget-bg="image"]) :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{content:""!important;position:absolute!important;inset:0!important;z-index:-1!important;pointer-events:none;border-radius:inherit;box-shadow:none!important;opacity:var(--wbg-opacity,1);clip-path:inset(0 round 22px)}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-bg="gradient"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{background:var(--wbg-grad-light)!important}
+html[data-site-theme="island-journal"].dark .ij-widget-host.ij-widget-host[data-widget-bg="gradient"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{background:var(--wbg-grad-dark)!important}
+html[data-site-theme="island-journal"] .ij-widget-host.ij-widget-host[data-widget-bg="image"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{background:linear-gradient(var(--ij-bg-direction,90deg),color-mix(in srgb,var(--ij-paper) var(--wbg-veil-pct,72%),transparent),color-mix(in srgb,var(--ij-paper) calc(var(--wbg-veil-pct,72%)*.25),transparent)),var(--wbg-image) var(--wbg-position,100% 50%)/var(--wbg-size,cover) no-repeat!important;filter:blur(var(--wbg-blur,0px))}
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-bg-pos="left"]{--ij-bg-direction:270deg}
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-bg-pos="center"],html[data-site-theme="island-journal"] .ij-widget-host[data-widget-bg-pos="cover"]{--ij-bg-direction:180deg}
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-bg-pos="cover"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{background:linear-gradient(color-mix(in srgb,var(--ij-paper) var(--wbg-veil-pct,72%),transparent),color-mix(in srgb,var(--ij-paper) var(--wbg-veil-pct,72%),transparent)),var(--wbg-image) var(--wbg-position,50% 50%)/var(--wbg-size,cover) no-repeat!important}
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-collapsed="true"] .ij-widget-card:has(>.ij-widget-head)>:not(.ij-widget-head),
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-collapsed="true"] .wc3-card>:not(:first-child),
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-collapsed="true"] .collapse-wrapper{display:none!important}
+html[data-site-theme="island-journal"] .ij-widget-host[data-widget-default-collapsed="true"] :is(.ij-widget-head,.widget-layout__header,.wc3-card>:first-child){cursor:pointer}
+@media(min-width:1024px){html[data-site-theme="island-journal"] .ij-widget-host[data-hide-desktop="true"]{display:none!important}}
+@media(min-width:768px) and (max-width:1023.98px){html[data-site-theme="island-journal"] .ij-widget-host[data-hide-tablet="true"]{display:none!important}}
+@media(max-width:767.98px){html[data-site-theme="island-journal"] .ij-widget-host[data-hide-mobile="true"]{display:none!important}}
+@media(max-width:599px){html[data-site-theme="island-journal"] .ij-widget-host[data-widget-bg-mobile-hide="true"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base)::before{display:none!important}}
+</style>
+
+<script>
+function bindIslandWidgetHostSettings(){
+ document.querySelectorAll<HTMLElement>(".ij-widget-host[data-widget-custom-title].ij-shared-widget").forEach(host=>{
+  const title=host.dataset.widgetCustomTitle;
+  const el=host.querySelector<HTMLElement>(".widget-layout__header span,.wc3-card h3,.wc3-card [class$='-widget-title'],.wc3-card [class$='-side-title'],.ae-card-title");
+  if(title&&el&&el.textContent!==title)el.textContent=title;
+ });
+ document.querySelectorAll<HTMLElement>(".ij-widget-host[data-widget-default-collapsed='true']").forEach(host=>{
+  if(host.dataset.collapseBound)return;
+  const header=host.querySelector<HTMLElement>(".ij-widget-head,.widget-layout__header,.wc3-card > :first-child");
+  if(!header)return;
+  host.dataset.collapseBound="true";
+  const toggle=()=>{const collapsed=host.dataset.widgetCollapsed!=="true";host.dataset.widgetCollapsed=String(collapsed);header.setAttribute("aria-expanded",String(!collapsed));};
+  header.setAttribute("aria-expanded",String(host.dataset.widgetCollapsed!=="true"));header.setAttribute("tabindex","0");
+  header.addEventListener("click",event=>{if(!(event.target as Element)?.closest("a,button,input,select,textarea"))toggle();});
+  header.addEventListener("keydown",event=>{if(event.target===header&&(event.key==="Enter"||event.key===" ")){event.preventDefault();toggle();}});
+ });
+}
+bindIslandWidgetHostSettings();
+document.addEventListener("astro:page-load",bindIslandWidgetHostSettings);
+</script>

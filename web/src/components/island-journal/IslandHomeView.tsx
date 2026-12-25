@@ -13,6 +13,9 @@ interface IslandHomeViewProps {
 	pageSize: number;
 	totalPosts: number;
 	showHomeCarousel?: boolean;
+	showCategoryBar?: boolean;
+	centerCardInstances?: Record<string, string>;
+	designPreview?: boolean;
 }
 
 const CARD_PATTERNS: NonNullable<CardProps["pattern"]>[] = [
@@ -36,6 +39,9 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 	pageSize,
 	totalPosts,
 	showHomeCarousel = true,
+	showCategoryBar = true,
+	centerCardInstances = {},
+	designPreview = false,
 }) => {
 	const [activeCat, setActiveCat] = useState<string>("");
 
@@ -75,7 +81,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 					</div>
 				</div>
 
-				{categories.length > 0 && (
+				{showCategoryBar && categories.length > 0 && (
 					<div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginTop: 14 }}>
 						<Tag
 							size="small"
@@ -106,7 +112,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 					<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 					<div className="ij-torn-card">
 						<Carousel
-							autoplay={featuredPosts.length > 1}
+							autoplay={!designPreview && featuredPosts.length > 1}
 							interval={5500}
 							loop={true}
 							showArrows={featuredPosts.length > 1}
@@ -209,7 +215,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 						const pattern = CARD_PATTERNS[idx % CARD_PATTERNS.length];
 						const readMin = Math.max(1, Math.ceil((post.words || 250) / 250));
 						return (
-							<Card key={post.slug} pattern={pattern} hoverable className="ij-post-card">
+							<Card key={post.slug} pattern={pattern} hoverable className="ij-post-card" data-center-card="home-post-card" data-center-card-instance={centerCardInstances[post.slug]}>
 								{post.image && (
 									<a href={post.url} className="ij-post-cover-wrap">
 										<img src={post.image} alt={post.title} loading="lazy" referrerPolicy="no-referrer" />

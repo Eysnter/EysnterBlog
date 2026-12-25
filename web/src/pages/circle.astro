@@ -37,7 +37,7 @@ const [circleRaw, liveProfile] = await Promise.all([
 	requestProfile(Astro.request),
 ]);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
-const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const circleWidgets = resolvePageWidgets(appearance, "circle");
 const gridMod = wc3GridModifier(circleWidgets);
 
@@ -71,7 +71,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="circle">
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="circle" centerCardInstances={design ? [] : articles.map(row=>cardInstanceId("circle-article",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 		<IslandCircleView
 			client:load
 			stats={stats}
@@ -83,6 +83,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 			}))}
 			articles={articles.map((a) => ({
 				id: a.id,
+				centerCardInstance: design ? undefined : cardInstanceId("circle-article", a.id),
 				title: a.title,
 				link: a.article_url,
 				summary: a.summary || "",
