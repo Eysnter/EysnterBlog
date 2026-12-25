@@ -118,6 +118,7 @@ export interface IslandDedicatedData {
 		lastSyncAt?: string | null;
 		sources: { name: string; avatar?: string; count: number; latest?: string }[];
 		unsubscribed: string[];
+		dailyCounts?: { label: string; count: number }[];
 	};
 	music?: {
 		playlistCount: number;
@@ -140,6 +141,9 @@ export interface IslandDedicatedData {
 	};
 	analytics?: {
 		isDemo?: boolean;
+		hasReport?: boolean;
+		stateKind?: "ready" | "demo" | "disabled" | "unavailable" | "preview";
+		days?: number;
 		online: number | null;
 		todayPv: number;
 		todayUv: number;
@@ -147,11 +151,19 @@ export interface IslandDedicatedData {
 		yesterdayUv: number;
 		rangePv: number;
 		rangeUv: number;
+		previousPv?: number;
+		previousUv?: number;
 		allTimePv: number;
 		allTimeUv: number;
+		averageDuration?: number;
+		bounceRate?: number | null;
+		geoAvailable?: boolean;
 		diaryCount: number;
 		albumCount: number;
 		photoCount: number;
+		trend?: { date: string; pageviews: number; visitors: number }[];
+		activity?: { day: number; hour: number; count: number }[];
+		contentActivity?: string[];
 		popular: IslandRankRow[];
 		sources: IslandRankRow[];
 		devices: IslandRankRow[];

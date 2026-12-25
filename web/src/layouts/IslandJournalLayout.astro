@@ -300,8 +300,27 @@ if (needCircle) {
 				{ name: "雨雪冰屋", count: 8, latest: "2026-01-14" },
 			],
 			unsubscribed: ["示例小站"],
+			dailyCounts: [
+				{ label: "01-14", count: 2 },
+				{ label: "01-15", count: 1 },
+				{ label: "01-16", count: 3 },
+				{ label: "01-17", count: 2 },
+				{ label: "01-18", count: 4 },
+				{ label: "01-19", count: 2 },
+				{ label: "01-20", count: 3 },
+			],
 		};
 	} else if (circleRaw) {
+		const cArticles = Array.isArray(circleRaw.articles) ? circleRaw.articles : [];
+		const monthOrDay = new Map<string, number>();
+		for (const a of cArticles) {
+			const k = String(a.published_at || "").slice(0, 7);
+			if (/^\d{4}-\d{2}$/.test(k)) monthOrDay.set(k, (monthOrDay.get(k) || 0) + 1);
+		}
+		const dailyCounts = [...monthOrDay.entries()]
+			.sort((a, b) => a[0].localeCompare(b[0]))
+			.slice(-6)
+			.map(([k, count]) => ({ label: `${k.slice(5)}月`, count }));
 		dedicated.circle = {
 			totalArticles: circleRaw.stats?.total_articles || 0,
 			subscribedFriends: circleRaw.stats?.subscribed_friends || 0,
@@ -317,6 +336,7 @@ if (needCircle) {
 			unsubscribed: (Array.isArray(circleRaw.unsubscribed) ? circleRaw.unsubscribed : []).map((u) =>
 				typeof u === "string" ? u : u.name,
 			),
+			dailyCounts,
 		};
 	}
 }
@@ -442,8 +462,31 @@ if (needAnalytics) {
 	}
 	const monthlyRhythm = [...monthMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6).map(([month, count]) => ({ month, count }));
 	const isPreviewDemo = Boolean(adminPreview) && !report;
+	const previewTrend = isPreviewDemo
+		? Array.from({ length: 14 }, (_, i) => {
+				const pv = 38 + ((i * 19 + 11) % 54);
+				return { date: `2026-01-${String(i + 7).padStart(2, "0")}`, pageviews: pv, visitors: Math.round(pv * 0.46) };
+			})
+		: [];
+	const previewActivity = isPreviewDemo
+		? Array.from({ length: 168 }, (_, i) => ({
+				day: Math.floor(i / 24),
+				hour: i % 24,
+				count: i % 7 === 0 ? 0 : ((i * 11 + 5) % 18) + 2,
+			}))
+		: [];
+	const contentActivityRaw = Array.isArray((siteSummaryRaw as { content_activity?: string[] } | null)?.content_activity)
+		? ((siteSummaryRaw as { content_activity?: string[] }).content_activity ?? [])
+		: [];
+	const fallbackContentActivity =
+		contentActivityRaw.length > 0
+			? contentActivityRaw
+			: posts.map((p) => p.published).filter(Boolean);
 	dedicated.analytics = {
 		isDemo: isPreviewDemo || dashboardState?.kind === "demo",
+		hasReport: Boolean(report) || isPreviewDemo,
+		stateKind: dashboardState?.kind ?? (isPreviewDemo ? "demo" : "unavailable"),
+		days: report?.days ?? 30,
 		online: report ? report.online : isPreviewDemo ? 6 : null,
 		todayPv: last?.pageviews ?? (isPreviewDemo ? 68 : 0),
 		todayUv: last?.visitors ?? (isPreviewDemo ? 31 : 0),
@@ -451,11 +494,21 @@ if (needAnalytics) {
 		yesterdayUv: prev?.visitors ?? (isPreviewDemo ? 23 : 0),
 		rangePv: report?.pageviews ?? (isPreviewDemo ? 1795 : 0),
 		rangeUv: report?.visitors ?? (isPreviewDemo ? 811 : 0),
+		previousPv: report?.previousPageviews ?? (isPreviewDemo ? 1520 : 0),
+		previousUv: report?.previousVisitors ?? (isPreviewDemo ? 718 : 0),
 		allTimePv: report?.allTimePageviews ?? (isPreviewDemo ? 8460 : 0),
 		allTimeUv: report?.allTimeVisitors ?? (isPreviewDemo ? 2853 : 0),
+		averageDuration: report?.averageDuration ?? (isPreviewDemo ? 94 : 0),
+		bounceRate: report?.bounceRate ?? (isPreviewDemo ? 38 : null),
+		geoAvailable: report ? report.geoAvailable : isPreviewDemo,
 		diaryCount: siteSummaryRaw?.diary_count || latestMoments.length,
 		albumCount: siteSummaryRaw?.album_count || 0,
 		photoCount: siteSummaryRaw?.photo_count || 0,
+		trend: report
+			? report.trend.slice(-30).map((t) => ({ date: t.date, pageviews: t.pageviews, visitors: t.visitors }))
+			: previewTrend,
+		activity: report?.activity ?? previewActivity,
+		contentActivity: fallbackContentActivity,
 		popular: report
 			? report.articles.length > 0
 				? report.articles.map((a) => ({ name: a.title, count: a.pageviews, href: a.path }))
@@ -465,12 +518,13 @@ if (needAnalytics) {
 						{ name: "首页 /", count: 460, href: "/" },
 						{ name: "归档 /archive/", count: 138, href: "/archive/" },
 						{ name: "友人账 /friends/", count: 94, href: "/friends/" },
+						{ name: "音乐馆 /music/", count: 76, href: "/music/" },
 					]
 				: [],
-		sources: report?.sources || (isPreviewDemo ? [{ name: "直接访问", count: 240 }, { name: "GitHub", count: 84 }, { name: "Google", count: 62 }] : []),
+		sources: report?.sources || (isPreviewDemo ? [{ name: "直接访问", count: 240 }, { name: "GitHub", count: 84 }, { name: "Google", count: 62 }, { name: "Bilibili", count: 38 }] : []),
 		devices: report?.devices || (isPreviewDemo ? [{ name: "Desktop", count: 240 }, { name: "Mobile", count: 120 }, { name: "Tablet", count: 24 }] : []),
-		browsers: report?.browsers || (isPreviewDemo ? [{ name: "Chrome", count: 160 }, { name: "Edge", count: 72 }, { name: "Safari", count: 58 }] : []),
-		regions: report?.countries || (isPreviewDemo ? [{ name: "中国", count: 240 }, { name: "日本", count: 60 }, { name: "新加坡", count: 28 }] : []),
+		browsers: report?.browsers || (isPreviewDemo ? [{ name: "Chrome", count: 160 }, { name: "Edge", count: 72 }, { name: "Safari", count: 58 }, { name: "Firefox", count: 24 }] : []),
+		regions: report?.countries || (isPreviewDemo ? [{ name: "广东", count: 112 }, { name: "北京", count: 84 }, { name: "浙江", count: 68 }, { name: "江苏", count: 54 }, { name: "上海", count: 46 }] : []),
 		monthlyRhythm,
 		recentPosts: posts.slice(0, 5).map((p) => ({
 			title: p.title,
