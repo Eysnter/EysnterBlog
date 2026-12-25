@@ -16,7 +16,7 @@ const textUrl=(v:unknown):string=>{
  * admin settings, external links, cursor scripts or untrusted remote asset URLs. */
 export function liveAppearanceDraft(raw:unknown){
  const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion');
- const island=pick(s.island,'accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor');
+ const island=pick(s.island,'accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor chartTooltipMode');
  const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);
@@ -43,7 +43,7 @@ export function liveAppearanceDraft(raw:unknown){
   const out:Dict={};
   for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){
    const data=object(object(rawCfg)[key]);
-   if(Array.isArray(data.left)&&Array.isArray(data.right))out[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]));
+   if(Array.isArray(data.left)&&Array.isArray(data.right))out[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle chartTooltipMode');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]));
   }
   return out;
  };

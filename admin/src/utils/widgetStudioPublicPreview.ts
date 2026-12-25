@@ -398,7 +398,7 @@ function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  const draft=liveAppearanceDraft(appearance);
  const siteTheme:StudioSiteTheme=!articleOnly&&draft.theme.siteTheme==='island-journal'?'island-journal':'shirone';
   const customIds=Array.isArray(draft.customWidgets)?draft.customWidgets.map(w=>String((w as Record<string,unknown>).id||'')).filter((id):id is PageWidgetId=>/^custom:[a-z0-9_-]{1,32}$/.test(id)):[];
-  const supplied=(siteTheme==='island-journal'&&draft.islandPageWidgets?.[scope]?draft.islandPageWidgets[scope]:draft.pageWidgets[scope]) as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string}[]}|undefined;
+  const supplied=(siteTheme==='island-journal'&&draft.islandPageWidgets?.[scope]?draft.islandPageWidgets[scope]:draft.pageWidgets[scope]) as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string}[]}|undefined;
  const current=[...(supplied?.left||[]),...(supplied?.right||[])];
  const layout=articleOnly?{left:[],right:[]}:fixedLayout(scope,current.map(item=>item.id),customIds);
  const scopes=CENTER_CARD_CATALOG.filter(card=>card.scope===scope).map(card=>card.id);
@@ -411,6 +411,7 @@ function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
   if(found&&found.customTitle)(item as Record<string,unknown>).customTitle=found.customTitle;
   if(found&&found.defaultCollapsed)(item as Record<string,unknown>).defaultCollapsed=true;
   if(found&&found.surfaceStyle)(item as Record<string,unknown>).surfaceStyle=found.surfaceStyle;
+  if(found&&found.chartTooltipMode)(item as Record<string,unknown>).chartTooltipMode=found.chartTooltipMode;
  }
  // Sample only selected sidebar widgets using the actual SSR renderer, while
  // the canvas applies the draft positions itself. Use reference presentation for

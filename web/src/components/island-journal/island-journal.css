@@ -1802,6 +1802,171 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 	color: var(--ij-ink-soft);
 }
 
+/* Stage wrapper for modes 2/3/4 overlays */
+.ij-chart-stage {
+	position: relative;
+}
+
+/* Mode 2: Original-style Floating Card, strictly placed in opposite quadrant from pointer */
+.ij-chart-float {
+	position: absolute;
+	z-index: 15;
+	min-width: 124px;
+	max-width: 162px;
+	padding: 8px 10px;
+	border-radius: 13px;
+	background: color-mix(in srgb, var(--ij-paper) 95%, transparent);
+	border: 1.5px solid var(--ij-border-strong);
+	box-shadow: 0 10px 24px rgba(92, 68, 38, 0.16);
+	pointer-events: none;
+	font-size: 11.5px;
+	color: var(--ij-ink);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+.ij-chart-float.is-locked {
+	border-color: var(--ij-mint);
+}
+
+.ij-chart-float__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding-bottom: 5px;
+	margin-bottom: 5px;
+	border-bottom: 1px solid var(--ij-border);
+	color: var(--ij-ink-strong);
+	font-size: 12px;
+}
+
+.ij-chart-float__rows {
+	display: grid;
+	gap: 4px;
+}
+
+.ij-chart-float__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.ij-chart-float__lbl {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	color: var(--ij-ink-soft);
+}
+
+.ij-chart-float__lbl span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ij-chart-float__val {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 4px;
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.ij-chart-float__val strong {
+	font-weight: 900;
+	color: var(--ij-ink-strong);
+}
+
+.ij-chart-float__val small {
+	font-size: 10px;
+	font-weight: 800;
+	color: var(--ij-mint);
+}
+
+/* Mode 3: Top-right Mini Corner Pill + Click-Locked Drawer */
+.ij-chart-corner-pill {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	z-index: 14;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-paper) 95%, transparent);
+	border: 1px solid var(--ij-border-strong);
+	box-shadow: 0 4px 10px rgba(92, 68, 38, 0.1);
+	font-size: 11px;
+	color: var(--ij-ink-strong);
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.ij-chart-corner-pill strong {
+	font-weight: 900;
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-chart-corner-drawer {
+	margin-top: 6px;
+	padding: 8px 10px;
+	border-radius: 12px;
+	background: var(--ij-paper-warm);
+	border: 1.5px dashed var(--ij-border-strong);
+	font-size: 11.5px;
+	display: grid;
+	gap: 5px;
+}
+
+.ij-chart-corner-drawer__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 11px;
+	color: var(--ij-ink-soft);
+}
+
+.ij-chart-corner-drawer__head strong {
+	color: var(--ij-ink-strong);
+	font-size: 12px;
+}
+
+/* Mode 4: Smart Opposite-Corner Slim Pill */
+.ij-chart-smart-pill {
+	position: absolute;
+	z-index: 15;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-paper) 96%, transparent);
+	border: 1.5px solid var(--ij-border-strong);
+	box-shadow: 0 6px 16px rgba(92, 68, 38, 0.14);
+	font-size: 11.5px;
+	color: var(--ij-ink-strong);
+	pointer-events: none;
+	white-space: nowrap;
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+.ij-chart-smart-pill.is-locked {
+	border-color: var(--ij-mint);
+	background: var(--ij-mint-soft);
+}
+
+.ij-chart-smart-pill small {
+	font-size: 10.5px;
+	font-weight: 800;
+	color: var(--ij-mint);
+}
+
 /* Trend Breakdown Split (Period Metrics + Top Pages) */
 .ij-dash-trend-split {
 	display: grid;

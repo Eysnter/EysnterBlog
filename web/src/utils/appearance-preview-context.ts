@@ -43,7 +43,7 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 
 const GROUPS = {
  theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion",
- island:"accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor",
+ island:"accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor chartTooltipMode",
  banner:"desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
  layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
@@ -114,7 +114,8 @@ function pageWidgets(value:unknown):PublicAppearance{
     const vis=rawVis.desktop===false||rawVis.tablet===false||rawVis.mobile===false?{desktop:rawVis.desktop!==false,tablet:rawVis.tablet!==false,mobile:rawVis.mobile!==false}:undefined;
     const customTitle=plainString(v.customTitle,40).trim();
     const surfaceStyle=v.surfaceStyle==="glass"||v.surfaceStyle==="borderless"||v.surfaceStyle==="flat"?v.surfaceStyle:undefined;
-    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{})}];
+    const chartTooltipMode=v.chartTooltipMode==="docked"||v.chartTooltipMode==="floating"||v.chartTooltipMode==="corner"||v.chartTooltipMode==="smart"?v.chartTooltipMode:undefined;
+    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{})}];
    });
   }
   if(Array.isArray(pair.left)&&Array.isArray(pair.right))result[key]=pair;

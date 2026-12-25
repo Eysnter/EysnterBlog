@@ -1,7 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Chart, NoData, Tag, type ChartProps, type ChartTooltipContext } from "animal-island-ui";
+import type { ChartTooltipMode } from "@utils/page-widgets";
 import { IslandIcon } from "./IslandIcon";
 import type { IslandRankRow } from "./types";
+
+const IslandChartModeContext = createContext<ChartTooltipMode>("docked");
+export const IslandChartModeProvider = IslandChartModeContext.Provider;
 
 export const ISLAND_PALETTE = [
 	"#19c8b9",
@@ -80,21 +84,38 @@ export const IslandChartBox: React.FC<
 	ChartProps & {
 		compact?: boolean;
 		isPreview?: boolean;
+		tooltipMode?: ChartTooltipMode;
 	}
-> = ({ compact = false, isPreview = false, colors = ISLAND_PALETTE, height, className, type = "column", ...rest }) => {
-	const [dockedCtx, setDockedCtx] = useState<ChartTooltipContext | null>(null);
+> = ({ compact = false, isPreview = false, tooltipMode, colors = ISLAND_PALETTE, height, className, type = "column", ...rest }) => {
+	const ctxMode = useContext(IslandChartModeContext);
+	const activeMode: ChartTooltipMode = tooltipMode || ctxMode || "docked";
+
+	const [activeCtx, setActiveCtx] = useState<ChartTooltipContext | null>(null);
+	const [pointerQuad, setPointerQuad] = useState<{ x: "left" | "right"; y: "top" | "bottom" }>({
+		x: "left",
+		y: "top",
+	});
+
 	const handleSync = useCallback((next: ChartTooltipContext | null) => {
-		setDockedCtx(next);
+		setActiveCtx(next);
 	}, []);
 
-	const isSingleDial = type === "gauge" || type === "arcbar";
-	const useDockedReadout = compact && !isPreview && !isSingleDial && rest.tooltip !== false;
+	const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+		const rect = e.currentTarget.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return;
+		const rx = (e.clientX - rect.left) / rect.width;
+		const ry = (e.clientY - rect.top) / rect.height;
+		const nextX: "left" | "right" = rx < 0.5 ? "left" : "right";
+		const nextY: "top" | "bottom" = ry < 0.5 ? "top" : "bottom";
+		setPointerQuad((prev) => (prev.x === nextX && prev.y === nextY ? prev : { x: nextX, y: nextY }));
+	}, []);
+
+	const useCustomCompactTip = compact && !isPreview && rest.tooltip !== false;
 	const resolvedHeight = Math.max(180, height ?? (compact ? 184 : 260));
 
 	const resolvedTooltip = useMemo(() => {
 		if (isPreview) return false;
-		if (compact && isSingleDial) return false;
-		if (useDockedReadout) {
+		if (useCustomCompactTip) {
 			return {
 				trigger: "axis" as const,
 				crosshair: true,
@@ -103,37 +124,100 @@ export const IslandChartBox: React.FC<
 			};
 		}
 		return rest.tooltip ?? true;
-	}, [isPreview, compact, isSingleDial, useDockedReadout, handleSync, rest.tooltip]);
+	}, [isPreview, useCustomCompactTip, handleSync, rest.tooltip]);
 
-	const primaryItem = dockedCtx?.items?.[0];
-	const extraItems = dockedCtx?.items?.slice(1, 2) ?? [];
+	const primaryItem = activeCtx?.items?.[0];
+	const extraItems = activeCtx?.items?.slice(1, 3) ?? [];
+
+	// Mode 2 (floating): opposite quadrant from mouse so it NEVER touches the cursor!
+	const floatPosStyle: React.CSSProperties =
+		pointerQuad.x === "left"
+			? pointerQuad.y === "top"
+				? { right: 6, bottom: 6 }
+				: { right: 6, top: 6 }
+			: pointerQuad.y === "top"
+				? { left: 6, bottom: 6 }
+				: { left: 6, top: 6 };
+
+	// Mode 4 (smart): opposite top corner from mouse
+	const smartPosStyle: React.CSSProperties =
+		pointerQuad.x === "left" ? { right: 6, top: 6 } : { left: 6, top: 6 };
 
 	return (
-		<div className={`ij-chart-shell ${compact ? "is-compact" : ""} ${useDockedReadout ? "is-docked-tip" : ""} ${className || ""}`.trim()}>
-			<Chart
-				{...rest}
-				type={type}
-				colors={colors}
-				height={resolvedHeight}
-				animated={!isPreview}
-				entryDuration={isPreview ? 0 : 700}
-				tooltip={resolvedTooltip}
-			/>
-			{useDockedReadout && (
-				<div className={`ij-chart-readout ${dockedCtx ? "is-active" : ""} ${dockedCtx?.locked ? "is-locked" : ""}`} aria-live="polite">
-					{dockedCtx && primaryItem ? (
+		<div
+			className={`ij-chart-shell ${compact ? "is-compact" : ""} ${useCustomCompactTip ? "is-docked-tip" : ""} ${className || ""}`.trim()}
+			data-chart-tooltip-mode={compact ? activeMode : "native"}
+			onPointerMove={useCustomCompactTip && (activeMode === "floating" || activeMode === "smart") ? handlePointerMove : undefined}
+		>
+			<div className="ij-chart-stage">
+				<Chart
+					{...rest}
+					type={type}
+					colors={colors}
+					height={resolvedHeight}
+					animated={!isPreview}
+					entryDuration={isPreview ? 0 : 700}
+					tooltip={resolvedTooltip}
+				/>
+
+				{/* Mode 2: Original-style Floating Card, strictly avoiding mouse quadrant */}
+				{useCustomCompactTip && activeMode === "floating" && activeCtx && primaryItem && (
+					<div className={`ij-chart-float ${activeCtx.locked ? "is-locked" : ""}`} style={floatPosStyle} aria-live="polite">
+						<div className="ij-chart-float__head">
+							<strong>{activeCtx.name}</strong>
+							{activeCtx.locked && <span className="ij-chart-readout__lock">已锁定</span>}
+						</div>
+						<div className="ij-chart-float__rows">
+							{activeCtx.items.slice(0, 3).map((it) => (
+								<div key={it.seriesName + it.dataIndex} className="ij-chart-float__row">
+									<span className="ij-chart-float__lbl">
+										<i className="ij-chart-readout__dot" style={{ background: it.color }} aria-hidden="true" />
+										<span>{it.seriesName}</span>
+									</span>
+									<span className="ij-chart-float__val">
+										<strong>{it.formattedValue}</strong>
+										{it.percentage !== undefined && <small>{Math.round(it.percentage)}%</small>}
+									</span>
+								</div>
+							))}
+						</div>
+					</div>
+				)}
+
+				{/* Mode 3: Top-right Mini Corner Pill on hover */}
+				{useCustomCompactTip && activeMode === "corner" && activeCtx && primaryItem && (
+					<div className="ij-chart-corner-pill" aria-live="polite">
+						<i className="ij-chart-readout__dot" style={{ background: primaryItem.color }} aria-hidden="true" />
+						<span>{activeCtx.name}</span>
+						<strong>{primaryItem.formattedValue}</strong>
+					</div>
+				)}
+
+				{/* Mode 4: Smart Opposite-Corner Slim Pill */}
+				{useCustomCompactTip && activeMode === "smart" && activeCtx && primaryItem && (
+					<div className={`ij-chart-smart-pill ${activeCtx.locked ? "is-locked" : ""}`} style={smartPosStyle} aria-live="polite">
+						<i className="ij-chart-readout__dot" style={{ background: primaryItem.color }} aria-hidden="true" />
+						<strong>{activeCtx.name}</strong>
+						<span>{primaryItem.formattedValue}</span>
+						{primaryItem.percentage !== undefined && <small>{Math.round(primaryItem.percentage)}%</small>}
+					</div>
+				)}
+			</div>
+
+			{/* Mode 1: Docked Readout Bar below chart */}
+			{useCustomCompactTip && activeMode === "docked" && (
+				<div className={`ij-chart-readout ${activeCtx ? "is-active" : ""} ${activeCtx?.locked ? "is-locked" : ""}`} aria-live="polite">
+					{activeCtx && primaryItem ? (
 						<>
 							<span className="ij-chart-readout__left">
 								<i className="ij-chart-readout__dot" style={{ background: primaryItem.color }} aria-hidden="true" />
-								<strong className="ij-chart-readout__name">{dockedCtx.name}</strong>
-								{dockedCtx.locked && <span className="ij-chart-readout__lock">已锁定</span>}
+								<strong className="ij-chart-readout__name">{activeCtx.name}</strong>
+								{activeCtx.locked && <span className="ij-chart-readout__lock">已锁定</span>}
 							</span>
 							<span className="ij-chart-readout__vals">
 								<strong>{primaryItem.formattedValue}</strong>
-								{primaryItem.percentage !== undefined && (
-									<small>{Math.round(primaryItem.percentage)}%</small>
-								)}
-								{extraItems.map((ex) => (
+								{primaryItem.percentage !== undefined && <small>{Math.round(primaryItem.percentage)}%</small>}
+								{extraItems.slice(0, 1).map((ex) => (
 									<span key={ex.seriesName} className="ij-chart-readout__extra">
 										<i className="ij-chart-readout__dot" style={{ background: ex.color }} aria-hidden="true" />
 										<b>{ex.formattedValue}</b>
@@ -144,6 +228,30 @@ export const IslandChartBox: React.FC<
 					) : (
 						<span className="ij-chart-readout__idle">悬停图形查看明细 · 点击可锁定</span>
 					)}
+				</div>
+			)}
+
+			{/* Mode 3: Expanded Locked Drawer below chart ONLY when clicked */}
+			{useCustomCompactTip && activeMode === "corner" && activeCtx?.locked && primaryItem && (
+				<div className="ij-chart-corner-drawer" aria-live="polite">
+					<div className="ij-chart-corner-drawer__head">
+						<strong>已锁定：{activeCtx.name}</strong>
+						<span>再点一次或按 Esc 解锁</span>
+					</div>
+					<div className="ij-chart-float__rows">
+						{activeCtx.items.slice(0, 3).map((it) => (
+							<div key={it.seriesName + it.dataIndex} className="ij-chart-float__row">
+								<span className="ij-chart-float__lbl">
+									<i className="ij-chart-readout__dot" style={{ background: it.color }} aria-hidden="true" />
+									<span>{it.seriesName}</span>
+								</span>
+								<span className="ij-chart-float__val">
+									<strong>{it.formattedValue}</strong>
+									{it.percentage !== undefined && <small>{Math.round(it.percentage)}%</small>}
+								</span>
+							</div>
+						))}
+					</div>
 				</div>
 			)}
 		</div>

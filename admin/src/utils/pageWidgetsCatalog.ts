@@ -60,6 +60,24 @@ export type PageWidgetId =
 
 export type CustomWidgetId = `custom:${string}`;
 export type WidgetSurfaceStyle = 'default' | 'glass' | 'borderless' | 'flat';
+export type ChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
+
+export const CHART_WIDGET_IDS = new Set<string>([
+  'dash-content',
+  'dash-traffic',
+  'dash-devices',
+  'dash-browsers',
+  'dash-sources',
+  'dash-status',
+  'skill-summary',
+  'skill-levels',
+  'skill-categories',
+  'friend-stats',
+  'friend-status',
+  'circle-stats',
+  'music-overview',
+  'music-categories',
+]);
 
 export interface WidgetVisibility {
   desktop?: boolean;
@@ -316,6 +334,7 @@ export interface PageWidgetItem {
   customTitle?: string;
   defaultCollapsed?: boolean;
   surfaceStyle?: WidgetSurfaceStyle;
+  chartTooltipMode?: ChartTooltipMode;
 }
 
 export interface PageWidgetLayout {
@@ -1036,6 +1055,14 @@ export function normalizeAdminPageWidgets(
         }
         if (rec.surfaceStyle === 'glass' || rec.surfaceStyle === 'borderless' || rec.surfaceStyle === 'flat') {
           next.surfaceStyle = rec.surfaceStyle;
+        }
+        if (
+          rec.chartTooltipMode === 'docked' ||
+          rec.chartTooltipMode === 'floating' ||
+          rec.chartTooltipMode === 'corner' ||
+          rec.chartTooltipMode === 'smart'
+        ) {
+          next.chartTooltipMode = rec.chartTooltipMode;
         }
         out.push(next);
       }

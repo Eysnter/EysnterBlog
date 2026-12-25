@@ -17,13 +17,15 @@ import {
   Upload,
 } from 'lucide-react';
 import { getAuthToken } from '../config/api';
-import type {
-  CustomWidgetDef,
-  CustomWidgetId,
-  PageWidgetItem,
-  PageWidgetScope,
-  WidgetSurfaceStyle,
-  WidgetVisibility,
+import {
+  CHART_WIDGET_IDS,
+  type ChartTooltipMode,
+  type CustomWidgetDef,
+  type CustomWidgetId,
+  type PageWidgetItem,
+  type PageWidgetScope,
+  type WidgetSurfaceStyle,
+  type WidgetVisibility,
 } from '../utils/pageWidgetsCatalog';
 
 export type DashboardSectionId = 'metrics' | 'trend' | 'rhythm' | 'activity' | 'donuts' | 'map';
@@ -331,6 +333,27 @@ export function WidgetAppearanceTweaks({
           <option value="flat">柔底扁平无阴影</option>
         </select>
       </label>
+
+      {CHART_WIDGET_IDS.has(item.id) && (
+        <label className="wbg-select-field">
+          <span>图表提示框风格（海岛主题）</span>
+          <select
+            value={item.chartTooltipMode || 'inherit'}
+            onChange={(e) => {
+              const v = e.target.value;
+              onPatch({
+                chartTooltipMode: v === 'inherit' ? undefined : (v as ChartTooltipMode),
+              });
+            }}
+          >
+            <option value="inherit">跟随海岛全局默认</option>
+            <option value="docked">① 底部固定读数条（零遮挡）</option>
+            <option value="floating">② 避让鼠标悬浮窗（原版浮卡）</option>
+            <option value="corner">③ 顶角微标 + 点击展开锁定</option>
+            <option value="smart">④ 智能对角避让小浮标</option>
+          </select>
+        </label>
+      )}
 
       <label className="ws-ctx-check" style={{ margin: '2px 0' }}>
         <input

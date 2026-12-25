@@ -27,6 +27,7 @@ export type IslandAccentId = "mint" | "peach" | "amber" | "matcha" | "lavender";
 export type IslandPaperPattern = "dots" | "grid" | "sprinkles" | "plain";
 export type IslandCardPatternMode = "colorful" | "cream" | "dashed";
 export type IslandCursorStyle = "system" | "island-default" | "island-raindrop";
+export type IslandChartTooltipMode = "docked" | "floating" | "corner" | "smart";
 
 export interface IslandThemeSettings {
 	accent: IslandAccentId;
@@ -39,6 +40,7 @@ export interface IslandThemeSettings {
 	showHomeCarousel: boolean;
 	collapseEmptySidebars: boolean;
 	cursor: IslandCursorStyle;
+	chartTooltipMode: IslandChartTooltipMode;
 }
 
 export type SiteSkinPreset = "default" | "sakura-story" | "starlight-neon" | "qinglan-scroll" | "sunset-amber" | "minimal-paper";
@@ -313,6 +315,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showHomeCarousel: true,
 		collapseEmptySidebars: false,
 		cursor: "system",
+		chartTooltipMode: "docked",
 	},
 	banner: {
 		desktopImages: [],
@@ -614,6 +617,9 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
 				? asStr(isl.cursor)
 				: DEFAULT_APPEARANCE.island.cursor) as IslandCursorStyle,
+			chartTooltipMode: (["docked", "floating", "corner", "smart"].includes(asStr(isl.chartTooltipMode))
+				? asStr(isl.chartTooltipMode)
+				: DEFAULT_APPEARANCE.island.chartTooltipMode) as IslandChartTooltipMode,
 		},
 		banner: {
 			desktopImages: asStrArray(b.desktopImages).map(rewritePublicAssetUrl).filter(Boolean),

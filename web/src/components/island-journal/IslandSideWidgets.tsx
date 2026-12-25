@@ -14,6 +14,7 @@ import {
 	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { IslandChartModeProvider } from "./IslandDataVisuals";
 import { renderIslandDedicatedWidget } from "./IslandDedicatedWidgets";
 import type { IslandCustomWidget, IslandMusicTrack, IslandSidebarData, IslandWidgetPlacement } from "./types";
 
@@ -835,5 +836,9 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		}
 	};
 
-	return renderWidget(item);
+	return (
+		<IslandChartModeProvider value={item.chartTooltipMode || data.chartTooltipMode || "docked"}>
+			{renderWidget(item)}
+		</IslandChartModeProvider>
+	);
 };

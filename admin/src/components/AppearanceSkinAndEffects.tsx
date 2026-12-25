@@ -244,6 +244,18 @@ const ISLAND_CARD_MODES: { id: IslandCardPatternMode; label: string; desc: strin
   { id: 'dashed', label: '手账虚线卡', desc: '统一暖纸底 + 手账虚线缝边' },
 ];
 
+const ISLAND_CHART_TOOLTIP_MODES: {
+  id: 'docked' | 'floating' | 'corner' | 'smart';
+  label: string;
+  badge: string;
+  desc: string;
+}[] = [
+  { id: 'docked', label: '① 底部固定读数条', badge: '零遮挡', desc: '图表下方常驻一行紧凑读数，悬停刷新、点击锁定，绝不遮挡图形' },
+  { id: 'floating', label: '② 避让鼠标悬浮窗', badge: '原版浮卡', desc: '保留精致悬浮卡片样式，永远自动躲到鼠标对侧象限，绝不碰到指针' },
+  { id: 'corner', label: '③ 顶角微标 + 点锁', badge: '极简轻盈', desc: '悬停只在右上角显示极小一行数值，点击后再在底部展开锁定详情' },
+  { id: 'smart', label: '④ 智能对角小浮标', badge: '轻量跟随', desc: '极轻单行胶囊浮窗，自动躲到鼠标对侧顶角，不占高度也不挡焦点' },
+];
+
 export function IslandThemeSettingsSection({
   settings,
   setSettings,
@@ -351,6 +363,48 @@ export function IslandThemeSettingsSection({
             <option value="island-default">海岛手账指针</option>
             <option value="island-raindrop">雨滴手账指针</option>
           </select>
+        </div>
+      </div>
+
+      <div className="appearance-field" style={{ marginBottom: 14 }}>
+        <label>侧栏图表详细提示框风格（默认全局 · 可在组件编辑器为单个图表独立覆盖）</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 8 }}>
+          {ISLAND_CHART_TOOLTIP_MODES.map((m) => {
+            const active = (island.chartTooltipMode || 'docked') === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => patchIsland({ chartTooltipMode: m.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                  background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 4,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <strong style={{ fontSize: 12.5 }}>{m.label}</strong>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      padding: '1px 6px',
+                      borderRadius: 999,
+                      background: active ? 'var(--primary-600, #7751b4)' : 'var(--bg-secondary, #f3f4f6)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {m.badge}
+                  </span>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{m.desc}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

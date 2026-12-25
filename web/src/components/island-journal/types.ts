@@ -188,4 +188,5 @@ export interface IslandSidebarData {
 	leftWidgets: IslandWidgetPlacement[];
 	rightWidgets: IslandWidgetPlacement[];
 	dedicated?: IslandDedicatedData;
+	chartTooltipMode?: "docked" | "floating" | "corner" | "smart";
 }

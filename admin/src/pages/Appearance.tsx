@@ -130,6 +130,7 @@ export type IslandAccentId = 'mint' | 'peach' | 'amber' | 'matcha' | 'lavender';
 export type IslandPaperPattern = 'dots' | 'grid' | 'sprinkles' | 'plain';
 export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
 export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
+export type IslandChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
 
 export interface IslandThemeSettings {
   accent: IslandAccentId;
@@ -142,6 +143,7 @@ export interface IslandThemeSettings {
   showHomeCarousel: boolean;
   collapseEmptySidebars: boolean;
   cursor: IslandCursorStyle;
+  chartTooltipMode: IslandChartTooltipMode;
 }
 
 export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
@@ -155,6 +157,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   showHomeCarousel: true,
   collapseEmptySidebars: false,
   cursor: 'system',
+  chartTooltipMode: 'docked',
 };
 
 export interface AppearanceSettings {

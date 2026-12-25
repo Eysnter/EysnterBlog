@@ -89,6 +89,7 @@ export interface WidgetCardBg {
 }
 
 export type WidgetSurfaceStyle = "default" | "glass" | "borderless" | "flat";
+export type ChartTooltipMode = "docked" | "floating" | "corner" | "smart";
 
 export interface WidgetVisibility {
 	desktop?: boolean;
@@ -116,6 +117,7 @@ export interface PageWidgetItem {
 	customTitle?: string;
 	defaultCollapsed?: boolean;
 	surfaceStyle?: WidgetSurfaceStyle;
+	chartTooltipMode?: ChartTooltipMode;
 }
 
 export function sanitizeWidgetVisibility(raw: unknown): WidgetVisibility | undefined {
@@ -639,6 +641,14 @@ function sanitizeColumn(
 		}
 		if (obj.surfaceStyle === "glass" || obj.surfaceStyle === "borderless" || obj.surfaceStyle === "flat") {
 			item.surfaceStyle = obj.surfaceStyle;
+		}
+		if (
+			obj.chartTooltipMode === "docked" ||
+			obj.chartTooltipMode === "floating" ||
+			obj.chartTooltipMode === "corner" ||
+			obj.chartTooltipMode === "smart"
+		) {
+			item.chartTooltipMode = obj.chartTooltipMode;
 		}
 		out.push(item);
 	}

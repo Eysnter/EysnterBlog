@@ -8,11 +8,13 @@ import {
 	ISLAND_WARM_PALETTE,
 	IslandActivityHeatmap,
 	IslandChartBox,
+	IslandChartModeProvider,
 	IslandChinaMap,
 	IslandColorLegend,
 	IslandRhythmHeatmap,
 	formatCompactNum,
 } from "./IslandDataVisuals";
+import type { ChartTooltipMode } from "@utils/page-widgets";
 import type { DashboardDays, DashboardState, Rank } from "@utils/public-analytics-dashboard";
 import type { DashboardSectionPref } from "@utils/appearance";
 
@@ -32,6 +34,7 @@ interface IslandDashboardViewProps {
 	sideWidgetIds?: string[];
 	contentActivity?: string[];
 	designPreview?: boolean;
+	chartTooltipMode?: ChartTooltipMode;
 }
 
 const DEFAULT_SECTIONS: DashboardSectionPref[] = [
@@ -77,6 +80,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	sideWidgetIds = [],
 	contentActivity = [],
 	designPreview = false,
+	chartTooltipMode = "docked",
 }) => {
 	const report = state.kind === "ready" || state.kind === "demo" ? state.report : null;
 	const sideSet = new Set(sideWidgetIds);
@@ -475,6 +479,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	};
 
 	return (
+		<IslandChartModeProvider value={chartTooltipMode}>
 		<div className="ij-dash-root">
 			{/* Torn-paper Telemetry Header */}
 			<div className="ij-tape-wrap">
@@ -579,5 +584,6 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				</div>
 			</Card>
 		</div>
+		</IslandChartModeProvider>
 	);
 };
