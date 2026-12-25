@@ -1,7 +1,9 @@
 {
-  "name": "witchcat-web-bd",
+  "name": "eysnter-blog-admin",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.1.0",
+  "description": "EysnterBlog Cozy Admin Studio — 双主题个人博客后台工作台",
+  "homepage": "https://blog.eysnter.cn/",
   "type": "module",
   "scripts": {
     "dev": "vite",

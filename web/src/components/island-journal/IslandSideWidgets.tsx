@@ -50,6 +50,9 @@ interface IslandSideWidgetsProps {
 	data: IslandSidebarData;
 	headings?: IslandHeading[];
 	isPostPage?: boolean;
+	showHudClock?: boolean;
+	collapseEmptySidebars?: boolean;
+	isPreview?: boolean;
 }
 
 const MiniMusicWidget: React.FC<{ tracks: IslandMusicTrack[]; title?: string }> = ({ tracks, title }) => {
@@ -342,13 +345,40 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 	data,
 	headings = [],
 	isPostPage = false,
+	showHudClock = true,
+	collapseEmptySidebars = false,
+	isPreview = false,
 }) => {
 	const [selectedDate, setSelectedDate] = useState<string>("");
 	const [mounted, setMounted] = useState(false);
+	const [activeSlug, setActiveSlug] = useState<string>(headings[0]?.slug || "");
 
 	useEffect(() => {
 		setMounted(true);
 	}, []);
+
+	useEffect(() => {
+		if (!isPostPage || headings.length === 0) return;
+		const targets = headings
+			.filter((h) => h.depth >= 1 && h.depth <= 3)
+			.map((h) => document.getElementById(h.slug))
+			.filter((el): el is HTMLElement => Boolean(el));
+		if (targets.length === 0) return;
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const visible = entries
+					.filter((e) => e.isIntersecting)
+					.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+				if (visible.length > 0 && visible[0].target.id) {
+					setActiveSlug(visible[0].target.id);
+				}
+			},
+			{ rootMargin: "-90px 0px -65% 0px", threshold: [0, 1] },
+		);
+		targets.forEach((el) => observer.observe(el));
+		return () => observer.disconnect();
+	}, [isPostPage, headings]);
 
 	const calendarEvents = useMemo<CalendarEvent[]>(() => {
 		return data.calendarEvents.map((ev, idx) => ({
@@ -385,7 +415,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		if (side === "right" && isPostPage && headings.length > 0) {
 			pushUnique({ id: "toc" });
 		}
-		if (side === "right") {
+		if (side === "right" && showHudClock) {
 			pushUnique({ id: "island-clock" });
 		}
 
@@ -403,19 +433,19 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			pushUnique(item);
 		}
 
-		// Graceful defaults if a column was left empty
-		if (out.length === 0 && side === "left") {
+		// Graceful defaults if a column was left empty (unless Admin chose to collapse empty sidebars)
+		if (!collapseEmptySidebars && out.length === 0 && side === "left") {
 			pushUnique({ id: "profile" });
 			if (data.profile.announcement) pushUnique({ id: "announcement" });
 			if (data.categories.length > 0) pushUnique({ id: "categories" });
 		}
-		if (out.length <= 1 && side === "right") {
+		if (!collapseEmptySidebars && out.length <= (showHudClock ? 1 : 0) && side === "right") {
 			pushUnique({ id: "stats" });
 			if (!isPostPage) pushUnique({ id: "calendar" });
 			if (data.tags.length > 0) pushUnique({ id: "tags" });
 		}
 		return out;
-	}, [configuredList, side, isPostPage, headings.length, data.profile.announcement, data.categories.length, data.tags.length]);
+	}, [configuredList, side, isPostPage, headings.length, showHudClock, collapseEmptySidebars, data.profile.announcement, data.categories.length, data.tags.length]);
 
 	const renderWidget = (w: IslandWidgetPlacement) => {
 		const id = w.id;
@@ -541,6 +571,11 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div style={{ display: "flex", justifyContent: "center", minHeight: 112, alignItems: "center" }}>
 							{mounted ? (
 								<Time variant="game" locale="zh-cn" />
+							) : isPreview ? (
+								<div style={{ textAlign: "center", display: "grid", gap: 4 }}>
+									<div style={{ fontSize: 28, fontWeight: 900, color: "var(--ij-ink-strong)", letterSpacing: "0.04em" }}>14:30</div>
+									<div style={{ fontSize: 12, fontWeight: 700, color: "var(--ij-ink-soft)" }}>海岛实时手账时刻</div>
+								</div>
 							) : (
 								<span style={{ fontSize: 13, color: "var(--ij-ink-soft)" }}>岛屿报时同步中...</span>
 							)}
@@ -567,14 +602,11 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 										<a
 											key={h.slug}
 											href={`#${h.slug}`}
+											className={`ij-toc-link${activeSlug === h.slug ? " is-active" : ""}`}
 											style={{
-												display: "block",
-												padding: "5px 10px",
 												paddingLeft: `${(h.depth - 1) * 12 + 10}px`,
-												borderRadius: 10,
 												fontSize: h.depth === 2 ? 13 : 12.2,
-												fontWeight: h.depth <= 2 ? 700 : 600,
-												color: "var(--ij-ink)",
+												fontWeight: activeSlug === h.slug ? 800 : h.depth <= 2 ? 700 : 600,
 											}}
 										>
 											{h.text.replace(/#+\s*$/, "").trim()}
@@ -721,6 +753,16 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 								onChange={(date) => setSelectedDate(date)}
 								aria-label="博客创作日历"
 							/>
+						) : isPreview ? (
+							<div style={{ display: "grid", gap: 6, padding: "8px 4px", fontSize: 12.5, color: "var(--ij-ink-soft)" }}>
+								<div style={{ fontWeight: 800, color: "var(--ij-ink-strong)" }}>近期创作记录 ({data.calendarEvents.length} 篇)</div>
+								{data.calendarEvents.slice(0, 3).map((ev) => (
+									<div key={ev.url} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+										<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</span>
+										<span style={{ flexShrink: 0 }}>{ev.date}</span>
+									</div>
+								))}
+							</div>
 						) : (
 							<div style={{ minHeight: 220 }} />
 						)}

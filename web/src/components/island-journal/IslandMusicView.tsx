@@ -23,6 +23,14 @@ function fmtDur(sec?: number): string {
 	return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+type PlayMode = "order" | "single" | "shuffle";
+
+const PLAY_MODE_LABELS: Record<PlayMode, string> = {
+	order: "顺序循环",
+	single: "单曲循环",
+	shuffle: "随机漫游",
+};
+
 export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlists }) => {
 	const [activePlaylistIdx, setActivePlaylistIdx] = useState(0);
 	const [query, setQuery] = useState("");
@@ -30,6 +38,9 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 	const [playing, setPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
+	const [volume, setVolume] = useState(0.85);
+	const [muted, setMuted] = useState(false);
+	const [playMode, setPlayMode] = useState<PlayMode>("order");
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 
 	const activePlaylist = playlists[activePlaylistIdx] || null;
@@ -70,12 +81,63 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 
 	const stepTrack = (dir: -1 | 1) => {
 		if (!tracks.length) return;
+		if (playMode === "shuffle" && tracks.length > 1) {
+			const currentIdx = tracks.findIndex((t) => t.id === currentTrack?.id);
+			let nextIdx = currentIdx;
+			while (nextIdx === currentIdx) {
+				nextIdx = Math.floor(Math.random() * tracks.length);
+			}
+			playTrack(tracks[nextIdx]);
+			return;
+		}
 		const idx = tracks.findIndex((t) => t.id === currentTrack?.id);
 		const nextIdx = idx < 0 ? 0 : (idx + dir + tracks.length) % tracks.length;
 		playTrack(tracks[nextIdx]);
 	};
 
-	const pct = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
+	const handleEnded = () => {
+		if (playMode === "single") {
+			const el = audioRef.current;
+			if (el) {
+				el.currentTime = 0;
+				el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+			}
+			return;
+		}
+		stepTrack(1);
+	};
+
+	const handleSeek = (nextSec: number) => {
+		const el = audioRef.current;
+		if (!el || !Number.isFinite(nextSec)) return;
+		el.currentTime = nextSec;
+		setCurrentTime(nextSec);
+	};
+
+	const handleVolumeChange = (nextVol: number) => {
+		const v = Math.min(1, Math.max(0, nextVol));
+		setVolume(v);
+		setMuted(v === 0);
+		if (audioRef.current) {
+			audioRef.current.volume = v;
+			audioRef.current.muted = v === 0;
+		}
+	};
+
+	const toggleMute = () => {
+		const nextMuted = !muted;
+		setMuted(nextMuted);
+		if (audioRef.current) {
+			audioRef.current.muted = nextMuted;
+		}
+	};
+
+	const cyclePlayMode = () => {
+		setPlayMode((prev) => (prev === "order" ? "single" : prev === "single" ? "shuffle" : "order"));
+	};
+
+	const totalDuration = duration || currentTrack?.duration || 0;
+	const pct = totalDuration > 0 ? Math.min(100, Math.round((currentTime / totalDuration) * 100)) : 0;
 
 	return (
 		<div style={{ display: "grid", gap: 20 }}>
@@ -131,24 +193,63 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 								</div>
 							</div>
 
-							<div style={{ display: "grid", gap: 4 }}>
+							<div style={{ display: "grid", gap: 6 }}>
 								<Progress percent={pct} size="small" tone="mint" showInfo={false} wave={playing} animated={playing} />
+								<input
+									type="range"
+									className="ij-range"
+									min={0}
+									max={Math.max(1, Math.floor(totalDuration))}
+									step={1}
+									value={Math.min(Math.floor(totalDuration || 0), Math.floor(currentTime))}
+									disabled={!currentTrack || totalDuration <= 0}
+									onChange={(e) => handleSeek(Number(e.target.value))}
+									aria-label="拖动调整播放进度"
+								/>
 								<div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--ij-ink-soft)", fontVariantNumeric: "tabular-nums" }}>
 									<span>{fmtDur(currentTime)}</span>
-									<span>{fmtDur(duration || currentTrack?.duration)}</span>
+									<span>{fmtDur(totalDuration)}</span>
 								</div>
 							</div>
 
-							<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-								<Button size="small" type="default" onClick={() => stepTrack(-1)} icon={<IslandIcon name="skip-back" size={15} />}>
-									上一首
-								</Button>
-								<Button size="small" type="primary" onClick={togglePlay} icon={<IslandIcon name={playing ? "pause" : "play"} size={15} />}>
-									{playing ? "暂停播放" : "开始播放"}
-								</Button>
-								<Button size="small" type="default" onClick={() => stepTrack(1)} icon={<IslandIcon name="skip-forward" size={15} />}>
-									下一首
-								</Button>
+							<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+								<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+									<Button size="small" type="default" onClick={() => stepTrack(-1)} icon={<IslandIcon name="skip-back" size={15} />}>
+										上一首
+									</Button>
+									<Button size="small" type="primary" onClick={togglePlay} icon={<IslandIcon name={playing ? "pause" : "play"} size={15} />}>
+										{playing ? "暂停播放" : "开始播放"}
+									</Button>
+									<Button size="small" type="default" onClick={() => stepTrack(1)} icon={<IslandIcon name="skip-forward" size={15} />}>
+										下一首
+									</Button>
+									<Button size="small" type="default" onClick={cyclePlayMode}>
+										{PLAY_MODE_LABELS[playMode]}
+									</Button>
+								</div>
+
+								<div style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 132 }}>
+									<button
+										type="button"
+										className="ij-icon-pill"
+										style={{ height: 30, minWidth: 30, padding: "0 8px", fontSize: 11.5 }}
+										onClick={toggleMute}
+										aria-label={muted ? "取消静音" : "静音"}
+									>
+										{muted ? "静音" : `${Math.round(volume * 100)}%`}
+									</button>
+									<input
+										type="range"
+										className="ij-range"
+										style={{ width: 82 }}
+										min={0}
+										max={1}
+										step={0.05}
+										value={muted ? 0 : volume}
+										onChange={(e) => handleVolumeChange(Number(e.target.value))}
+										aria-label="调整音量"
+									/>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -157,8 +258,12 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title, playlis
 						src={currentTrack?.url || ""}
 						preload="metadata"
 						onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-						onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-						onEnded={() => stepTrack(1)}
+						onLoadedMetadata={(e) => {
+							setDuration(e.currentTarget.duration);
+							e.currentTarget.volume = volume;
+							e.currentTarget.muted = muted;
+						}}
+						onEnded={handleEnded}
 						onPause={() => setPlaying(false)}
 						onPlay={() => setPlaying(true)}
 					/>

@@ -21,6 +21,23 @@ import {
 export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
 
 export type SiteThemeId = "shirone" | "island-journal";
+export type IslandAccentId = "mint" | "peach" | "amber" | "matcha" | "lavender";
+export type IslandPaperPattern = "dots" | "grid" | "sprinkles" | "plain";
+export type IslandCardPatternMode = "colorful" | "cream" | "dashed";
+export type IslandCursorStyle = "system" | "island-default" | "island-raindrop";
+
+export interface IslandThemeSettings {
+	accent: IslandAccentId;
+	paperPattern: IslandPaperPattern;
+	cardPatternMode: IslandCardPatternMode;
+	showWashiTape: boolean;
+	showTornEdge: boolean;
+	showHighlighter: boolean;
+	showHudClock: boolean;
+	collapseEmptySidebars: boolean;
+	cursor: IslandCursorStyle;
+}
+
 export type SiteSkinPreset = "default" | "sakura-story" | "starlight-neon" | "qinglan-scroll" | "sunset-amber" | "minimal-paper";
 export type ParticleStyle = "sakura" | "stardust" | "snow" | "firefly";
 export type ParticleDensity = "low" | "medium" | "high";
@@ -109,7 +126,9 @@ export interface AppearanceSettings {
 		skinPreset: SiteSkinPreset;
 		siteTheme: SiteThemeId;
 		allowVisitorSiteThemeSwitch: boolean;
+		siteThemeVersion: number;
 	};
+	island: IslandThemeSettings;
 	banner: {
 		desktopImages: string[];
 		mobileImages: string[];
@@ -277,6 +296,18 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		skinPreset: "default",
 		siteTheme: "shirone",
 		allowVisitorSiteThemeSwitch: true,
+		siteThemeVersion: 1,
+	},
+	island: {
+		accent: "mint",
+		paperPattern: "dots",
+		cardPatternMode: "colorful",
+		showWashiTape: true,
+		showTornEdge: true,
+		showHighlighter: true,
+		showHudClock: true,
+		collapseEmptySidebars: false,
+		cursor: "system",
 	},
 	banner: {
 		desktopImages: [],
@@ -485,6 +516,7 @@ export function rewritePublicAssetUrl(url: string): string {
 export function mergeAppearance(raw?: Record<string, unknown> | null): AppearanceSettings {
 	const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown>>;
 	const t = src.theme || {};
+	const isl = src.island || {};
 	const b = src.banner || {};
 	const l = src.layout || {};
 	const s = src.sidebar || {};
@@ -555,6 +587,26 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: "default") as SiteSkinPreset,
 			siteTheme: (asStr(t.siteTheme) === "island-journal" ? "island-journal" : "shirone") as SiteThemeId,
 			allowVisitorSiteThemeSwitch: asBool(t.allowVisitorSiteThemeSwitch, DEFAULT_APPEARANCE.theme.allowVisitorSiteThemeSwitch),
+			siteThemeVersion: Math.max(1, Math.round(clamp(t.siteThemeVersion, 1, 999999, 1))),
+		},
+		island: {
+			accent: (["mint", "peach", "amber", "matcha", "lavender"].includes(asStr(isl.accent))
+				? asStr(isl.accent)
+				: DEFAULT_APPEARANCE.island.accent) as IslandAccentId,
+			paperPattern: (["dots", "grid", "sprinkles", "plain"].includes(asStr(isl.paperPattern))
+				? asStr(isl.paperPattern)
+				: DEFAULT_APPEARANCE.island.paperPattern) as IslandPaperPattern,
+			cardPatternMode: (["colorful", "cream", "dashed"].includes(asStr(isl.cardPatternMode))
+				? asStr(isl.cardPatternMode)
+				: DEFAULT_APPEARANCE.island.cardPatternMode) as IslandCardPatternMode,
+			showWashiTape: asBool(isl.showWashiTape, DEFAULT_APPEARANCE.island.showWashiTape),
+			showTornEdge: asBool(isl.showTornEdge, DEFAULT_APPEARANCE.island.showTornEdge),
+			showHighlighter: asBool(isl.showHighlighter, DEFAULT_APPEARANCE.island.showHighlighter),
+			showHudClock: asBool(isl.showHudClock, DEFAULT_APPEARANCE.island.showHudClock),
+			collapseEmptySidebars: asBool(isl.collapseEmptySidebars, DEFAULT_APPEARANCE.island.collapseEmptySidebars),
+			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
+				? asStr(isl.cursor)
+				: DEFAULT_APPEARANCE.island.cursor) as IslandCursorStyle,
 		},
 		banner: {
 			desktopImages: asStrArray(b.desktopImages).map(rewritePublicAssetUrl).filter(Boolean),

@@ -3,37 +3,54 @@ import "@components/island-journal/island-journal.css";
 import { IslandHeader } from "@components/island-journal/IslandHeader";
 import { IslandSideWidgets, type IslandHeading } from "@components/island-journal/IslandSideWidgets";
 import { IslandFooter } from "@components/island-journal/IslandFooter";
+import MascotStage from "@components/organisms/MascotStage.astro";
 import type {
 	IslandMusicTrack,
 	IslandNavItem,
 	IslandPostSummary,
 	IslandRecentComment,
+	IslandSeriesItem,
 	IslandSidebarData,
 } from "@components/island-journal/types";
 import { navBarConfig } from "@/config/navBarConfig";
 import { expressiveCodeConfig, profileConfig, siteConfig } from "@/config";
 import { mergeAppearance, resolvePageWidgets, type PageWidgetScope } from "@utils/appearance";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-import { resolveImageAsset } from "@utils/asset-utils";
+import { resolveAsset, resolveImageAsset } from "@utils/asset-utils";
+import { getListedPostsList, getSeriesCatalog } from "@utils/content-utils";
 import { resolveNavBarLinks } from "@utils/nav-utils";
 import { articleIndex, requestArticles, requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
-import { getTagUrl, url } from "@utils/url-utils";
+import { normaliseSeriesSlug } from "@utils/series-utils";
+import { getTagUrl, toAbsoluteUrl, url } from "@utils/url-utils";
 import { visitEventKeys } from "@utils/visit-analytics-tracker";
 
 interface Props {
 	title?: string;
 	description?: string;
+	ogImage?: string;
+	setOGTypeArticle?: boolean;
+	canonical?: string;
 	headings?: IslandHeading[];
 	isPostPage?: boolean;
 	pageScope?: PageWidgetScope;
 }
 
-const { title, description, headings = [], isPostPage = false, pageScope = "default" } = Astro.props;
+const {
+	title,
+	description,
+	ogImage,
+	setOGTypeArticle = false,
+	canonical,
+	headings = [],
+	isPostPage = false,
+	pageScope = "default",
+} = Astro.props;
 
 const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
+const adminPreview = activeAppearancePreview();
 
-const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw] = await Promise.all([
+const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw, seriesCatalog, localListedPosts] = await Promise.all([
 	requestProfile(Astro.request).catch(() => null),
 	requestArticles(Astro.request).catch(() => []),
 	articleIndex(Astro.request).catch(() => ({
@@ -47,9 +64,12 @@ const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw] = await Pro
 		.catch(() => []),
 	section("music").catch(() => []),
 	section("moments").catch(() => []),
+	getSeriesCatalog().catch(() => new Map()),
+	getListedPostsList().catch(() => []),
 ]);
 
 const appearance = mergeAppearance(profile?.appearance_settings);
+const islandCfg = appearance.island;
 const resolvedWidgets = resolvePageWidgets(appearance, isPostPage ? "post" : pageScope);
 const siteName = profile?.site_name || siteConfig.title;
 const siteBio = profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。";
@@ -59,6 +79,11 @@ if (rawAvatar) {
 	const resolved = await resolveImageAsset(rawAvatar).catch(() => rawAvatar);
 	avatarSrc = typeof resolved === "string" ? resolved : resolved.src;
 }
+
+const canonicalUrl = new URL(canonical ?? Astro.url.pathname, Astro.site ?? Astro.url);
+const candidateOgImage = ogImage || siteConfig.ogImage || appearance.banner.desktopImages[0] || "";
+const resolvedOgImage = candidateOgImage ? await resolveAsset(candidateOgImage).catch(() => candidateOgImage) : "";
+const absoluteOgImage = resolvedOgImage ? toAbsoluteUrl(resolvedOgImage, canonicalUrl) : "";
 
 const resolvedLinks = resolveNavBarLinks(navBarConfig.links);
 const navLinks: IslandNavItem[] = resolvedLinks.map((l) => ({
@@ -130,6 +155,64 @@ const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 4).
 		.slice(0, 90),
 }));
 
+const seriesItems: IslandSeriesItem[] = [];
+if (seriesCatalog instanceof Map && seriesCatalog.size > 0) {
+	for (const [slug, entity] of seriesCatalog.entries()) {
+		const count = Array.isArray(localListedPosts)
+			? localListedPosts.filter((p) => normaliseSeriesSlug(p.data?.series) === slug).length
+			: 0;
+		seriesItems.push({
+			name: entity?.data?.title || slug,
+			slug,
+			count,
+		});
+	}
+}
+
+const isDedicatedScopedWidget = (id: string) =>
+	id.startsWith("friend-") ||
+	id.startsWith("circle-") ||
+	id.startsWith("music-") ||
+	id.startsWith("skill-") ||
+	id.startsWith("dash-");
+
+const leftWidgetsClean = resolvedWidgets.left
+	.filter((w) => !isDedicatedScopedWidget(w.id))
+	.map((w) => ({
+		id: w.id,
+		customTitle: w.customTitle,
+		collapseAfter: w.collapseAfter,
+	}));
+
+const rightWidgetsClean = resolvedWidgets.right
+	.filter((w) => !isDedicatedScopedWidget(w.id))
+	.map((w) => ({
+		id: w.id,
+		customTitle: w.customTitle,
+		collapseAfter: w.collapseAfter,
+	}));
+
+const collapseEmpty = islandCfg.collapseEmptySidebars === true;
+const hasLeftSidebar = !collapseEmpty || leftWidgetsClean.length > 0;
+const hasRightSidebar =
+	!collapseEmpty ||
+	rightWidgetsClean.length > 0 ||
+	islandCfg.showHudClock !== false ||
+	(isPostPage && headings.length > 0);
+
+const stageClass = [
+	"ij-stage",
+	!hasLeftSidebar && !hasRightSidebar
+		? "ij-stage--single"
+		: !hasLeftSidebar
+			? "ij-stage--no-left"
+			: !hasRightSidebar
+				? "ij-stage--no-right"
+				: "",
+]
+	.filter(Boolean)
+	.join(" ");
+
 const sidebarData: IslandSidebarData = {
 	profile: {
 		siteName,
@@ -152,7 +235,7 @@ const sidebarData: IslandSidebarData = {
 		.slice()
 		.sort((a, b) => b.count - a.count)
 		.map((t) => ({ name: t.name, count: t.count, url: getTagUrl(t.name) })),
-	series: [],
+	series: seriesItems,
 	calendarEvents: posts.slice(0, 60).map((p) => ({
 		title: p.title,
 		date: p.published.slice(0, 10),
@@ -162,41 +245,67 @@ const sidebarData: IslandSidebarData = {
 	latestMoments,
 	musicTracks,
 	customWidgets: appearance.customWidgets || [],
-	leftWidgets: resolvedWidgets.left.map((w) => ({
-		id: w.id,
-		customTitle: w.customTitle,
-		collapseAfter: w.collapseAfter,
-	})),
-	rightWidgets: resolvedWidgets.right.map((w) => ({
-		id: w.id,
-		customTitle: w.customTitle,
-		collapseAfter: w.collapseAfter,
-	})),
+	leftWidgets: leftWidgetsClean,
+	rightWidgets: rightWidgetsClean,
 };
 
 const pageTitle = title ? `${title} · ${siteName}` : siteName;
 const pageDescription = description || siteBio;
 const defaultMode = appearance.theme.defaultMode || "auto";
 const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
+const siteThemeVersion = Math.max(1, Number(appearance.theme.siteThemeVersion || 1));
 const lightCodeTheme = appearance.article.codeLightTheme || expressiveCodeConfig.lightTheme || "github-light";
 const darkCodeTheme = appearance.article.codeDarkTheme || expressiveCodeConfig.darkTheme || "github-dark";
 const showLineNumbers = appearance.article.showLineNumbers !== false;
-const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !activeAppearancePreview();
+const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !adminPreview;
 const analyticsPerf = analyticsEnabled && profile?.visitAnalytics?.performanceEnabled === true;
 const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnalytics?.eventKeys).join(",") : undefined;
+const rightClickMode = adminPreview ? "native" : appearance.extras.rightClickMode || "native";
+const customCss = !adminPreview ? (appearance.extras.customCss || "").trim() : "";
+const footerCustomHtml = !adminPreview ? (appearance.extras.footerCustomHtml || "").trim() : "";
 ---
 
 <!DOCTYPE html>
-<html lang="zh-CN" data-site-theme="island-journal" data-show-line-numbers={showLineNumbers ? "true" : "false"}>
+<html
+	lang="zh-CN"
+	class:list={[{ dark: adminPreview?.mode === "dark" }]}
+	data-site-theme="island-journal"
+	data-appearance-preview={adminPreview ? "true" : undefined}
+	data-appearance-preview-purpose={adminPreview?.purpose}
+	data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkCodeTheme : lightCodeTheme) : undefined}
+	data-show-line-numbers={showLineNumbers ? "true" : "false"}
+	data-ij-accent={islandCfg.accent}
+	data-ij-paper={islandCfg.paperPattern}
+	data-ij-card-mode={islandCfg.cardPatternMode}
+	data-ij-tape={String(islandCfg.showWashiTape)}
+	data-ij-torn={String(islandCfg.showTornEdge)}
+	data-ij-marker={String(islandCfg.showHighlighter)}
+	data-ij-cursor={islandCfg.cursor}
+>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{pageTitle}</title>
+		<link rel="canonical" href={canonicalUrl} />
+		{adminPreview && <meta name="robots" content="noindex,nofollow" />}
 		<meta name="description" content={pageDescription} />
+		<meta name="author" content={profileConfig.name} />
+		<meta property="og:site_name" content={siteName} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		{absoluteOgImage && <meta property="og:image" content={absoluteOgImage} />}
+		<meta property="og:type" content={setOGTypeArticle ? "article" : "website"} />
+		<meta name="twitter:card" content={absoluteOgImage ? "summary_large_image" : "summary"} />
+		<meta name="twitter:title" content={pageTitle} />
+		<meta name="twitter:description" content={pageDescription} />
+		{absoluteOgImage && <meta name="twitter:image" content={absoluteOgImage} />}
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
+		{customCss && <style is:inline set:html={customCss} />}
 		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
 			(function () {
 				try {
+					if (document.documentElement.hasAttribute("data-appearance-preview")) return;
 					var saved = localStorage.getItem("theme");
 					var mode = saved === "dark" || saved === "light" ? saved : defaultMode;
 					var isDark =
@@ -209,7 +318,13 @@ const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnaly
 		</script>
 		<slot name="head" />
 	</head>
-	<body class="ij-body">
+	<body class="ij-body" data-right-click-mode={rightClickMode}>
+		{isPostPage && (
+			<div class="ij-read-progress" aria-hidden="true">
+				<div id="ij-read-progress-fill" class="ij-read-progress__fill" />
+			</div>
+		)}
+
 		<IslandHeader
 			client:load
 			siteName={siteName}
@@ -218,14 +333,24 @@ const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnaly
 			navLinks={navLinks}
 			searchablePosts={searchablePosts}
 			allowThemeSwitch={allowThemeSwitch}
+			siteThemeVersion={siteThemeVersion}
 			lightCodeTheme={lightCodeTheme}
 			darkCodeTheme={darkCodeTheme}
 		/>
 
-		<div class="ij-stage">
-			<aside class="ij-col-left" aria-label="左侧海岛信息栏">
-				<IslandSideWidgets client:load side="left" data={sidebarData} />
-			</aside>
+		<div class={stageClass}>
+			{hasLeftSidebar && (
+				<aside class="ij-col-left" aria-label="左侧海岛信息栏">
+					<IslandSideWidgets
+						client:load
+						side="left"
+						data={sidebarData}
+						showHudClock={islandCfg.showHudClock}
+						collapseEmptySidebars={collapseEmpty}
+						isPreview={Boolean(adminPreview)}
+					/>
+				</aside>
+			)}
 
 			<main
 				id="swup-container"
@@ -237,15 +362,20 @@ const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnaly
 				<slot />
 			</main>
 
-			<aside class="ij-col-right" aria-label="右侧海岛工具栏">
-				<IslandSideWidgets
-					client:load
-					side="right"
-					data={sidebarData}
-					headings={headings}
-					isPostPage={isPostPage}
-				/>
-			</aside>
+			{hasRightSidebar && (
+				<aside class="ij-col-right" aria-label="右侧海岛工具栏">
+					<IslandSideWidgets
+						client:load
+						side="right"
+						data={sidebarData}
+						headings={headings}
+						isPostPage={isPostPage}
+						showHudClock={islandCfg.showHudClock}
+						collapseEmptySidebars={collapseEmpty}
+						isPreview={Boolean(adminPreview)}
+					/>
+				</aside>
+			)}
 		</div>
 
 		<IslandFooter
@@ -253,10 +383,51 @@ const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnaly
 			siteName={siteName}
 			days={idx.stats.days}
 			allowThemeSwitch={allowThemeSwitch}
+			siteThemeVersion={siteThemeVersion}
 		/>
+
+		{footerCustomHtml && (
+			<div
+				style="max-width:1360px;margin:0 auto 22px;padding:0 16px;text-align:center;font-size:12.5px;color:var(--ij-ink-soft);"
+				set:html={footerCustomHtml}
+			/>
+		)}
+
+		{!adminPreview && appearance.extras.mascot.enable && <MascotStage appearance={appearance} />}
+
 		<script>
 			import { bindVisitAnalytics } from "../utils/visit-analytics-tracker";
+			import { bindFancyboxRuntime } from "../utils/fancybox-runtime";
+
 			bindVisitAnalytics(window);
+			bindFancyboxRuntime();
+
+			// Reading progress bar on post pages
+			const progressFill = document.getElementById("ij-read-progress-fill");
+			if (progressFill) {
+				const syncProgress = () => {
+					const doc = document.documentElement;
+					const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
+					const pct = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100));
+					progressFill.style.width = `${pct.toFixed(1)}%`;
+				};
+				window.addEventListener("scroll", syncProgress, { passive: true });
+				window.addEventListener("resize", syncProgress, { passive: true });
+				syncProgress();
+			}
+
+			// Right-click policy sync with Admin settings
+			document.addEventListener("contextmenu", (event) => {
+				const mode = document.body?.dataset.rightClickMode || "native";
+				if (mode === "native") return;
+				const target = event.target;
+				if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) {
+					return;
+				}
+				if (mode === "block") {
+					event.preventDefault();
+				}
+			});
 		</script>
 	</body>
 </html>

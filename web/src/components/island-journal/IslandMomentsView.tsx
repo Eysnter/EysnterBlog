@@ -43,6 +43,7 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
 	const [previewImg, setPreviewImg] = useState<string | null>(null);
+	const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
 	useEffect(() => {
 		setMounted(true);
@@ -163,30 +164,45 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 											marginTop: 14,
 										}}
 									>
-										{item.images.map((img, i) => (
-											<button
-												key={img + i}
-												type="button"
-												className="ij-polaroid"
-												style={{ padding: 6, cursor: "zoom-in", textAlign: "left" }}
-												onClick={() => setPreviewImg(img)}
-											>
-												<img
-													src={img}
-													alt={`日记配图 ${i + 1}`}
-													loading="lazy"
-													referrerPolicy="no-referrer"
-													style={{
-														width: "100%",
-														height: item.images && item.images.length === 1 ? "auto" : 140,
-														maxHeight: 320,
-														objectFit: "cover",
-														borderRadius: 10,
-														display: "block",
-													}}
-												/>
-											</button>
-										))}
+										{item.images.map((img, i) => {
+											const key = `${item.id}-${i}-${img}`;
+											const broken = Boolean(failedImgs[key]);
+											if (broken) {
+												return (
+													<div key={key} className="ij-polaroid" style={{ padding: 6 }}>
+														<div className="ij-broken-img-box">
+															<IslandIcon name="albums" size={22} />
+															<span>图片暂时无法加载</span>
+														</div>
+													</div>
+												);
+											}
+											return (
+												<button
+													key={key}
+													type="button"
+													className="ij-polaroid"
+													style={{ padding: 6, cursor: "zoom-in", textAlign: "left" }}
+													onClick={() => setPreviewImg(img)}
+												>
+													<img
+														src={img}
+														alt={`日记配图 ${i + 1}`}
+														loading="lazy"
+														referrerPolicy="no-referrer"
+														onError={() => setFailedImgs((prev) => ({ ...prev, [key]: true }))}
+														style={{
+															width: "100%",
+															height: item.images && item.images.length === 1 ? "auto" : 140,
+															maxHeight: 320,
+															objectFit: "cover",
+															borderRadius: 10,
+															display: "block",
+														}}
+													/>
+												</button>
+											);
+										})}
 									</div>
 								)}
 							</Card>

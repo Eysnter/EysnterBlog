@@ -1,14 +1,60 @@
 ---
+export const prerender = false;
 import Button from "@components/atoms/action/Button.svelte";
 import Card from "@components/atoms/display/Card.svelte";
 import PageHeader from "@components/atoms/display/PageHeader.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { url } from "@utils/url-utils";
+
+const profile = await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+<IslandJournalLayout
+	title={i18n(I18nKey.notFound)}
+	description={i18n(I18nKey.notFoundDescription)}
+	pageScope="default"
+>
+	<div class="ij-tape-wrap">
+		<span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
+		<div class="ij-torn-card" style="padding: 46px 26px; text-align: center;">
+			<div style="font-size: 68px; font-weight: 900; line-height: 1; color: var(--ij-mint); opacity: 0.28; margin-bottom: 10px;">
+				404
+			</div>
+			<h1 style="margin: 0 0 10px; font-size: 24px; font-weight: 900; color: var(--ij-ink-strong);">
+				{i18n(I18nKey.notFoundTitle)}
+			</h1>
+			<p style="margin: 0 auto 24px; max-width: 460px; font-size: 14px; color: var(--ij-ink-soft); line-height: 1.7;">
+				{i18n(I18nKey.notFoundDescription)}
+			</p>
+			<div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+				<a
+					href={url("/")}
+					style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: 999px; background: var(--ij-mint); color: #fff; font-size: 13.5px; font-weight: 800; text-decoration: none;"
+				>
+					{i18n(I18nKey.backToHome)}
+				</a>
+				<a
+					href={url("/archive/")}
+					style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: 999px; border: 1.5px solid var(--ij-border-strong); background: var(--ij-paper-warm); color: var(--ij-ink-strong); font-size: 13.5px; font-weight: 800; text-decoration: none;"
+				>
+					{i18n(I18nKey.archive)}
+				</a>
+			</div>
+		</div>
+		<div class="ij-torn-edge" aria-hidden="true" />
+	</div>
+</IslandJournalLayout>
+) : (
 <MainGridLayout
 	title={i18n(I18nKey.notFound)}
 	description={i18n(I18nKey.notFoundDescription)}
@@ -49,6 +95,7 @@ import { url } from "@utils/url-utils";
 		</div>
 	</Card>
 </MainGridLayout>
+)}
 
 <style lang="stylus">
 .not-found-card

@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 /**
  * 系列索引页：全部系列的总览入口。系列是文章之上的概念，
  * 每个系列一张通栏大卡片：图标 + 名称 + 状态徽标 + 篇数/最近更新/默认分类 +
@@ -7,9 +8,13 @@
 import Card from "@components/atoms/display/Card.svelte";
 import MetaIcon from "@components/atoms/display/MetaIcon.astro";
 import PageHeader from "@components/atoms/display/PageHeader.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { seriesConfig } from "@/config";
 
 if (!seriesConfig.enable) {
@@ -65,8 +70,57 @@ const pageTitle = resolveI18nText(seriesConfig.title, I18nKey.series);
 const pageDescription = seriesConfig.description
 	? resolveI18nText(seriesConfig.description)
 	: seriesSummary;
+
+const profile = await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="default">
+	<div style="display: grid; gap: 18px;">
+		<div class="ij-tape-wrap">
+			<span class="ij-washi-tape" aria-hidden="true" />
+			<div class="ij-torn-card" style="padding: 22px 24px;">
+				<h1 style="margin: 0 0 6px; font-size: 24px; font-weight: 900; color: var(--ij-ink-strong);">{pageTitle}</h1>
+				<p style="margin: 0; font-size: 13.5px; color: var(--ij-ink-soft);">{seriesSummary}</p>
+			</div>
+			<div class="ij-torn-edge" aria-hidden="true" />
+		</div>
+
+		{items.length === 0 ? (
+			<div class="ij-article-sheet" style="text-align: center; color: var(--ij-ink-soft);">
+				{i18n(I18nKey.noData)}
+			</div>
+		) : (
+			<div style="display: grid; gap: 14px;">
+				{items.map((item) => (
+					<a
+						href={getSeriesUrl(item.slug)}
+						class="ij-article-sheet"
+						style="display: grid; gap: 8px; text-decoration: none; transition: transform 0.16s ease;"
+					>
+						<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+							<strong style="font-size: 17px; color: var(--ij-ink-strong);">{item.title}</strong>
+							<span style="padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--ij-mint-soft); color: var(--ij-ink-strong);">
+								{item.status === "completed" ? i18n(I18nKey.seriesStatusCompleted) : i18n(I18nKey.seriesStatusOngoing)}
+							</span>
+						</div>
+						<div style="font-size: 12.5px; color: var(--ij-ink-soft); display: flex; gap: 10px; flex-wrap: wrap;">
+							<span>{item.count} {i18n(I18nKey.postsCount)}</span>
+							{item.latest && <span>· {i18n(I18nKey.statsUpdated)} {formatDateToYYYYMMDD(item.latest)}</span>}
+							{item.category && <span>· {item.category}</span>}
+						</div>
+						{item.overview && (
+							<p style="margin: 0; font-size: 13.5px; color: var(--ij-ink); line-height: 1.65;">{item.overview}</p>
+						)}
+					</a>
+				))}
+			</div>
+		)}
+	</div>
+</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="series">
 	<Card color="var(--card-bg)" radius="l" class="series-index px-8 py-6">
 		<PageHeader
@@ -123,6 +177,7 @@ const pageDescription = seriesConfig.description
 		)}
 	</Card>
 </MainGridLayout>
+)}
 
 <style lang="stylus">
 .series-index

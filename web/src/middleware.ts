@@ -68,9 +68,10 @@ export const onRequest=defineMiddleware(async(context,next)=>{
   const draft=projectAppearanceDraft(body.appearance);
   const mode=body.mode;
   const viewport=body.viewport==="mobile"?"mobile":"desktop";
+  const siteTheme=body.siteTheme==="shirone"||body.siteTheme==="island-journal"?body.siteTheme:undefined;
   // Astro's request rewrite re-renders the genuine page; ALS scopes the profile override to this call,
   // including all nested SSR components and concurrently arriving preview/live requests.
-  return await runAppearancePreview({draft,mode,viewport,scope:page,purpose},async()=>{
+  return await runAppearancePreview({draft,mode,viewport,scope:page,purpose,siteTheme},async()=>{
    const rewriteRequest=new Request(new URL(path,context.url.origin),{method:"GET",headers:{Accept:"text/html"}});
    const response=await context.rewrite(rewriteRequest);
    if(response.status!==200||!response.headers.get("content-type")?.includes("text/html"))return reply({error:"public page unavailable"},purpose==="design"&&response.status===503?503:502,origin);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Globe, Plus, Sparkles, Trash2 } from 'lucide-react';
-import type { AppearanceSettings } from '../pages/Appearance';
+import { Globe, Plus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
+import { DEFAULT_ISLAND_SETTINGS, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern } from '../pages/Appearance';
 
 export interface SiteSkinPresetSpec {
   id: AppearanceSettings['theme']['skinPreset'];
@@ -151,28 +151,46 @@ export function SiteSkinPresetSection({
             );
           })}
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
-          <input
-            type="checkbox"
-            checked={allowVisitorSwitch}
-            onChange={(e) =>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
+            <input
+              type="checkbox"
+              checked={allowVisitorSwitch}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  theme: { ...settings.theme, allowVisitorSiteThemeSwitch: e.target.checked },
+                })
+              }
+            />
+            <span>允许访客在导航栏一键自由切换「样式一 Shirone」与「样式二 海岛手账风」（Cookie 记忆）</span>
+          </label>
+          <button
+            type="button"
+            className="wc-btn wc-btn-secondary"
+            title="递增默认风格版本号，保存后所有老访客将优先切换到当前选中的默认风格（之后仍可自行切换）"
+            onClick={() =>
               setSettings({
                 ...settings,
-                theme: { ...settings.theme, allowVisitorSiteThemeSwitch: e.target.checked },
+                theme: {
+                  ...settings.theme,
+                  siteThemeVersion: Math.max(1, Number(settings.theme.siteThemeVersion || 1)) + 1,
+                },
               })
             }
-          />
-          <span>允许访客在导航栏一键自由切换「样式一 Shirone」与「样式二 海岛手账风」（Cookie 记忆）</span>
-        </label>
+          >
+            <Send size={14} /> 推送默认风格给全体访客 (v{Math.max(1, Number(settings.theme.siteThemeVersion || 1))})
+          </button>
+        </div>
       </section>
 
       <section className="wc-card appearance-section">
         <h2 className="appearance-section-title">
           <Sparkles size={18} />
-          整站氛围皮肤预设（一键联动色相、纹理、圆角与氛围粒子）
+          样式一（Shirone）整站氛围皮肤预设
         </h2>
         <p className="appearance-hint">
-          选择一套主题氛围预设即可一键同步配色、背景纹理与飘落粒子；应用后仍可在下方自由微调任意单项。
+          仅作用于样式一 Shirone：选择一套氛围预设即可一键同步色相、背景纹理、圆角与飘落粒子；不影响样式二海岛手账风配置。
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
           {SITE_SKIN_PRESETS.map((skin) => {
@@ -202,6 +220,175 @@ export function SiteSkinPresetSection({
         </div>
       </section>
     </>
+  );
+}
+
+const ISLAND_ACCENTS: { id: IslandAccentId; name: string; desc: string; swatch: string }[] = [
+  { id: 'mint', name: '海岛薄荷', desc: '清新海风青', swatch: 'linear-gradient(135deg,#19c8b9,#82d5bb)' },
+  { id: 'peach', name: '樱桃蜜桃', desc: '暖甜手账粉', swatch: 'linear-gradient(135deg,#e8778c,#f8a6b2)' },
+  { id: 'amber', name: '奶油琥珀', desc: '暖日焦糖黄', swatch: 'linear-gradient(135deg,#df922d,#f7cd67)' },
+  { id: 'matcha', name: '森野抹茶', desc: '治愈森林绿', swatch: 'linear-gradient(135deg,#5ea565,#8ac68a)' },
+  { id: 'lavender', name: '星雾薰衣草', desc: '柔和手账紫', swatch: 'linear-gradient(135deg,#8c72d6,#b8a4ec)' },
+];
+
+const ISLAND_PAPERS: { id: IslandPaperPattern; label: string; desc: string }[] = [
+  { id: 'dots', label: '点阵手账纸', desc: '经典手账双层圆点' },
+  { id: 'grid', label: '方格笔记本', desc: '规整 26px 淡格线' },
+  { id: 'sprinkles', label: '彩色糖屑', desc: '柔和三色暖纸点缀' },
+  { id: 'plain', label: '纯净暖白', desc: '无纹理专注阅读' },
+];
+
+const ISLAND_CARD_MODES: { id: IslandCardPatternMode; label: string; desc: string }[] = [
+  { id: 'colorful', label: '柔和多彩纸卡', desc: '保留海岛粉/黄/青/绿分层贴纸色' },
+  { id: 'cream', label: '统一奶油暖纸', desc: '全部侧栏与卡片统一柔和暖纸底色' },
+  { id: 'dashed', label: '手账虚线卡', desc: '统一暖纸底 + 手账虚线缝边' },
+];
+
+export function IslandThemeSettingsSection({
+  settings,
+  setSettings,
+}: {
+  settings: AppearanceSettings;
+  setSettings: (next: AppearanceSettings) => void;
+}) {
+  const island = { ...DEFAULT_ISLAND_SETTINGS, ...(settings.island || {}) };
+  const patchIsland = (patch: Partial<AppearanceSettings['island']>) => {
+    setSettings({
+      ...settings,
+      island: { ...island, ...patch },
+    });
+  };
+
+  return (
+    <section className="wc-card appearance-section">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
+        <h2 className="appearance-section-title" style={{ margin: 0 }}>
+          <Sparkles size={18} />
+          样式二（海岛手账风）专属外观设置
+        </h2>
+        <button
+          type="button"
+          className="wc-btn wc-btn-secondary"
+          onClick={() => setSettings({ ...settings, island: { ...DEFAULT_ISLAND_SETTINGS } })}
+          title="仅恢复海岛手账风专属参数，不会影响样式一 Shirone"
+        >
+          <RotateCcw size={14} /> 恢复海岛风默认
+        </button>
+      </div>
+      <p className="appearance-hint">
+        以下参数仅作用于样式二（海岛手账风），与样式一 Shirone 完全隔离；可在右上角「实时预览」切换风格实时查看效果。
+      </p>
+
+      <div className="appearance-field" style={{ marginBottom: 14 }}>
+        <label>海岛主色点缀</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+          {ISLAND_ACCENTS.map((item) => {
+            const active = island.accent === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => patchIsland({ accent: item.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: 10,
+                  borderRadius: 12,
+                  border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                  background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 5,
+                }}
+              >
+                <span style={{ height: 22, borderRadius: 8, background: item.swatch, display: 'block' }} />
+                <strong style={{ fontSize: 13 }}>{item.name}</strong>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{item.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="appearance-grid-3" style={{ marginBottom: 14 }}>
+        <div className="appearance-field">
+          <label>手账底纸纹理</label>
+          <select
+            className="appearance-select"
+            value={island.paperPattern}
+            onChange={(e) => patchIsland({ paperPattern: e.target.value as IslandPaperPattern })}
+          >
+            {ISLAND_PAPERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label} · {p.desc}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="appearance-field">
+          <label>卡片底纹风格</label>
+          <select
+            className="appearance-select"
+            value={island.cardPatternMode}
+            onChange={(e) => patchIsland({ cardPatternMode: e.target.value as IslandCardPatternMode })}
+          >
+            {ISLAND_CARD_MODES.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} · {m.desc}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="appearance-field">
+          <label>海岛鼠标指针</label>
+          <select
+            className="appearance-select"
+            value={island.cursor}
+            onChange={(e) => patchIsland({ cursor: e.target.value as IslandCursorStyle })}
+          >
+            <option value="system">跟随系统默认指针</option>
+            <option value="island-default">海岛手账指针</option>
+            <option value="island-raindrop">雨滴手账指针</option>
+          </select>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        {[
+          { key: 'showWashiTape' as const, label: '显示纸胶带贴纸装饰', desc: '在卡片与头图顶部显示和纸胶带' },
+          { key: 'showTornEdge' as const, label: '显示撕纸波浪边装饰', desc: '在页头与欢迎卡底部显示手账撕纸锯齿' },
+          { key: 'showHighlighter' as const, label: '显示荧光笔划痕下划线', desc: '文章标题与推荐链接使用荧光笔高亮' },
+          { key: 'showHudClock' as const, label: '右侧栏显示岛屿时钟 HUD', desc: '右上角显示海岛风格实时时钟卡片' },
+          { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中', desc: '页面组件某侧清空时不再补默认卡，直接居中主栏' },
+        ].map((item) => (
+          <label
+            key={item.key}
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid var(--hairline, #e5e5ef)',
+              background: 'var(--bg-secondary, #faf9fc)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={island[item.key]}
+              onChange={(e) => patchIsland({ [item.key]: e.target.checked })}
+              style={{ marginTop: 3 }}
+            />
+            <span style={{ display: 'grid', gap: 2 }}>
+              <strong style={{ fontSize: 13 }}>{item.label}</strong>
+              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{item.desc}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </section>
   );
 }
 

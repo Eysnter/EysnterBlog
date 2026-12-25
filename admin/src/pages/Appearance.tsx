@@ -38,7 +38,7 @@ import { useToast } from '../components/useToast';
 import {studioLocalAsset, type StudioGroup} from '../components/StudioSettingsGroups';
 import {createPortal} from 'react-dom';
 import PageWidgetsManager from '../components/PageWidgetsManager';
-import { SiteSkinPresetSection, CreativeAtmosphereSection } from '../components/AppearanceSkinAndEffects';
+import { SiteSkinPresetSection, IslandThemeSettingsSection, CreativeAtmosphereSection } from '../components/AppearanceSkinAndEffects';
 import type { DashboardSectionPref } from '../components/WidgetStudioExtras';
 import {StyleChoices} from '../components/StyleChoices';
 import AppearanceLivePreview from '../components/AppearanceLivePreview';
@@ -124,6 +124,35 @@ interface SidebarWidgetConfig {
   collapseAfter?: number;
 }
 
+export type IslandAccentId = 'mint' | 'peach' | 'amber' | 'matcha' | 'lavender';
+export type IslandPaperPattern = 'dots' | 'grid' | 'sprinkles' | 'plain';
+export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
+export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
+
+export interface IslandThemeSettings {
+  accent: IslandAccentId;
+  paperPattern: IslandPaperPattern;
+  cardPatternMode: IslandCardPatternMode;
+  showWashiTape: boolean;
+  showTornEdge: boolean;
+  showHighlighter: boolean;
+  showHudClock: boolean;
+  collapseEmptySidebars: boolean;
+  cursor: IslandCursorStyle;
+}
+
+export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
+  accent: 'mint',
+  paperPattern: 'dots',
+  cardPatternMode: 'colorful',
+  showWashiTape: true,
+  showTornEdge: true,
+  showHighlighter: true,
+  showHudClock: true,
+  collapseEmptySidebars: false,
+  cursor: 'system',
+};
+
 export interface AppearanceSettings {
   version: number;
   theme: {
@@ -145,7 +174,9 @@ export interface AppearanceSettings {
     skinPreset: 'default' | 'sakura-story' | 'starlight-neon' | 'qinglan-scroll' | 'sunset-amber' | 'minimal-paper';
     siteTheme?: 'shirone' | 'island-journal';
     allowVisitorSiteThemeSwitch?: boolean;
+    siteThemeVersion?: number;
   };
+  island: IslandThemeSettings;
   banner: {
     desktopImages: string[];
     mobileImages: string[];
@@ -310,7 +341,9 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     skinPreset: 'default',
     siteTheme: 'shirone',
     allowVisitorSiteThemeSwitch: true,
+    siteThemeVersion: 1,
   },
+  island: { ...DEFAULT_ISLAND_SETTINGS },
   banner: {
     desktopImages: [],
     mobileImages: [],
@@ -942,6 +975,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
   return {
     version: s.version ?? 1,
     theme: { ...DEFAULT_SETTINGS.theme, ...(s.theme || {}) },
+    island: { ...DEFAULT_ISLAND_SETTINGS, ...(s.island || {}) },
     banner: {
       ...DEFAULT_SETTINGS.banner,
       ...(s.banner || {}),
@@ -3639,7 +3673,7 @@ export default function Appearance() {
       </header>
 
       {/* 1. 配色与背景 */}
-      {activeTab === 'theme' && <><SiteSkinPresetSection settings={settings} setSettings={setSettings} />{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
+      {activeTab === 'theme' && <><SiteSkinPresetSection settings={settings} setSettings={setSettings} /><IslandThemeSettingsSection settings={settings} setSettings={setSettings} />{renderGroup('palette')}{renderGroup('texture')}{renderGroup('banner')}</>}
 
       {/* 2. 页面与列表布局 */}
       {activeTab === 'layout' && <>{renderGroup('geometry')}{renderGroup('cardDetails')}{renderGroup('feed')}{renderGroup('sides')}</>}

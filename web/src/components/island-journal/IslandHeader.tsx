@@ -10,6 +10,7 @@ interface IslandHeaderProps {
 	navLinks: IslandNavItem[];
 	searchablePosts: IslandPostSummary[];
 	allowThemeSwitch?: boolean;
+	siteThemeVersion?: number;
 	lightCodeTheme?: string;
 	darkCodeTheme?: string;
 }
@@ -39,6 +40,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	navLinks,
 	searchablePosts,
 	allowThemeSwitch = true,
+	siteThemeVersion = 1,
 	lightCodeTheme = "github-light",
 	darkCodeTheme = "github-dark",
 }) => {
@@ -87,6 +89,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 
 	const switchToShirone = () => {
 		document.cookie = "eysnter_site_theme=shirone; path=/; max-age=31536000; SameSite=Lax";
+		document.cookie = `eysnter_site_theme_ver=${encodeURIComponent(String(siteThemeVersion))}; path=/; max-age=31536000; SameSite=Lax`;
 		try {
 			localStorage.setItem("eysnter_site_theme", "shirone");
 		} catch {}

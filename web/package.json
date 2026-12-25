@@ -1,17 +1,17 @@
 {
-	"name": "shirone",
+	"name": "eysnter-blog-web",
 	"type": "module",
-	"version": "2.0.5",
-	"description": "An expressive, anime-inspired blog theme built on Material 3 Expressive, Astro 7, and Svelte 5",
+	"version": "2.1.0",
+	"description": "EysnterBlog 前台 SSR 应用 — 双主题共存架构（Shirone 原版风 + 海岛手账风 Island Journal）",
 	"license": "MIT",
-	"author": "matsuzaka-yuki",
-	"homepage": "https://shirone.mysqil.com/",
+	"author": "Eysnter",
+	"homepage": "https://blog.eysnter.cn/",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/LyraVoid/Shirone.git"
+		"url": "https://github.com/Eysnter/EysnterBlog.git"
 	},
 	"bugs": {
-		"url": "https://github.com/LyraVoid/Shirone/issues"
+		"url": "https://github.com/Eysnter/EysnterBlog/issues"
 	},
 	"keywords": [
 		"astro",

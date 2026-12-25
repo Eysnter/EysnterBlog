@@ -15,7 +15,8 @@ const textUrl=(v:unknown):string=>{
 /** Send only public presentation fields to the locally bound renderer, never auth,
  * admin settings, external links, cursor scripts or untrusted remote asset URLs. */
 export function liveAppearanceDraft(raw:unknown){
- const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset');
+ const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion');
+ const island=pick(s.island,'accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock collapseEmptySidebars cursor');
  const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);
@@ -40,7 +41,7 @@ export function liveAppearanceDraft(raw:unknown){
  layout.centerCardBackgrounds=Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(object(s.layout).centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:cleanCardBg(bg);return clean?[[id,clean]]:[]}));
  const pageWidgets:Dict={};for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){const data=object(object(s.pageWidgets)[key]);if(Array.isArray(data.left)&&Array.isArray(data.right))pageWidgets[key]=Object.fromEntries(['left','right'].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]))}
  const customWidgets=Array.isArray(s.customWidgets)?(s.customWidgets as unknown[]).slice(0,24).map(x=>{const rec=object(x);return {...pick(rec,'id name kind content targetDate linkText'),imageUrl:textUrl(rec.imageUrl)}}):[];
- return {theme:t,banner,layout,fonts,article,sidebar,pageWidgets,customWidgets};
+ return {theme:t,island,banner,layout,fonts,article,sidebar,pageWidgets,customWidgets};
 }
 const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function rootAttrs(raw:string,tag:'html'|'body'){

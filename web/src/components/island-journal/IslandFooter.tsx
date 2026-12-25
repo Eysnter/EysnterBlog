@@ -6,12 +6,14 @@ interface IslandFooterProps {
 	siteName: string;
 	days: number;
 	allowThemeSwitch?: boolean;
+	siteThemeVersion?: number;
 }
 
 export const IslandFooter: React.FC<IslandFooterProps> = ({
 	siteName,
 	days,
 	allowThemeSwitch = true,
+	siteThemeVersion = 1,
 }) => {
 	const [mounted, setMounted] = useState(false);
 	useEffect(() => {
@@ -19,6 +21,7 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 	}, []);
 	const switchToShirone = () => {
 		document.cookie = "eysnter_site_theme=shirone; path=/; max-age=31536000; SameSite=Lax";
+		document.cookie = `eysnter_site_theme_ver=${encodeURIComponent(String(siteThemeVersion))}; path=/; max-age=31536000; SameSite=Lax`;
 		try {
 			localStorage.setItem("eysnter_site_theme", "shirone");
 		} catch {}

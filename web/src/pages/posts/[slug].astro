@@ -104,6 +104,8 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
  <IslandJournalLayout
   title={article.title}
   description={article.description}
+  ogImage={displayCover || `/og/${article.slug}.svg`}
+  setOGTypeArticle={true}
   headings={headings}
   isPostPage={true}
  >

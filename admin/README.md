@@ -1,73 +1,37 @@
-# React + TypeScript + Vite
+# EysnterBlog Admin（Cozy Admin Studio 后台工作台）
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+EysnterBlog 的现代化内容与外观管理后台，基于 **React 19 + TypeScript + Vite 7 + CodeMirror 6 + ECharts/Recharts** 构建。
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 核心模块
 
-## React Compiler
+- **仪表盘与分析**：站点运营总览、趋势折线图、热力图、实时日志、访客来源与热门页面分析。
+- **内容与社区管理**：
+  - Markdown/MDX 文章编辑器（拖拽排序、置顶、封面开关、实时增强预览）
+  - 日记/动态管理（图片上传/外链、Markdown 渲染、导入导出）
+  - 原生评论审核与管理（待审/已通过/垃圾箱、站主回复、置顶）
+  - 友人账管理与友链申请审批、朋友圈 RSS 源同步
+  - 音乐馆、相册、追番、技能树、项目集、时间轴、更新日志、建站账单、赞助鸣谢
+- **双主题外观与组件工作室（`src/pages/Appearance.tsx`）**：
+  - 支持 **样式一（Shirone）** 与 **样式二（海岛手账风）** 默认切换与专属配置
+  - 按页独立左右侧栏组件编排与自定义组件（`PageWidgetsManager`）
+  - 无凭据安全沙盒双主题实时预览（`AppearanceLivePreview`）
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 常用命令
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+```bash
+# 安装依赖
+npm install
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+# 启动本地开发服务器（默认代理至 http://127.0.0.1:18001）
+npm run dev
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+# 运行自动化单元测试
+npm test
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# TypeScript 类型检查与生产构建
+npm run build
 ```

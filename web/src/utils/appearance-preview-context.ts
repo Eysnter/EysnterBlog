@@ -13,6 +13,7 @@ export interface AppearancePreviewContext {
  viewport: "desktop" | "mobile";
  scope: string;
  purpose?: "live" | "design";
+ siteTheme?: "shirone" | "island-journal";
  feedEmpty?: boolean;
  profile?: Promise<unknown>;
 }
@@ -41,7 +42,8 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 }
 
 const GROUPS = {
- theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset",
+ theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion",
+ island:"accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock collapseEmptySidebars cursor",
  banner:"desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
  layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
