@@ -3,6 +3,10 @@ export const prerender = false;
 import { renderRevision } from "../../utils/preview-markdown";
 import "katex/dist/katex.min.css";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandArticleHeaderActions, IslandArticleNav } from "@components/island-journal/IslandArticleActions";
+import { IslandComments } from "@components/island-journal/IslandComments";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { legacyPost } from "../../utils/legacy-post";
 import Markdown from "@components/content/Markdown.astro";
 import Card from "@components/atoms/display/Card.svelte";
@@ -30,6 +34,7 @@ if (!article) return unavailable(404);
 Astro.response.headers.set("Cache-Control", "no-store");
 
 const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const { html, css, packs, scripts, headings } = await renderRevision(article.revision, article.body, {
 	lightTheme: appearance.article.codeLightTheme,
 	darkTheme: appearance.article.codeDarkTheme,
@@ -94,6 +99,102 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
  && updatedDay > article.published;
 
 ---
+{siteTheme === "island-journal" ? (
+ <IslandJournalLayout
+  title={article.title}
+  description={article.description}
+  headings={headings}
+  isPostPage={true}
+ >
+  {css && <style slot="head" is:inline set:html={css} />}
+  {packs.map(({ css: packCss }) => <style slot="head" is:inline set:html={packCss} />)}
+  {scripts.map((js) => <script type="module" is:inline set:html={js} />)}
+  <article class="ij-article-sheet" data-revision={article.revision}>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--ij-ink-soft);">
+     <span>发布 <time datetime={article.published}>{article.published}</time></span>
+     {showUpdatedDate && <span>· 更新 <time datetime={article.updated}>{updatedDay}</time></span>}
+     <span>· {words} 字</span>
+     <span>· 约 {readMinutes} 分钟</span>
+    </div>
+    <IslandArticleHeaderActions
+     client:load
+     showCommentsAnchor={appearance.extras.comments.enable}
+     showShare={appearance.article.shareEnable}
+    />
+   </div>
+
+   <h1 style="margin:0 0 12px;font-size:28px;font-weight:900;line-height:1.32;color:var(--ij-ink-strong);word-break:break-word;">
+    {article.title}
+   </h1>
+
+   {(article.category || article.tags.length > 0) && (
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+     {article.category && (
+      <span style="padding:3px 11px;border-radius:999px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-size:12px;font-weight:800;">
+       {article.category}
+      </span>
+     )}
+     {article.tags.map((tag) => (
+      <span style="padding:3px 10px;border-radius:999px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);color:var(--ij-ink-soft);font-size:12px;font-weight:700;">
+       #{tag}
+      </span>
+     ))}
+    </div>
+   )}
+
+   {showOutdatedNotice && (
+    <div style="margin-bottom:18px;padding:12px 16px;border-radius:16px;border-left:4px solid var(--ij-amber);background:var(--ij-paper-warm);font-size:13px;color:var(--ij-ink-soft);">
+     提示：本文最后更新于 {daysSinceUpdate} 天前，部分技术细节或链接可能已发生变化，请结合最新文档参考阅读。
+    </div>
+   )}
+
+   {displayCover && (
+    <div class="ij-polaroid" style="margin-bottom:22px;">
+     <img
+      src={displayCover}
+      alt={article.title}
+      loading="eager"
+      referrerpolicy="no-referrer"
+      style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block;"
+     />
+    </div>
+   )}
+
+   <div class="ij-prose custom-md" set:html={html} />
+
+   {appearance.article.licenseEnable && (
+    <div style="margin-top:28px;padding:14px 18px;border-radius:18px;border:1.5px dashed var(--ij-border-strong);background:var(--ij-paper-warm);font-size:12.5px;color:var(--ij-ink-soft);display:grid;gap:4px;">
+     <strong style="color:var(--ij-ink-strong);font-size:13.5px;">{article.title}</strong>
+     <div style="display:flex;flex-wrap:wrap;gap:14px;">
+      <span>作者：{authorName}</span>
+      <span>发布日期：{article.published}</span>
+      <span>
+       许可协议：
+       <a href={appearance.article.licenseUrl} target="_blank" rel="noopener noreferrer" style="color:var(--ij-mint);font-weight:700;text-decoration:underline;">
+        {appearance.article.licenseName}
+       </a>
+      </span>
+     </div>
+    </div>
+   )}
+  </article>
+
+  <IslandArticleNav
+   client:load
+   prev={navigation.next ? { title: navigation.next.title, url: navigation.next.url } : null}
+   next={navigation.prev ? { title: navigation.prev.title, url: navigation.prev.url } : null}
+  />
+
+  <IslandComments
+   client:load
+   pageKey={`post:${article.slug}`}
+   pageTitle={article.title}
+   enabled={appearance.extras.comments.enable}
+   requireModeration={appearance.extras.comments.requireModeration}
+  />
+ </IslandJournalLayout>
+) : (
 <MainGridLayout headings={headings} title={article.title} description={article.description} ogImage={displayCover || `/og/${article.slug}.svg`} postCategory={article.category} page="post" setOGTypeArticle={true}>
  {css && <style slot="head" is:inline data-swup-optional="expressive-code" set:html={css} />}
  {packs.map(({ pack, css: packCss }) => <style slot="head" is:inline data-swup-optional={pack} set:html={packCss} />)}
@@ -230,3 +331,4 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
   designPreview={design}
  />
 </MainGridLayout>
+)}

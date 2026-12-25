@@ -1,4 +1,5 @@
 import node from "@astrojs/node";
+import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
 import shirones from "./src/integration/index.ts";
 
@@ -10,5 +11,5 @@ import shirones from "./src/integration/index.ts";
 export default defineConfig({
 	adapter: node({mode:"standalone"}),
 	security: { checkOrigin: false },
-	integrations: [shirones()],
+	integrations: [shirones(), react()],
 });

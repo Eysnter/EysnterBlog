@@ -9,13 +9,23 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandAlbumDetailView } from "@components/island-journal/IslandAlbumsView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { encryptProtectedContent } from "@utils/password-protection";
 import { url } from "@utils/url-utils";
 
 import type { ProtectedPayload } from "@/types/protectedContent";
 
-const resolvedAlbum = await album(Astro.params.id ?? "");
+const [resolvedAlbum, profile] = await Promise.all([
+	album(Astro.params.id ?? ""),
+	requestProfile(Astro.request).catch(() => null),
+]);
 if (!resolvedAlbum) return new Response(null,{status:404});
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 
 const scope = `album:${resolvedAlbum.id}`;
 let payload: ProtectedPayload | null = null;
@@ -29,6 +39,11 @@ if (resolvedAlbum.password) {
 }
 ---
 
+{siteTheme === "island-journal" && !payload ? (
+	<IslandJournalLayout title={resolvedAlbum.title} description={resolvedAlbum.description || resolvedAlbum.title}>
+		<IslandAlbumDetailView client:load album={resolvedAlbum} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout
 	title={resolvedAlbum.title}
 	description={resolvedAlbum.description || resolvedAlbum.title}
@@ -101,6 +116,7 @@ if (resolvedAlbum.password) {
 		</div>
 	</section>
 </MainGridLayout>
+)}
 
 <style lang="stylus">
 	.album-detail

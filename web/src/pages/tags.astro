@@ -1,5 +1,5 @@
 ---
-import { archivePosts, articleIndex } from "@utils/preview";
+import { archivePosts, articleIndex, requestProfile } from "@utils/preview";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import Card from "@components/atoms/display/Card.svelte";
@@ -8,14 +8,40 @@ import TaxonomyIndexPanel from "@components/organisms/TaxonomyIndexPanel.svelte"
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandArchiveView } from "@components/island-journal/IslandArchiveView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
 
-const [{ tags, totalPosts }, posts] = await Promise.all([
+const [{ tags, totalPosts }, posts, profile] = await Promise.all([
 	articleIndex(Astro.request),
 	archivePosts(Astro.request),
+	requestProfile(Astro.request).catch(() => null),
 ]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const tagSummary = `${tags.length} ${i18n(I18nKey.tagsCount)} · ${totalPosts} ${i18n(I18nKey.postsCount)}`;
+const urlTag = Astro.url.searchParams.get("tag") || "";
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={i18n(I18nKey.tags)} description={tagSummary}>
+		<IslandArchiveView
+			client:load
+			defaultTab="tag"
+			initialTag={urlTag}
+			posts={posts.map((p) => ({
+				slug: p.slug,
+				url: p.url,
+				title: p.data.title,
+				published: p.data.published.toISOString().slice(0, 10),
+				category: p.data.category || "",
+				tags: p.data.tags || [],
+				words: p.data.words,
+			}))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={i18n(I18nKey.tags)} description={tagSummary} page="tags">
 	<Card color="var(--card-bg)" radius="l" class="tag-index px-8 py-6">
 		<PageHeader
@@ -26,6 +52,7 @@ const tagSummary = `${tags.length} ${i18n(I18nKey.tagsCount)} · ${totalPosts} $
 		<TaxonomyIndexPanel mode="tag" posts={posts} client:load />
 	</Card>
 </MainGridLayout>
+)}
 
 <style lang="stylus">
 @import "../styles/breakpoints.styl"

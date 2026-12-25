@@ -5,6 +5,11 @@ import { categories, section } from "@utils/sections";
 import TimelineSection from "@components/organisms/TimelineSection.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandTimelineView } from "@components/island-journal/IslandShowcaseViews";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { timelineConfig } from "@/config/timelineConfig";
 
@@ -18,9 +23,19 @@ const pageDescription = resolveI18nText(
 	I18nKey.timelineBanner,
 );
 
-const items = await section("timeline");
+const [items, profile] = await Promise.all([
+	section("timeline"),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+		<IslandTimelineView client:load title={pageTitle} description={pageDescription} items={items} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout
 	title={pageTitle}
 	description={pageDescription}
@@ -34,3 +49,4 @@ const items = await section("timeline");
 		client:visible
 	/>
 </MainGridLayout>
+)}

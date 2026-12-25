@@ -2,9 +2,14 @@
 import Pagination from "@components/molecules/Pagination.astro";
 import PostPage from "@components/organisms/PostPage.astro";
 import { mergeAppearance } from "@utils/appearance";
-import { requestArticles, requestProfile, unavailable, type Article } from "../utils/preview";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { articleIndex, requestArticles, requestProfile, unavailable, type Article } from "../utils/preview";
 import { postListConfig } from "@/config/postListConfig";
+import { profileConfig, siteConfig } from "@/config";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import IslandJournalLayout from "../layouts/IslandJournalLayout.astro";
+import { IslandHomeView } from "@components/island-journal/IslandHomeView";
+import type { IslandPostSummary } from "@components/island-journal/types";
 import { normalizePageSize } from "../utils/pagination";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { DESIGN_COVER } from "@utils/design-preview-fixtures";
@@ -23,6 +28,7 @@ const [posts, profile] = await Promise.all([
 ]);
 if(!posts) return unavailable(503);
 const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const size=design?10:normalizePageSize(appearance.layout.pageSize || postListConfig.pageSize);
 const lastPage=Math.max(1,Math.ceil(posts.length/size));
 if(currentPage>lastPage) return unavailable(404);
@@ -40,11 +46,52 @@ const page={data,start,end:start+data.length-1,size,total:posts.length,currentPa
 const articleVisits=await readPublicArticleVisits(posts.slice(start,start+size).map(post=>post.id),profile);
 const len = page.data.length;
 const sampleFeed = design && activeAppearancePreview()?.feedEmpty === true;
+
+let islandCategories: { name: string; count: number; url: string }[] = [];
+let islandPosts: IslandPostSummary[] = [];
+let islandFeatured: IslandPostSummary[] = [];
+if (siteTheme === "island-journal") {
+	const idx = await articleIndex(Astro.request).catch(() => ({ categories: [] }));
+	islandCategories = idx.categories;
+	const toSummary = (p: Article): IslandPostSummary => ({
+		id: p.id,
+		slug: p.slug,
+		url: `/posts/${p.slug}/`,
+		title: p.title,
+		description: p.description || "",
+		published: p.published,
+		updated: p.updated,
+		category: p.category || "",
+		tags: p.tags || [],
+		pinned: Boolean(p.pinned),
+		image: resolveCover(p),
+		words: p.words || 0,
+	});
+	islandPosts = posts.slice(start, start + size).map(toSummary);
+	const pinnedOnly = posts.filter((p) => p.pinned);
+	islandFeatured = (pinnedOnly.length > 0 ? pinnedOnly : posts.slice(0, 3)).slice(0, 4).map(toSummary);
+}
 ---
 
-<MainGridLayout page="home" centerCardInstances={data.map(p=>articleCenterCardInstance(p.data as unknown as Record<string,unknown>,design)).filter((id):id is NonNullable<typeof id>=>!!id)}>
-    {sampleFeed && <p class="text-sm opacity-75 mb-3" data-design-feed-empty>暂无公开文章 · 以下为设计预览样例，不会发布。</p>}
-    {!len && <p>暂无公开文章</p>}
-    <PostPage page={page} layout={appearance.layout} articleVisits={articleVisits}></PostPage>
-    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
-</MainGridLayout>
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout pageScope="home">
+		<IslandHomeView
+			client:load
+			siteName={profile?.site_name || siteConfig.title}
+			bio={profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。"}
+			posts={islandPosts}
+			featuredPosts={islandFeatured}
+			categories={islandCategories}
+			currentPage={currentPage}
+			pageSize={size}
+			totalPosts={posts.length}
+		/>
+	</IslandJournalLayout>
+) : (
+	<MainGridLayout page="home" centerCardInstances={data.map(p=>articleCenterCardInstance(p.data as unknown as Record<string,unknown>,design)).filter((id):id is NonNullable<typeof id>=>!!id)}>
+	    {sampleFeed && <p class="text-sm opacity-75 mb-3" data-design-feed-empty>暂无公开文章 · 以下为设计预览样例，不会发布。</p>}
+	    {!len && <p>暂无公开文章</p>}
+	    <PostPage page={page} layout={appearance.layout} articleVisits={articleVisits}></PostPage>
+	    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+	</MainGridLayout>
+)}

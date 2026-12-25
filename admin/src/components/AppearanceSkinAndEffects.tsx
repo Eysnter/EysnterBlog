@@ -87,42 +87,121 @@ export function SiteSkinPresetSection({
   settings: AppearanceSettings;
   setSettings: (next: AppearanceSettings) => void;
 }) {
+  const activeSiteTheme = settings.theme.siteTheme === 'island-journal' ? 'island-journal' : 'shirone';
+  const allowVisitorSwitch = settings.theme.allowVisitorSiteThemeSwitch !== false;
+
   return (
-    <section className="wc-card appearance-section">
-      <h2 className="appearance-section-title">
-        <Sparkles size={18} />
-        整站氛围皮肤预设（一键联动色相、纹理、圆角与氛围粒子）
-      </h2>
-      <p className="appearance-hint">
-        选择一套主题氛围预设即可一键同步配色、背景纹理与飘落粒子；应用后仍可在下方自由微调任意单项。
-      </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
-        {SITE_SKIN_PRESETS.map((skin) => {
-          const active = settings.theme.skinPreset === skin.id;
-          return (
-            <button
-              key={skin.id}
-              type="button"
-              onClick={() => setSettings(skin.apply(settings))}
-              style={{
-                textAlign: 'left',
-                padding: 12,
-                borderRadius: 12,
-                border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
-                background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
-                cursor: 'pointer',
-                display: 'grid',
-                gap: 6,
-              }}
-            >
-              <span style={{ height: 28, borderRadius: 8, background: skin.swatch, display: 'block', border: '1px solid rgba(0,0,0,0.06)' }} />
-              <strong style={{ fontSize: 13.5 }}>{skin.name}</strong>
-              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{skin.tagline}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
+    <>
+      <section className="wc-card appearance-section">
+        <h2 className="appearance-section-title">
+          <Sparkles size={18} />
+          全站页面风格（双主题共存）
+        </h2>
+        <p className="appearance-hint">
+          两套独立的前台页面风格完全隔离共存：可在此指定新访客默认进入的风格，并控制顶栏是否允许访客一键自由切换。
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 14 }}>
+          {[
+            {
+              id: 'shirone' as const,
+              name: '样式一 · Shirone 原版风',
+              badge: '经典清爽',
+              tagline: 'Material 3 Expressive 玻璃质感、动态色相、多套氛围皮肤与完整原始布局。',
+              swatch: 'linear-gradient(135deg,#e9e1ff 0%,#fce7f3 55%,#dbeafe 100%)',
+            },
+            {
+              id: 'island-journal' as const,
+              name: '样式二 · 海岛手账风 (Island Journal)',
+              badge: '全新重构',
+              tagline: '融合 animal-island-ui v4 + FlatPaper 纸纹手账 + naive-icons 手绘图标，暖纸奶油与暗夜木炭双模式。',
+              swatch: 'linear-gradient(135deg,#f8f8f0 0%,#f7cd67 45%,#82d5bb 100%)',
+            },
+          ].map((item) => {
+            const active = activeSiteTheme === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  setSettings({
+                    ...settings,
+                    theme: { ...settings.theme, siteTheme: item.id },
+                  })
+                }
+                style={{
+                  textAlign: 'left',
+                  padding: 14,
+                  borderRadius: 14,
+                  border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                  background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 6,
+                }}
+              >
+                <span style={{ height: 34, borderRadius: 10, background: item.swatch, display: 'block', border: '1px solid rgba(0,0,0,0.06)' }} />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <strong style={{ fontSize: 14 }}>{item.name}</strong>
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: active ? 'var(--primary-600, #7751b4)' : 'var(--bg-secondary, #f3f4f6)', color: active ? '#fff' : 'var(--text-secondary)' }}>
+                    {active ? '当前默认' : item.badge}
+                  </span>
+                </div>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{item.tagline}</span>
+              </button>
+            );
+          })}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
+          <input
+            type="checkbox"
+            checked={allowVisitorSwitch}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                theme: { ...settings.theme, allowVisitorSiteThemeSwitch: e.target.checked },
+              })
+            }
+          />
+          <span>允许访客在导航栏一键自由切换「样式一 Shirone」与「样式二 海岛手账风」（Cookie 记忆）</span>
+        </label>
+      </section>
+
+      <section className="wc-card appearance-section">
+        <h2 className="appearance-section-title">
+          <Sparkles size={18} />
+          整站氛围皮肤预设（一键联动色相、纹理、圆角与氛围粒子）
+        </h2>
+        <p className="appearance-hint">
+          选择一套主题氛围预设即可一键同步配色、背景纹理与飘落粒子；应用后仍可在下方自由微调任意单项。
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+          {SITE_SKIN_PRESETS.map((skin) => {
+            const active = settings.theme.skinPreset === skin.id;
+            return (
+              <button
+                key={skin.id}
+                type="button"
+                onClick={() => setSettings(skin.apply(settings))}
+                style={{
+                  textAlign: 'left',
+                  padding: 12,
+                  borderRadius: 12,
+                  border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                  background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 6,
+                }}
+              >
+                <span style={{ height: 28, borderRadius: 8, background: skin.swatch, display: 'block', border: '1px solid rgba(0,0,0,0.06)' }} />
+                <strong style={{ fontSize: 13.5 }}>{skin.name}</strong>
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{skin.tagline}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
 

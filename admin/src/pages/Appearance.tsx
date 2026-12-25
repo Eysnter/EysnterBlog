@@ -143,6 +143,8 @@ export interface AppearanceSettings {
     textureOpacity: number;
     textureMotion: boolean;
     skinPreset: 'default' | 'sakura-story' | 'starlight-neon' | 'qinglan-scroll' | 'sunset-amber' | 'minimal-paper';
+    siteTheme?: 'shirone' | 'island-journal';
+    allowVisitorSiteThemeSwitch?: boolean;
   };
   banner: {
     desktopImages: string[];
@@ -306,6 +308,8 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     textureOpacity: 0.12,
     textureMotion: true,
     skinPreset: 'default',
+    siteTheme: 'shirone',
+    allowVisitorSiteThemeSwitch: true,
   },
   banner: {
     desktopImages: [],

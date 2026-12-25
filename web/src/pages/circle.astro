@@ -3,6 +3,9 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandCircleView } from "@components/island-journal/IslandCircleView";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
@@ -34,6 +37,7 @@ const [circleRaw, liveProfile] = await Promise.all([
 	requestProfile(Astro.request),
 ]);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const circleWidgets = resolvePageWidgets(appearance, "circle");
 const gridMod = wc3GridModifier(circleWidgets);
 
@@ -66,6 +70,32 @@ const pageTitle = "朋友圈";
 const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋友们的精神角落。";
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="circle">
+		<IslandCircleView
+			client:load
+			stats={stats}
+			sources={sources.map((s) => ({
+				friend_id: s.id,
+				name: s.name,
+				avatar: s.avatar || null,
+				article_count: s.article_count || 0,
+			}))}
+			articles={articles.map((a) => ({
+				id: a.id,
+				title: a.title,
+				link: a.article_url,
+				summary: a.summary || "",
+				published_at: a.published_at || "",
+				author: a.friend_name,
+				friend_id: a.link_id,
+				friend_name: a.friend_name,
+				friend_avatar: a.friend_avatar || null,
+				is_own_site: Boolean(a.is_own_site),
+			}))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="circle" centerCardInstances={design?[]:articles.map(row=>cardInstanceId("circle-article",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid fc-page ${gridMod}`.trim()} data-circle-root>
 		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
@@ -854,6 +884,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 		})();
 	</script>
 </MainGridLayout>
+)}
 
 <style>
 	.fc-page {

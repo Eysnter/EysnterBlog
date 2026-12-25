@@ -3,6 +3,9 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandFriendsView } from "@components/island-journal/IslandFriendsView";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import FriendAvatarMarquee from "@components/friends/FriendAvatarMarquee.astro";
@@ -86,6 +89,7 @@ function getWatermark(f: RichFriendItem): string {
 const pageTitle = "友人账";
 const pageDescription = "遇见志同道合的伙伴，欢迎交换友链，提交后由站长审核加入。";
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const friendWidgets = resolvePageWidgets(appearance, "friends");
 const gridMod = wc3GridModifier(friendWidgets);
 
@@ -98,6 +102,27 @@ const siteCardPayload = {
 };
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends">
+		<IslandFriendsView
+			client:load
+			friends={friends.map((f) => ({
+				id: f.id,
+				name: f.title,
+				url: f.siteurl,
+				avatar: f.imgurl,
+				description: f.desc || "",
+				tags: Array.isArray(f.tags) ? f.tags : [],
+				rss_url: f.rss_url || null,
+				rss_status: f.rss_status || null,
+				is_recommended: Boolean(f.is_recommended),
+				last_article_at: f.last_article_at || null,
+			}))}
+			allTags={allTags}
+			siteCard={siteCardPayload}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="friends" centerCardInstances={design?[]:friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid fr-page ${gridMod}`.trim()} data-friends-root>
 		<!-- ==================== 左栏（由后台「页面组件」动态驱动） ==================== -->
@@ -1082,6 +1107,7 @@ const siteCardPayload = {
 		})();
 	</script>
 </MainGridLayout>
+)}
 
 <style>
 	.fr-page {

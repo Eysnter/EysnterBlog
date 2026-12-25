@@ -5,6 +5,11 @@ import { section } from "@utils/sections";
 import AlbumSection from "@components/organisms/AlbumSection.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandAlbumsIndexView } from "@components/island-journal/IslandAlbumsView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { albumsConfig } from "@/config/albumsConfig";
 
@@ -18,9 +23,20 @@ const pageDescription = resolveI18nText(
 	I18nKey.albumsBanner,
 );
 
-const albums = await section("albums");
+const [albums, profile] = await Promise.all([
+	section("albums"),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+		<IslandAlbumsIndexView client:load title={pageTitle} description={pageDescription} albums={albums} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="albums">
 	<AlbumSection {albums} title={pageTitle} subtitle={pageDescription} client:visible />
 </MainGridLayout>
+)}

@@ -2,6 +2,10 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandSkillDetailView } from "@components/island-journal/IslandSkillsView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
 import WitchProfileCard from "@components/witch/WitchProfileCard.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { section, skillDetail } from "@utils/sections";
@@ -56,8 +60,15 @@ const rssUrl = `${Astro.url.origin}/rss.xml`;
 const announcementHtml = liveProfile.site_announcement
 	? (await renderMarkdownWithBreaks(liveProfile.site_announcement).catch(() => null))?.html || ""
 	: "";
+const appearance = mergeAppearance((liveProfile as { appearance_settings?: Record<string, unknown> })?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={`${skill.name} · 技能详情`} description={skill.description || skill.name} pageScope="skills">
+		<IslandSkillDetailView client:load skill={skill} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={`${skill.name} · 技能详情`} description={skill.description || skill.name} page="skills">
 	<div class="wc3-grid wsd-page">
 		<!-- 左栏：站长卡片 + 公告 + 返回技能列表 -->
@@ -229,6 +240,7 @@ const announcementHtml = liveProfile.site_announcement
 		</div>
 	</div>
 </MainGridLayout>
+)}
 
 <style>
 	.wsd-side-title { font-size: 0.94rem; font-weight: 800; margin: 0 0 0.8rem; }

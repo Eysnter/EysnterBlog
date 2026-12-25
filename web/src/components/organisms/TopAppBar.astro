@@ -117,6 +117,11 @@ function isActive(link: (typeof links)[number]): boolean {
 		</nav>
 		<div class="flex-1"></div>
 		<Search client:only="svelte"></Search>
+		{appearance.theme.allowVisitorSiteThemeSwitch !== false && (
+			<IconButton id="site-theme-switch" label="切换至海岛手账风（第二套风格）" class="shrink-0">
+				<Icon icon="material-symbols:auto-stories-outline-rounded" class="text-[1.2rem]"></Icon>
+			</IconButton>
+		)}
 		{!hideDisplaySettings && (
 			<IconButton id="display-settings-switch" label={i18n(I18nKey.displaySettings)} class="shrink-0">
 				<Icon icon="material-symbols:palette-outline" class="text-[1.25rem]"></Icon>
@@ -173,6 +178,19 @@ function isActive(link: (typeof links)[number]): boolean {
 				if (settingPanel) {
 					settingPanel.classList.toggle("float-panel-closed");
 				}
+			};
+		}
+
+		const siteThemeBtn = document.getElementById("site-theme-switch");
+		if (siteThemeBtn) {
+			siteThemeBtn.onclick = () => {
+				document.cookie = "eysnter_site_theme=island-journal; path=/; max-age=31536000; SameSite=Lax";
+				try {
+					localStorage.setItem("eysnter_site_theme", "island-journal");
+				} catch {}
+				const nextUrl = new URL(window.location.href);
+				nextUrl.searchParams.delete("siteTheme");
+				window.location.assign(nextUrl.pathname + nextUrl.search + nextUrl.hash);
 			};
 		}
 

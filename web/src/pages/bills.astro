@@ -3,13 +3,23 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandBillsView } from "@components/island-journal/IslandShowcaseViews";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { section, type PublicBillsPayload } from "@utils/sections";
 
 const fallback: PublicBillsPayload = {
 	items: [],
 	summary: { count: 0, yearly_recurring: 0, monthly_avg: 0, one_time_total: 0, total_spent: 0, categories: [] },
 };
-const payload = await section("bills").catch(() => fallback);
+const [payload, profile] = await Promise.all([
+	section("bills").catch(() => fallback),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const { items, summary } = payload;
 
 const CAT_COLORS: Record<string, string> = {
@@ -46,6 +56,11 @@ function daysUntil(dateStr?: string): number | null {
 }
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title="建站账单" description="公开透明的博客域名、服务器、图床与创作工具运维成本账本">
+		<IslandBillsView client:load payload={payload} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title="建站账单" description="公开透明的博客域名、服务器、图床与创作工具运维成本账本" page="bills">
 	<div class="bl-page">
 		<header class="m3-card bl-hero">
@@ -148,6 +163,7 @@ function daysUntil(dateStr?: string): number | null {
 		</section>
 	</div>
 </MainGridLayout>
+)}
 
 <style>
 	.bl-page { display: grid; gap: 1rem; }

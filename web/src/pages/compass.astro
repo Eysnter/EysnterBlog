@@ -2,13 +2,14 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control","no-store");
 import { section } from "@utils/sections";
-/**
- * 站点罗盘页：常用站点按分组陈列（本地数据源，构建期取得后交给客户端岛渲染；
- * 搜索过滤 / 分组锚点滚动 / stagger 入场均为交互态）。
- */
 import CompassSection from "@components/organisms/CompassSection.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandCompassView } from "@components/island-journal/IslandShowcaseViews";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { compassConfig } from "@/config/compassConfig";
 
@@ -21,8 +22,20 @@ const pageDescription = resolveI18nText(
 	compassConfig.description,
 	I18nKey.compassBanner,
 );
+const [shelves, profile] = await Promise.all([
+	section("compass"),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+		<IslandCompassView client:load title={pageTitle} description={pageDescription} shelves={shelves} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="compass">
-    <CompassSection shelves={await section("compass")} title={pageTitle} subtitle={pageDescription} client:visible></CompassSection>
+    <CompassSection shelves={shelves} title={pageTitle} subtitle={pageDescription} client:visible></CompassSection>
 </MainGridLayout>
+)}

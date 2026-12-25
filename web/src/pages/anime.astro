@@ -2,13 +2,14 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control","no-store");
 import { section } from "@utils/sections";
-/**
- * 番剧收藏页：数据经 utils/anime-data（AnimeSource 分发，本地/快照/Dev热加载）
- * 构建期/Dev环境取得后交给客户端岛渲染（筛选/过渡/分页均为交互态）。
- */
 import AnimeSection from "@components/organisms/AnimeSection.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandAnimeView } from "@components/island-journal/IslandAnimeView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { animeConfig } from "@/config/animeConfig";
 
@@ -22,9 +23,25 @@ const pageDescription = resolveI18nText(
 	I18nKey.animeBanner,
 );
 
-const animes = await section("anime");
+const [animes, profile] = await Promise.all([
+	section("anime"),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+		<IslandAnimeView
+			client:load
+			title={pageTitle}
+			description={pageDescription}
+			animes={animes}
+			pageSize={animeConfig.pageSize}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="anime">
 	<AnimeSection
 		animes={animes}
@@ -34,3 +51,4 @@ const animes = await section("anime");
 		client:visible
 	/>
 </MainGridLayout>
+)}

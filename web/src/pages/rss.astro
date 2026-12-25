@@ -5,8 +5,24 @@ import FeedGuide from "@components/organisms/FeedGuide.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandFeedView } from "@components/island-journal/IslandShowcaseViews";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
+
+const profile = await requestProfile(Astro.request).catch(() => null);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const feedUrl = `${Astro.url.origin}/rss.xml`;
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={i18n(I18nKey.rss)} description={i18n(I18nKey.rssSubtitle)}>
+		<IslandFeedView client:load type="rss" feedUrl={feedUrl} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={i18n(I18nKey.rss)} description={i18n(I18nKey.rssSubtitle)} page="rss">
 	<FeedGuide type="rss" />
 </MainGridLayout>
+)}

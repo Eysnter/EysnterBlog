@@ -20,6 +20,7 @@ import {
 } from "@utils/page-widgets";
 export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
 
+export type SiteThemeId = "shirone" | "island-journal";
 export type SiteSkinPreset = "default" | "sakura-story" | "starlight-neon" | "qinglan-scroll" | "sunset-amber" | "minimal-paper";
 export type ParticleStyle = "sakura" | "stardust" | "snow" | "firefly";
 export type ParticleDensity = "low" | "medium" | "high";
@@ -106,6 +107,8 @@ export interface AppearanceSettings {
 		textureOpacity: number;
 		textureMotion: boolean;
 		skinPreset: SiteSkinPreset;
+		siteTheme: SiteThemeId;
+		allowVisitorSiteThemeSwitch: boolean;
 	};
 	banner: {
 		desktopImages: string[];
@@ -272,6 +275,8 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		textureOpacity: 0.12,
 		textureMotion: true,
 		skinPreset: "default",
+		siteTheme: "shirone",
+		allowVisitorSiteThemeSwitch: true,
 	},
 	banner: {
 		desktopImages: [],
@@ -548,6 +553,8 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			].includes(asStr(t.skinPreset))
 				? asStr(t.skinPreset)
 				: "default") as SiteSkinPreset,
+			siteTheme: (asStr(t.siteTheme) === "island-journal" ? "island-journal" : "shirone") as SiteThemeId,
+			allowVisitorSiteThemeSwitch: asBool(t.allowVisitorSiteThemeSwitch, DEFAULT_APPEARANCE.theme.allowVisitorSiteThemeSwitch),
 		},
 		banner: {
 			desktopImages: asStrArray(b.desktopImages).map(rewritePublicAssetUrl).filter(Boolean),

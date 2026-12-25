@@ -4,11 +4,14 @@ import I18nKey from "@i18n/i18nKey";
 import PublicAnalyticsDashboard from "@components/molecules/PublicAnalyticsDashboard.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandDashboardView } from "@components/island-journal/IslandDashboardView";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
 import { widgetItemHostAttrs } from "@utils/widget-card-bg";
-import { requestProfile } from "@utils/preview";
+import { articleIndex, requestProfile } from "@utils/preview";
 import { period, readPublicDashboard } from "@utils/public-analytics-dashboard";
 import { sectionForWidget } from "@utils/widget-sections";
 
@@ -32,12 +35,38 @@ const [dashboard, profile, siteSummary] = await Promise.all([
 ]);
 const design = activeAppearancePreview()?.purpose === "design";
 const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const idx = siteTheme === "island-journal"
+	? await articleIndex(Astro.request).catch(() => ({
+			tags: [] as { name: string; count: number }[],
+			categories: [] as { name: string; count: number; url: string }[],
+			stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
+		}))
+	: null;
 const widgets = resolvePageWidgets(appearance, "dashboard");
 const gridMod = wc3GridModifier(widgets);
 const sideWidgetIds = [...widgets.left, ...widgets.right].map((w) => w.id);
 const title = i18n(I18nKey.siteDashboard);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={title} description="探索本站的访问脉冲、创作节奏与匿名统计" pageScope="dashboard">
+		<IslandDashboardView
+			client:load
+			state={dashboard}
+			days={days}
+			siteName={profile?.site_name || "Eysnter Blog"}
+			uptimeDays={siteSummary.uptime_days || idx?.stats.days || 1}
+			articleCount={siteSummary.article_count || idx?.stats.posts || 0}
+			diaryCount={siteSummary.diary_count || 0}
+			totalWords={siteSummary.total_words || idx?.stats.words || 0}
+			albumCount={siteSummary.album_count || 0}
+			photoCount={siteSummary.photo_count || 0}
+			categories={(idx?.categories || []).map((c) => ({ name: c.name, count: c.count }))}
+			tags={(idx?.tags || []).map((t) => ({ name: t.name, count: t.count }))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={title} description="探索本站的访问脉冲、创作节奏与匿名统计" page="dashboard">
 	<div class={`wc3-grid wd-page ${gridMod}`.trim()}>
 		{(["left", "center", "right"] as const).map((side) =>
@@ -78,3 +107,4 @@ const title = i18n(I18nKey.siteDashboard);
 		)}
 	</div>
 </MainGridLayout>
+)}

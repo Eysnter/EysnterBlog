@@ -7,6 +7,9 @@ Astro.response.headers.set("Cache-Control", "no-store");
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandMusicView } from "@components/island-journal/IslandMusicView";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
@@ -23,6 +26,7 @@ const [itemsRaw, liveProfile] = await Promise.all([
 ]);
 const items = itemsRaw || [];
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const musicWidgets = resolvePageWidgets(appearance, "music");
 const gridMod = wc3GridModifier(musicWidgets);
 const hasPlayerWidget = [...musicWidgets.left, ...musicWidgets.right].some((w) => w.id === "music-player");
@@ -62,6 +66,33 @@ const initialTrack = items[0]?.tracks?.[0] ?? null;
 const recentFive = allTracks.slice(0, 5);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={title} description="像海岛黑胶唱片机一样浏览歌单与收听音乐" pageScope="music">
+		<IslandMusicView
+			client:load
+			title={title}
+			playlists={items.map((lib, li) => ({
+				id: String(lib.id ?? li),
+				title: lib.title,
+				description: lib.description,
+				cover: lib.cover,
+				tracks: (lib.tracks || []).map((t) => ({
+					id: t.id,
+					title: t.title,
+					artist: t.artist,
+					album: t.album || lib.title,
+					cover: t.cover || lib.cover || "",
+					url: t.url || t.src || "",
+					duration: t.duration,
+					category: t.category,
+					play_count: t.play_count,
+					is_favorite: t.is_favorite,
+					playlistTitle: lib.title,
+				})),
+			}))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={title} description="像网易云一样浏览歌单与最近播放" page="music" centerCardInstances={design?[]:items.map(row=>cardInstanceId("music-playlist-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 	<div class={`wc3-grid wm-page ${gridMod}`.trim()} id="wm-root" data-track-label={i18n(I18nKey.musicCount)} data-active-pl="0">
 		<!-- 左栏（由后台「页面组件」动态驱动） -->
@@ -460,6 +491,7 @@ const recentFive = allTracks.slice(0, 5);
 	</div>
 	<PageRuntime />
 </MainGridLayout>
+)}
 
 <style>
 	.wm-side-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 0.85rem; }

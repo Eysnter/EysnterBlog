@@ -1,13 +1,28 @@
 ---
 export const prerender = false;
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandSponsorsView } from "@components/island-journal/IslandShowcaseViews";
 import Card from "@components/atoms/display/Card.svelte";
 import PageHeader from "@components/molecules/PageHeader.svelte";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
+import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 Astro.response.headers.set("Cache-Control","no-store");
 const title="赞助鸣谢";
-const items=await section("sponsors");
+const [items, profile] = await Promise.all([
+	section("sponsors").catch(() => []),
+	requestProfile(Astro.request).catch(() => null),
+]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={title} description="感谢每一位温暖支持小岛的朋友">
+		<IslandSponsorsView client:load items={items} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={title}>
  <Card color="var(--card-bg)" radius="l" class="p-6 lg:p-8 w-full">
   <PageHeader title={title} />
@@ -18,3 +33,4 @@ const items=await section("sponsors");
   </section>)}
  </Card>
 </MainGridLayout>
+)}

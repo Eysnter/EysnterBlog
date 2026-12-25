@@ -3,6 +3,9 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandComments } from "@components/island-journal/IslandComments";
+import { resolveSiteTheme } from "@utils/site-theme";
 import NativeComments from "@components/organisms/comment/NativeComments.astro";
 import { mergeAppearance } from "@utils/appearance";
 import { requestProfile } from "@utils/preview";
@@ -11,9 +14,38 @@ import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const profile = await requestProfile(Astro.request).catch(() => null);
 const appearance = mergeAppearance(profile?.appearance_settings);
 const design = activeAppearancePreview()?.purpose === "design";
+const siteTheme = design ? "shirone" : resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const welcomeText = appearance.extras.comments.guestbookWelcome;
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title="海岛留言板" description="在 Eysnter Blog 留下一句问候、灵感或友链交流">
+		<div class="ij-tape-wrap">
+			<span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true"></span>
+			<div class="ij-torn-card" style="padding:24px 26px;">
+				<div style="font-size:12px;font-weight:800;letter-spacing:0.12em;color:var(--ij-mint);margin-bottom:6px;">
+					ISLAND POST OFFICE · GUESTBOOK
+				</div>
+				<h1 style="margin:0 0 8px;font-size:24px;font-weight:900;color:var(--ij-ink-strong);">海岛留言板</h1>
+				<p style="margin:0 0 14px;font-size:14px;line-height:1.75;color:var(--ij-ink-soft);">{welcomeText}</p>
+				<div style="display:flex;flex-wrap:wrap;gap:8px;">
+					<a href="/friends/" class="ij-icon-pill" style="height:32px;padding:0 14px;">交换友链</a>
+					<a href="/circle/" class="ij-icon-pill" style="height:32px;padding:0 14px;">逛逛朋友圈</a>
+					<a href="/moments/" class="ij-icon-pill" style="height:32px;padding:0 14px;">翻看日记</a>
+				</div>
+			</div>
+			<div class="ij-torn-edge" aria-hidden="true"></div>
+		</div>
+
+		<IslandComments
+			client:load
+			pageKey="guestbook"
+			pageTitle="海岛留言板"
+			enabled={appearance.extras.comments.enable}
+			requireModeration={appearance.extras.comments.requireModeration}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title="星光留言板" description="在 Eysnter Blog 留下一句问候、灵感或友链交流" page="guestbook">
 	<div class="gb-page">
 		<header class="m3-card gb-hero">
@@ -38,6 +70,7 @@ const welcomeText = appearance.extras.comments.guestbookWelcome;
 		/>
 	</div>
 </MainGridLayout>
+)}
 
 <style>
 	.gb-page {

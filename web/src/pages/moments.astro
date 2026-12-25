@@ -6,6 +6,10 @@ import { getImage } from "astro:assets";
 import MomentSection from "@components/organisms/MomentSection.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandMomentsView } from "@components/island-journal/IslandMomentsView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { resolveImageAsset } from "@utils/asset-utils";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { url } from "@utils/url-utils";
@@ -92,8 +96,40 @@ const author = {
 	avatarHeight,
 	url: url("/about/"),
 };
+const appearance = mergeAppearance(live?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+		<Fragment slot="head">
+			{ecCss && <style is:inline set:html={ecCss}></style>}
+			{mdPacks.map((p) => (
+				<style is:inline data-md-pack={p.pack} set:html={p.css}></style>
+			))}
+			{ecScripts.map((code) => (
+				<script type="module" is:inline set:html={code}></script>
+			))}
+		</Fragment>
+		<IslandMomentsView
+			client:load
+			title={pageTitle}
+			description={pageDescription}
+			authorName={author.name}
+			authorAvatar={author.avatar}
+			moments={moments.map((m) => ({
+				id: m.id,
+				date: String(m.published || "").replace("T", " ").slice(0, 16),
+				html: m.html || "",
+				markdown: m.markdown || "",
+				images: Array.isArray(m.images) ? m.images.map((img) => img.src).filter(Boolean) : [],
+				tags: Array.isArray(m.tags) ? m.tags : [],
+				location: m.location || "",
+				mood: m.mood || "",
+			}))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="moments">
 	<Fragment slot="head">
 		{ecCss && <style is:inline set:html={ecCss}></style>}
@@ -106,3 +142,4 @@ const author = {
 	</Fragment>
 	<MomentSection {moments} {author} title={pageTitle} subtitle={pageDescription} client:visible></MomentSection>
 </MainGridLayout>
+)}

@@ -1,0 +1,241 @@
+---
+import "@components/island-journal/island-journal.css";
+import { IslandHeader } from "@components/island-journal/IslandHeader";
+import { IslandSideWidgets, type IslandHeading } from "@components/island-journal/IslandSideWidgets";
+import { IslandFooter } from "@components/island-journal/IslandFooter";
+import type {
+	IslandMusicTrack,
+	IslandNavItem,
+	IslandPostSummary,
+	IslandRecentComment,
+	IslandSidebarData,
+} from "@components/island-journal/types";
+import { navBarConfig } from "@/config/navBarConfig";
+import { profileConfig, siteConfig } from "@/config";
+import { mergeAppearance, resolvePageWidgets, type PageWidgetScope } from "@utils/appearance";
+import { resolveImageAsset } from "@utils/asset-utils";
+import { resolveNavBarLinks } from "@utils/nav-utils";
+import { articleIndex, requestArticles, requestProfile } from "@utils/preview";
+import { section } from "@utils/sections";
+import { getTagUrl, url } from "@utils/url-utils";
+
+interface Props {
+	title?: string;
+	description?: string;
+	headings?: IslandHeading[];
+	isPostPage?: boolean;
+	pageScope?: PageWidgetScope;
+}
+
+const { title, description, headings = [], isPostPage = false, pageScope = "default" } = Astro.props;
+
+const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
+
+const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw] = await Promise.all([
+	requestProfile(Astro.request).catch(() => null),
+	requestArticles(Astro.request).catch(() => []),
+	articleIndex(Astro.request).catch(() => ({
+		tags: [],
+		totalPosts: 0,
+		categories: [],
+		stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
+	})),
+	fetch(`${apiOrigin}/public/comments/recent?limit=5`, { cache: "no-store", signal: AbortSignal.timeout(2500) })
+		.then((r) => (r.ok ? r.json() : []))
+		.catch(() => []),
+	section("music").catch(() => []),
+	section("moments").catch(() => []),
+]);
+
+const appearance = mergeAppearance(profile?.appearance_settings);
+const resolvedWidgets = resolvePageWidgets(appearance, isPostPage ? "post" : pageScope);
+const siteName = profile?.site_name || siteConfig.title;
+const siteBio = profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。";
+const rawAvatar = profile?.profile_image || profileConfig.avatar || "";
+let avatarSrc = "";
+if (rawAvatar) {
+	const resolved = await resolveImageAsset(rawAvatar).catch(() => rawAvatar);
+	avatarSrc = typeof resolved === "string" ? resolved : resolved.src;
+}
+
+const resolvedLinks = resolveNavBarLinks(navBarConfig.links);
+const navLinks: IslandNavItem[] = resolvedLinks.map((l) => ({
+	name: l.name,
+	url: l.url ? (l.external ? l.url : url(l.url)) : undefined,
+	pageKey: l.pageKey,
+	external: l.external,
+	children: l.children?.map((c) => ({
+		name: c.name,
+		url: c.url ? (c.external ? c.url : url(c.url)) : undefined,
+		pageKey: c.pageKey,
+		external: c.external,
+	})),
+}));
+
+const searchablePosts: IslandPostSummary[] = posts.map((p) => ({
+	id: p.id,
+	slug: p.slug,
+	url: `/posts/${p.slug}/`,
+	title: p.title,
+	description: p.description || "",
+	published: p.published,
+	updated: p.updated,
+	category: p.category || "",
+	tags: p.tags || [],
+	pinned: Boolean(p.pinned),
+	image: p.image || "",
+	words: p.words || 0,
+}));
+
+const recentComments: IslandRecentComment[] = Array.isArray(recentCommentsRaw)
+	? recentCommentsRaw.map((c: Record<string, unknown>) => ({
+			id: Number(c.id || 0),
+			nickname: String(c.nickname || "岛民"),
+			avatar: typeof c.avatar === "string" ? c.avatar : undefined,
+			content: String(c.content || ""),
+			page_key: String(c.page_key || "guestbook"),
+			page_title: typeof c.page_title === "string" ? c.page_title : undefined,
+			created_at: String(c.created_at || ""),
+		}))
+	: [];
+
+const musicTracks: IslandMusicTrack[] = (Array.isArray(musicRaw) ? musicRaw : [])
+	.flatMap((lib) =>
+		(lib.tracks || []).map((t) => ({
+			id: t.id,
+			title: t.title || "未命名曲目",
+			artist: t.artist || "未知歌手",
+			album: t.album || lib.title,
+			cover: t.cover || lib.cover || "",
+			url: t.url || t.src || "",
+			duration: t.duration,
+			category: t.category,
+			play_count: t.play_count,
+			is_favorite: t.is_favorite,
+			playlistTitle: lib.title,
+		})),
+	)
+	.filter((t) => Boolean(t.url))
+	.slice(0, 12);
+
+const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 4).map((m) => ({
+	id: m.id,
+	date: String(m.published || "").replace("T", " ").slice(0, 16),
+	text: String((m as { markdown?: string }).markdown || m.html || "")
+		.replace(/<[^>]+>/g, " ")
+		.replace(/[#*`>\[\]]+/g, "")
+		.trim()
+		.slice(0, 90),
+}));
+
+const sidebarData: IslandSidebarData = {
+	profile: {
+		siteName,
+		bio: siteBio,
+		avatar: avatarSrc,
+		announcement: profile?.site_announcement || "",
+		socialLinks: appearance.sidebar.socialLinks || [],
+		siteStartDate: appearance.extras.siteStartDate || "2025-03-20",
+		greetingSignature: appearance.extras.greetingSignature || siteBio,
+	},
+	stats: {
+		posts: idx.stats.posts,
+		words: idx.stats.words,
+		tags: idx.stats.tags,
+		categories: idx.stats.categories,
+		days: idx.stats.days,
+	},
+	categories: idx.categories,
+	tags: idx.tags
+		.slice()
+		.sort((a, b) => b.count - a.count)
+		.map((t) => ({ name: t.name, count: t.count, url: getTagUrl(t.name) })),
+	series: [],
+	calendarEvents: posts.slice(0, 60).map((p) => ({
+		title: p.title,
+		date: p.published.slice(0, 10),
+		url: `/posts/${p.slug}/`,
+	})),
+	recentComments,
+	latestMoments,
+	musicTracks,
+	customWidgets: appearance.customWidgets || [],
+	leftWidgets: resolvedWidgets.left.map((w) => ({
+		id: w.id,
+		customTitle: w.customTitle,
+		collapseAfter: w.collapseAfter,
+	})),
+	rightWidgets: resolvedWidgets.right.map((w) => ({
+		id: w.id,
+		customTitle: w.customTitle,
+		collapseAfter: w.collapseAfter,
+	})),
+};
+
+const pageTitle = title ? `${title} · ${siteName}` : siteName;
+const pageDescription = description || siteBio;
+const defaultMode = appearance.theme.defaultMode || "auto";
+const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
+---
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-site-theme="island-journal">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
+		<script is:inline define:vars={{ defaultMode }}>
+			(function () {
+				try {
+					var saved = localStorage.getItem("theme");
+					var mode = saved === "dark" || saved === "light" ? saved : defaultMode;
+					var isDark =
+						mode === "dark" ||
+						(mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+					document.documentElement.classList.toggle("dark", isDark);
+				} catch (e) {}
+			})();
+		</script>
+		<slot name="head" />
+	</head>
+	<body class="ij-body">
+		<IslandHeader
+			client:load
+			siteName={siteName}
+			avatar={avatarSrc}
+			currentPath={Astro.url.pathname}
+			navLinks={navLinks}
+			searchablePosts={searchablePosts}
+			allowThemeSwitch={allowThemeSwitch}
+		/>
+
+		<div class="ij-stage">
+			<aside class="ij-col-left" aria-label="左侧海岛信息栏">
+				<IslandSideWidgets client:load side="left" data={sidebarData} />
+			</aside>
+
+			<main class="ij-col-main">
+				<slot />
+			</main>
+
+			<aside class="ij-col-right" aria-label="右侧海岛工具栏">
+				<IslandSideWidgets
+					client:load
+					side="right"
+					data={sidebarData}
+					headings={headings}
+					isPostPage={isPostPage}
+				/>
+			</aside>
+		</div>
+
+		<IslandFooter
+			client:load
+			siteName={siteName}
+			days={idx.stats.days}
+			allowThemeSwitch={allowThemeSwitch}
+		/>
+	</body>
+</html>

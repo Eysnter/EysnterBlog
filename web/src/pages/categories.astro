@@ -1,5 +1,5 @@
 ---
-import { archivePosts, articleIndex } from "@utils/preview";
+import { archivePosts, articleIndex, requestProfile } from "@utils/preview";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import Card from "@components/atoms/display/Card.svelte";
@@ -8,15 +8,41 @@ import TaxonomyIndexPanel from "@components/organisms/TaxonomyIndexPanel.svelte"
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandArchiveView } from "@components/island-journal/IslandArchiveView";
+import { mergeAppearance } from "@utils/appearance";
+import { resolveSiteTheme } from "@utils/site-theme";
 
-const [{ categories }, posts] = await Promise.all([
+const [{ categories }, posts, profile] = await Promise.all([
 	articleIndex(Astro.request),
 	archivePosts(Astro.request),
+	requestProfile(Astro.request).catch(() => null),
 ]);
+const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const totalPosts = categories.reduce((sum, category) => sum + category.count, 0);
 const categorySummary = `${categories.length} ${i18n(I18nKey.categoriesCount)} Â· ${totalPosts} ${i18n(I18nKey.postsCount)}`;
+const urlCat = Astro.url.searchParams.get("category") || "";
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title={i18n(I18nKey.categories)} description={categorySummary}>
+		<IslandArchiveView
+			client:load
+			defaultTab="category"
+			initialCategory={urlCat}
+			posts={posts.map((p) => ({
+				slug: p.slug,
+				url: p.url,
+				title: p.data.title,
+				published: p.data.published.toISOString().slice(0, 10),
+				category: p.data.category || "",
+				tags: p.data.tags || [],
+				words: p.data.words,
+			}))}
+		/>
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title={i18n(I18nKey.categories)} description={categorySummary} page="categories">
 	<Card color="var(--card-bg)" radius="l" class="category-index px-8 py-6">
 		<PageHeader
@@ -27,6 +53,7 @@ const categorySummary = `${categories.length} ${i18n(I18nKey.categoriesCount)} Â
 		<TaxonomyIndexPanel mode="category" posts={posts} client:load />
 	</Card>
 </MainGridLayout>
+)}
 
 <style lang="stylus">
 @import "../styles/breakpoints.styl"

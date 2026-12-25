@@ -3,6 +3,9 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import { IslandChangelogView } from "@components/island-journal/IslandShowcaseViews";
+import { resolveSiteTheme } from "@utils/site-theme";
 import { mergeAppearance } from "@utils/appearance";
 import { requestProfile } from "@utils/preview";
 import { renderMarkdownWithBreaks } from "@utils/preview-markdown";
@@ -14,6 +17,7 @@ const [rawItems, profile] = await Promise.all([
 ]);
 
 const appearance = mergeAppearance(profile?.appearance_settings);
+const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const items = await Promise.all(
 	(Array.isArray(rawItems) ? rawItems : []).map(async (item) => ({
 		...item,
@@ -31,6 +35,11 @@ const catLabel: Record<string, string> = {
 };
 ---
 
+{siteTheme === "island-journal" ? (
+	<IslandJournalLayout title="更新日志" description="记录 Eysnter Blog 每一次架构演进、视觉焕新与灵感落地">
+		<IslandChangelogView client:load items={items} siteStartDate={appearance.extras.siteStartDate} />
+	</IslandJournalLayout>
+) : (
 <MainGridLayout title="更新日志" description="记录 Eysnter Blog 每一次架构演进、视觉焕新与灵感落地" page="changelog">
 	<div class="cl-page">
 		<header class="m3-card cl-hero">
@@ -83,6 +92,7 @@ const catLabel: Record<string, string> = {
 		</section>
 	</div>
 </MainGridLayout>
+)}
 
 <style>
 	.cl-page { display: grid; gap: 1rem; }

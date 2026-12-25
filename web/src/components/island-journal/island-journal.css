@@ -1,0 +1,986 @@
+@import "animal-island-ui/style";
+
+/* ============================================================
+ * Style 2: Island Journal (海岛手账风)
+ * Fuses animal-island-ui v4.1.1 + FlatPaper craft paper textures
+ * 100% isolated from Style 1 (Shirone)
+ * ============================================================ */
+
+html[data-site-theme="island-journal"] {
+	--ij-page-bg: #f6f3e7;
+	--ij-paper: #fcfaf2;
+	--ij-paper-warm: #f7f3df;
+	--ij-paper-deep: #efe8d5;
+	--ij-ink: #794f27;
+	--ij-ink-strong: #5c3b1c;
+	--ij-ink-soft: #94846c;
+	--ij-border: #e4dac5;
+	--ij-border-strong: #d3c4a7;
+	--ij-mint: #19c8b9;
+	--ij-mint-soft: #e6f9f6;
+	--ij-amber: #f7cd67;
+	--ij-peach: #f8a6b2;
+	--ij-coral: #e59266;
+	--ij-leaf: #8ac68a;
+	--ij-sky: #889df0;
+	--ij-tape-1: rgba(130, 213, 187, 0.56);
+	--ij-tape-2: rgba(247, 205, 103, 0.58);
+	--ij-tape-3: rgba(248, 166, 178, 0.56);
+	--ij-shadow-card: 0 6px 20px rgba(92, 68, 38, 0.07);
+	--ij-shadow-hover: 0 12px 28px rgba(92, 68, 38, 0.12);
+	--ij-dot-a: rgba(176, 158, 126, 0.22);
+	--ij-dot-b: rgba(176, 158, 126, 0.12);
+	--ij-marker-bg: linear-gradient(transparent 58%, rgba(247, 205, 103, 0.55) 58%, rgba(247, 205, 103, 0.55) 92%, transparent 92%);
+	--ij-code-bg: #f1ead8;
+	--ij-code-ink: #6a421e;
+}
+
+html[data-site-theme="island-journal"].dark {
+	--animal-bg-color: #26231d;
+	--animal-bg-color-secondary: #312c24;
+	--animal-bg-color-disabled: #2c2821;
+	--animal-text-color: #f3ead8;
+	--animal-text-color-secondary: #c4b59c;
+	--animal-text-color-muted: #d8ccb6;
+	--animal-text-color-disabled: #7d705c;
+	--animal-border-color: #463d30;
+	--animal-border-color-hover: #6c5d47;
+	--animal-border-color-light: #3b3328;
+	--animal-primary-color: #36d8c9;
+	--animal-primary-color-hover: #5ae4d7;
+	--animal-primary-color-bg: rgba(54, 216, 201, 0.16);
+	--animal-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+	--animal-shadow-base: 0 4px 14px rgba(0, 0, 0, 0.34);
+	--animal-shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.44);
+
+	--ij-page-bg: #1a1814;
+	--ij-paper: #24211b;
+	--ij-paper-warm: #2a261f;
+	--ij-paper-deep: #332e25;
+	--ij-ink: #f0e5d1;
+	--ij-ink-strong: #fbf4e6;
+	--ij-ink-soft: #b8aa92;
+	--ij-border: #3d352a;
+	--ij-border-strong: #534838;
+	--ij-mint: #36d8c9;
+	--ij-mint-soft: rgba(54, 216, 201, 0.14);
+	--ij-tape-1: rgba(54, 216, 201, 0.36);
+	--ij-tape-2: rgba(247, 205, 103, 0.34);
+	--ij-tape-3: rgba(248, 166, 178, 0.34);
+	--ij-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.34);
+	--ij-shadow-hover: 0 14px 32px rgba(0, 0, 0, 0.46);
+	--ij-dot-a: rgba(212, 193, 158, 0.12);
+	--ij-dot-b: rgba(212, 193, 158, 0.06);
+	--ij-marker-bg: linear-gradient(transparent 58%, rgba(54, 216, 201, 0.32) 58%, rgba(54, 216, 201, 0.32) 92%, transparent 92%);
+	--ij-code-bg: #1f1c17;
+	--ij-code-ink: #f3d9a8;
+}
+
+html[data-site-theme="island-journal"],
+html[data-site-theme="island-journal"] body.ij-body {
+	margin: 0;
+	padding: 0;
+	min-height: 100vh;
+	background-color: var(--ij-page-bg);
+	background-image:
+		radial-gradient(circle, var(--ij-dot-a) 1.3px, transparent 1.3px),
+		radial-gradient(circle, var(--ij-dot-b) 1px, transparent 1px);
+	background-size: 28px 28px, 14px 14px;
+	background-position: 0 0, 7px 7px;
+	color: var(--ij-ink);
+	font-family: Nunito, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	overflow-x: clip;
+}
+
+html[data-site-theme="island-journal"] body.ij-body a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* Dark mode overrides for animal-island-ui surfaces with fixed light hexes */
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-card-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-pattern-"] {
+	background-color: var(--ij-paper-warm) !important;
+	border-color: var(--ij-border) !important;
+	color: var(--ij-ink) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-body-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-viewport-"] {
+	background-color: var(--ij-paper) !important;
+	border-color: var(--ij-border) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-monthLabel-"] {
+	background-color: var(--ij-paper-deep) !important;
+	color: var(--ij-ink) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-dayNumber-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-todayBtn-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-weekCell-"] {
+	color: var(--ij-ink) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-cell-"]:hover {
+	background: var(--ij-paper-deep) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-btn-primary-"] {
+	background: var(--ij-paper-deep) !important;
+	border-color: var(--ij-border-strong) !important;
+	color: var(--ij-ink-strong) !important;
+	box-shadow: 0 4px #12100d !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-arrow-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-rotation-control-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-dots-"] {
+	background: rgba(36, 33, 27, 0.92) !important;
+	border-color: var(--ij-border-strong) !important;
+	color: var(--ij-ink-strong) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body .ij-stat-tile [class*="animal-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-countup-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-island-"] {
+	background-color: var(--ij-paper-deep) !important;
+	border-color: var(--ij-border-strong) !important;
+	color: var(--ij-ink-strong) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-time-"],
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-weekday"] {
+	color: var(--ij-ink-strong) !important;
+}
+
+html[data-site-theme="island-journal"].dark .ij-body [class*="animal-input"] {
+	background-color: var(--ij-paper-deep) !important;
+	border-color: var(--ij-border-strong) !important;
+	color: var(--ij-ink-strong) !important;
+}
+
+/* ============================================================
+ * Floating Journal Header
+ * ============================================================ */
+.ij-header-shell {
+	position: sticky;
+	top: 12px;
+	z-index: 60;
+	max-width: 1360px;
+	margin: 12px auto 0;
+	padding: 0 16px;
+}
+
+.ij-header-bar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 60px;
+	padding: 8px 14px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-paper) 92%, transparent);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	border: 2px solid var(--ij-border);
+	box-shadow: var(--ij-shadow-card);
+}
+
+.ij-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	padding: 4px 10px 4px 4px;
+	border-radius: 999px;
+	font-weight: 800;
+	font-size: 16px;
+	color: var(--ij-ink-strong);
+	white-space: nowrap;
+	transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.ij-brand:hover {
+	background: var(--ij-mint-soft);
+	transform: translateY(-1px);
+}
+
+.ij-brand-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: var(--ij-mint-soft);
+	border: 1.5px solid color-mix(in srgb, var(--ij-mint) 45%, transparent);
+	overflow: hidden;
+	flex-shrink: 0;
+}
+
+.ij-brand-badge img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.ij-nav-desktop {
+	display: none;
+	align-items: center;
+	gap: 4px;
+	margin: 0 auto;
+}
+
+@media (min-width: 1024px) {
+	.ij-nav-desktop {
+		display: flex;
+	}
+}
+
+.ij-nav-group {
+	position: relative;
+}
+
+.ij-nav-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 13px;
+	border-radius: 999px;
+	border: 1.5px solid transparent;
+	background: transparent;
+	color: var(--ij-ink);
+	font-family: inherit;
+	font-size: 13.5px;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, color 0.18s ease;
+}
+
+.ij-nav-pill:hover,
+.ij-nav-pill.is-active {
+	background: var(--ij-mint-soft);
+	border-color: color-mix(in srgb, var(--ij-mint) 40%, transparent);
+	color: var(--ij-ink-strong);
+}
+
+.ij-nav-pill:focus-visible {
+	outline: 2px solid var(--ij-mint);
+	outline-offset: 2px;
+}
+
+.ij-nav-dropdown {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	min-width: 168px;
+	padding: 8px;
+	border-radius: 18px;
+	background: var(--ij-paper);
+	border: 2px solid var(--ij-border);
+	box-shadow: var(--ij-shadow-hover);
+	display: grid;
+	gap: 4px;
+	z-index: 80;
+}
+
+.ij-nav-dropdown-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 12px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--ij-ink);
+	transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.ij-nav-dropdown-item:hover {
+	background: var(--ij-paper-warm);
+	transform: translateX(2px);
+}
+
+.ij-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.ij-icon-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 36px;
+	min-width: 36px;
+	padding: 0 10px;
+	border-radius: 999px;
+	border: 1.5px solid var(--ij-border);
+	background: var(--ij-paper-warm);
+	color: var(--ij-ink);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.ij-icon-pill:hover {
+	border-color: var(--ij-mint);
+	background: var(--ij-mint-soft);
+	transform: translateY(-1px);
+}
+
+.ij-icon-pill:focus-visible {
+	outline: 2px solid var(--ij-mint);
+	outline-offset: 2px;
+}
+
+.ij-icon-pill--label {
+	display: none;
+}
+
+@media (min-width: 640px) {
+	.ij-icon-pill--label {
+		display: inline;
+	}
+}
+
+/* ============================================================
+ * 3-Column Island Journal Stage
+ * ============================================================ */
+.ij-stage {
+	max-width: 1360px;
+	margin: 22px auto 0;
+	padding: 0 16px 40px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 22px;
+	align-items: start;
+}
+
+@media (min-width: 1024px) {
+	.ij-stage {
+		grid-template-columns: 268px minmax(0, 1fr);
+	}
+}
+
+@media (min-width: 1280px) {
+	.ij-stage {
+		grid-template-columns: 268px minmax(0, 1fr) 276px;
+	}
+}
+
+.ij-col-left,
+.ij-col-right {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+@media (min-width: 1024px) {
+	.ij-col-left {
+		position: sticky;
+		top: 86px;
+	}
+}
+
+@media (min-width: 1280px) {
+	.ij-col-right {
+		position: sticky;
+		top: 86px;
+	}
+}
+
+.ij-col-main {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+/* ============================================================
+ * Craft Paper Signatures: Washi Tape, Torn Paper, Marker Swipe
+ * ============================================================ */
+.ij-tape-wrap {
+	position: relative;
+}
+
+.ij-washi-tape {
+	position: absolute;
+	top: -10px;
+	left: 50%;
+	transform: translateX(-50%) rotate(-2.5deg);
+	width: 96px;
+	height: 22px;
+	border-radius: 4px;
+	background: var(--ij-tape-1);
+	box-shadow: 0 2px 5px rgba(92, 68, 38, 0.08);
+	pointer-events: none;
+	z-index: 4;
+}
+
+.ij-washi-tape--amber {
+	background: var(--ij-tape-2);
+	transform: translateX(-50%) rotate(2deg);
+}
+
+.ij-washi-tape--peach {
+	background: var(--ij-tape-3);
+	transform: translateX(-50%) rotate(-1.8deg);
+}
+
+.ij-torn-card {
+	position: relative;
+	border-radius: 24px 24px 10px 10px;
+	background: var(--ij-paper);
+	border: 2px solid var(--ij-border);
+	box-shadow: var(--ij-shadow-card);
+	overflow: visible;
+}
+
+.ij-torn-edge {
+	height: 12px;
+	width: 100%;
+	background-image: linear-gradient(135deg, var(--ij-paper) 50%, transparent 50%),
+		linear-gradient(225deg, var(--ij-paper) 50%, transparent 50%);
+	background-size: 16px 12px;
+	background-repeat: repeat-x;
+	filter: drop-shadow(0 2px 1px rgba(121, 79, 39, 0.1));
+}
+
+.ij-marker-link {
+	background-image: var(--ij-marker-bg);
+	background-size: 0% 100%;
+	background-repeat: no-repeat;
+	background-position: left bottom;
+	transition: background-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+	padding-bottom: 2px;
+}
+
+.ij-post-card:hover .ij-marker-link,
+.ij-marker-link:hover {
+	background-size: 100% 100%;
+	color: var(--ij-ink-strong);
+}
+
+.ij-polaroid {
+	padding: 10px 10px 14px;
+	background: var(--ij-paper);
+	border: 1.5px solid var(--ij-border);
+	border-radius: 18px;
+	box-shadow: var(--ij-shadow-card);
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ij-polaroid:hover {
+	transform: rotate(-0.8deg) translateY(-2px);
+}
+
+/* ============================================================
+ * Welcome Journal Strip & Featured Carousel
+ * ============================================================ */
+.ij-welcome-card {
+	padding: 20px 24px !important;
+	border-radius: 24px !important;
+}
+
+.ij-welcome-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+
+.ij-welcome-title {
+	margin: 0 0 4px;
+	font-size: 20px;
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.ij-welcome-sub {
+	margin: 0;
+	font-size: 13.5px;
+	color: var(--ij-ink-soft);
+}
+
+.ij-featured-slide {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding: 22px 64px 52px;
+	min-height: 210px;
+	align-items: center;
+}
+
+@media (max-width: 640px) {
+	.ij-featured-slide {
+		padding: 18px 46px 48px;
+	}
+}
+
+@media (min-width: 720px) {
+	.ij-featured-slide--with-cover {
+		grid-template-columns: 220px minmax(0, 1fr);
+	}
+}
+
+.ij-featured-cover {
+	width: 100%;
+	height: 150px;
+	border-radius: 16px;
+	object-fit: cover;
+	border: 3px solid var(--ij-paper);
+	box-shadow: var(--ij-shadow-card);
+}
+
+/* ============================================================
+ * 2-Column Journal Post Grid
+ * ============================================================ */
+.ij-post-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+}
+
+@media (min-width: 720px) {
+	.ij-post-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.ij-post-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 18px 20px !important;
+	border-radius: 22px !important;
+	box-shadow: var(--ij-shadow-card);
+	transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+}
+
+.ij-post-card:hover {
+	transform: translateY(-4px) !important;
+	box-shadow: var(--ij-shadow-hover);
+}
+
+.ij-post-cover-wrap {
+	margin: -4px -4px 14px;
+	border-radius: 16px;
+	overflow: hidden;
+	border: 2px solid color-mix(in srgb, var(--ij-paper) 88%, var(--ij-border));
+	aspect-ratio: 16 / 9;
+	background: var(--ij-paper-deep);
+}
+
+.ij-post-cover-wrap img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ij-post-card:hover .ij-post-cover-wrap img {
+	transform: scale(1.04);
+}
+
+.ij-post-meta-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 10px;
+	flex-wrap: wrap;
+}
+
+.ij-post-date {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--ij-ink-soft);
+}
+
+.ij-post-title {
+	margin: 0 0 8px;
+	font-size: 17.5px;
+	font-weight: 800;
+	line-height: 1.4;
+	color: var(--ij-ink-strong);
+	word-break: break-word;
+}
+
+.ij-post-excerpt {
+	margin: 0 0 14px;
+	font-size: 13.5px;
+	line-height: 1.65;
+	color: var(--ij-ink-soft);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	flex: 1;
+}
+
+.ij-post-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-top: 10px;
+	border-top: 1.5px dashed var(--ij-border);
+	font-size: 12px;
+	color: var(--ij-ink-soft);
+	flex-wrap: wrap;
+}
+
+/* ============================================================
+ * Sidebar Widget Refinements
+ * ============================================================ */
+.ij-widget-card {
+	padding: 16px 18px !important;
+	border-radius: 22px !important;
+	box-shadow: var(--ij-shadow-card);
+}
+
+.ij-widget-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 12px;
+	font-size: 14px;
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+}
+
+.ij-widget-head-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+}
+
+.ij-stat-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.ij-stat-tile {
+	padding: 10px 12px;
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--ij-paper) 82%, transparent);
+	border: 1.5px solid var(--ij-border);
+	text-align: center;
+}
+
+.ij-stat-label {
+	font-size: 11.5px;
+	font-weight: 700;
+	color: var(--ij-ink-soft);
+	margin-top: 2px;
+}
+
+.ij-compact-calendar [class*="animal-header-"] {
+	gap: 2px !important;
+	margin-bottom: 6px !important;
+}
+
+.ij-compact-calendar [class*="animal-monthLabel-"] {
+	padding: 3px 8px !important;
+	font-size: 12.5px !important;
+	white-space: nowrap !important;
+	gap: 4px !important;
+}
+
+.ij-compact-calendar [class*="animal-todayBtn-"] {
+	padding: 3px 6px !important;
+	font-size: 11.5px !important;
+	white-space: nowrap !important;
+}
+
+.ij-compact-calendar [class*="animal-navBtn-"] {
+	width: 22px !important;
+	height: 22px !important;
+}
+
+.ij-compact-calendar [class*="animal-cell-"] {
+	height: 34px !important;
+	padding: 2px !important;
+}
+
+.ij-compact-calendar [class*="animal-body-"] {
+	padding: 6px !important;
+}
+
+.ij-compact-calendar [class*="animal-dayNumber-"] {
+	width: 24px !important;
+	height: 24px !important;
+	line-height: 24px !important;
+	font-size: 12px !important;
+	margin: 0 auto;
+}
+
+.ij-tag-cloud {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 7px;
+}
+
+.ij-cat-list {
+	display: grid;
+	gap: 6px;
+}
+
+.ij-cat-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 7px 11px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--ij-paper) 78%, transparent);
+	border: 1px solid var(--ij-border);
+	font-size: 13px;
+	font-weight: 700;
+	transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.ij-cat-item:hover {
+	transform: translateX(3px);
+	border-color: var(--ij-mint);
+}
+
+.ij-social-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 12px;
+}
+
+.ij-social-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px 12px;
+	border-radius: 999px;
+	background: var(--ij-paper);
+	border: 1.5px solid var(--ij-border);
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--ij-ink);
+	transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+}
+
+.ij-social-btn:hover {
+	border-color: var(--ij-mint);
+	background: var(--ij-mint-soft);
+	transform: translateY(-1px);
+}
+
+/* ============================================================
+ * NookPhone App Grid (Inside Drawer)
+ * ============================================================ */
+.ij-nook-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.ij-nook-app {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 14px 8px;
+	border-radius: 20px;
+	border: 1.5px solid var(--ij-border);
+	background: var(--ij-paper-warm);
+	font-size: 12px;
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.ij-nook-app:hover {
+	transform: translateY(-3px) scale(1.02);
+	box-shadow: var(--ij-shadow-card);
+}
+
+/* ============================================================
+ * Article Detail Quiet Warm Paper Prose
+ * ============================================================ */
+.ij-article-sheet {
+	padding: 26px 24px 32px !important;
+	border-radius: 26px !important;
+	background: var(--ij-paper) !important;
+	border: 2px solid var(--ij-border) !important;
+	box-shadow: var(--ij-shadow-card);
+}
+
+@media (min-width: 768px) {
+	.ij-article-sheet {
+		padding: 34px 40px 42px !important;
+	}
+}
+
+.ij-prose {
+	font-size: 15.5px;
+	line-height: 1.85;
+	color: var(--ij-ink);
+	word-break: break-word;
+}
+
+.ij-prose h1,
+.ij-prose h2,
+.ij-prose h3,
+.ij-prose h4 {
+	color: var(--ij-ink-strong);
+	font-weight: 800;
+	margin-top: 1.6em;
+	margin-bottom: 0.7em;
+	line-height: 1.35;
+}
+
+.ij-prose h2 {
+	padding-bottom: 0.35em;
+	border-bottom: 2px dashed var(--ij-border);
+}
+
+.ij-prose p {
+	margin: 0.9em 0;
+}
+
+.ij-prose a {
+	color: var(--ij-mint);
+	font-weight: 700;
+	text-decoration: underline;
+	text-decoration-style: dashed;
+	text-underline-offset: 4px;
+}
+
+.ij-prose blockquote {
+	margin: 1.2em 0;
+	padding: 12px 18px;
+	border-left: 4px solid var(--ij-mint);
+	border-radius: 0 16px 16px 0;
+	background: var(--ij-paper-warm);
+	color: var(--ij-ink);
+}
+
+.ij-prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: 16px;
+	border: 2px solid var(--ij-border);
+	margin: 1em auto;
+	display: block;
+}
+
+.ij-prose :not(pre) > code {
+	padding: 2px 7px;
+	border-radius: 8px;
+	background: var(--ij-code-bg);
+	color: var(--ij-code-ink);
+	font-size: 0.88em;
+	font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ij-prose pre {
+	border-radius: 16px;
+	overflow-x: auto;
+	margin: 1.2em 0;
+}
+
+.ij-prose table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 1.2em 0;
+	border-radius: 14px;
+	overflow: hidden;
+	border: 1.5px solid var(--ij-border);
+}
+
+.ij-prose th,
+.ij-prose td {
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--ij-border);
+	text-align: left;
+}
+
+.ij-prose th {
+	background: var(--ij-paper-warm);
+	font-weight: 800;
+	color: var(--ij-ink-strong);
+}
+
+/* ============================================================
+ * Comments Composer & List (Warm Yellow Focus, 0 Cold Blue)
+ * ============================================================ */
+.ij-textarea {
+	width: 100%;
+	min-height: 112px;
+	padding: 14px 16px;
+	border-radius: 18px;
+	border: 2px solid var(--ij-border);
+	background: var(--ij-paper);
+	color: var(--ij-ink);
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1.65;
+	resize: vertical;
+	outline: none;
+	transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ij-textarea:focus {
+	border-color: #ffcc00;
+	box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.22);
+}
+
+/* ============================================================
+ * Footer Wrapper
+ * ============================================================ */
+.ij-comment-inputs [class*="animal-input-wrapper-"] {
+	border: 1.5px solid var(--ij-border) !important;
+}
+
+.ij-footer-wrap {
+	margin-top: 28px;
+}
+
+.ij-footer-bar {
+	max-width: 1360px;
+	margin: 0 auto 14px;
+	padding: 0 88px 0 16px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	font-size: 13px;
+	color: var(--ij-ink-soft);
+}
+
+@keyframes ij-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
