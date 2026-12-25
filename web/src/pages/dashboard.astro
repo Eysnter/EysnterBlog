@@ -19,8 +19,7 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 const days = period(Astro.url.searchParams.get("range"));
-const [dashboard, profile, siteSummary] = await Promise.all([
-	readPublicDashboard(days, Astro.request),
+const [profile, siteSummary] = await Promise.all([
 	requestProfile(Astro.request),
 	sectionForWidget(Astro.request, "dashboard").catch(() => ({
 		uptime_days: 0,
@@ -35,6 +34,9 @@ const [dashboard, profile, siteSummary] = await Promise.all([
 ]);
 const design = activeAppearancePreview()?.purpose === "design";
 const appearance = mergeAppearance(profile?.appearance_settings);
+const dashboard = await readPublicDashboard(days, Astro.request, {
+	useLocalDemo: appearance.layout.dashboardDemoData === true,
+});
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const idx = siteTheme === "island-journal"
 	? await articleIndex(Astro.request).catch(() => ({

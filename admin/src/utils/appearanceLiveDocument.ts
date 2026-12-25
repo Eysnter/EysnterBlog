@@ -20,7 +20,7 @@ export function liveAppearanceDraft(raw:unknown){
  const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);
- const layout=pick(s.layout,'pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode showCategoryBar');
+ const layout=pick(s.layout,'pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode showCategoryBar dashboardDemoData');
  if(Array.isArray(object(s.layout).dashboardSections)){layout.dashboardSections=(object(s.layout).dashboardSections as unknown[]).slice(0,10).map(x=>pick(x,'id visible'))}
  layout.brandCustomIcon=textUrl(object(s.layout).brandCustomIcon);
  const fonts=pick(s.fonts,'cjkPreset cjkCustomName latinPreset latinCustomName monoPreset monoCustomName headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize');

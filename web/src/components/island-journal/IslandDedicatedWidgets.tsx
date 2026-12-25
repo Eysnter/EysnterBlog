@@ -10,6 +10,7 @@ import {
 	IslandChartBox,
 	IslandChinaMap,
 	IslandColorLegend,
+	IslandQuietEmpty,
 	IslandRhythmHeatmap,
 	MiniSparkline,
 	formatCompactNum,
@@ -1153,7 +1154,7 @@ export function renderIslandDedicatedWidget(
 						</span>
 					</div>
 					{rows.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无来源记录" />
+						<IslandQuietEmpty title="暂无来源记录" sticker="/images/island-stickers/voyage-balloon.webp" />
 					) : (
 						<>
 							<IslandChartBox
@@ -1183,7 +1184,7 @@ export function renderIslandDedicatedWidget(
 						</span>
 					</div>
 					{rows.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无设备记录" />
+						<IslandQuietEmpty title="暂无设备记录" sticker="/images/island-stickers/skills-coding.webp" />
 					) : (
 						<>
 							<IslandChartBox
@@ -1213,7 +1214,7 @@ export function renderIslandDedicatedWidget(
 						</span>
 					</div>
 					{rows.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无浏览器记录" />
+						<IslandQuietEmpty title="暂无浏览器记录" sticker="/images/island-stickers/writing-book.webp" />
 					) : (
 						<>
 							<IslandChartBox

@@ -2,6 +2,8 @@
 import type { PageWidgetItem } from "@utils/page-widgets";
 import { readPublicDashboard, type Rank } from "@utils/public-analytics-dashboard";
 import { sectionForWidget } from "@utils/widget-sections";
+import { mergeAppearance } from "@utils/appearance";
+import { requestProfile } from "@utils/preview";
 import AnalyticsRanking from "@components/molecules/AnalyticsRanking.astro";
 import AnalyticsActivity from "@components/molecules/AnalyticsActivity.astro";
 import AnalyticsTrend from "@components/molecules/AnalyticsTrend.astro";
@@ -18,8 +20,11 @@ const { item } = Astro.props;
 const days = item.id === "dash-traffic" ? 7 : 30;
 const isRhythm = item.id === "dash-rhythm";
 
+const profile = isRhythm ? null : await requestProfile(Astro.request).catch(() => null);
+const useLocalDemo = profile ? mergeAppearance(profile.appearance_settings).layout.dashboardDemoData === true : false;
+
 const [state, siteSummary] = await Promise.all([
-	isRhythm ? Promise.resolve(null) : readPublicDashboard(days, Astro.request),
+	isRhythm ? Promise.resolve(null) : readPublicDashboard(days, Astro.request, { useLocalDemo }),
 	isRhythm
 		? sectionForWidget(Astro.request, "dashboard").catch(() => ({
 				uptime_days: 0,

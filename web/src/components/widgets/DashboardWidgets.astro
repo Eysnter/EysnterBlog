@@ -3,6 +3,8 @@ import type {PageWidgetItem} from "@utils/page-widgets";
 import {sectionForWidget} from "@utils/widget-sections";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import {period,readPublicDashboard} from "@utils/public-analytics-dashboard";
+import {mergeAppearance} from "@utils/appearance";
+import {requestProfile} from "@utils/preview";
 interface Props {item:PageWidgetItem}
 const {item:w}=Astro.props;
 const stats = await sectionForWidget(Astro.request,"dashboard").catch(() => ({
@@ -19,7 +21,9 @@ const stats = await sectionForWidget(Astro.request,"dashboard").catch(() => ({
 		article_count: 0,
 		 
 	}));
-const traffic=w.id==="dash-today"?await readPublicDashboard(period(Astro.url.searchParams.get("range")),Astro.request):null;
+const dashProfile = w.id === "dash-today" ? await requestProfile(Astro.request).catch(() => null) : null;
+const dashDemo = dashProfile ? mergeAppearance(dashProfile.appearance_settings).layout.dashboardDemoData === true : false;
+const traffic=w.id==="dash-today"?await readPublicDashboard(period(Astro.url.searchParams.get("range")),Astro.request,{useLocalDemo:dashDemo}):null;
 const today=traffic&&(traffic.kind==="ready"||traffic.kind==="demo")?traffic.report.trend.at(-1):null;
 const uptimeText=`${stats.uptime_days}d ${stats.uptime_hours}h`;
 ---

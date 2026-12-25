@@ -42,6 +42,24 @@ export function formatCompactNum(n: number): string {
 	return Math.round(n).toLocaleString("zh-CN");
 }
 
+export const IslandQuietEmpty: React.FC<{
+	title: string;
+	hint?: string;
+	sticker?: string;
+}> = ({
+	title,
+	hint = "凑满 3 位访客后自动点亮，也可在后台开启「本地示例数据」预览",
+	sticker = "/images/island-stickers/coffee-welcome.webp",
+}) => (
+	<div className="ij-quiet-empty">
+		<img src={sticker} alt="" loading="lazy" decoding="async" aria-hidden="true" />
+		<div>
+			<strong>{title}</strong>
+			<span>{hint}</span>
+		</div>
+	</div>
+);
+
 export const DeltaBadge: React.FC<{
 	current: number;
 	previous?: number;
@@ -582,7 +600,12 @@ export const IslandActivityHeatmap: React.FC<{
 	}, [activity]);
 
 	if (activity.length === 0) {
-		return <NoData variant="simple" size="small" title="暂无小时级活跃数据" />;
+		return (
+			<IslandQuietEmpty
+				title="静候更多登岛足迹"
+				sticker="/images/island-stickers/night-star.webp"
+			/>
+		);
 	}
 
 	const defaultNote = stats.peak && stats.peak.count > 0

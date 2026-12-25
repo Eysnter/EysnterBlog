@@ -41,21 +41,59 @@ export function validateDashboard(raw:unknown,days:DashboardDays):DashboardState
   return {kind:"ready",report};
  }catch{return {kind:"unavailable"}}
 }
-function designDemo(days:DashboardDays):DashboardState{
- const trend=Array.from({length:days},(_,i)=>{const date=new Date(Date.UTC(2026,0,1-days+i+1)).toISOString().slice(0,10);const pageviews=30+((i*17)%65);return {date,pageviews,visitors:Math.floor(pageviews*.46),sessions:Math.floor(pageviews*.58)}});
+export function localDemoDashboard(days:DashboardDays):DashboardState{
+ const today=new Date();
+ const trend=Array.from({length:days},(_,i)=>{
+  const dt=new Date(today.getTime()-(days-1-i)*86400000+8*3600*1000);
+  const date=dt.toISOString().slice(0,10);
+  const wave=Math.round(Math.sin(i*0.52)*26+Math.cos(i*0.23)*18);
+  const spike=(i===days-4?52:i===days-11?38:0);
+  const pageviews=Math.max(24,62+wave+spike+((i*13)%19));
+  return {date,pageviews,visitors:Math.max(10,Math.round(pageviews*0.44)),sessions:Math.max(12,Math.round(pageviews*0.56))};
+ });
  const pv=trend.reduce((s,r)=>s+r.pageviews,0),uv=trend.reduce((s,r)=>s+r.visitors,0);
- return {kind:"demo",report:{days,pageviews:pv,visitors:uv,sessions:trend.reduce((s,r)=>s+r.sessions,0),allTimePageviews:pv*4+1280,allTimeVisitors:uv*3+420,previousPageviews:Math.round(pv*.86),previousVisitors:Math.round(uv*.91),averageDuration:88,online:6,bounceRate:42,trend,geoAvailable:true,articlePublicEnabled:true,through:null,activity:Array.from({length:168},(_,i)=>({day:Math.floor(i/24),hour:i%24,count:i%9===0?0:((i*7)%19)+3})),pages:[{name:"/",count:460},{name:"/archive/",count:138},{name:"/friends/",count:94},{name:"/music/",count:76}],sources:[{name:"direct",count:240},{name:"google.com",count:128},{name:"github.com",count:84},{name:"bilibili.com",count:48}],devices:[{name:"desktop",count:240},{name:"mobile",count:120},{name:"tablet",count:24}],browsers:[{name:"chrome",count:160},{name:"safari",count:70},{name:"edge",count:52},{name:"firefox",count:28}],countries:[{name:"中国",count:240},{name:"日本",count:60},{name:"新加坡",count:28}],articles:[]}};
+ const activity=Array.from({length:168},(_,i)=>{
+  const day=Math.floor(i/24),hour=i%24;
+  const base=hour>=21||hour<=1?16:hour>=14&&hour<=18?14:hour>=9&&hour<=12?9:hour>=2&&hour<=6?1:6;
+  const weekend=day>=4?4:0;
+  const count=Math.max(0,base+weekend+((day*7+hour*5)%9)-3);
+  return {day,hour,count};
+ });
+ return {
+  kind:"demo",
+  report:{
+   days,pageviews:pv,visitors:uv,sessions:trend.reduce((s,r)=>s+r.sessions,0),
+   allTimePageviews:pv*4+1860,allTimeVisitors:uv*3+640,
+   previousPageviews:Math.round(pv*0.86),previousVisitors:Math.round(uv*0.91),
+   averageDuration:112,online:6,bounceRate:36,trend,geoAvailable:true,articlePublicEnabled:true,through:null,
+   activity,
+   pages:[{name:"/",count:468},{name:"/archive/",count:164},{name:"/friends/",count:118},{name:"/music/",count:92}],
+   sources:[{name:"直接访问",count:268},{name:"GitHub",count:134},{name:"Google",count:96},{name:"Bilibili",count:58}],
+   devices:[{name:"Desktop",count:264},{name:"Mobile",count:132},{name:"Tablet",count:28}],
+   browsers:[{name:"Chrome",count:186},{name:"Edge",count:84},{name:"Safari",count:68},{name:"Firefox",count:32}],
+   countries:[{name:"广东",count:124},{name:"北京",count:88},{name:"浙江",count:76},{name:"江苏",count:64},{name:"上海",count:52},{name:"四川",count:38}],
+   articles:[
+    {id:1,title:"海岛手账主题与 Astro SSR 实践记录",path:"/posts/article-1/",pageviews:192,visitors:88},
+    {id:2,title:"用 animal-island-ui 打造治愈系数据可视化",path:"/posts/article-2/",pageviews:146,visitors:69},
+    {id:3,title:"双主题架构隔离与后台可视画布设计",path:"/posts/article-3/",pageviews:118,visitors:54},
+    {id:4,title:"从零部署 FastAPI + MySQL 个人博客",path:"/posts/article-4/",pageviews:95,visitors:42},
+   ],
+  },
+ };
 }
-const requestCache=new WeakMap<Request,Map<DashboardDays,Promise<DashboardState>>>();
-export function readPublicDashboard(days:DashboardDays,request?:Request):Promise<DashboardState>{
- if(!request)return fetchDashboard(days);
+const requestCache=new WeakMap<Request,Map<string,Promise<DashboardState>>>();
+export function readPublicDashboard(days:DashboardDays,request?:Request,options?:{useLocalDemo?:boolean}):Promise<DashboardState>{
+ const useLocalDemo=options?.useLocalDemo===true;
+ if(!request)return fetchDashboard(days,useLocalDemo);
  let cache=requestCache.get(request);if(!cache){cache=new Map();requestCache.set(request,cache)}
- let result=cache.get(days);if(!result){result=fetchDashboard(days);cache.set(days,result)}
+ const key=`${days}:${useLocalDemo?1:0}`;
+ let result=cache.get(key);if(!result){result=fetchDashboard(days,useLocalDemo);cache.set(key,result)}
  return result;
 }
-async function fetchDashboard(days:DashboardDays):Promise<DashboardState>{
+async function fetchDashboard(days:DashboardDays,useLocalDemo=false):Promise<DashboardState>{
  const preview=activeAppearancePreview();
- if(preview)return preview.purpose==="design"?designDemo(days):{kind:"preview"};
+ if(preview)return preview.purpose==="design"||useLocalDemo?localDemoDashboard(days):{kind:"preview"};
+ if(useLocalDemo)return localDemoDashboard(days);
  try{
   const origin=process.env.BLOG_API_ORIGIN||"http://127.0.0.1:18001";
   const response=await fetch(origin+"/api/v1/visit-analytics/public/dashboard?days="+days,{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(3500)});

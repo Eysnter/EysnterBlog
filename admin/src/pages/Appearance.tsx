@@ -225,6 +225,7 @@ export interface AppearanceSettings {
     brandIconMode: BrandIconMode;
     brandCustomIcon: string;
     showCategoryBar: boolean;
+    dashboardDemoData: boolean;
     dashboardSections: DashboardSectionPref[];
   centerCardBackgrounds: CenterCardBackgrounds;
   cardBgPresets: CardBgPreset[];
@@ -393,6 +394,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     brandIconMode: 'accent',
     brandCustomIcon: '',
     showCategoryBar: true,
+    dashboardDemoData: false,
     centerCardBackgrounds: {},
     cardBgPresets: [],
     dashboardSections: [
@@ -1005,6 +1007,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
             ? 'cover-only'
             : 'off',
       showCategoryBar: typeof s.layout?.showCategoryBar === 'boolean' ? s.layout.showCategoryBar : true,
+      dashboardDemoData: s.layout?.dashboardDemoData === true,
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(s.layout?.centerCardBackgrounds),
         cardBgPresets: sanitizeCardBgPresets(s.layout?.cardBgPresets),
         dashboardSections: Array.isArray(s.layout?.dashboardSections) && s.layout!.dashboardSections.length > 0

@@ -112,7 +112,11 @@ const [friendsRaw, circleRaw, skillsRaw, projectsRaw, dashboardState, siteSummar
 		: Promise.resolve(null),
 	needSkills && !design ? section("skills").catch(() => []) : Promise.resolve([]),
 	needSkills && !design ? section("projects").catch(() => []) : Promise.resolve([]),
-	needAnalytics ? readPublicDashboard(30, Astro.request).catch(() => ({ kind: "unavailable" as const })) : Promise.resolve(null),
+	needAnalytics
+		? readPublicDashboard(30, Astro.request, { useLocalDemo: appearance.layout.dashboardDemoData === true }).catch(
+				() => ({ kind: "unavailable" as const }),
+			)
+		: Promise.resolve(null),
 	needAnalytics && !design
 		? sectionForWidget(Astro.request, "dashboard").catch(() => ({
 				uptime_days: 0,

@@ -442,6 +442,41 @@ export function IslandThemeSettingsSection({
             </span>
           </label>
         ))}
+
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: settings.layout.dashboardDemoData
+              ? '1.5px solid var(--primary-600, #7751b4)'
+              : '1px solid var(--hairline, #e5e5ef)',
+            background: settings.layout.dashboardDemoData
+              ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))'
+              : 'var(--bg-secondary, #faf9fc)',
+            cursor: 'pointer',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={Boolean(settings.layout.dashboardDemoData)}
+            onChange={(e) =>
+              setSettings({
+                ...settings,
+                layout: { ...settings.layout, dashboardDemoData: e.target.checked },
+              })
+            }
+            style={{ marginTop: 3 }}
+          />
+          <span style={{ display: 'grid', gap: 2 }}>
+            <strong style={{ fontSize: 13 }}>统计图表使用本地示例数据（开发调试）</strong>
+            <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+              本地无访客时开启，可立即预览曲线图、环图、玫瑰图、中国地图与 7×24 热力图（双主题生效，上线后关闭即可）
+            </span>
+          </span>
+        </label>
       </div>
     </section>
   );

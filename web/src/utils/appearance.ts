@@ -175,6 +175,7 @@ export interface AppearanceSettings {
 		brandIconMode: BrandIconMode;
 		brandCustomIcon: string;
 		showCategoryBar: boolean;
+		dashboardDemoData: boolean;
 		dashboardSections: DashboardSectionPref[];
     centerCardBackgrounds: CenterCardBackgrounds;
 	};
@@ -358,6 +359,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		brandIconMode: "accent",
 		brandCustomIcon: "",
 		showCategoryBar: true,
+		dashboardDemoData: false,
 		centerCardBackgrounds: {},
     dashboardSections: DEFAULT_DASHBOARD_SECTIONS.map((s) => ({ ...s })),
 	},
@@ -695,6 +697,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: DEFAULT_APPEARANCE.layout.brandIconMode) as BrandIconMode,
 			brandCustomIcon: rewritePublicAssetUrl(asStr(l.brandCustomIcon, "")),
 			showCategoryBar: asBool(l.showCategoryBar, true),
+			dashboardDemoData: asBool(l.dashboardDemoData, false),
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(l.centerCardBackgrounds),
       dashboardSections: (() => {
 				const allowed: DashboardSectionId[] = ["metrics", "trend", "rhythm", "activity", "donuts", "map"];
