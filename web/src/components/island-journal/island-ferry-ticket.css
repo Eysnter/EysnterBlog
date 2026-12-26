@@ -1,0 +1,601 @@
+/* ============================================================
+ * Eysnter Original Island Ferry Boarding Pass & Postage Stamps
+ * 100% original Island Journal identity (zero cloned ribbons/cards)
+ * ============================================================ */
+
+.ij-wp-center--ferry-ticket {
+	width: min(94vw, 720px);
+	padding-bottom: 54px;
+}
+
+.ij-ferry-wrap {
+	--tk-paper: #fffdf6;
+	--tk-paper-alt: #f8f2e2;
+	--tk-ink: #4c3219;
+	--tk-muted: #7a6147;
+	--tk-border: #d8c6a6;
+	--tk-mint: var(--ij-mint, #18b8a6);
+	--tk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+	--tk-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	position: relative;
+	width: 100%;
+	margin: 0 auto;
+	display: grid;
+	justify-items: center;
+	gap: 14px;
+	animation: ij-ticket-enter 0.72s var(--tk-ease) both;
+}
+
+@keyframes ij-ticket-enter {
+	from {
+		opacity: 0;
+		transform: translateY(18px) scale(0.975);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+/* Main Perforated Two-Part Ticket */
+.ij-ferry-ticket {
+	position: relative;
+	width: 100%;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 18px 206px;
+	border-radius: 22px;
+	background: var(--tk-paper);
+	background-image:
+		radial-gradient(circle, rgba(164, 140, 108, 0.14) 1px, transparent 1.1px);
+	background-size: 16px 16px;
+	color: var(--tk-ink);
+	border: 1.5px solid var(--tk-border);
+	box-shadow:
+		0 2px 0 rgba(255, 255, 255, 0.85) inset,
+		0 20px 50px rgba(24, 34, 46, 0.28),
+		0 6px 16px rgba(24, 34, 46, 0.14);
+	overflow: visible;
+	isolation: isolate;
+}
+
+/* Subtle stacked paper shadow underneath */
+.ij-ferry-ticket::before {
+	content: "";
+	position: absolute;
+	inset: 5px -4px -7px 6px;
+	z-index: -1;
+	border-radius: 22px;
+	background: #ebe0c8;
+	border: 1px solid #d2bf9f;
+	transform: rotate(0.9deg);
+	box-shadow: 0 12px 28px rgba(18, 28, 40, 0.22);
+	pointer-events: none;
+}
+
+.ij-ferry-main {
+	padding: 20px 22px 20px 24px;
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+}
+
+.ij-ferry-topband {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding-bottom: 10px;
+	border-bottom: 1.5px dashed var(--tk-border);
+	font-size: 11.5px;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	color: var(--tk-muted);
+}
+
+.ij-ferry-route {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--tk-mint);
+}
+
+.ij-ferry-serial {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--tk-paper-alt);
+	border: 1px solid var(--tk-border);
+	font-variant-numeric: tabular-nums;
+	color: var(--tk-ink);
+}
+
+.ij-ferry-hero-row {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	min-width: 0;
+}
+
+.ij-ferry-avatar-frame {
+	position: relative;
+	flex: 0 0 68px;
+	width: 68px;
+	height: 68px;
+	padding: 4px;
+	border-radius: 16px;
+	background: #ffffff;
+	border: 1.5px solid var(--tk-border);
+	box-shadow: 0 6px 14px rgba(76, 50, 25, 0.14);
+	transform: rotate(-2.2deg);
+}
+
+.ij-ferry-avatar-frame img,
+.ij-ferry-avatar-fallback {
+	width: 100%;
+	height: 100%;
+	border-radius: 11px;
+	object-fit: cover;
+	display: grid;
+	place-items: center;
+	background: color-mix(in srgb, var(--tk-mint) 14%, var(--tk-paper-alt));
+	color: var(--tk-mint);
+}
+
+.ij-ferry-heading-block {
+	min-width: 0;
+	text-align: left;
+}
+
+.ij-ferry-kicker {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 7px;
+	font-size: 12px;
+	font-weight: 800;
+	color: var(--tk-muted);
+	margin-bottom: 3px;
+}
+
+.ij-ferry-day-pill {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--tk-mint) 14%, transparent);
+	color: color-mix(in srgb, var(--tk-mint) 85%, #114b46);
+	font-size: 11px;
+	font-weight: 800;
+}
+
+.ij-ferry-title {
+	margin: 0;
+	font-size: clamp(24px, 3.6vw, 34px);
+	font-weight: 900;
+	line-height: 1.18;
+	letter-spacing: -0.01em;
+	color: var(--tk-ink);
+	overflow-wrap: anywhere;
+}
+
+/* Ruled Notebook Bio Line */
+.ij-ferry-ruled-bio {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: 12px;
+	background: var(--tk-paper-alt);
+	border: 1px solid color-mix(in srgb, var(--tk-border) 82%, transparent);
+	text-align: left;
+}
+
+.ij-ferry-ruled-label {
+	flex: 0 0 auto;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--tk-mint) 16%, transparent);
+	color: var(--tk-mint);
+	font-size: 10px;
+	font-weight: 900;
+	letter-spacing: 0.08em;
+}
+
+.ij-ferry-bio-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	justify-items: start;
+	font-size: 13.5px;
+	font-weight: 600;
+	line-height: 1.5;
+	color: var(--tk-muted);
+}
+
+/* 4 Tactile Stamp-Style Navigation Buttons */
+.ij-ferry-nav {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.ij-ferry-nav-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 8px 6px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--tk-paper-alt) 85%, #ffffff);
+	border: 1.5px solid var(--tk-border);
+	color: var(--tk-ink) !important;
+	font-size: 12.5px;
+	font-weight: 800;
+	white-space: nowrap;
+	text-decoration: none;
+	transition: transform 0.2s var(--tk-spring), border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.ij-ferry-nav-btn:hover {
+	transform: translateY(-2px);
+	border-color: var(--tk-mint);
+	background: color-mix(in srgb, var(--tk-mint) 12%, #ffffff);
+	color: color-mix(in srgb, var(--tk-mint) 85%, #0e4a44) !important;
+}
+
+.ij-ferry-nav-btn:active {
+	transform: translateY(0) scale(0.96);
+}
+
+/* Vertical Perforation Seam + Top/Bottom Ticket Notches */
+.ij-ferry-perf {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.ij-ferry-perf::before {
+	content: "";
+	width: 0;
+	height: calc(100% - 28px);
+	border-left: 2px dashed var(--tk-border);
+}
+
+.ij-ferry-perf::after {
+	content: "";
+	position: absolute;
+	inset: -1px 0;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 50% 0, rgba(24, 34, 46, 0.34) 0 8px, transparent 8.6px),
+		radial-gradient(circle at 50% 100%, rgba(24, 34, 46, 0.34) 0 8px, transparent 8.6px);
+}
+
+/* Right Tear-Off Boarding Stub */
+.ij-ferry-stub {
+	padding: 18px 18px 18px 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--tk-mint) 7%, var(--tk-paper)) 0%, var(--tk-paper) 100%);
+	border-radius: 0 20px 20px 0;
+}
+
+.ij-ferry-seal {
+	position: relative;
+	width: 92px;
+	height: 92px;
+	color: color-mix(in srgb, var(--tk-mint) 82%, #1d5a62);
+	display: grid;
+	place-items: center;
+	transition: transform 0.6s var(--tk-ease);
+}
+
+.ij-ferry-ticket:hover .ij-ferry-seal {
+	transform: rotate(8deg);
+}
+
+.ij-ferry-seal svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.ij-ferry-seal__caption {
+	position: absolute;
+	bottom: 10px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--tk-paper);
+	font-size: 8.5px;
+	font-weight: 900;
+	letter-spacing: 0.1em;
+	color: inherit;
+}
+
+.ij-ferry-stub-meta {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+	padding: 7px 8px;
+	border-radius: 10px;
+	background: var(--tk-paper-alt);
+	border: 1px solid color-mix(in srgb, var(--tk-border) 80%, transparent);
+	text-align: center;
+}
+
+.ij-ferry-stub-meta small {
+	display: block;
+	font-size: 10px;
+	color: var(--tk-muted);
+}
+
+.ij-ferry-stub-meta strong {
+	display: block;
+	font-size: 11.5px;
+	font-weight: 900;
+	color: var(--tk-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ij-ferry-barcode {
+	width: 100%;
+	height: 18px;
+	display: flex;
+	align-items: stretch;
+	justify-content: center;
+	gap: 2px;
+	opacity: 0.42;
+}
+
+.ij-ferry-barcode i {
+	display: block;
+	height: 100%;
+	background: var(--tk-ink);
+	border-radius: 1px;
+}
+
+.ij-ferry-board-btn {
+	width: 100%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 8px 12px;
+	border-radius: 999px;
+	border: 1.5px solid color-mix(in srgb, var(--tk-mint) 80%, #106d64);
+	background: var(--tk-mint);
+	color: #ffffff;
+	font-size: 12.5px;
+	font-weight: 900;
+	cursor: pointer;
+	box-shadow: 0 6px 14px color-mix(in srgb, var(--tk-mint) 32%, transparent);
+	transition: transform 0.2s var(--tk-spring), filter 0.18s ease;
+}
+
+.ij-ferry-board-btn:hover {
+	transform: translateY(-2px);
+	filter: brightness(1.05);
+}
+
+.ij-ferry-board-arrow {
+	display: inline-block;
+	animation: ij-ticket-bob 1.8s ease-in-out infinite;
+}
+
+@keyframes ij-ticket-bob {
+	0%, 100% { transform: translateY(0); }
+	50% { transform: translateY(3px); }
+}
+
+/* ============================================================
+ * Original Bottom Social Collector: 5 Serrated Island Postage Stamps
+ * ============================================================ */
+.ij-ferry-stamps {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	pointer-events: auto;
+}
+
+.ij-postage-stamp {
+	position: relative;
+	display: inline-block;
+	width: 68px;
+	padding: 5px;
+	background: #fffdf8;
+	/* Crisp perforated stamp edge via radial cutouts */
+	background-image:
+		radial-gradient(circle at 0 50%, transparent 2.8px, #fffdf8 3px),
+		radial-gradient(circle at 100% 50%, transparent 2.8px, #fffdf8 3px);
+	border: 1.5px dotted color-mix(in srgb, var(--st-rim) 88%, #b9a788);
+	border-radius: 4px;
+	box-shadow: 0 7px 16px rgba(18, 28, 42, 0.24);
+	text-decoration: none;
+	transform: rotate(var(--st-rot, 0deg));
+	transition: transform 0.36s var(--tk-spring), box-shadow 0.25s ease;
+	animation: ij-stamp-pop 0.55s var(--tk-ease) calc(0.2s + var(--st-i, 0) * 55ms) backwards;
+}
+
+@keyframes ij-stamp-pop {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.88) rotate(var(--st-rot, 0deg));
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1) rotate(var(--st-rot, 0deg));
+	}
+}
+
+.ij-postage-stamp:hover,
+.ij-postage-stamp:focus-visible {
+	z-index: 4;
+	transform: translateY(-7px) rotate(0deg) scale(1.06);
+	box-shadow: 0 14px 26px rgba(18, 28, 42, 0.32);
+}
+
+.ij-postage-stamp__inner {
+	display: grid;
+	justify-items: center;
+	gap: 3px;
+	padding: 5px 4px 4px;
+	border-radius: 3px;
+	background: var(--st-bg);
+	border: 1px solid var(--st-rim);
+	color: var(--st-ink);
+}
+
+.ij-postage-stamp__val {
+	justify-self: end;
+	font-size: 8.5px;
+	font-weight: 900;
+	line-height: 1;
+	opacity: 0.72;
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-postage-stamp__icon {
+	width: 22px;
+	height: 22px;
+	display: grid;
+	place-items: center;
+}
+
+.ij-postage-stamp__icon svg {
+	width: 20px;
+	height: 20px;
+	display: block;
+}
+
+.ij-postage-stamp__name {
+	font-size: 9.5px;
+	font-weight: 800;
+	line-height: 1.1;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Dark Mode Harmony */
+html.dark .ij-ferry-wrap {
+	--tk-paper: #26231d;
+	--tk-paper-alt: #312c24;
+	--tk-ink: #f7efe1;
+	--tk-muted: #c2b298;
+	--tk-border: #554a3a;
+}
+
+html.dark .ij-ferry-ticket::before {
+	background: #1b1814;
+	border-color: #3f372b;
+}
+
+html.dark .ij-ferry-avatar-frame {
+	background: #353028;
+}
+
+html.dark .ij-ferry-nav-btn {
+	background: #332e26;
+}
+
+html.dark .ij-ferry-nav-btn:hover {
+	background: color-mix(in srgb, var(--tk-mint) 20%, #26231d);
+	color: #9bf2e9 !important;
+}
+
+html.dark .ij-postage-stamp {
+	background: #2f2a22;
+	background-image: none;
+}
+
+html.dark .ij-postage-stamp__inner {
+	background: color-mix(in srgb, var(--st-ink) 18%, #26231d);
+	color: color-mix(in srgb, var(--st-bg) 88%, #ffffff);
+	border-color: color-mix(in srgb, var(--st-ink) 45%, transparent);
+}
+
+/* Responsive Mobile Stacking */
+@media (max-width: 680px) {
+	.ij-ferry-ticket {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ij-ferry-main {
+		padding: 18px 16px 14px;
+	}
+	.ij-ferry-perf {
+		height: 16px;
+	}
+	.ij-ferry-perf::before {
+		width: calc(100% - 28px);
+		height: 0;
+		border-left: none;
+		border-top: 2px dashed var(--tk-border);
+	}
+	.ij-ferry-perf::after {
+		background:
+			radial-gradient(circle at 0 50%, rgba(24, 34, 46, 0.34) 0 7px, transparent 7.6px),
+			radial-gradient(circle at 100% 50%, rgba(24, 34, 46, 0.34) 0 7px, transparent 7.6px);
+	}
+	.ij-ferry-stub {
+		padding: 12px 16px 16px;
+		border-radius: 0 0 20px 20px;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+	.ij-ferry-seal {
+		width: 64px;
+		height: 64px;
+	}
+	.ij-ferry-seal__caption {
+		display: none;
+	}
+	.ij-ferry-stub-meta {
+		flex: 1 1 130px;
+	}
+	.ij-ferry-barcode {
+		display: none;
+	}
+	.ij-ferry-nav {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.ij-postage-stamp {
+		width: 60px;
+	}
+}
+
+/* Miniature preview swatch inside IslandDisplaySettings drawer */
+.ij-pref-mini-rain-postcard::before {
+	content: "";
+	position: absolute;
+	inset: 16% 12% 28%;
+	border-radius: 6px;
+	background: linear-gradient(90deg, #fffdf6 0 68%, #ebf8f5 68% 100%);
+	border: 1px solid #d5c3a3;
+	box-shadow: 0 3px 8px rgba(18, 28, 42, 0.25);
+}
+
+.ij-pref-mini-rain-postcard::after {
+	content: "";
+	position: absolute;
+	top: 16%;
+	bottom: 28%;
+	left: 64%;
+	border-left: 1px dashed #c8b392;
+}
+
+.ij-pref-mini-rain-postcard i {
+	position: absolute;
+	left: 20%;
+	right: 20%;
+	bottom: 10%;
+	height: 10px;
+	background: repeating-linear-gradient(90deg, #96d7cf 0 9px, transparent 9px 12px, #efb4be 12px 21px, transparent 21px 24px, #ecd094 24px 33px, transparent 33px 36px);
+	border-radius: 2px;
+}

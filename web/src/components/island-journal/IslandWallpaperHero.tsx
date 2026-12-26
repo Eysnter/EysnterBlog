@@ -4,7 +4,7 @@ import { IslandIcon } from "./IslandIcon";
 import { translateIsland } from "./island-locale";
 import { IslandSocialIcon, islandSocialIconKey } from "./IslandSocialIcon";
 import "./island-wallpaper-enhanced.css";
-import { IslandRainPostcard } from "./IslandRainPostcard";
+import { IslandFerryTicket } from "./IslandFerryTicket";
 import { IslandSummerLetter } from "./IslandSummerLetter";
 import { readIslandDisplayPrefs, updateIslandDisplayPrefs, type IslandDisplayPrefs } from "./island-display-prefs";
 
@@ -60,12 +60,10 @@ interface HeroStickerSpec {
 }
 
 const HERO_STICKERS: HeroStickerSpec[] = [
-	{ key: "witch", src: "/images/eysnter-hero/chibi-witch.webp", label: "星光小魔女", x: "11%", y: "86%", rot: -4, size: 104, mobileShow: true },
-	{ key: "coder", src: "/images/eysnter-hero/chibi-coder.webp", label: "码字小可爱", x: "21%", y: "87%", rot: 3, size: 108, mobileShow: true },
-	{ key: "reader", src: "/images/eysnter-hero/chibi-reader.webp", label: "手账读者", x: "31%", y: "87%", rot: -3, size: 102 },
-	{ key: "music", src: "/images/eysnter-hero/chibi-music.webp", label: "听歌少女", x: "69%", y: "87%", rot: 4, size: 102 },
-	{ key: "camera", src: "/images/eysnter-hero/chibi-camera.webp", label: "拍立得旅人", x: "79%", y: "87%", rot: -3, size: 104, mobileShow: true },
-	{ key: "cat", src: "/images/eysnter-hero/chibi-cat.webp", label: "星海咖啡猫", x: "89%", y: "86%", rot: 4, size: 104, mobileShow: true },
+	{ key: "seagull", src: "/images/eysnter-island/mascot-seagull.webp", label: "海鸥邮差", x: "10%", y: "86%", rot: -4, size: 96, mobileShow: true },
+	{ key: "otter", src: "/images/eysnter-island/mascot-otter.webp", label: "漂流瓶海獭", x: "21%", y: "88%", rot: 3, size: 100, mobileShow: true },
+	{ key: "boatcat", src: "/images/eysnter-island/mascot-boatcat.webp", label: "纸船小猫", x: "79%", y: "88%", rot: -3, size: 106, mobileShow: true },
+	{ key: "shiba", src: "/images/eysnter-island/mascot-shiba.webp", label: "守灯柴犬", x: "90%", y: "86%", rot: 4, size: 96, mobileShow: true },
 ];
 
 const QUICK_LINKS = [
@@ -178,7 +176,7 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 	const glassBlur = display.blur ?? initialGlassBlur;
 	const [reducedMotion, setReducedMotion] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
-	const [activeIndex, setActiveIndex] = useState(initialDisplayPrefs?.wallpaperIndex ?? displayDefaults?.wallpaperIndex ?? 0);
+	const [activeIndex, setActiveIndex] = useState(initialDisplayPrefs?.wallpaperIndex ?? displayDefaults?.wallpaperIndex ?? -1);
 	const [previousSrc, setPreviousSrc] = useState("");
 	const [pageVisible, setPageVisible] = useState(true);
 	const [heroVisible, setHeroVisible] = useState(true);
@@ -194,6 +192,7 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 		if (isPreview || !displayDefaults) return;
 		const sync = () => {
 			const next = readIslandDisplayPrefs(displayDefaults);
+			document.documentElement.dataset.ijMobileCompactHero=String(next.mobileCompactHero===true);
 			setDisplay(next);
 		};
 		sync();
@@ -221,7 +220,15 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 		return fallback.filter(Boolean);
 	}, [isMobile, desktopImages, mobileImages]);
 
-	const safeIndex = images.length > 0 ? (display.wallpaperIndex === undefined ? activeIndex % images.length : Math.min(activeIndex, images.length - 1)) : 0;
+	const defaultIslandWallpaper = "/images/eysnter-island/wallpaper-twilight.webp";
+	const defaultIslandIndex = images.indexOf(defaultIslandWallpaper);
+	const selectedDesktopSrc = display.wallpaperIndex === undefined ? undefined : desktopImages[display.wallpaperIndex];
+	const selectedIndex = selectedDesktopSrc === defaultIslandWallpaper && defaultIslandIndex >= 0
+		? defaultIslandIndex
+		: display.wallpaperIndex === undefined
+			? undefined
+			: Math.min(display.wallpaperIndex, images.length - 1);
+	const safeIndex = images.length > 0 ? (selectedIndex ?? (activeIndex < 0 ? (cardStyle === "rain-postcard" && defaultIslandIndex >= 0 ? defaultIslandIndex : 0) : activeIndex % images.length)) : 0;
 
 	const activeSrc = images[safeIndex] || "";
 	const nextSrc = images[(safeIndex + 1) % images.length] || "";
@@ -259,8 +266,8 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 
 	useEffect(() => {
 		if (typeof display.wallpaperIndex !== "number" || !images.length) return;
-		const selected = Math.min(display.wallpaperIndex, images.length - 1);
-		if (selected === safeIndex) return;
+		const selected = selectedIndex ?? Math.min(display.wallpaperIndex, images.length - 1);
+		if (selected === activeIndex) return;
 		const token = ++pendingSlide.current;
 		void ensureWallpaper(images[selected]).then((ready) => {
 			if (!ready || pendingSlide.current !== token) return;
@@ -268,7 +275,7 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 			setActiveIndex(selected);
 		});
 		return () => { if (pendingSlide.current === token) pendingSlide.current++; };
-	}, [display.wallpaperIndex, images]);
+	}, [display.wallpaperIndex, images, selectedIndex]);
 
 	const changeSlide = async (manual = false) => {
 		if (images.length <= 1) return;
@@ -283,7 +290,7 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 				}
 				setPreviousSrc(activeSrc);
 				setActiveIndex(next);
-				if (manual && !isPreview && displayDefaults) updateIslandDisplayPrefs({ wallpaperIndex: next, carousel: false });
+				if (manual && !isPreview && displayDefaults) updateIslandDisplayPrefs({ wallpaperIndex: images[next] === defaultIslandWallpaper ? desktopImages.indexOf(defaultIslandWallpaper) : next, carousel: false });
 				return;
 			}
 			if (token !== pendingSlide.current) return;
@@ -605,19 +612,29 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 					))}
 				</div>
 			)}
-			{/* Draggable Floating Island Stickers (Fullscreen modes) */}
+			{/* Draggable Floating Island Picture-Book Mascot Stickers (Fullscreen modes) */}
 			{isFullscreen && showStickers && (
 				<div className="ij-wp-stickers" aria-hidden="true">
 					{stickers.map((st, index) => {
 						const off = offsets[st.key] || { dx: 0, dy: 0 };
+						const mobileXSlots = [12, 34, 66, 88];
+						const desktopXSlots = [10, 21, 79, 90];
 						return (
 							<div
 								key={st.key}
 								className={`ij-wp-sticker${st.mobileShow ? " is-mobile-visible" : ""}`}
 								style={{
-									left: hasReference ? (isMobile ? `${[9, 30, 70, 91][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : st.x) : mode === "aemeath-hero" ? (isMobile ? `${[11, 31, 69, 89][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : `${[11, 21, 31, 69, 79, 89][index]}%`) : st.x,
-									top: hasReference ? (isMobile ? "91%" : st.y) : mode === "aemeath-hero" ? (isMobile ? "86%" : "86%") : st.y,
-									width: hasReference ? `min(${st.size}px, ${st.size / 19.2}vw, ${st.size / 9.12}vh)` : mode === "aemeath-hero" ? `clamp(72px, 7.6vw, ${st.size + 18}px)` : st.size,
+									left: hasReference
+										? (isMobile ? `${[9, 30, 70, 91][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : st.x)
+										: mode === "aemeath-hero"
+											? (isMobile ? `${mobileXSlots[stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : `${desktopXSlots[index] ?? 50}%`)
+											: st.x,
+									top: hasReference ? (isMobile ? "91%" : st.y) : isMobile ? "89%" : st.y,
+									width: hasReference
+										? `min(${st.size}px, ${st.size / 19.2}vw, ${st.size / 9.12}vh)`
+										: isMobile
+											? `clamp(56px, 14vw, 82px)`
+											: `clamp(68px, 6.8vw, ${st.size + 8}px)`,
 									["--ij-sticker-delay" as string]: `${570 + index * 55}ms`,
 									transform: `translate(-50%, -50%) translate3d(${off.dx}px, ${off.dy}px, 0) rotate(${st.rot}deg)`,
 								}}
@@ -636,8 +653,8 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 
 			{/* Foreground Hero Content */}
 			{showTitle && (useRainPostcard ? (
-				<div className="ij-wp-center ij-wp-center--rain-postcard">
-					<IslandRainPostcard
+				<div className="ij-wp-center ij-wp-center--ferry-ticket">
+					<IslandFerryTicket
 						siteName={siteName}
 						profileName={profileName}
 						heading={headingText}
@@ -645,10 +662,12 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 						typedText={typedText}
 						longestLine={longestLine}
 						typing={typewriterEnable && !isPreview && !reducedMotion}
+						days={days}
+						postCount={postCount}
 						noteText={noteText}
-						showStickers={showStickers}
 						socials={heroSocials}
 						translate={t}
+						onRead={handleScrollDown}
 					/>
 				</div>
 			) : useSummerLetter ? (

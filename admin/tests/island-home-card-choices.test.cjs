@@ -18,7 +18,7 @@ test('native home card picker includes rain-postcard and summer-letter with one 
  const dom=new JSDOM(html);
  const buttons=[...dom.window.document.querySelectorAll('button')];
  assert.equal(buttons.length,5);
- assert.deepEqual(buttons.map(b=>b.textContent.trim()),['自动','星海明信片','透明玻璃','手账纸卡','夏日信笺']);
+ assert.deepEqual(buttons.map(b=>b.textContent.trim()),['自动','海岛登船票','透明玻璃','手账纸卡','夏日信笺']);
  assert.equal(buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length,1);
  assert.equal(buttons[4].getAttribute('aria-pressed'),'true');
  assert.ok(buttons[4].querySelector('.ihc-summer-letter .ihc-mini-scene'));

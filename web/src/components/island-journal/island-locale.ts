@@ -6,6 +6,11 @@ export const ISLAND_LANGUAGES = [
 ] as const;
 export type IslandLanguage = typeof ISLAND_LANGUAGES[number]["value"];
 const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
+ "手机精简首屏":{"zh-TW":"手機精簡首頁","en":"Compact mobile hero","ja":"スマホの表紙を簡潔に"},
+ "仅缩短手机壁纸高度":{"zh-TW":"僅縮短手機桌布高度","en":"Shorter wallpaper on mobile only","ja":"スマホのみ壁紙を短く"},
+ "精选文章不重复":{"zh-TW":"精選文章不重複","en":"Hide duplicated featured posts","ja":"おすすめ記事の重複を省く"},
+ "精选已展示的文章不再出现在首页列表":{"zh-TW":"精選已展示的文章不再出現於首頁清單","en":"Show featured articles only once on the home page","ja":"表紙のおすすめを一度だけ表示"},
+ "手机首屏":{"zh-TW":"手機首頁","en":"Mobile hero","ja":"スマホの表紙"},
  "友人账概览": {"zh-TW":"友人帳概覽","en":"Friend passport","ja":"フレンド手帳"},
  "海岛友人": {"zh-TW":"海島友人","en":"Island friends","ja":"島の友人"},
  "RSS 订阅覆盖": {"zh-TW":"RSS 訂閱覆蓋","en":"RSS coverage","ja":"RSS登録率"},
@@ -83,7 +88,7 @@ const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
   "en": "Wallpaper · cards · sidebar",
   "ja": "壁紙・カード・サイドバー"
  },
- "原版博客风": {
+ "清新通透": {
   "zh-TW": "原版部落格風格",
   "en": "Original blog theme",
   "ja": "オリジナルブログテーマ"
@@ -112,6 +117,26 @@ const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
   "zh-TW": "首頁卡片",
   "en": "Home card",
   "ja": "ホームカード"
+ },
+ "海岛登船票": {
+  "zh-TW": "海島登船票",
+  "en": "Island ferry pass",
+  "ja": "島の乗船券"
+ },
+ "登岛阅览": {
+  "zh-TW": "登島閱覽",
+  "en": "Board & Read",
+  "ja": "島へ上陸する"
+ },
+ "原创海岛 · 星夜灯塔": {
+  "zh-TW": "原創海島 · 星夜燈塔",
+  "en": "Original · Twilight Lighthouse",
+  "ja": "オリジナル・星夜の灯台"
+ },
+ "原创海岛 · 森林茶会": {
+  "zh-TW": "原創海島 · 森林茶會",
+  "en": "Original · Meadow Tea Party",
+  "ja": "オリジナル・森のお茶会"
  },
  "手账风格": {
   "zh-TW": "手帳風格",
@@ -673,10 +698,11 @@ const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
   "en": "Appearance settings",
   "ja": "外観設定"
  },
- "切换回 Shirone 风格": {
-  "zh-TW": "切換回 Shirone 風格",
-  "en": "Switch to Shirone",
-  "ja": "Shironeに切り替え"
+ "清新风": {"zh-TW": "清新風", "en": "Classic", "ja": "クラシック"},
+ "切换回清新风": {
+  "zh-TW": "切換回清新風",
+  "en": "Switch to Classic",
+  "ja": "クラシックテーマに切り替え"
  },
  "打开岛屿便携导航": {
   "zh-TW": "開啟島嶼便攜導覽",
@@ -728,10 +754,10 @@ const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
   "en": "Dark mode",
   "ja": "ダークモード"
  },
- "切回 Shirone 风格": {
-  "zh-TW": "切回 Shirone 風格",
-  "en": "Switch to Shirone",
-  "ja": "Shironeに切り替え"
+ "切回清新风": {
+  "zh-TW": "切回清新風",
+  "en": "Switch to Classic",
+  "ja": "クラシックテーマに切り替え"
  },
  "{siteName} 已在温暖海岛上稳定航行 {days} 天": {
   "zh-TW": "{siteName} 已在溫暖海島上穩定航行 {days} 天",

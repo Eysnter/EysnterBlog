@@ -197,21 +197,25 @@ const introOptions=referencePack&&!adminPreview?ISLAND_INTRO_OPTIONS:undefined;
 const introHome=Astro.url.pathname==="/"||Astro.url.pathname==="/1/";
 const refDesktop=referencePack?preferFirst(referencePack.desktopImages,referencePack.defaultDesktopIndex):[];
 const refMobile=referencePack?preferFirst(referencePack.mobileImages,referencePack.defaultMobileIndex):[];
-const desktopWallpapers=referencePack?[...new Set([...refDesktop,...resolvedDesktopWallpapers])]:resolvedDesktopWallpapers;
-const mobileWallpapers=referencePack?[...new Set([refMobile[0],...refDesktop.slice(1),...resolvedMobileWallpapers,...refMobile.slice(1)].filter(Boolean))]:resolvedMobileWallpapers;
-const wallpaperOptions=desktopWallpapers.map((src,i)=>({src,preview:privatePath(referencePack?.thumbnails?.[src])?referencePack!.thumbnails[src]:src,label:referencePack&&i<refDesktop.length?"参考壁纸 "+(i+1):"我的壁纸 "+(i-refDesktop.length+1)}));
+const islandTwilightWallpaper="/images/eysnter-island/wallpaper-twilight.webp";
+const islandMeadowWallpaper="/images/eysnter-island/wallpaper-meadow.webp";
+const originalIslandWallpapers=[islandTwilightWallpaper,islandMeadowWallpaper];
+const desktopWallpapers=[...new Set([...originalIslandWallpapers,...(referencePack?[...refDesktop,...resolvedDesktopWallpapers]:resolvedDesktopWallpapers)])];
+const mobileWallpapers=[...new Set([...originalIslandWallpapers,...(referencePack?[refMobile[0],...refDesktop.slice(1),...resolvedMobileWallpapers,...refMobile.slice(1)].filter(Boolean):resolvedMobileWallpapers)])];
+const wallpaperOptions=desktopWallpapers.map((src,i)=>({src,preview:privatePath(referencePack?.thumbnails?.[src])?referencePack!.thumbnails[src]:src,label:src===islandTwilightWallpaper?"原创海岛 · 星夜灯塔":src===islandMeadowWallpaper?"原创海岛 · 森林茶会":referencePack&&refDesktop.includes(src)?"参考壁纸 "+(refDesktop.indexOf(src)+1):"我的壁纸 "+(i-originalIslandWallpapers.length+1)}));
 const initialMode:NonNullable<IslandDisplayPrefs["wallpaperMode"]> = referencePack?"fullscreen":islandCfg.wallpaperStyle==="none"?"none":islandCfg.wallpaperStyle==="glass-overlay"?"overlay":islandCfg.wallpaperStyle==="banner-waves"?"banner":"fullscreen";
-const displayDefaults:IslandDisplayPrefs={cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:referencePack?true:appearance.banner.carouselEnable,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
+const displayDefaults:IslandDisplayPrefs={cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:((islandCfg.homeCardStyle==="auto"||islandCfg.homeCardStyle==="rain-postcard")?false:referencePack?true:appearance.banner.carouselEnable),mobileCompactHero:islandCfg.mobileCompactHero,excludeFeatured:islandCfg.excludeFeatured,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
 const visitorDisplay={...displayDefaults,...(!adminPreview&&islandCfg.allowVisitorDisplaySettings!==false?parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value):{})};
 const wpStyle = visitorDisplay.wallpaperMode==="none"?"none":visitorDisplay.wallpaperMode==="overlay"?"glass-overlay":visitorDisplay.wallpaperMode==="banner"?"banner-waves":islandCfg.wallpaperStyle==="journal-hero"?"journal-hero":"aemeath-hero";
-// Original Eysnter starlight-sakura chibi artwork for hero decor.
-const referenceDecor={left:"/images/eysnter-hero/chibi-witch.webp",right:"/images/eysnter-hero/chibi-camera.webp",avatarBadge:"/images/eysnter-hero/chibi-cat.webp"};
-const showGlassOverlay = !design && wpStyle === "glass-overlay";
+// Original matte picture-book Island mascots for hero decor.
+const referenceDecor={left:"/images/eysnter-island/mascot-boatcat.webp",right:"/images/eysnter-island/mascot-shiba.webp",avatarBadge:"/images/eysnter-island/mascot-seagull.webp"};
+const innerMode=!isHomePage?islandCfg.innerWallpaperMode:"follow";
+const showGlassOverlay = !design && (innerMode==="overlay"||innerMode==="follow"&&wpStyle==="glass-overlay");
 const showHomeHero =
 	!design &&
 	isHomePage &&
 	(wpStyle === "aemeath-hero" || wpStyle === "journal-hero" || wpStyle === "banner-waves");
-const activeWallpaperMode = showHomeHero || showGlassOverlay ? wpStyle : "none";
+const activeWallpaperMode = showHomeHero ? wpStyle : showGlassOverlay ? "glass-overlay" : "none";
 const wallpaperSubtitles =
 	appearance.banner.homeSubtitles.length > 0
 		? appearance.banner.homeSubtitles
@@ -686,6 +690,8 @@ const cursorClasses =
 	data-ij-wallpaper={activeWallpaperMode}
 	data-ij-nav-position={showHomeHero || visitorDisplay.navPosition==="floating" ? visitorDisplay.navPosition : "wallpaper"}
 	data-ij-has-hero={String(showHomeHero)}
+	data-ij-mobile-compact-hero={String(visitorDisplay.mobileCompactHero===true)}
+	data-ij-mobile-main-first={String(islandCfg.mobileMainFirst)}
 	data-ij-allow-display={String(islandCfg.allowVisitorDisplaySettings!==false)}
 	data-ij-reference={referencePack ? "true" : undefined}
 	data-ij-font={visitorDisplay.font}
@@ -713,7 +719,7 @@ const cursorClasses =
 			try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&sessionStorage.getItem("eysnter-island-portfolio-intro-seen-v1")!=="1"&&JSON.parse(localStorage.getItem("eysnter-island-display-v1")||"{}").entrance!==false){document.documentElement.classList.add("ij-intro-boot");setTimeout(()=>document.documentElement.classList.remove("ij-intro-boot"),2200)}}catch{}
 		</script>}
 		<link rel="stylesheet" href="/fonts/island-wenkai/lxgwwenkaiscreen.css" />
-		{showHomeHero&&desktopWallpapers[0]?.startsWith("/_reference-aemeath/")&&<link rel="preload" as="image" href={desktopWallpapers[0]} fetchpriority="high" media="(min-width:768px)" />}
+		{showHomeHero&&(desktopWallpapers[0]?.startsWith("/images/eysnter-island/")||desktopWallpapers[0]?.startsWith("/_reference-aemeath/"))&&<link rel="preload" as="image" href={desktopWallpapers[0]} fetchpriority="high" media="(min-width:768px)" />}
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{pageTitle}</title>
 		<link rel="canonical" href={canonicalUrl} />
@@ -776,7 +782,7 @@ const cursorClasses =
 				cardStyle={visitorDisplay.cardStyle}
 				referenceDecor={referenceDecor}
 				profileName={profileConfig.name}
-				noteText={appearance.extras.greetingSignature || "岁岁有风 ♡"}
+				noteText={appearance.extras.greetingSignature || "慢行海风里"}
 				position={appearance.banner.position}
 				dimOpacity={visitorDisplay.dim}
 				showWaves={visitorDisplay.waves}
