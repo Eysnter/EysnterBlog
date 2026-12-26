@@ -7,13 +7,17 @@ import {
 	NoData,
 	Progress,
 	Tag,
-	Time,
 	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { IslandMusicPlayer } from "./IslandMusicWidgets";
+import { IslandSocialIcon, islandSocialIconKey } from "./IslandSocialIcon";
 import { IslandChartModeProvider } from "./IslandDataVisuals";
 import { renderIslandDedicatedWidget } from "./IslandDedicatedWidgets";
 import { IslandWritingCalendar } from "./IslandWritingCalendar";
+import { IslandClockWidget, IslandStatsWidget } from "./IslandClockStats";
+import { translateIsland, useIslandLanguage, type IslandLanguage } from "./island-locale";
+type Translate = (text:string)=>string;
 import type { IslandCustomWidget, IslandMusicTrack, IslandSidebarData, IslandWidgetPlacement } from "./types";
 
 const NOOK_TAG_COLORS: TagColor[] = [
@@ -51,116 +55,7 @@ interface IslandSideWidgetsProps {
 	isPreview?: boolean;
 }
 
-const MiniMusicWidget: React.FC<{ tracks: IslandMusicTrack[]; title?: string }> = ({ tracks, title }) => {
-	const [index, setIndex] = useState(0);
-	const [playing, setPlaying] = useState(false);
-	const audioRef = useRef<HTMLAudioElement | null>(null);
-
-	const current = tracks[index] || null;
-
-	const togglePlay = () => {
-		const el = audioRef.current;
-		if (!el || !current?.url) return;
-		if (playing) {
-			el.pause();
-			setPlaying(false);
-		} else {
-			el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-		}
-	};
-
-	const switchTrack = (dir: -1 | 1) => {
-		if (tracks.length <= 1) return;
-		const nextIdx = (index + dir + tracks.length) % tracks.length;
-		setIndex(nextIdx);
-		setPlaying(false);
-		setTimeout(() => {
-			const el = audioRef.current;
-			if (el) {
-				el.load();
-				el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-			}
-		}, 40);
-	};
-
-	return (
-		<Card pattern="app-orange" className="ij-widget-card">
-			<div className="ij-widget-head">
-				<span className="ij-widget-head-title">
-					<IslandIcon name="vinyl" size={18} />
-					<span>{title || "海岛随身听"}</span>
-				</span>
-				<a href="/music/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-					音乐馆
-				</a>
-			</div>
-			{!current ? (
-				<NoData variant="simple" size="small" title="音乐馆暂无曲目" />
-			) : (
-				<div style={{ display: "grid", gap: 10 }}>
-					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-						<div
-							style={{
-								width: 48,
-								height: 48,
-								borderRadius: "50%",
-								overflow: "hidden",
-								border: "2.5px solid var(--ij-paper)",
-								boxShadow: "var(--ij-shadow-card)",
-								flexShrink: 0,
-								background: "var(--ij-paper-deep)",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								animation: playing ? "ij-spin 8s linear infinite" : "none",
-							}}
-						>
-							{current.cover ? (
-								<img
-									src={current.cover}
-									alt={current.title}
-									referrerPolicy="no-referrer"
-									style={{ width: "100%", height: "100%", objectFit: "cover" }}
-								/>
-							) : (
-								<IslandIcon name="music" size={22} />
-							)}
-						</div>
-						<div style={{ minWidth: 0, flex: 1 }}>
-							<div style={{ fontSize: 13.5, fontWeight: 800, color: "var(--ij-ink-strong)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-								{current.title}
-							</div>
-							<div style={{ fontSize: 12, color: "var(--ij-ink-soft)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-								{current.artist || "未知歌手"}
-							</div>
-						</div>
-					</div>
-					<audio
-						ref={audioRef}
-						src={current.url}
-						preload="none"
-						onEnded={() => switchTrack(1)}
-						onPause={() => setPlaying(false)}
-						onPlay={() => setPlaying(true)}
-					/>
-					<div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-						<button type="button" className="ij-icon-pill" style={{ height: 32, minWidth: 32 }} onClick={() => switchTrack(-1)} aria-label="上一曲">
-							<IslandIcon name="skip-back" size={15} />
-						</button>
-						<Button type="primary" size="small" onClick={togglePlay} icon={<IslandIcon name={playing ? "pause" : "play"} size={15} />}>
-							{playing ? "暂停" : "播放"}
-						</Button>
-						<button type="button" className="ij-icon-pill" style={{ height: 32, minWidth: 32 }} onClick={() => switchTrack(1)} aria-label="下一曲">
-							<IslandIcon name="skip-forward" size={15} />
-						</button>
-					</div>
-				</div>
-			)}
-		</Card>
-	);
-};
-
-const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean }> = ({ title, isPreview }) => {
+const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean; t:Translate }> = ({ title, isPreview, t }) => {
 	const [weather, setWeather] = useState<{ temp: string; desc: string; city: string } | null>(null);
 
 	useEffect(() => {
@@ -189,10 +84,10 @@ const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean }> = ({ titl
 			<div className="ij-widget-head">
 				<span className="ij-widget-head-title">
 					<IslandIcon name="cloud-sun" size={18} />
-					<span>{title || "岛屿晴雨表"}</span>
+					<span>{title || t("岛屿晴雨表")}</span>
 				</span>
 				<Tag size="small" variant="soft" color="app-blue">
-					{weather ? weather.city : "暖晴"}
+					{weather ? weather.city : t("暖晴")}
 				</Tag>
 			</div>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -201,7 +96,7 @@ const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean }> = ({ titl
 						{weather ? weather.temp : "22°C"}
 					</div>
 					<div style={{ fontSize: 12.5, color: "var(--ij-ink-soft)", marginTop: 2 }}>
-						{weather ? weather.desc : "微风轻拂 · 适宜写字看书"}
+						{weather ? weather.desc : t("微风轻拂 · 适宜写字看书")}
 					</div>
 				</div>
 				<IslandIcon name="cloud-sun" size={38} />
@@ -210,7 +105,7 @@ const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean }> = ({ titl
 	);
 };
 
-const QuoteWidget: React.FC<{ title?: string }> = ({ title }) => {
+const QuoteWidget: React.FC<{ title?: string; t:Translate }> = ({ title,t }) => {
 	const [idx, setIdx] = useState(0);
 	const current = ISLAND_QUOTES[idx % ISLAND_QUOTES.length];
 	return (
@@ -218,14 +113,14 @@ const QuoteWidget: React.FC<{ title?: string }> = ({ title }) => {
 			<div className="ij-widget-head">
 				<span className="ij-widget-head-title">
 					<IslandIcon name="feather" size={17} />
-					<span>{title || "今日一言"}</span>
+					<span>{title || t("今日一言")}</span>
 				</span>
 				<button
 					type="button"
 					onClick={() => setIdx((p) => (p + 1) % ISLAND_QUOTES.length)}
 					style={{ border: "none", background: "transparent", cursor: "pointer", font: "inherit", fontSize: 12, color: "var(--ij-mint)", fontWeight: 800 }}
 				>
-					换一句
+					{t("换一句")}
 				</button>
 			</div>
 			<p style={{ margin: "0 0 8px", fontSize: 13.5, lineHeight: 1.7, color: "var(--ij-ink)" }}>
@@ -238,7 +133,7 @@ const QuoteWidget: React.FC<{ title?: string }> = ({ title }) => {
 	);
 };
 
-const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean }> = ({ title, mounted }) => {
+const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean; t:Translate }> = ({ title, mounted,t }) => {
 	const progress = useMemo(() => {
 		if (!mounted) return { day: 50, week: 50, month: 50, year: 50 };
 		const now = new Date();
@@ -258,7 +153,7 @@ const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean }> = ({ ti
 			<div className="ij-widget-head">
 				<span className="ij-widget-head-title">
 					<IslandIcon name="clock" size={18} />
-					<span>{title || "时光沙漏进度"}</span>
+					<span>{title || t("时光沙漏进度")}</span>
 				</span>
 			</div>
 			<div style={{ display: "grid", gap: 9 }}>
@@ -270,7 +165,7 @@ const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean }> = ({ ti
 				].map((row) => (
 					<div key={row.label} style={{ display: "grid", gap: 3 }}>
 						<div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "var(--ij-ink-soft)" }}>
-							<span>{row.label}</span>
+							<span>{t(row.label)}</span>
 							<span>{row.pct}%</span>
 						</div>
 						<Progress percent={row.pct} size="small" tone={row.tone} showInfo={false} />
@@ -281,10 +176,11 @@ const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean }> = ({ ti
 	);
 };
 
-const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string; mounted: boolean }> = ({
+const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string; mounted: boolean; t:Translate }> = ({
 	def,
 	customTitle,
 	mounted,
+	t,
 }) => {
 	const daysLeft = useMemo(() => {
 		if (!mounted || def.kind !== "countdown" || !def.targetDate) return null;
@@ -313,9 +209,9 @@ const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string
 			)}
 			{def.kind === "countdown" && daysLeft !== null && (
 				<div style={{ textAlign: "center", marginBottom: 8 }}>
-					<CountUp end={Math.abs(daysLeft)} isCounting={true} duration={1} variant="island" size="middle" suffix="天" />
+					<CountUp end={Math.abs(daysLeft)} isCounting={true} duration={1} variant="island" size="middle" suffix={t("天")} />
 					<div className="ij-stat-label">
-						{daysLeft >= 0 ? `距离 ${def.targetDate}` : `已过 ${def.targetDate}`}
+						{t(daysLeft >= 0 ? "距离 {date}" : "已过 {date}").replace("{date}",def.targetDate||"")}
 					</div>
 				</div>
 			)}
@@ -328,7 +224,7 @@ const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string
 				<div style={{ marginTop: 10 }}>
 					<a href={def.linkUrl} target="_blank" rel="noopener noreferrer">
 						<Button size="small" type="default">
-							{def.linkText || "前往查看"}
+							{def.linkText || t("前往查看")}
 						</Button>
 					</a>
 				</div>
@@ -344,6 +240,8 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 	isPostPage = false,
 	isPreview = false,
 }) => {
+	const language = useIslandLanguage((data as IslandSidebarData & { language?: IslandLanguage }).language);
+	const t:Translate = (text)=>translateIsland(text,language);
 	const [mounted, setMounted] = useState(false);
 	const [activeSlug, setActiveSlug] = useState<string>(headings[0]?.slug || "");
 
@@ -387,63 +285,44 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		if (id.startsWith("custom:")) {
 			const def = customMap.get(id);
 			if (!def) return null;
-			return <CustomWidgetCard key={id} def={def} customTitle={title} mounted={mounted || isPreview} />;
+			return <CustomWidgetCard key={id} def={def} customTitle={title} mounted={mounted || isPreview} t={t} />;
 		}
 
-		const dedicatedNode = renderIslandDedicatedWidget(w, data, isPreview);
+		const dedicatedNode = renderIslandDedicatedWidget(w, data, isPreview, language);
 		if (dedicatedNode !== undefined) {
 			return dedicatedNode;
 		}
 
 		switch (id) {
-			case "profile":
+			case "profile": {
+				const variant = data.profile.cardStyle || "witchcat";
+				const isRound = variant === "witchcat";
+				const showStats = isRound || variant === "reference";
 				return (
 					<div key={id} className="ij-tape-wrap">
 						<span className="ij-washi-tape" aria-hidden="true" />
 						<Card pattern="default" className="ij-widget-card">
-							<div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", paddingTop: 6 }}>
-								<div
-									className="ij-polaroid"
-									style={{ width: 98, height: 98, padding: 6, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}
-								>
-									{isPreview && data.profile.avatar ? <img src={data.profile.avatar} alt={data.profile.siteName} referrerPolicy="no-referrer" style={{width:82,height:82,borderRadius:"50%",objectFit:"cover"}} /> :
-									<Avatar size={82} src={data.profile.avatar || undefined} alt={data.profile.siteName}>
-										{data.profile.siteName.slice(0, 1)}
-									</Avatar>}
+							<div className={"ij-profile-card ij-profile-card--"+variant} data-island-profile-style={variant}>
+								<div className="ij-polaroid ij-profile-avatar">
+									{data.profile.avatar ? <img src={data.profile.avatar} alt={data.profile.siteName} referrerPolicy="no-referrer" /> : <Avatar size={isRound ? 82 : 48} alt={data.profile.siteName}>{data.profile.siteName.slice(0,1)}</Avatar>}
 								</div>
-								<div style={{ fontSize: 17, fontWeight: 800, color: "var(--ij-ink-strong)", marginBottom: 4 }}>
-									{title || data.profile.siteName}
+								<div className="ij-profile-copy">
+									<div className="ij-profile-name">{title || data.profile.siteName}</div>
+									<p className="ij-profile-bio">{data.profile.bio}</p>
 								</div>
-								<p style={{ margin: "0 0 12px", fontSize: 12.5, color: "var(--ij-ink-soft)", lineHeight: 1.6 }}>
-									{data.profile.bio}
-								</p>
-								<div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
-									<Tag size="small" variant="soft" color="app-teal">
-										{data.stats.posts} 篇手账
-									</Tag>
-									<Tag size="small" variant="soft" color="app-yellow">
-										运行 {data.stats.days} 天
-									</Tag>
-								</div>
-								{data.profile.socialLinks.length > 0 && (
-									<div className="ij-social-row">
-										{data.profile.socialLinks.slice(0, 4).map((s) => (
-											<a
-												key={s.name + s.url}
-												href={s.url}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="ij-social-btn"
-											>
-												{s.name}
-											</a>
-										))}
-									</div>
-								)}
+								{showStats && <div className="ij-profile-stats">
+									<Tag size="small" variant="soft" color="app-teal">{t("{count} 篇手账").replace("{count}",String(data.stats.posts))}</Tag>
+									{variant === "reference" && <Tag size="small" variant="soft" color="app-pink">{t("{count} 个标签").replace("{count}",String(data.stats.tags))}</Tag>}
+									<Tag size="small" variant="soft" color="app-yellow">{t("运行 {count} 天").replace("{count}",String(data.stats.days))}</Tag>
+								</div>}
+								{data.profile.socialLinks.length > 0 && <div className="ij-social-row">
+									{data.profile.socialLinks.slice(0,4).map(link => <a key={link.name+link.url} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={link.name} title={link.name} data-social-brand={islandSocialIconKey(link.icon,link.name).split(":").pop()} className="ij-social-btn"><IslandSocialIcon icon={link.icon} name={link.name}/></a>)}
+								</div>}
 							</div>
 						</Card>
 					</div>
 				);
+			}
 
 			case "announcement":
 				if (!data.profile.announcement) return null;
@@ -454,7 +333,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							<div className="ij-widget-head">
 								<span className="ij-widget-head-title">
 									<IslandIcon name="sticky-note" size={18} />
-									<span>{title || "海岛公告贴士"}</span>
+									<span>{title || t("海岛公告贴士")}</span>
 								</span>
 							</div>
 							<div style={{ fontSize: 13, lineHeight: 1.75, color: "var(--ij-ink)", whiteSpace: "pre-line" }}>
@@ -465,16 +344,16 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 				);
 
 			case "music":
-				return <MiniMusicWidget key={id} tracks={data.musicTracks || []} title={title} />;
+				return <IslandMusicPlayer key={id} tracks={data.musicTracks || []} title={title} preview={isPreview} t={t} />;
 
 			case "weather":
-				return <WeatherWidget key={id} title={title} isPreview={isPreview} />;
+				return <WeatherWidget key={id} title={title} isPreview={isPreview} t={t} />;
 
 			case "quote":
-				return <QuoteWidget key={id} title={title} />;
+				return <QuoteWidget key={id} title={title} t={t} />;
 
 			case "time-progress":
-				return <TimeProgressWidget key={id} title={title} mounted={mounted} />;
+				return <TimeProgressWidget key={id} title={title} mounted={mounted} t={t} />;
 
 			case "greeting-card": {
 				const hour = mounted ? new Date().getHours() : 12;
@@ -485,7 +364,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="sunflower" size={18} />
-								<span>{title || greet}</span>
+								<span>{title || t(greet)}</span>
 							</span>
 						</div>
 						<p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: "var(--ij-ink)" }}>
@@ -496,31 +375,8 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			}
 
 			case "island-clock":
-				return (
-					<Card key={id} pattern="app-teal" className="ij-widget-card">
-						<div className="ij-widget-head" style={{ marginBottom: 8 }}>
-							<span className="ij-widget-head-title">
-								<IslandIcon name="clock" size={18} />
-								<span>岛屿时刻</span>
-							</span>
-							<Tag size="small" variant="soft" color="app-teal">
-								LIVE
-							</Tag>
-						</div>
-						<div style={{ display: "flex", justifyContent: "center", minHeight: 112, alignItems: "center" }}>
-							{mounted ? (
-								<Time variant="game" locale="zh-cn" />
-							) : isPreview ? (
-								<div style={{ textAlign: "center", display: "grid", gap: 4 }}>
-									<div style={{ fontSize: 28, fontWeight: 900, color: "var(--ij-ink-strong)", letterSpacing: "0.04em" }}>14:30</div>
-									<div style={{ fontSize: 12, fontWeight: 700, color: "var(--ij-ink-soft)" }}>海岛实时手账时刻</div>
-								</div>
-							) : (
-								<span style={{ fontSize: 13, color: "var(--ij-ink-soft)" }}>岛屿报时同步中...</span>
-							)}
-						</div>
-					</Card>
-				);
+				return <IslandClockWidget key={id} title={title} t={t} language={language} style={w.clockStyle??data.clockStyle} isPreview={isPreview} />;
+
 
 			case "toc":
 				if (!isPostPage || headings.length === 0) return null;
@@ -531,10 +387,10 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							<div className="ij-widget-head">
 								<span className="ij-widget-head-title">
 									<IslandIcon name="bookmark" size={18} />
-									<span>{title || "本文目录索引"}</span>
+									<span>{title || t("本文目录索引")}</span>
 								</span>
 							</div>
-							<nav aria-label="文章目录" style={{ display: "grid", gap: 4, maxHeight: 300, overflowY: "auto" }}>
+							<nav aria-label={t("文章目录")} style={{ display: "grid", gap: 4, maxHeight: 300, overflowY: "auto" }}>
 								{headings
 									.filter((h) => h.depth >= 1 && h.depth <= 3)
 									.map((h) => (
@@ -563,10 +419,10 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="folder" size={18} />
-								<span>{title || "手账分类夹"}</span>
+								<span>{title || t("手账分类夹")}</span>
 							</span>
-							<a href="/categories/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								全部
+							<a href="/categories/" className="ij-widget-jump">
+								{t("全部")}
 							</a>
 						</div>
 						<div className="ij-cat-list">
@@ -591,10 +447,10 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="book" size={18} />
-								<span>{title || "专栏合集"}</span>
+								<span>{title || t("专栏合集")}</span>
 							</span>
-							<a href="/series/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								全部
+							<a href="/series/" className="ij-widget-jump">
+								{t("全部")}
 							</a>
 						</div>
 						<div className="ij-cat-list">
@@ -617,10 +473,10 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="tags" size={18} />
-								<span>{title || "贴纸标签墙"}</span>
+								<span>{title || t("贴纸标签墙")}</span>
 							</span>
-							<a href="/tags/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								全部
+							<a href="/tags/" className="ij-widget-jump">
+								{t("全部")}
 							</a>
 						</div>
 						<div className="ij-tag-cloud">
@@ -636,44 +492,8 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 				);
 
 			case "stats":
-				return (
-					<Card key={id} pattern="app-yellow" className="ij-widget-card">
-						<div className="ij-widget-head">
-							<span className="ij-widget-head-title">
-								<IslandIcon name="sunflower" size={18} />
-								<span>{title || "海岛日志统计"}</span>
-							</span>
-							<a href="/dashboard/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								仪表盘
-							</a>
-						</div>
-						<div className="ij-stat-grid">
-							<div className="ij-stat-tile">
-								{isPreview ? <strong style={{fontSize:20}}>{data.stats.posts}</strong> : <CountUp end={data.stats.posts} isCounting={true} duration={1.1} variant="island" size="small" />}
-								<div className="ij-stat-label">公开文章</div>
-							</div>
-							<div className="ij-stat-tile">
-								{isPreview ? <strong style={{fontSize:20}}>{data.stats.days}</strong> : <CountUp end={data.stats.days} isCounting={true} duration={1.2} variant="island" size="small" />}
-								<div className="ij-stat-label">航行天数</div>
-							</div>
-							<div className="ij-stat-tile">
-								{isPreview ? <strong style={{fontSize:20}}>{Math.round(data.stats.words / 1000)}k</strong> : <CountUp
-									end={Math.round(data.stats.words / 1000)}
-									isCounting={true}
-									duration={1.3}
-									variant="island"
-									size="small"
-									suffix="k"
-								/>}
-								<div className="ij-stat-label">累计字数</div>
-							</div>
-							<div className="ij-stat-tile">
-								{isPreview ? <strong style={{fontSize:20}}>{data.stats.tags}</strong> : <CountUp end={data.stats.tags} isCounting={true} duration={1.1} variant="island" size="small" />}
-								<div className="ij-stat-label">手账标签</div>
-							</div>
-						</div>
-					</Card>
-				);
+				return <IslandStatsWidget key={id} title={title} t={t} language={language} stats={data.stats} />;
+
 
 			case "calendar":
 				return (
@@ -681,6 +501,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						key={id}
 						events={data.calendarEvents}
 						title={title}
+						initialLanguage={language}
 						isPreview={isPreview}
 					/>
 				);
@@ -691,14 +512,14 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="notebook" size={18} />
-								<span>{title || "最新岛屿日记"}</span>
+								<span>{title || t("最新岛屿日记")}</span>
 							</span>
-							<a href="/moments/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								全部
+							<a href="/moments/" className="ij-widget-jump">
+								{t("全部")}
 							</a>
 						</div>
 						{data.latestMoments.length === 0 ? (
-							<NoData variant="simple" size="small" title="暂无日记" />
+							<NoData variant="simple" size="small" title={t("暂无日记")} />
 						) : (
 							<div style={{ display: "grid", gap: 8 }}>
 								{data.latestMoments.slice(0, w.collapseAfter || 3).map((m) => (
@@ -731,14 +552,14 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="comment" size={18} />
-								<span>{title || "岛民近来留言"}</span>
+								<span>{title || t("岛民近来留言")}</span>
 							</span>
-							<a href="/guestbook/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-								留言板
+							<a href="/guestbook/" className="ij-widget-jump">
+								{t("留言板")}
 							</a>
 						</div>
 						{data.recentComments.length === 0 ? (
-							<NoData variant="simple" size="small" title="还没有新留言" />
+							<NoData variant="simple" size="small" title={t("还没有新留言")} />
 						) : (
 							<div style={{ display: "grid", gap: 8 }}>
 								{data.recentComments.slice(0, w.collapseAfter || 4).map((c) => {

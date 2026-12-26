@@ -1,0 +1,20 @@
+import {RotateCcw} from 'lucide-react';
+import type {IslandWidgetClockStyle} from '../utils/pageWidgetsCatalog';
+import './IslandClockStyleControls.css';
+
+export const ISLAND_CLOCK_STYLE_OPTIONS:{value:IslandWidgetClockStyle;label:string}[]=[
+ {value:'digital',label:'海岛日光钟'},
+ {value:'analog',label:'港湾挂钟'},
+ {value:'flip',label:'信笺翻页钟'},
+ {value:'lcd',label:'活页随身钟'},
+];
+/** Tiny offline diagram of each native clock face, while the canvas renders the
+ * actual SSR widget and its exact geometry from the selected item. */
+function ClockMini({style}:{style:IslandWidgetClockStyle}){
+ return <svg viewBox="0 0 108 73" aria-hidden="true" className={'island-clock-mini is-'+style}>
+ {style==='digital'?<><rect x="3" y="3" width="102" height="67" rx="9" fill="#f7f0d7"/><rect x="8" y="8" width="92" height="23" rx="5" fill="#d7eee2"/><circle cx="80" cy="16" r="7" fill="#f6c873"/><path d="M8 27 26 17 40 28 58 19 73 28 100 23V31H8Z" fill="#8fc8af"/><text x="54" y="49" textAnchor="middle" fontSize="17" fontWeight="800" fill="#335e58">09:41</text><text x="54" y="61" textAnchor="middle" fontSize="7" fill="#7d6e52">星期六 · 12月26日</text></>:style==='analog'?<><rect x="3" y="3" width="102" height="67" rx="9" fill="#eedec2"/><circle cx="54" cy="30" r="23" fill="#ba9261"/><circle cx="54" cy="30" r="19" fill="#fff4dd" stroke="#795b32"/>{[0,30,60,90,120,150,180,210,240,270,300,330].map(a=><path key={a} d="M54 14V17" stroke="#795b32" strokeWidth={a%90===0?1.8:1} transform={'rotate('+a+' 54 30)'}/>)}<path d="M54 30V19M54 30 65 35" stroke="#4b594e" strokeWidth="2" strokeLinecap="round"/><circle cx="54" cy="30" r="2.5" fill="#ae8150"/><rect x="32" y="57" width="44" height="8" rx="3" fill="#c1a16c"/><text x="54" y="63" textAnchor="middle" fontSize="6" fill="#fff4dd">12月26日</text></>:style==='flip'?<><rect x="3" y="3" width="102" height="67" rx="8" fill="#f9efdb" stroke="#d6bd9b"/>{Array.from({length:9},(_,i)=><path key={i} d={'M'+(7+i*11)+' 5l5 4h6l-5 -4Z'} fill={i%2?'#7e9fbd':'#cf8280'}/>)}<text x="12" y="20" fontSize="6" fill="#8e7155">AIR MAIL</text><g fontWeight="800" fontSize="19" textAnchor="middle" fill="#f9edd1">{[18,37,61,80].map((x,i)=><g key={x}><rect x={x-8} y="26" width="16" height="26" rx="3" fill="#705b4b"/><path d={'M'+(x-8)+' 39h16'} stroke="#d5c3a8"/><text x={x} y="45">{'0941'[i]}</text></g>)}</g><text x="49" y="42" fontSize="12" fill="#705b4b">:</text><circle cx="88" cy="58" r="7" fill="none" stroke="#b57572"/><text x="88" y="60" fontSize="5" textAnchor="middle" fill="#a26468">26</text></>:<><rect x="5" y="3" width="100" height="67" rx="9" fill="#e9dff1"/>{[13,21,29,37,45,53,61].map(y=><path key={y} d={'M10 '+y+'H99'} stroke="#d5c6e4" strokeWidth=".5"/>)}{[14,28,42,56,70,84,98].map(x=><path key={x} d={'M'+x+' 8V65'} stroke="#d5c6e4" strokeWidth=".5"/>)}{[23,42,61,80].map(x=><ellipse key={x} cx={x} cy="6" rx="2.5" ry="4" fill="none" stroke="#967eb0" strokeWidth="2"/>)}<rect x="12" y="18" width="84" height="30" rx="5" fill="#799589"/><rect x="17" y="22" width="74" height="22" rx="2" fill="#cbdac5"/><text x="54" y="37" textAnchor="middle" fontSize="14" fontFamily="monospace" fill="#35554a">09:41:26</text><text x="54" y="60" textAnchor="middle" fontSize="7" fill="#77668b">12 / 26 · SAT</text></>}
+ </svg>;
+}
+export function IslandClockStyleControls({value='digital',onChange}:{value?:IslandWidgetClockStyle;onChange:(value:IslandWidgetClockStyle)=>void}){
+ return <section className="island-clock-style-controls"><div className="island-clock-style-head"><strong>钟表样式</strong><button type="button" className="island-clock-reset" aria-label="恢复钟表默认样式" disabled={value==='digital'} onClick={()=>onChange('digital')}><RotateCcw size={13}/>默认</button></div><div role="group" aria-label="岛屿时刻样式" className="island-clock-style-grid">{ISLAND_CLOCK_STYLE_OPTIONS.map(option=><button type="button" key={option.value} data-island-clock-style-choice={option.value} aria-pressed={value===option.value} onClick={()=>onChange(option.value)}><ClockMini style={option.value}/><span>{option.label}</span></button>)}</div></section>
+}

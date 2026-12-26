@@ -1063,7 +1063,7 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 			const column = colFor(physical);
 			const items = layout[physical] || [];
 			items.forEach((item, idx) => {
-				if (item.id === "toc" && scope !== "post") return;
+				if (item.id==="island-clock"||item.id === "toc" && scope !== "post") return;
 				const base = defaultByType.get(item.id);
 				const collapseVal =
 					item.id === "categories" ||

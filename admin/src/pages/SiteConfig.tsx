@@ -409,7 +409,7 @@ export default function SiteConfig() {
           <div className="wc-card-header">
             <div>
               <h2 className="wc-card-title">创建初始配置</h2>
-              <p className="wc-card-subtitle">当前还没有激活的站点配置，填写基本信息创建一条</p>
+              <p className="wc-card-subtitle">尚无站点配置，填写后创建。</p>
             </div>
           </div>
           <form
@@ -612,7 +612,7 @@ export default function SiteConfig() {
         <div className="wc-card-header">
           <div>
             <h2 className="wc-card-title">后台管理配置</h2>
-            <p className="wc-card-subtitle">自定义顶部品牌名称、浏览器标签标题与登录页标语（默认 Eysnter）</p>
+            <p className="wc-card-subtitle">后台品牌、标签标题与登录标语（默认 Eysnter）</p>
           </div>
         </div>
         <div className="wc-form wc-card-body">
@@ -665,7 +665,7 @@ export default function SiteConfig() {
         <div className="wc-card-header">
           <div>
             <h2 className="wc-card-title">其他信息</h2>
-            <p className="wc-card-subtitle">系统记录的时间信息</p>
+            <p className="wc-card-subtitle">创建与更新时间</p>
           </div>
         </div>
         <div className="wc-card-body">

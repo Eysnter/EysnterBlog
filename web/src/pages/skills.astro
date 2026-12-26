@@ -11,7 +11,8 @@ import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
-import { mergeAppearance, resolvePageWidgets } from "@utils/appearance";
+import { mergeAppearance, resolveIslandPageWidgets, resolvePageWidgets } from "@utils/appearance";
+import { resolveIslandCenterItems } from "@utils/island-center-layout";
 import { wc3GridModifier } from "@utils/page-widgets";
 import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import { requestProfile } from "@utils/preview";
@@ -140,7 +141,7 @@ const longestExpText = longestSkill?.learning_days ? formatExp(longestSkill.lear
 
 {siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="skills">
-		<IslandSkillsView client:load title={pageTitle} description={pageDescription} skills={rawItems} />
+		<IslandSkillsView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "skills"), "skills")} client:load designPreview={design} title={pageTitle} description={pageDescription} skills={rawItems} />
 	</IslandJournalLayout>
 ) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="skills">

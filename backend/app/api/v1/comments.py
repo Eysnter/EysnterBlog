@@ -2,6 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -30,7 +31,10 @@ class OwnerReplyPayload(BaseModel):
 def list_admin_comments(
     status: str = Query(default="all"),
     page_key: str = Query(default=""),
-    q: str = Query(default=""),
+    q: str = Query(default="", max_length=200),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    source: str = Query(default="all"),
     db: Session = Depends(get_db),
 ):
     query = db.query(SiteComment)
@@ -38,30 +42,49 @@ def list_admin_comments(
         query = query.filter(SiteComment.status == status)
     if page_key.strip():
         query = query.filter(SiteComment.page_key == page_key.strip())
+    if source == "guestbook":
+        query = query.filter(SiteComment.page_key == "guestbook")
+    elif source == "posts":
+        query = query.filter(SiteComment.page_key.startswith("post:"))
     if q.strip():
-        kw = f"%{q.strip()}%"
-        query = query.filter((SiteComment.nickname.ilike(kw)) | (SiteComment.content.ilike(kw)))
+        # Treat %, _ and the escape character as literal text in search.
+        kw = "%" + q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        query = query.filter((SiteComment.nickname.ilike(kw, escape="!")) | (SiteComment.content.ilike(kw, escape="!")))
 
+    # Count only matching rows before fetching the requested page. Clamp out-of-range
+    # pages so a deletion (including child replies) never strands the operator.
+    total = query.count()
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, total_pages)
     rows = (
         query.order_by(
             SiteComment.is_pinned.desc(),
             SiteComment.created_at.desc(),
             SiteComment.id.desc(),
         )
-        .limit(200)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
         .all()
     )
 
-    all_rows = db.query(SiteComment.status, SiteComment.page_key).all()
-    counts = {
-        "total": len(all_rows),
-        "approved": sum(1 for s, _ in all_rows if s == "approved"),
-        "pending": sum(1 for s, _ in all_rows if s == "pending"),
-        "hidden": sum(1 for s, _ in all_rows if s == "hidden"),
-        "guestbook": sum(1 for _, k in all_rows if k == "guestbook"),
-        "posts": sum(1 for _, k in all_rows if k.startswith("post:")),
+    # These badges are site-wide, intentionally independent of the list filters.
+    totals = db.query(
+        func.count(SiteComment.id),
+        func.count(case((SiteComment.status == "approved", 1))),
+        func.count(case((SiteComment.status == "pending", 1))),
+        func.count(case((SiteComment.status == "hidden", 1))),
+        func.count(case((SiteComment.page_key == "guestbook", 1))),
+        func.count(case((SiteComment.page_key.startswith("post:"), 1))),
+    ).one()
+    counts = dict(zip(("total", "approved", "pending", "hidden", "guestbook", "posts"), totals))
+    return {
+        "items": [serialize_admin_comment(r) for r in rows],
+        "counts": counts,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
     }
-    return {"items": [serialize_admin_comment(r) for r in rows], "counts": counts}
 
 
 @router.patch("/{comment_id}")

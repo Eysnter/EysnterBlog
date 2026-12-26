@@ -131,7 +131,7 @@ async function load(){
  })().catch(e=>{loading=undefined;throw e;});
  return loading;
 }
-function disable(){enabled=false;clearTimer();for(const doc of [...documents.keys()])detachDocument(doc);frames.clear();lastValue='';currentTarget=null;lastPoint=null;}
+function disable(){document.documentElement.removeAttribute('data-cursor-bootstrap');enabled=false;clearTimer();for(const doc of [...documents.keys()])detachDocument(doc);frames.clear();lastValue='';currentTarget=null;lastPoint=null;}
 async function sync(){
  const seq=++generation;clearTimer();
  if(!mouse.matches||preset==='default'){disable();return;}
@@ -143,7 +143,7 @@ async function sync(){
    if(seq!==generation)return;staticUrl=url;staticImage=image;
   }
   if(seq!==generation||!mouse.matches)return;
-  enabled=true;attachDocument(document);syncFrames();render();
+  enabled=true;attachDocument(document);syncFrames();render();document.documentElement.removeAttribute('data-cursor-bootstrap');
   if(lastPoint?.doc?.defaultView)detect(lastPoint.doc.elementFromPoint(lastPoint.x,lastPoint.y));
  }catch(error){if(seq===generation){disable();console.warn('Chunyun cursor unavailable:',error);}}
 }
@@ -183,7 +183,7 @@ mouse.addEventListener('change',sync);
 reduced.addEventListener('change',()=>{step=0;render();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimer();else{render();refreshSavedCursor();}});
 window.addEventListener('focus',refreshSavedCursor);
-window.addEventListener('pagehide',()=>{disable();});
+window.addEventListener('pagehide',()=>{clearTimer();if(!document.body?.dataset.cursorPreset)disable();});
 window.addEventListener('pageshow',e=>{if(e.persisted)void sync();});
 window.__eysnterCursorRuntime={setCursorMode,stopCursorMode};
 if(document.body?.dataset.cursorPreset)void setCursorMode({preset:document.body.dataset.cursorPreset,size:document.body.dataset.cursorSize,customUrl:document.body.dataset.cursorCustomUrl});

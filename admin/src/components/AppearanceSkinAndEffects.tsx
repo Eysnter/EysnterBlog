@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { IslandHomeCardChoices } from './IslandHomeCardChoices';
 import { Globe, Plus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
-import { DEFAULT_ISLAND_SETTINGS, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern, type IslandWallpaperStyle } from '../pages/Appearance';
+import { DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern, type IslandWallpaperStyle } from '../pages/Appearance';
 
 export interface SiteSkinPresetSpec {
   id: AppearanceSettings['theme']['skinPreset'];
@@ -14,7 +15,7 @@ export const SITE_SKIN_PRESETS: SiteSkinPresetSpec[] = [
   {
     id: 'default',
     name: '自由定制',
-    tagline: '不锁皮肤，完全按你的色相与参数自由组合',
+    tagline: '自由设置色相与参数',
     swatch: 'linear-gradient(135deg,#e2d9f3,#f8e8f2)',
     apply: (prev) => ({ ...prev, theme: { ...prev.theme, skinPreset: 'default' } }),
   },
@@ -83,7 +84,9 @@ export const SITE_SKIN_PRESETS: SiteSkinPresetSpec[] = [
 export function SiteSkinPresetSection({
   settings,
   setSettings,
+  section='all',
 }: {
+  section?:'all'|'shared'|'presets';
   settings: AppearanceSettings;
   setSettings: (next: AppearanceSettings) => void;
 }) {
@@ -92,28 +95,28 @@ export function SiteSkinPresetSection({
 
   return (
     <>
-      <section className="wc-card appearance-section">
+      {section!=='presets'&&<section className="wc-card appearance-section">
         <h2 className="appearance-section-title">
           <Sparkles size={18} />
-          全站页面风格（双主题共存）
+          默认主题
         </h2>
         <p className="appearance-hint">
-          两套独立的前台页面风格完全隔离共存：可在此指定新访客默认进入的风格，并控制顶栏是否允许访客一键自由切换。
+          设置新访客默认主题，独立保存两套外观。
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 14 }}>
           {[
             {
               id: 'shirone' as const,
-              name: '样式一 · Shirone 原版风',
+              name: 'Shirone',
               badge: '经典清爽',
-              tagline: 'Material 3 Expressive 玻璃质感、动态色相、多套氛围皮肤与完整原始布局。',
+              tagline: '玻璃质感 · 动态色相',
               swatch: 'linear-gradient(135deg,#e9e1ff 0%,#fce7f3 55%,#dbeafe 100%)',
             },
             {
               id: 'island-journal' as const,
-              name: '样式二 · 海岛手账风 (Island Journal)',
+              name: '海岛手账',
               badge: '全新重构',
-              tagline: '融合 animal-island-ui v4 + FlatPaper 纸纹手账 + naive-icons 手绘图标，暖纸奶油与暗夜木炭双模式。',
+              tagline: '纸纹手账 · 手绘图标 · 深浅色',
               swatch: 'linear-gradient(135deg,#f8f8f0 0%,#f7cd67 45%,#82d5bb 100%)',
             },
           ].map((item) => {
@@ -163,12 +166,12 @@ export function SiteSkinPresetSection({
                 })
               }
             />
-            <span>允许访客在导航栏一键自由切换「样式一 Shirone」与「样式二 海岛手账风」（Cookie 记忆）</span>
+            <span>允许访客切换主题（记住选择）</span>
           </label>
           <button
             type="button"
             className="wc-btn wc-btn-secondary"
-            title="递增默认风格版本号，保存后所有老访客将优先切换到当前选中的默认风格（之后仍可自行切换）"
+            title="保存后所有老访客使用新默认主题，之后可自行切换。"
             onClick={() =>
               setSettings({
                 ...settings,
@@ -182,15 +185,15 @@ export function SiteSkinPresetSection({
             <Send size={14} /> 推送默认风格给全体访客 (v{Math.max(1, Number(settings.theme.siteThemeVersion || 1))})
           </button>
         </div>
-      </section>
+      </section>}
 
-      <section className="wc-card appearance-section">
+      {section!=='shared'&&<section className="wc-card appearance-section">
         <h2 className="appearance-section-title">
           <Sparkles size={18} />
           样式一（Shirone）整站氛围皮肤预设
         </h2>
         <p className="appearance-hint">
-          仅作用于样式一 Shirone：选择一套氛围预设即可一键同步色相、背景纹理、圆角与飘落粒子；不影响样式二海岛手账风配置。
+          原版色相、纹理、圆角，也会调整共用明暗与粒子。
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
           {SITE_SKIN_PRESETS.map((skin) => {
@@ -218,7 +221,7 @@ export function SiteSkinPresetSection({
             );
           })}
         </div>
-      </section>
+      </section>}
     </>
   );
 }
@@ -251,12 +254,12 @@ const ISLAND_WALLPAPERS: {
   { id: 'journal-hero', label: '手账风滚出虚化扉页', badge: '手帐风移植', desc: '首页 100vh 纸纹壁纸 + 胶带手账名片 + 下滑渐进缩放柔焦退场' },
   { id: 'banner-waves', label: 'Aemeath 顶部横幅波浪', badge: '首屏直达', desc: '顶部半屏精致横幅轮播 + 打字机副标 + 动态海浪，直出文章流' },
   { id: 'glass-overlay', label: 'Aemeath 全屏毛玻璃漫透', badge: '全站生效', desc: '全站底层固定虚化壁纸 + 磨砂半透明纸卡，所有页面沉浸透光' },
-  { id: 'none', label: '纯手账底纸（无照片壁纸）', badge: '极简轻量', desc: '仅显示手账纸纹背景，直接进入导航栏与三栏手账内容' },
+  { id: 'none', label: '纯手账底纸（无照片壁纸）', badge: '极简轻量', desc: '纸纹底色，直接进入内容' },
 ];
 
 const ISLAND_CARD_MODES: { id: IslandCardPatternMode; label: string; desc: string }[] = [
   { id: 'colorful', label: '柔和多彩纸卡', desc: '保留海岛粉/黄/青/绿分层贴纸色' },
-  { id: 'cream', label: '统一奶油暖纸', desc: '全部侧栏与卡片统一柔和暖纸底色' },
+  { id: 'cream', label: '统一奶油暖纸', desc: '卡片统一暖纸色' },
   { id: 'dashed', label: '手账虚线卡', desc: '统一暖纸底 + 手账虚线缝边' },
 ];
 
@@ -266,9 +269,9 @@ const ISLAND_CHART_TOOLTIP_MODES: {
   badge: string;
   desc: string;
 }[] = [
-  { id: 'docked', label: '① 底部固定读数条', badge: '零遮挡', desc: '图表下方常驻一行紧凑读数，悬停刷新、点击锁定，绝不遮挡图形' },
-  { id: 'floating', label: '② 避让鼠标悬浮窗', badge: '原版浮卡', desc: '保留精致悬浮卡片样式，永远自动躲到鼠标对侧象限，绝不碰到指针' },
-  { id: 'corner', label: '③ 顶角微标 + 点锁', badge: '极简轻盈', desc: '悬停只在右上角显示极小一行数值，点击后再在底部展开锁定详情' },
+  { id: 'docked', label: '① 底部固定读数条', badge: '零遮挡', desc: '底部读数，悬停更新、点击锁定' },
+  { id: 'floating', label: '② 避让鼠标悬浮窗', badge: '原版浮卡', desc: '浮窗自动避开鼠标' },
+  { id: 'corner', label: '③ 顶角微标 + 点锁', badge: '极简轻盈', desc: '悬停角标，点击底部锁定详情' },
   { id: 'smart', label: '④ 智能对角小浮标', badge: '轻量跟随', desc: '极轻单行胶囊浮窗，自动躲到鼠标对侧顶角，不占高度也不挡焦点' },
 ];
 
@@ -297,14 +300,14 @@ export function IslandThemeSettingsSection({
         <button
           type="button"
           className="wc-btn wc-btn-secondary"
-          onClick={() => setSettings({ ...settings, island: { ...DEFAULT_ISLAND_SETTINGS } })}
-          title="仅恢复海岛手账风专属参数，不会影响样式一 Shirone"
+          onClick={() => setSettings({ ...settings, island: restoreIslandDecorDefaults(island) })}
+          title="只恢复本组海岛装饰，不改布局和排版"
         >
           <RotateCcw size={14} /> 恢复海岛风默认
         </button>
       </div>
       <p className="appearance-hint">
-        以下参数仅作用于样式二（海岛手账风），与样式一 Shirone 完全隔离；可在右上角「实时预览」切换风格实时查看效果。
+        仅海岛主题生效，可切换实时预览。
       </p>
 
       <div className="appearance-field" style={{ marginBottom: 14 }}>
@@ -424,6 +427,11 @@ export function IslandThemeSettingsSection({
           })}
         </div>
 
+        <div style={{display:'grid',gap:8,padding:'10px 0',fontSize:12}}>
+          <label style={{display:'flex',alignItems:'center',gap:6}}><input type="checkbox" checked={island.allowVisitorDisplaySettings!==false} onChange={e=>patchIsland({allowVisitorDisplaySettings:e.target.checked})}/> 允许访客自定义海岛外观</label>
+          <label style={{display:'flex',alignItems:'center',gap:6}}><input type="checkbox" checked={island.referencePackEnabled!==false} onChange={e=>patchIsland({referencePackEnabled:e.target.checked})}/> 本地朝朝听雨参考素材包（仅本地预览，关闭恢复自有壁纸/动物贴纸）</label>
+          <IslandHomeCardChoices value={island.homeCardStyle||'auto'} onChange={homeCardStyle=>patchIsland({homeCardStyle})}/>
+        </div>
         {(island.wallpaperStyle || 'aemeath-hero') !== 'none' && (
           <div
             style={{
@@ -476,6 +484,15 @@ export function IslandThemeSettingsSection({
               )}
             </div>
             {island.wallpaperStyle !== 'glass-overlay' && (
+              <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>
+                <span>首页导航栏位置</span>
+                <select value={island.wallpaperNavPosition || 'wallpaper'} onChange={(e) => patchIsland({ wallpaperNavPosition: e.target.value === 'content' ? 'content' : 'wallpaper' })}>
+                  <option value="wallpaper">壁纸上方 · 悬浮导航</option>
+                  <option value="content">文章上方 · 手账纸卡导航</option>
+                </select>
+              </label>
+            )}
+            {island.wallpaperStyle !== 'glass-overlay' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12 }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input
@@ -501,7 +518,7 @@ export function IslandThemeSettingsSection({
                         checked={island.wallpaperScrollZoom !== false}
                         onChange={(e) => patchIsland({ wallpaperScrollZoom: e.target.checked })}
                       />
-                      <span>手账风下滑渐进缩放与柔焦退场</span>
+                      <span>下滑缩放与柔焦</span>
                     </label>
                   </>
                 )}
@@ -512,7 +529,7 @@ export function IslandThemeSettingsSection({
       </div>
 
       <div className="appearance-field" style={{ marginBottom: 14 }}>
-        <label>侧栏图表详细提示框风格（默认全局 · 可在组件编辑器为单个图表独立覆盖）</label>
+        <label>图表提示框（可单卡覆盖）</label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 8 }}>
           {ISLAND_CHART_TOOLTIP_MODES.map((m) => {
             const active = (island.chartTooltipMode || 'docked') === m.id;
@@ -552,15 +569,13 @@ export function IslandThemeSettingsSection({
           })}
         </div>
       </div>
-
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         {[
-          { key: 'showWashiTape' as const, label: '显示纸胶带贴纸装饰', desc: '在卡片与头图顶部显示和纸胶带' },
-          { key: 'showTornEdge' as const, label: '显示撕纸波浪边装饰', desc: '在页头与欢迎卡底部显示手账撕纸锯齿' },
-          { key: 'showHighlighter' as const, label: '显示荧光笔划痕下划线', desc: '文章标题与推荐链接使用荧光笔高亮' },
-          { key: 'showHudClock' as const, label: '右侧栏显示岛屿时钟 HUD', desc: '右上角显示海岛风格实时时钟卡片' },
-          { key: 'showHomeCarousel' as const, label: '首页显示置顶文章轮播', desc: '在海岛首页第 1 页展示手撕纸精选轮播卡片' },
-          { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中', desc: '页面组件某侧清空时不再补默认卡，直接居中主栏' },
+          { key: 'showWashiTape' as const, label: '显示纸胶带贴纸装饰', desc: '卡片与头图胶带' },
+          { key: 'showTornEdge' as const, label: '显示撕纸波浪边装饰', desc: '页头与欢迎卡撕纸边' },
+          { key: 'showHighlighter' as const, label: '显示荧光笔划痕下划线', desc: '标题、推荐链接高亮' },
+          { key: 'showHomeCarousel' as const, label: '首页显示置顶文章轮播', desc: '首页第 1 页精选轮播' },
+          { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中', desc: '空侧栏不补默认卡，主栏居中' },
         ].map((item) => (
           <label
             key={item.key}
@@ -662,7 +677,7 @@ export function CreativeAtmosphereSection({
         创意动效与日历纪念日彩蛋
       </h2>
       <p className="appearance-hint">
-        控制全站飘落氛围粒子以及月度文章日历中的站主专属纪念日彩蛋标记。
+        飘落粒子与日历纪念日标记。
       </p>
 
       <div className="appearance-grid-3">
@@ -741,7 +756,7 @@ export function CreativeAtmosphereSection({
                 extras: { ...settings.extras, greetingSignature: e.target.value.slice(0, 140) },
               })
             }
-            placeholder="留空则按昼夜时段与二十四节气自动生成问候语"
+            placeholder="留空按时段、节气生成"
           />
         </div>
       </div>

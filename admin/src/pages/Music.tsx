@@ -226,7 +226,7 @@ export default function Music() {
                   value={importForm.netease_playlist_id}
                   onChange={(e) => setImportForm({ ...importForm, netease_playlist_id: e.target.value })}
                 />
-                <p className="wc-help">可从网易云歌单链接 https://music.163.com/#/playlist?id=xxx 中获取数字 ID</p>
+                <p className="wc-help">网易云歌单链接中 id= 后的数字</p>
               </div>
               <div className="wc-field">
                 <label className="wc-label">自定义歌单名称（可选）</label>

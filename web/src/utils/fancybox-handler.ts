@@ -12,6 +12,7 @@ import {
 // handler. A dynamic CSS import can make Astro emit a prefetch URL for a
 // below-inlining chunk that is not published, causing a first-open 404.
 import "../styles/fancybox-custom.css";
+import type { CarouselSlide } from "@fancyapps/ui";
 
 // Fancybox 模块类型
 // biome-ignore lint/suspicious/noExplicitAny: Fancybox 模块动态加载，无精确类型
@@ -92,8 +93,9 @@ export class FancyboxHandler {
 	 * 与委托绑定互不影响；未加载过模块时先按需加载。
 	 */
 	async showGallery(
-		items: { src: string; caption?: string }[],
+		items: Partial<CarouselSlide>[],
 		startIndex = 0,
+		triggerEl?: HTMLElement,
 	): Promise<void> {
 		if (!this.Fancybox) {
 			await this.loadFancybox();
@@ -101,6 +103,7 @@ export class FancyboxHandler {
 		const config = getDefaultFancyboxConfig();
 		this.Fancybox.show(items, {
 			...config,
+			...(triggerEl ? { triggerEl } : {}),
 			Carousel: { ...config.Carousel, startIndex },
 		});
 	}
@@ -233,8 +236,9 @@ export function cleanupFancybox(): void {
  * 以编程方式打开灯箱轮播（便捷函数）
  */
 export async function openFancyboxGallery(
-	items: { src: string; caption?: string }[],
+	items: Partial<CarouselSlide>[],
 	startIndex = 0,
+		triggerEl?: HTMLElement,
 ): Promise<void> {
-	await getFancyboxHandler().showGallery(items, startIndex);
+	await getFancyboxHandler().showGallery(items, startIndex, triggerEl);
 }

@@ -4,7 +4,7 @@ import { LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT, workbenchIngress } fr
 import { activeAppearancePreview, projectAppearanceDraft, runAppearancePreview } from "@utils/appearance-preview-context";
 import { readArticles } from "@utils/preview";
 import { DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
-import { inlineAppearancePreviewFonts, previewFontDelivery, absoluteAppearancePreviewFonts, workbenchAppearancePreviewFonts, serveWorkbenchFont, compactDesignPreviewHtml } from "@utils/appearance-preview-fonts";
+import { inlineAppearancePreviewFonts, previewFontDelivery, absoluteAppearancePreviewFonts, workbenchAppearancePreviewFonts, serveWorkbenchFont, serveWorkbenchStylesheet, compactDesignPreviewHtml } from "@utils/appearance-preview-fonts";
 
 const ROUTE="/_appearance-preview";
 const ORIGINS=new Set([...LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT]);
@@ -25,7 +25,7 @@ async function readBody(request:Request):Promise<unknown>{
  return JSON.parse(new TextDecoder().decode(data));
 }
 export const onRequest=defineMiddleware(async(context,next)=>{
- const font=serveWorkbenchFont(context.url.pathname,context.request.method);if(font)return font;
+ const asset=serveWorkbenchFont(context.url.pathname,context.request.method)??serveWorkbenchStylesheet(context.url.pathname,context.request.method);if(asset)return asset;
  // Astro skips underscore-prefixed page files. The restricted broker is
  // deliberately dispatched here, just like the appearance preview endpoint.
  if(context.url.pathname==="/_workbench-frame"||context.url.pathname==="/_workbench-frame/"){

@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import { requestError } from '../utils/requestError';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -11,6 +12,7 @@ export default function Timelines() {
   const [timelines, setTimelines] = useState<TimelineResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  useAdminPaginationScroll(page);
   const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState<'all' | 'my'>('all');
   const limit = 20;
@@ -19,10 +21,12 @@ export default function Timelines() {
     setLoading(true);
     try {
       if (filter === 'my') {
-        const res = await Service.getMyTimelinesApiV1TimelinesMyTimelinesGet();
+        const res = await Service.getMyTimelinesApiV1TimelinesMyTimelinesGet((page - 1) * limit, limit);
         const list = Array.isArray(res?.timelines) ? res.timelines : [];
         setTimelines(list);
-        setTotal(res?.total ?? list.length);
+        const count = res?.total ?? list.length;
+        setTotal(count);
+        if (page > Math.max(1, Math.ceil(count / limit))) setPage(Math.max(1, Math.ceil(count / limit)));
         setLoading(false);
         return;
       }
@@ -52,6 +56,7 @@ export default function Timelines() {
       const skip = (page - 1) * limit;
       setTimelines(merged.slice(skip, skip + limit));
       setTotal(merged.length);
+      if (page > Math.max(1, Math.ceil(merged.length / limit))) setPage(Math.max(1, Math.ceil(merged.length / limit)));
     } catch (error) {
       console.error('加载时间线失败:', error);
       console.error('错误详情:', error);

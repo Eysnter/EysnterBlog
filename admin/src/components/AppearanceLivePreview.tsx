@@ -20,8 +20,9 @@ function SnapshotFrame({shot}:{shot:Snapshot}){
 }
 /** A named popup contains only the shell we create. The blog HTML always goes into a
  * scriptless opaque-origin credentialless iframe, never the authenticated admin DOM. */
-export default function AppearanceLivePreview({settings,triggerLabel="实时预览"}:{settings:unknown;triggerLabel?:string}){
- const [open,setOpen]=useState(false),[popup,setPopup]=useState<Window|null>(null),[page,setPage]=useState<Page>('home'),[device,setDevice]=useState<Device>('desktop'),[mode,setMode]=useState<Mode>('auto'),[siteTheme,setSiteTheme]=useState<SiteThemePreview>('auto'),[darkOS,setDarkOS]=useState(()=>matchMedia('(prefers-color-scheme:dark)').matches);
+export default function AppearanceLivePreview({settings,triggerLabel="实时预览",initialSiteTheme="auto"}:{settings:unknown;triggerLabel?:string;initialSiteTheme?:SiteThemePreview}){
+ const [open,setOpen]=useState(false),[popup,setPopup]=useState<Window|null>(null),[page,setPage]=useState<Page>('home'),[device,setDevice]=useState<Device>('desktop'),[mode,setMode]=useState<Mode>('auto'),[siteTheme,setSiteTheme]=useState<SiteThemePreview>(initialSiteTheme),[darkOS,setDarkOS]=useState(()=>matchMedia('(prefers-color-scheme:dark)').matches);
+ useLayoutEffect(()=>{setSiteTheme(initialSiteTheme)},[initialSiteTheme]);
  const [shot,setShot]=useState<Snapshot|null>(null),[state,setState]=useState<'busy'|'ready'|'error'>('busy'),[problem,setProblem]=useState(''),[hint,setHint]=useState(''),[retry,setRetry]=useState(0),[min,setMin]=useState(false),[edge,setEdge]=useState<'left'|'right'>('right');
  const ref=useRef<HTMLButtonElement>(null),seq=useRef(0),popupRef=useRef<Window|null>(null),closeRef=useRef<HTMLButtonElement>(null);
  // The detached window is an admin control surface. Only its toolbar typography

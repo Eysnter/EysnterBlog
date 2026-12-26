@@ -1,0 +1,346 @@
+/* Adapted from Aemeath HomePortfolioIntro.astro (MIT); visual assets remain local only. See docs/island-wallpaper.md. */
+
+	.ij-portfolio-intro {
+		/* Match the compact framing in the reference: two equal scenes, with slim blue-white breathing room. */
+		--intro-band-height: clamp(2.75rem, 5.2vh, 3.7rem);
+		--intro-edge-gap: clamp(1.25rem, 3.5vh, 2.4rem);
+		/* Soft cream-yellow: bright enough to keep the illustrations and typography readable. */
+		--intro-surface: #fffdf7;
+		--intro-surface-deep: #fff4d5;
+		--intro-surface-ink: #f8e4ad;
+		--intro-strip-delay: 1.35s;
+		--intro-strip-duration: 2.7s;
+		position: fixed;
+		z-index: 49;
+		inset: 0;
+		overflow: hidden;
+		isolation: isolate;
+		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
+		background: var(--intro-surface-ink);
+		clip-path: inset(0 0 0 0);
+		contain: layout paint style;
+		transform: translate3d(0, 0, 0);
+		will-change: transform;
+		transition:
+			opacity 0.14s ease-out,
+			visibility 0s linear 0.14s;
+	}
+
+	.ij-portfolio-intro.is-playing {
+		visibility: visible;
+		opacity: 1;
+		pointer-events: auto;
+		transition-delay: 0s;
+	}
+
+	.ij-portfolio-intro.is-preparing {
+		visibility: visible;
+		opacity: 1;
+		pointer-events: auto;
+		transition: none;
+	}
+
+	.ij-portfolio-intro--boot {
+		visibility: visible;
+		opacity: 1;
+		pointer-events: auto;
+		transition: none;
+	}
+
+	.ij-portfolio-intro.is-finishing {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: none;
+		animation: ij-portfolio-intro-lift 1.1s cubic-bezier(0.7, 0, 0.17, 1) both;
+		transition: none;
+	}
+
+	.ij-portfolio-intro.is-complete {
+		visibility: hidden !important;
+		opacity: 0 !important;
+		pointer-events: none !important;
+		transform: translate3d(0, 0, 0) !important;
+		transition: none !important;
+	}
+
+	.ij-portfolio-intro__backdrop,
+	.ij-portfolio-intro__scenes,
+	.ij-portfolio-intro__band,
+	.ij-portfolio-intro__vignette {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	.ij-portfolio-intro__backdrop {
+		z-index: 0;
+		background:
+			radial-gradient(circle at 50% 49%, rgb(255 205 101 / 0.3), transparent 33%),
+			linear-gradient(145deg, var(--intro-surface), var(--intro-surface-deep) 60%, var(--intro-surface-ink));
+	}
+
+	.ij-portfolio-intro__scenes {
+		z-index: 1;
+	}
+
+	.ij-portfolio-intro__scene {
+		position: absolute;
+		display: block;
+		width: 100%;
+		max-width: none;
+		object-fit: cover;
+		will-change: transform;
+	}
+
+	.ij-portfolio-intro__scene--top {
+		top: var(--intro-edge-gap);
+		height: calc(50% - var(--intro-edge-gap) - (var(--intro-band-height) / 2));
+		object-position: center 43%;
+		transform: translate3d(-112%, 0, 0) scale(1.07);
+	}
+
+	.ij-portfolio-intro__scene--bottom {
+		bottom: var(--intro-edge-gap);
+		height: calc(50% - var(--intro-edge-gap) - (var(--intro-band-height) / 2));
+		object-position: center 52%;
+		transform: translate3d(112%, 0, 0) scale(1.07);
+	}
+
+	.ij-portfolio-intro__band {
+		z-index: 4;
+		top: 50%;
+		bottom: auto;
+		height: var(--intro-band-height);
+		/* This is only a positioning layer for the two words, not a visible banner. */
+		background: transparent;
+		border: 0;
+		box-shadow: none;
+		transform: translateY(-50%);
+		opacity: 1;
+	}
+
+	.ij-portfolio-intro__title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 100%;
+		padding: 0 clamp(1.5rem, 6vw, 5.5rem);
+		white-space: nowrap;
+	}
+
+	.ij-portfolio-intro__word {
+		display: inline-block;
+		color: #fff;
+		font-family: "ZCOOL KuaiLe", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+		font-size: clamp(4rem, 13vw, 11.5rem);
+		font-weight: 900;
+		line-height: 0.82;
+		letter-spacing: 0.045em;
+		text-shadow:
+			0.055em 0.055em 0 #15131a,
+			-0.055em 0.055em 0 #15131a,
+			0.055em -0.055em 0 #15131a,
+			-0.055em -0.055em 0 #15131a,
+			0 0.08em 0.18em rgba(0, 0, 0, 0.68);
+		will-change: transform, opacity;
+		opacity: 0;
+	}
+
+	.ij-portfolio-intro__word--left {
+		transform: translate3d(-24vw, 0, 0) rotate(-2deg);
+	}
+
+	.ij-portfolio-intro__word--right {
+		transform: translate3d(24vw, 0, 0) rotate(2deg);
+	}
+
+	.ij-portfolio-intro__character {
+		position: absolute;
+		z-index: 5;
+		bottom: 0;
+		left: 49%;
+		display: block;
+		width: auto;
+		max-width: min(88vw, 48rem);
+		height: min(100svh, 64rem);
+		object-fit: contain;
+		object-position: center bottom;
+		opacity: 0;
+		transform: translate3d(-50%, 14%, 0) scale(0.88);
+		will-change: transform, opacity;
+		pointer-events: none;
+	}
+
+	.ij-portfolio-intro__vignette {
+		z-index: 7;
+		background: transparent;
+		opacity: 0;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__scene--top {
+		animation: ij-portfolio-intro-scene-top var(--intro-strip-duration) var(--intro-strip-delay) cubic-bezier(0.16, 0.82, 0.22, 1) both;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__scene--bottom {
+		animation: ij-portfolio-intro-scene-bottom var(--intro-strip-duration) var(--intro-strip-delay) cubic-bezier(0.16, 0.82, 0.22, 1) both;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__character {
+		animation: ij-portfolio-intro-character 2s cubic-bezier(0.18, 0.76, 0.2, 1) both;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__word--left {
+		animation: ij-portfolio-intro-word-left var(--intro-strip-duration) var(--intro-strip-delay) cubic-bezier(0.16, 0.82, 0.22, 1) both;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__word--right {
+		animation: ij-portfolio-intro-word-right var(--intro-strip-duration) var(--intro-strip-delay) cubic-bezier(0.16, 0.82, 0.22, 1) both;
+	}
+
+	.ij-portfolio-intro.is-playing .ij-portfolio-intro__vignette {
+		/* Do not tint the page when the character starts its entrance. */
+		opacity: 0;
+	}
+
+	@keyframes ij-portfolio-intro-scene-top {
+		0% { transform: translate3d(-112%, 0, 0) scale(1.055); }
+		100% { transform: translate3d(0, 0, 0) scale(1); }
+	}
+
+	@keyframes ij-portfolio-intro-scene-bottom {
+		0% { transform: translate3d(112%, 0, 0) scale(1.055); }
+		100% { transform: translate3d(0, 0, 0) scale(1); }
+	}
+
+	@keyframes ij-portfolio-intro-character {
+		from { opacity: 0; transform: translate3d(-50%, 16%, 0) scale(0.82); }
+		to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+	}
+
+	@keyframes ij-portfolio-intro-word-left {
+		0% { opacity: 0; transform: translate3d(-24vw, 0, 0) rotate(-5deg) scale(0.9); }
+		100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(-1.5deg) scale(1); }
+	}
+
+	@keyframes ij-portfolio-intro-word-right {
+		0% { opacity: 0; transform: translate3d(24vw, 0, 0) rotate(5deg) scale(0.9); }
+		100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(1.5deg) scale(1); }
+	}
+
+	@keyframes ij-portfolio-intro-lift {
+		from { transform: translate3d(0, 0, 0); }
+		to { transform: translate3d(0, -106svh, 0); }
+	}
+
+	html.ij-portfolio-intro-active,
+	body.ij-portfolio-intro-active {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+
+	body.ij-portfolio-intro-active .floating-controls-container,
+	body.ij-portfolio-intro-active #spine-model-container,
+	body.ij-portfolio-intro-active #l2d-widget-container {
+		opacity: 0 !important;
+		pointer-events: none !important;
+		transform: translate3d(0, 1rem, 0) !important;
+		transition: opacity 0.2s ease, transform 0.2s ease;
+	}
+
+	#top-row.ij-intro-navbar-boot,
+	html.ij-portfolio-intro-active #top-row {
+		opacity: 0 !important;
+		pointer-events: none !important;
+		transform: translate3d(0, -130%, 0) !important;
+		transition: none !important;
+	}
+
+	#top-row.ij-intro-navbar-boot,
+	#top-row.ij-intro-navbar-reset {
+		transition: none !important;
+	}
+
+	#top-row.ij-intro-navbar-revealing {
+		/* The actual reveal runs through Web Animations so it cannot be collapsed into one paint. */
+		transition: none !important;
+	}
+
+	/* A returning visit in the same tab should never flash the boot overlay or hide the navbar. */
+	html.ij-portfolio-intro-seen .ij-portfolio-intro--boot {
+		visibility: hidden !important;
+		opacity: 0 !important;
+		pointer-events: none !important;
+	}
+
+	/* A disabled intro should never leave a boot overlay or hidden navbar behind while
+	   the client bundle is being hydrated. */
+	html.ij-portfolio-intro-disabled .ij-portfolio-intro--boot {
+		visibility: hidden !important;
+		opacity: 0 !important;
+		pointer-events: none !important;
+	}
+
+	html.ij-portfolio-intro-disabled #top-row.ij-intro-navbar-boot {
+		opacity: 1 !important;
+		pointer-events: auto !important;
+		transform: none !important;
+	}
+
+	html.ij-portfolio-intro-seen #top-row.ij-intro-navbar-boot {
+		opacity: 1 !important;
+		pointer-events: auto !important;
+		transform: none !important;
+	}
+
+	@media (max-width: 720px) {
+		.ij-portfolio-intro {
+			--intro-band-height: clamp(2.25rem, 5.2svh, 3.5rem);
+			--intro-edge-gap: clamp(0.85rem, 2.8svh, 1.6rem);
+		}
+
+		.ij-portfolio-intro__scene--top {
+			object-position: 54% 44%;
+		}
+
+		.ij-portfolio-intro__scene--bottom {
+			object-position: 50% 50%;
+		}
+
+		.ij-portfolio-intro__title {
+			padding-inline: clamp(0.9rem, 5vw, 1.8rem);
+		}
+
+		.ij-portfolio-intro__word {
+			font-size: clamp(3.25rem, 16.5vw, 5.8rem);
+			letter-spacing: 0;
+		}
+
+		.ij-portfolio-intro__character {
+			left: 50%;
+			/* 留出中央标题的安全区，避免角色立绘压住“鸣潮 / 往复”。 */
+			max-width: 72vw;
+			height: min(49svh, 32rem);
+		}
+	}
+
+
+/* Island-specific overlay above the visitor preferences, with safe boot and escape controls. */
+.ij-portfolio-intro { z-index:2147482000; }
+html:not(.ij-intro-boot) .ij-portfolio-intro--boot:not(.is-playing):not(.is-preparing):not(.is-finishing){visibility:hidden;opacity:0;pointer-events:none;}
+.ij-portfolio-intro__skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:10;padding:8px 14px;border-radius:999px;border:1px solid #fff9;background:#fffdf7e6;color:#604e39;font-size:13px;font-weight:750;box-shadow:0 4px 14px #0002;pointer-events:auto;}
+.ij-portfolio-intro__skip:focus-visible{outline:2px solid #87a6c8;outline-offset:2px;}
+@media(prefers-reduced-motion:reduce){.ij-portfolio-intro.is-playing .ij-portfolio-intro__scene{animation:none;transform:none;} .ij-portfolio-intro.is-playing .ij-portfolio-intro__character{animation:none;transform:translate3d(-50%,0,0);opacity:1;} .ij-portfolio-intro.is-playing .ij-portfolio-intro__word{animation:none;transform:none;opacity:1;} .ij-portfolio-intro.is-finishing{animation:none;opacity:0;transition:opacity .15s;}}
+html.ij-portfolio-intro-active :is(#eysnter-langcore-mascot,.mascot-root) {opacity:0!important;pointer-events:none!important;}
+
+html.ij-portfolio-intro-active {scrollbar-gutter:auto!important;}
+.ij-portfolio-intro {width:100vw;}
+
+/* Original sea-island title and stationery finish without changing the shutter animation. */
+.ij-portfolio-intro{--intro-surface:#fffdf3;--intro-surface-deep:#f8eed4;--intro-surface-ink:#e6f9f0;}
+.ij-portfolio-intro__word{
+ color:#fff9e8;
+ text-shadow:.042em .042em 0 #775132,-.042em .042em 0 #775132,.042em -.042em 0 #775132,-.042em -.042em 0 #775132,0 .065em 0 #8bc8b3,0 .09em .15em #31281e65;
+}
+.ij-portfolio-intro__skip{background:var(--ij-paper);color:var(--ij-ink-strong);border-color:var(--ij-border);}

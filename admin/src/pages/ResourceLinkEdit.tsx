@@ -90,7 +90,7 @@ export default function ResourceLinkEdit() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">{isEdit ? '编辑资源链接' : '新建资源链接'}</h1>
-            <p className="wc-page-subtitle">填写资源链接的标题、地址与分类信息。</p>
+            <p className="wc-page-subtitle">填写标题、地址与分类。</p>
           </div>
         </div>
         <div className="wc-page-actions">

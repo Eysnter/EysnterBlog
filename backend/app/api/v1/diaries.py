@@ -2,7 +2,7 @@ import io
 import os
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from urllib.parse import quote
 
 import frontmatter
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_active_superuser, get_current_user_optional, get_db
+from app.api.deps import get_current_active_superuser, get_current_active_user, get_current_user_optional, get_db
 from app.core.unified_logging import get_logger
 from app.models.user import User
 from app.schemas.diary import (
@@ -20,6 +20,7 @@ from app.schemas.diary import (
     DiaryImageInfo,
     DiaryImageResponse,
     DiaryListResponse,
+    ManagedDiaryListResponse,
     DiaryResponse,
     DiaryUpdate,
     ImageUploadUrlResponse,
@@ -108,6 +109,28 @@ async def get_diaries(
         diaries=diary_responses, total=total, page=skip // limit + 1, per_page=limit
     )
 
+
+@router.get("/manage", response_model=ManagedDiaryListResponse)
+async def get_managed_diaries(
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    visibility: Literal["all", "public", "private"] = "all",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    diaries, counts = diary_service.get_managed_diaries(db, current_user.id, visibility, skip, limit)
+    rows = [DiaryResponse(
+        id=diary.id, title=diary.title, content=diary.content, user_id=diary.user_id,
+        weather=diary.weather, mood=diary.mood, location=diary.location,
+        pinned=bool(diary.pinned), gallery_images=diary.gallery_images or [], tags=diary.tags or [],
+        is_public=bool(diary.is_public), created_at=diary.created_at, updated_at=diary.updated_at,
+        images=[_convert_image_to_info(image) for image in diary.images],
+    ) for diary in diaries]
+    return ManagedDiaryListResponse(diaries=rows, total=counts[visibility],
+                                    page=skip // limit + 1, per_page=limit, counts=counts)
 
 @router.get("/{diary_id}", response_model=DiaryResponse)
 async def get_diary(

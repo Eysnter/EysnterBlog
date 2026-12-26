@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Mail, Calendar, Crown, User as UserIcon, Pencil, Trash2, Loader2 } from 'lucide-react';
@@ -11,7 +12,8 @@ export default function Users() {
   const [users, setUsers] = useState<UserModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  // 后端列表接口不返回总数：当前页满页时假定还有下一页
+  useAdminPaginationScroll(page);
+  // 请求额外一条作为下一页探测，不因最后一页刚好 20 条而误显示空页。
   const [hasMore, setHasMore] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
@@ -22,10 +24,11 @@ export default function Users() {
     setLoading(true);
     try {
       const skip = (page - 1) * limit;
-      const response = await Service.readUsersApiV1UsersGet(skip, limit);
+      const response = await Service.readUsersApiV1UsersGet(skip, limit + 1);
       const list = Array.isArray(response) ? response : [];
-      setUsers(list);
-      setHasMore(list.length === limit);
+      setUsers(list.slice(0, limit));
+      setHasMore(list.length > limit);
+      if (list.length === 0 && page > 1) setPage(page - 1);
     } catch (error) {
       console.error('加载用户失败:', error);
       toast.error('加载用户列表失败');

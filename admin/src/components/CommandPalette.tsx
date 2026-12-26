@@ -1,33 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Search,
-  LayoutDashboard,
-  User,
-  FileText,
-  Archive,
-  BookOpen,
-  Link2,
-  Library,
-  Clock,
-  Users,
-  Lightbulb,
-  Rocket,
-  Image,
-  Tv,
-  Music2,
-  MessageSquare,
-  CalendarClock,
-  Info,
-  Settings,
-  Shield,
-  Sparkles,
-  Blocks,
-  Plus,
-  Sun,
-  Moon,
-  type LucideIcon,
-} from 'lucide-react';
+import { Search, Plus, Sun, Moon, type LucideIcon } from 'lucide-react';
+import { ADMIN_NAV_GROUPS } from '../config/adminNavigation';
 import { getTheme, setTheme } from '../utils/theme';
 import './CommandPalette.css';
 
@@ -39,6 +13,7 @@ interface CommandItem {
   action: () => void;
   // 超管专属页面的导航项，非超管用户不展示
   superuserOnly?: boolean;
+  keywords?: string;
 }
 
 interface CommandPaletteProps {
@@ -94,171 +69,25 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
           setTheme(next);
         }),
     },
-    // 总览
-    {
-      id: 'nav-dashboard',
-      title: '仪表板 (Dashboard)',
-      category: '页面导航',
-      icon: LayoutDashboard,
-      action: () => runAndClose(() => navigate('/dashboard')),
-    },
-    {
-      id: 'nav-profile',
-      title: '个人资料 (Profile)',
-      category: '页面导航',
-      icon: User,
-      action: () => runAndClose(() => navigate('/profile')),
-    },
-    // 内容管理
-    {
-      id: 'nav-md-files',
-      title: '博客文章 (Markdown)',
-      category: '页面导航',
-      icon: FileText,
-      action: () => runAndClose(() => navigate('/md-files')),
-    },
-    {
-      id: 'nav-archives',
-      title: '归档管理 (Archives)',
-      category: '页面导航',
-      icon: Archive,
-      action: () => runAndClose(() => navigate('/archives')),
-    },
-    {
-      id: 'nav-diaries',
-      title: '日记 (Diaries)',
-      category: '页面导航',
-      icon: BookOpen,
-      action: () => runAndClose(() => navigate('/diaries')),
-    },
-    {
-      id: 'nav-links',
-      title: '友人账 (Friends)',
-      category: '页面导航',
-      icon: Link2,
-      action: () => runAndClose(() => navigate('/links')),
-    },
-    {
-      id: 'nav-resource-links',
-      title: '资源链接 (Resource Links)',
-      category: '页面导航',
-      icon: Library,
-      action: () => runAndClose(() => navigate('/resource-links')),
-    },
-    {
-      id: 'nav-timelines',
-      title: '时间线 (Timelines)',
-      category: '页面导航',
-      icon: Clock,
-      action: () => runAndClose(() => navigate('/timelines')),
-    },
-    {
-      id: 'nav-skills',
-      title: '技能管理 (Skills)',
-      category: '页面导航',
-      icon: Lightbulb,
-      action: () => runAndClose(() => navigate('/skills')),
-    },
-    {
-      id: 'nav-projects',
-      title: '项目管理 (Projects)',
-      category: '页面导航',
-      icon: Rocket,
-      action: () => runAndClose(() => navigate('/projects')),
-    },
-    // 兴趣收藏
-    {
-      id: 'nav-anime',
-      title: '追番追剧 (Anime Watchlist)',
-      category: '页面导航',
-      icon: Tv,
-      action: () => runAndClose(() => navigate('/anime-watchlist')),
-    },
-    {
-      id: 'nav-albums',
-      title: '相册 (Albums)',
-      category: '页面导航',
-      icon: Image,
-      action: () => runAndClose(() => navigate('/albums')),
-    },
-    {
-      id: 'nav-music',
-      title: '音乐馆 (Music)',
-      category: '页面导航',
-      icon: Music2,
-      action: () => runAndClose(() => navigate('/music')),
-    },
-    {
-      id: 'nav-comments',
-      title: '评论与留言 (Comments)',
-      category: '页面导航',
-      icon: MessageSquare,
-      action: () => runAndClose(() => navigate('/comments')),
-    },
-    // 系统
-    {
-      id: 'nav-users',
-      title: '用户管理 (Users)',
-      category: '页面导航',
-      icon: Users,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/users')),
-    },
-    {
-      id: 'nav-tasks',
-      title: '定时任务 (Scheduled Tasks)',
-      category: '页面导航',
-      icon: CalendarClock,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/scheduled-tasks')),
-    },
-    {
-      id: 'nav-about',
-      title: '关于文件 (About Files)',
-      category: '页面导航',
-      icon: Info,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/about-files')),
-    },
-    {
-      id: 'nav-page-widgets',
-      title: '页面组件编排 (Page Widgets)',
-      category: '页面导航',
-      icon: Blocks,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/appearance?tab=widgets')),
-    },
-    {
-      id: 'nav-admin-style',
-      title: '后台样式 (Admin Style)',
-      category: '页面导航',
-      icon: Sparkles,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/admin-style')),
-    },
-    {
-      id: 'nav-config',
-      title: '全局网站配置 (Site Config)',
-      category: '页面导航',
-      icon: Settings,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/site-config')),
-    },
-    {
-      id: 'nav-admin',
-      title: '系统管理 (Admin)',
-      category: '页面导航',
-      icon: Shield,
-      superuserOnly: true,
-      action: () => runAndClose(() => navigate('/admin')),
-    },
+    ...ADMIN_NAV_GROUPS.flatMap(group => group.items.map(item => ({
+      id: 'nav-' + item.path,
+      title: item.label,
+      category: group.title,
+      icon: item.icon,
+      superuserOnly: item.superuserOnly,
+      keywords: item.path + ' ' + (item.shortLabel || '') +
+        (item.path === '/moments' ? ' 日记 Diaries' : item.path === '/dashboard' ? ' 仪表板 Dashboard' :
+          item.path === '/md-files' ? ' Markdown' : item.path === '/appearance?tab=widgets' ? ' 页面组件编排 Page Widgets' : ''),
+      action: () => runAndClose(() => navigate(item.path)),
+    }))),
   ];
 
   const filtered = commands.filter(
     (cmd) =>
       (!cmd.superuserOnly || isSuperuser) &&
       (cmd.title.toLowerCase().includes(query.toLowerCase()) ||
-        cmd.category.toLowerCase().includes(query.toLowerCase()))
+        cmd.category.toLowerCase().includes(query.toLowerCase()) ||
+        (cmd.keywords || '').toLowerCase().includes(query.toLowerCase()))
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -340,7 +169,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
               <span className="cmd-key">↵</span> 跳转
             </span>
           </div>
-          <span>WitchCat Command Palette</span>
+          <span>Eysnter Command Palette</span>
         </div>
       </div>
     </div>

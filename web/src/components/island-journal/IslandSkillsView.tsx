@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Chart, CountUp, Input, NoData, Progress, Tag, Title, type CardProps, type ChartSeries, type TagColor } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
 import type { SkillDetailItem } from "@utils/sections";
 
 export interface IslandSkillRow {
@@ -27,7 +28,9 @@ export const IslandSkillsView: React.FC<{
 	title: string;
 	description: string;
 	skills: IslandSkillRow[];
-}> = ({ title, description, skills }) => {
+	centerItems?: readonly IslandCenterModuleItem[];
+	designPreview?: boolean;
+}> = ({ title, description, skills, centerItems, designPreview=false }) => {
 	const [mounted, setMounted] = useState(false);
 	const [category, setCategory] = useState("all");
 	const [query, setQuery] = useState("");
@@ -63,9 +66,8 @@ export const IslandSkillsView: React.FC<{
 		},
 	];
 
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			<div className="ij-tape-wrap">
+	const orderedModules: Record<string, React.ReactNode> = {
+		"center-skills-hero": (<><div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" data-center-card="skills-main" style={{ padding: "22px 24px" }}>
 					<div className="ij-welcome-row">
@@ -83,9 +85,8 @@ export const IslandSkillsView: React.FC<{
 					</div>
 				</div>
 				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			{mounted && categories.length >= 3 && (
+			</div></>),
+		"center-skills-radar": (<>{(mounted || designPreview) && categories.length >= 3 && (
 				<Card pattern="app-yellow" className="ij-widget-card">
 					<div style={{ marginBottom: 10 }}>
 						<Title variant="tab" size="small" color="app-yellow">
@@ -94,9 +95,8 @@ export const IslandSkillsView: React.FC<{
 					</div>
 					<Chart type="radar" height={240} categories={categories.map((c) => c.name)} series={chartSeries} legend={false} />
 				</Card>
-			)}
-
-			<div style={{ display: "grid", gap: 10 }}>
+			)}</>),
+		"center-skills-filter": (<><div style={{ display: "grid", gap: 10 }}>
 				<div className="ij-comment-inputs">
 					<Input
 						value={query}
@@ -123,9 +123,8 @@ export const IslandSkillsView: React.FC<{
 						</Tag>
 					))}
 				</div>
-			</div>
-
-			<Title variant="ribbon" size="small" color="app-teal">
+			</div></>),
+		"center-skills-list": (<><Title variant="ribbon" size="small" color="app-teal">
 				全部技能卡片 ({filtered.length})
 			</Title>
 
@@ -164,7 +163,13 @@ export const IslandSkillsView: React.FC<{
 						);
 					})}
 				</div>
-			)}
+			)}</>),
+	};
+	return (
+		<div style={{ display: "grid", gap: 20 }}>
+			{orderIslandCenterModules(centerItems, Object.keys(orderedModules)).map(id=>(
+				<div key={id} data-island-center-module={id} style={{display:"contents"}}>{orderedModules[id]}</div>
+			))}
 		</div>
 	);
 };

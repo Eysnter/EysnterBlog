@@ -25,6 +25,7 @@ export interface IslandPostSummary {
 }
 
 export interface IslandProfileInfo {
+	cardStyle?: import("@utils/appearance").ProfileCardStyle;
 	siteName: string;
 	bio: string;
 	avatar: string;
@@ -59,6 +60,7 @@ export interface IslandMusicTrack {
 	album?: string;
 	cover?: string;
 	url: string;
+	pageUrl?: string;
 	duration?: number;
 	category?: string;
 	play_count?: number;
@@ -108,7 +110,7 @@ export interface IslandDedicatedData {
 		subscribed: number;
 		healthy: number;
 		tags: { name: string; count: number }[];
-		recentArticles: { title: string; link: string; author: string; published: string }[];
+		recentArticles: { title: string; link: string; author: string; published: string; avatar?: string }[];
 	};
 	circle?: {
 		totalArticles: number;
@@ -116,7 +118,7 @@ export interface IslandDedicatedData {
 		recentWeekArticles: number;
 		totalFriends: number;
 		lastSyncAt?: string | null;
-		sources: { name: string; avatar?: string; count: number; latest?: string }[];
+		sources: { id?: number; name: string; avatar?: string; count: number; latest?: string }[];
 		unsubscribed: string[];
 		dailyCounts?: { label: string; count: number }[];
 	};
@@ -175,6 +177,7 @@ export interface IslandDedicatedData {
 }
 
 export interface IslandSidebarData {
+	language?: import("./island-locale").IslandLanguage;
 	profile: IslandProfileInfo;
 	stats: IslandSiteStats;
 	categories: { name: string; count: number; url: string }[];
@@ -188,5 +191,6 @@ export interface IslandSidebarData {
 	leftWidgets: IslandWidgetPlacement[];
 	rightWidgets: IslandWidgetPlacement[];
 	dedicated?: IslandDedicatedData;
+	clockStyle?: import("@utils/appearance").IslandClockStyle;
 	chartTooltipMode?: "docked" | "floating" | "corner" | "smart";
 }

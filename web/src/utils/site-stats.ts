@@ -6,6 +6,7 @@
 import { render } from "astro:content";
 import { momentsConfig } from "../config/momentsConfig.ts";
 import { seriesConfig } from "../config/seriesConfig.ts";
+import {sectionForWidget} from "./widget-sections";
 import {
 	getCategoryList,
 	getListedPosts,
@@ -16,7 +17,7 @@ import {
 
 export interface SiteStats {
 	posts: number;
-	moments: number;
+	moments: number | null;
 	categories: number;
 	tags: number;
 	/** 系列实体数 */
@@ -33,7 +34,15 @@ const DAY_MS = 86_400_000;
 
 let cache: SiteStats | null = null;
 
-export async function getSiteStats(): Promise<SiteStats> {
+export async function getSiteStats(request?:Request): Promise<SiteStats> {
+  // Public SSR uses the same database-backed source as /moments/, once per request.
+  if(request){
+    const [fallback,moments]=await Promise.all([
+      getSiteStats(),
+      momentsConfig.enable ? sectionForWidget(request,"moments").then(list=>Array.isArray(list)?list.length:null).catch(()=>null) : Promise.resolve(0),
+    ]);
+    return {...fallback,moments};
+  }
 	if (cache) return cache;
 
 	const [posts, moments, categories, tags, seriesCatalog] = await Promise.all([

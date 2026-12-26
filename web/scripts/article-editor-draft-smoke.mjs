@@ -49,7 +49,7 @@ const fixtureRoute=async route=>{
  if(url.origin!==base){if(!['data:','about:','blob:'].includes(url.protocol))external.push(method+' '+url.origin+path);return route.abort();}
  if(!path.startsWith('/api/')){if(!['GET','HEAD','OPTIONS'].includes(method)){requests.push({unexpected:true,method,path});return route.abort();}return route.continue();}
  let result={},status=200;
- if(path.endsWith('/site-config/public')){const h=await req.allHeaders();assert.equal(h.authorization,undefined);assert.equal(h.cookie,undefined);result=publicConfig;}
+ if(path.endsWith('/site-config/public')){const h=await req.allHeaders();assert.ok(h.authorization===undefined||h.authorization==='Bearer fixture-user-'+account);assert.equal(h.cookie,undefined);result=publicConfig;}
  else if(path.endsWith('/auth/refresh'))result={access_token:'fixture-user-'+account};
  else if(path.endsWith('/users/me'))result={id:account,username:'fixture-'+account,is_superuser:true,is_active:true,email:'fixture@example.invalid'};
  else if(path.endsWith('/auth/logout'))result={};

@@ -4,12 +4,14 @@
  */
 
 import type { FancyboxOptions } from "@fancyapps/ui";
+import { zh_CN } from "@fancyapps/ui/dist/fancybox/l10n/zh_CN.js";
+import { zh_TW } from "@fancyapps/ui/dist/fancybox/l10n/zh_TW.js";
 
 // Fancybox 配置类型
 export type FancyboxConfig = Partial<FancyboxOptions>;
 
 // 默认 Fancybox 配置
-export const getDefaultFancyboxConfig = (): FancyboxConfig => ({
+const getBaseFancyboxConfig = (): FancyboxConfig => ({
 	Carousel: {
 		infinite: true,
 		Lazyload: { preload: 3 },
@@ -48,6 +50,41 @@ export const getDefaultFancyboxConfig = (): FancyboxConfig => ({
 	},
 });
 
+// The Island theme uses photography-first viewing, not the clipped paper modal.
+// Keep Shirone's existing viewer and toolbar unchanged.
+export const getDefaultFancyboxConfig = (): FancyboxConfig => {
+	const config = getBaseFancyboxConfig();
+	if (typeof document === "undefined" || document.documentElement.dataset.siteTheme !== "island-journal") return config;
+	const compact = window.matchMedia("(max-width: 600px)").matches;
+	const lang = document.documentElement.lang;
+	const japanese = {
+		CLOSE: "閉じる", NEXT: "次へ", PREV: "前へ",
+		ZOOM_IN: "拡大", ZOOM_OUT: "縮小", TOGGLE_1TO1: "実寸表示",
+		RESET: "リセット", ROTATE_CW: "右回転",
+		TOGGLE_FULLSCREEN: "全画面", TOGGLE_THUMBS: "サムネイル切り替え",
+		NO_CAPTION: "説明なし", IMAGE_ERROR: "画像を読み込めません。",
+	};
+	return {
+		...config,
+		mainClass: "ij-photo-viewer",
+		idle: false,
+		placeFocusBack: true,
+		...(lang === "zh-CN" ? { l10n: zh_CN } : lang === "zh-TW" ? { l10n: zh_TW } : lang === "ja" ? { l10n: japanese } : {}),
+		Carousel: {
+			...config.Carousel,
+			Lazyload: { preload: 1 },
+			Thumbs: { showOnStart: !compact },
+			Toolbar: {
+				absolute: false,
+				display: {
+					left: ["counter"],
+					middle: compact ? ["zoomIn", "zoomOut", "reset"] : ["zoomIn", "zoomOut", "toggle1to1", "rotateCW", "reset"],
+					right: compact ? ["thumbs", "close"] : ["fullscreen", "thumbs", "close"],
+				},
+			},
+		},
+	};
+};
 // Fancybox 选择器
 export const FANCYBOX_SELECTORS = {
 	// 文章正文图片和封面图（排除画廊内图片，避免被整篇轮播组重复捕获）

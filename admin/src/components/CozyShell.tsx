@@ -1,3 +1,4 @@
+import { publicBlogHref } from '../utils/publicBlogNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -35,6 +36,8 @@ import {
   type AdminNavGroup,
 } from '../config/adminNavigation';
 import { BloomLogoMark, PaletteSwatchDot } from './CozyIcons';
+import { hasAdminStyleEditor,saveImmediateAdminStyle } from '../utils/adminStyleEditor';
+import { useToast } from './useToast';
 import AdminImage from './AdminImage';
 import './CozyShell.css';
 
@@ -124,14 +127,19 @@ export default function CozyShell({
     if (firstItem) navigate(firstItem.path);
   };
 
-  const handleCyclePalette = () => {
+  const styleToast=useToast();
+  const palettePending=useRef(false);
+  const handleCyclePalette = async () => {
+    if(palettePending.current)return;
     const idx = PALETTES.findIndex((p) => p.key === uiStyle.cozyPalette);
     const nextPalette = PALETTES[(idx + 1) % PALETTES.length].key;
-    const nextStyle = { ...getCachedAdminUiStyle(), cozyPalette: nextPalette };
-    applyAdminUiStyle(nextStyle, { persistLocal: true });
-    if (isSuperuser) {
-      void saveAdminUiStyleToServer(nextStyle).catch(() => {});
-    }
+    palettePending.current=true;
+    try {
+      if(hasAdminStyleEditor()) await saveImmediateAdminStyle({cozyPalette:nextPalette});
+      else if(isSuperuser) await saveAdminUiStyleToServer({cozyPalette:nextPalette});
+      else applyAdminUiStyle({...getCachedAdminUiStyle(),cozyPalette:nextPalette},{persistLocal:true});
+    } catch {styleToast.error('色板切换未保存');}
+    finally{palettePending.current=false;}
   };
 
   const currentPaletteMeta = PALETTES.find((p) => p.key === uiStyle.cozyPalette) || PALETTES[0];
@@ -255,13 +263,16 @@ export default function CozyShell({
                   </div>
                   <div className="cozy-user-bubble__actions">
                     <a
-                      href={location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://127.0.0.1:13471/' : 'https://blog.eysnter.cn/'}
+                      href={publicBlogHref()}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="cozy-bubble-link"
                     >
                       <ExternalLink size={14} /> 打开前台博客
                     </a>
+                    <Link to="/account-security" className="cozy-bubble-link">
+                      <Sparkles size={14} /> 账号与安全
+                    </Link>
                     <Link to="/admin-style" className="cozy-bubble-link">
                       <Sparkles size={14} /> 后台样式设置
                     </Link>                    <button

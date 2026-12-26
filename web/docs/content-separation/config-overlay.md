@@ -49,7 +49,7 @@ themeColor:
 | `announcement.yaml` | `announcementConfig` 全站公告 | `license.yaml` | `licenseConfig` 版权协议 |
 | `fab.yaml` | `fabConfig` 浮动操作按钮 | `image-bloom.yaml` | `imageBloomConfig` 图片光晕特效 |
 | `footer.yaml` | `footerConfig` 页脚基本信息 | `expressive-code.yaml` | `expressiveCodeConfig` 代码高亮设置 |
-| `llms.yaml` | `llmsConfig` 大模型索引与全文输出 | `umami.yaml` | `umamiConfig` Umami 网站统计 |
+| `llms.yaml` | `llmsConfig` 大模型索引与全文输出 | | |
 | `friends.yaml` | `friendsConfig` 友情链接 | `moments.yaml` | `momentsConfig` 说说动态 |
 | `albums.yaml` | `albumsConfig` 摄影相册 | `compass.yaml` | `compassConfig` 站点罗盘 |
 | `about.yaml` | `aboutConfig` 关于页 | `games.yaml` | `gamesConfig` 游戏展示 |

@@ -1,8 +1,9 @@
 import { requestError } from '../utils/requestError';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { Service } from '../services';
+import { getCurrentUser } from '../utils/auth';
 import type { UserCreate, UserUpdate, User } from '../services';
 import './UserEdit.css';
 
@@ -18,6 +19,7 @@ export default function UserEdit() {
     is_superuser: false,
     is_active: true,
   });
+  const [editingSelf,setEditingSelf]=useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +28,8 @@ export default function UserEdit() {
     if (!id) return;
     setLoading(true);
     try {
-      const user: User = await Service.readUserApiV1UsersUserIdGet(Number(id));
+      const [user,me]: [User,User] = await Promise.all([Service.readUserApiV1UsersUserIdGet(Number(id)),getCurrentUser()]);
+      setEditingSelf(user.id===me.id);
       setFormData({
         username: user.username || '',
         email: user.email || '',
@@ -57,8 +60,7 @@ export default function UserEdit() {
       if (isEdit && id) {
         const updateData: UserUpdate = {
           email: formData.email || null,
-          password: formData.password || null,
-          is_active: formData.is_active,
+          ...(editingSelf?{}:{password:formData.password||null,is_active:formData.is_active}),
         };
         await Service.updateUserApiV1UsersUserIdPut(Number(id), updateData);
       } else {
@@ -72,7 +74,7 @@ export default function UserEdit() {
       }
       navigate('/users');
     } catch (error) {
-      console.error('保存失败:', error);
+      // Do not log an API error object that may hold a password request body.
       setError(requestError(error).message || '保存失败');
     } finally {
       setSaving(false);
@@ -130,7 +132,7 @@ export default function UserEdit() {
               />
             </div>
 
-            <div className="wc-field">
+            {editingSelf?<div className="wc-field"><Link to="/account-security" className="wc-btn wc-btn-secondary">前往账号安全修改用户名或密码</Link></div>:<div className="wc-field">
               <label htmlFor="password" className="wc-label">
                 {isEdit ? '新密码（留空不修改）' : <>密码<span className="wc-required">*</span></>}
               </label>
@@ -141,9 +143,12 @@ export default function UserEdit() {
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 required={!isEdit}
-                placeholder="请输入密码"
+                minLength={isEdit?12:undefined}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder={isEdit?"留空或至少 12 个字符":"请输入密码"}
               />
-            </div>
+            </div>}
 
             <div className="wc-check-row">
               <label className="wc-check">
@@ -158,6 +163,7 @@ export default function UserEdit() {
               <label className="wc-check">
                 <input
                   type="checkbox"
+                  disabled={editingSelf}
                   checked={formData.is_active}
                   onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                 />

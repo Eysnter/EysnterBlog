@@ -17,7 +17,9 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.v1.site_config import router
 from app.core.database import engine as application_engine, get_db
-from app.core.security import create_access_token, create_refresh_token
+from app.core.security import create_refresh_token
+from app.models.refresh_session import RefreshSession
+from app.services.auth import AuthService
 from app.models.site_config import SiteConfig
 from app.models.user import User
 
@@ -59,6 +61,7 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         )
         self.Session = sessionmaker(bind=self.engine)
         User.__table__.create(bind=self.engine)
+        RefreshSession.__table__.create(bind=self.engine)
         SiteConfig.__table__.create(bind=self.engine)
         self.baseline = {
             "version": 4,
@@ -88,8 +91,14 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
 
         test_app.dependency_overrides[get_db] = isolated_db
         self.client = TestClient(test_app)
-        self.admin = {"Authorization": f"Bearer {create_access_token('fixture-admin')}"}
-        self.reader = {"Authorization": f"Bearer {create_access_token('fixture-reader')}"}
+        with self.Session.begin() as db:
+            def fixture_headers(username):
+                user = db.query(User).filter(User.username == username).one()
+                refresh = AuthService.issue_refresh_token(db, user)
+                access = AuthService.issue_access_token(user, refresh)
+                return {"Authorization": f"Bearer {access}"}
+            self.admin = fixture_headers("fixture-admin")
+            self.reader = fixture_headers("fixture-reader")
         self.refresh_token = {"Authorization": f"Bearer {create_refresh_token('fixture-admin')}"}
         # Fail loudly if production application engine is ever touched.
         self.app_connect = patch.object(
@@ -120,6 +129,55 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         self.assertEqual(public.json()["appearance_settings"], self.baseline)
         self.assertEqual(self.saved(), self.baseline)
 
+    def test_island_center_layout_persists_without_touching_shirone(self):
+        proposed = deepcopy(self.baseline)
+        proposed["islandPageWidgets"] = {
+            "home": {"left": [], "center": [
+                {"id": "dash-activity", "slot": "top", "customTitle": "Fixture tide"},
+                {"id": "center-home-posts", "slot": "top"}
+            ], "right": []},
+            "dashboard": {"left": [{"id": "dash-rhythm", "slot": "top"}],
+                          "center": [], "right": []}
+        }
+        proposed["island"] = {"homeCardStyle": "summer-letter",
+                              "postCardMetaStyle": "icons", "postCardDensity": "comfortable"}
+        response = self.client.put("/site-config/appearance", headers=self.admin,
+                                   json={"settings": proposed})
+        self.assertEqual(response.status_code, 200, response.text)
+        saved = self.saved()
+        self.assertEqual(saved["islandPageWidgets"], proposed["islandPageWidgets"])
+        self.assertEqual(saved["island"], proposed["island"])
+        self.assertEqual(saved["pageWidgets"], self.baseline["pageWidgets"])
+        public = self.client.get("/site-config/public")
+        self.assertEqual(public.json()["appearance_settings"]["islandPageWidgets"],
+                         proposed["islandPageWidgets"])
+
+    def test_island_clock_is_saved_per_page_and_explicit_removal_stays_empty(self):
+        proposed = deepcopy(self.baseline)
+        proposed["island"] = {"showHudClock": True, "clockStyle": "digital"}
+        proposed["islandPageWidgets"] = {
+            "home": {"left": [{"id": "island-clock", "slot": "sticky",
+                                "clockStyle": "analog", "customTitle": "Fixture clock",
+                                "cardBg": {"mode": "color", "color": "#abc123", "opacity": 90}}],
+                     "right": [], "clockPlacementVersion": 1},
+            "post": {"left": [], "right": [{"id": "island-clock", "slot": "top",
+                                           "clockStyle": "lcd"}], "clockPlacementVersion": 1},
+            "dashboard": {"left": [], "right": [], "center": [],
+                          "clockPlacementVersion": 1},
+        }
+        response = self.client.put("/site-config/appearance", headers=self.admin,
+                                   json={"settings": proposed})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.saved()["islandPageWidgets"], proposed["islandPageWidgets"])
+        self.assertEqual(self.saved()["pageWidgets"], self.baseline["pageWidgets"])
+        changed = deepcopy(self.saved())
+        changed["islandPageWidgets"]["home"]["left"] = [{"id": "profile", "slot": "top"}]
+        response = self.client.put("/site-config/appearance", headers=self.admin,
+                                   json={"settings": changed})
+        self.assertEqual(response.status_code, 200, response.text)
+        public = self.client.get("/site-config/public").json()["appearance_settings"]
+        self.assertEqual(public["islandPageWidgets"], changed["islandPageWidgets"])
+        self.assertEqual(public["pageWidgets"], self.baseline["pageWidgets"])
     def test_all_portable_ids_persist_every_scope_with_order_and_options(self):
         self.assertEqual(len(set(PORTABLE)), 34)
         proposed = deepcopy(self.baseline)
@@ -160,6 +218,50 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
             self.client.get("/site-config/public").json()["appearance_settings"], changed
         )
 
+
+    def test_admin_ui_patch_isolated_from_frontend_and_stale_editor(self):
+        stale = deepcopy(self.saved())
+        config_id = self.client.get("/site-config/appearance", headers=self.admin).json()["config_id"]
+        immediate = self.client.put("/site-config/admin-ui", headers=self.admin,
+                                    json={"patch":{"layoutMode":"paper-island","bgMode":"default","defaultHue":215}})
+        self.assertEqual(immediate.status_code, 200, immediate.text)
+        self.assertEqual(immediate.json()["adminUi"]["layoutMode"], "paper-island")
+        self.assertEqual(self.saved()["pageWidgets"], stale["pageWidgets"])
+        # A separate older frontend draft carrying adminUi cannot erase the confirmed UI.
+        stale["adminUi"]={"layoutMode":"cozy"}
+        stale["theme"]={"defaultMode":"dark"}
+        response = self.client.put("/site-config/appearance", headers=self.admin,
+                                   json={"settings":stale,"preserve_admin_ui":True})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.saved()["theme"],{"defaultMode":"dark"})
+        self.assertEqual(self.saved()["adminUi"]["layoutMode"],"paper-island")
+        self.assertEqual(self.saved()["version"],self.baseline["version"])
+        # Other independent adminUi field patches never overwrite front-end or unrelated keys.
+        result=self.client.put("/site-config/admin-ui",headers=self.admin,json={"patch":{"cozyPalette":"mint"}})
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.saved()["adminUi"],{"layoutMode":"paper-island","bgMode":"default","defaultHue":215,"cozyPalette":"mint"})
+        self.assertEqual(self.saved()["theme"],{"defaultMode":"dark"})
+        # Numeric generic config PUT may also carry stale appearance; retain the newest adminUi.
+        generic=self.client.put(f"/site-config/{config_id}",headers=self.admin,
+                                json={"appearance_settings":stale})
+        self.assertEqual(generic.status_code,200,generic.text)
+        self.assertEqual(self.saved()["adminUi"]["cozyPalette"],"mint")
+        self.assertEqual(self.saved()["adminUi"]["layoutMode"],"paper-island")
+        # Legacy clients can still read the configuration and explicitly save adminUi in the old full API.
+        self.assertEqual(self.client.get("/site-config/appearance",headers=self.admin).json()["settings"]["adminUi"]["cozyPalette"],"mint")
+        legacy=deepcopy(self.saved())
+        legacy["adminUi"]["cozyPalette"]="latte"
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":legacy}).status_code,200)
+        self.assertEqual(self.saved()["adminUi"]["cozyPalette"],"latte")
+
+    def test_admin_ui_patch_rejects_unauthorized_or_invalid_fields(self):
+        endpoint="/site-config/admin-ui"
+        before=deepcopy(self.saved())
+        self.assertEqual(self.client.put(endpoint,json={"patch":{"layoutMode":"cozy"}}).status_code,401)
+        self.assertEqual(self.client.put(endpoint,headers=self.reader,json={"patch":{"layoutMode":"cozy"}}).status_code,403)
+        for patch in ({"theme":{"hue":240}},{"layoutMode":"invalid"},{"cardOpacity":99},{"defaultHue":"215"},{"bgDrift":1}):
+            self.assertEqual(self.client.put(endpoint,headers=self.admin,json={"patch":patch}).status_code,422)
+        self.assertEqual(self.saved(),before)
 
 if __name__ == "__main__":
     unittest.main()

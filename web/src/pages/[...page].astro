@@ -1,7 +1,10 @@
 ---
 import Pagination from "@components/molecules/Pagination.astro";
 import PostPage from "@components/organisms/PostPage.astro";
-import { mergeAppearance } from "@utils/appearance";
+import { mergeAppearance,resolveIslandPageWidgets } from "@utils/appearance";
+import { resolveIslandCenterItems } from "@utils/island-center-layout";
+import { readPublicDashboard } from "@utils/public-analytics-dashboard";
+import { sectionForWidget } from "@utils/widget-sections";
 import { resolveSiteTheme } from "@utils/site-theme";
 import { articleIndex, requestArticles, requestProfile, unavailable, type Article } from "../utils/preview";
 import { postListConfig } from "@/config/postListConfig";
@@ -9,6 +12,7 @@ import { profileConfig, siteConfig } from "@/config";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import IslandJournalLayout from "../layouts/IslandJournalLayout.astro";
 import { IslandHomeView } from "@components/island-journal/IslandHomeView";
+import { parseIslandDisplayPrefs, ISLAND_DISPLAY_COOKIE } from "@components/island-journal/island-display-prefs";
 import type { IslandPostSummary } from "@components/island-journal/types";
 import { normalizePageSize } from "../utils/pagination";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
@@ -29,12 +33,12 @@ const [posts, profile] = await Promise.all([
 if(!posts) return unavailable(503);
 const appearance = mergeAppearance(profile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
-const size=design?10:normalizePageSize(appearance.layout.pageSize || postListConfig.pageSize);
+const size=siteTheme === "island-journal" ? normalizePageSize(appearance.island.pageSize) : design?10:normalizePageSize(appearance.layout.pageSize || postListConfig.pageSize);
 const lastPage=Math.max(1,Math.ceil(posts.length/size));
 if(currentPage>lastPage) return unavailable(404);
 const start=(currentPage-1)*size;
 const link=(n:number)=>n===1?"/":"/"+n+"/";
-const coverPolicy = appearance.layout.globalCoverDisplay;
+const coverPolicy = siteTheme === "island-journal" ? appearance.island.globalCoverDisplay : appearance.layout.globalCoverDisplay;
 const resolveCover = (p: Article) => {
 	if (coverPolicy === "hide") return "";
 	if (design) return DESIGN_COVER;
@@ -73,12 +77,17 @@ if (siteTheme === "island-journal") {
 	const pinnedOnly = posts.filter((p) => p.pinned);
 	islandFeatured = (pinnedOnly.length > 0 ? pinnedOnly : posts.slice(0, 3)).slice(0, 4).map(toSummary);
 }
+const centerItems=siteTheme==="island-journal"?resolveIslandCenterItems(resolveIslandPageWidgets(appearance,"home"),"home"):[];
+const hasCenterActivity=centerItems.some(x=>x.id==="dash-activity"),hasCenterRhythm=centerItems.some(x=>x.id==="dash-rhythm");
+const [centerReport,centerSummary]=await Promise.all([hasCenterActivity?readPublicDashboard(30,Astro.request,{useLocalDemo:appearance.layout.dashboardDemoData===true}):Promise.resolve(null),hasCenterRhythm?sectionForWidget(Astro.request,"dashboard").catch(()=>null):Promise.resolve(null)]);
+const centerAnalytics=hasCenterActivity||hasCenterRhythm?{state:centerReport,days:30 as const,contentActivity:centerSummary?.content_activity??posts.map(p=>p.published),articleCount:centerSummary?.article_count??posts.length,diaryCount:centerSummary?.diary_count??0}:undefined;
 ---
 
 {siteTheme === "island-journal" ? (
 	<IslandJournalLayout pageScope="home" centerCardInstances={Object.values(islandCardInstances)}>
 		{sampleFeed && <p class="text-sm opacity-75 mb-3" data-design-feed-empty>暂无公开文章 · 以下为设计预览样例，不会发布。</p>}
 		<IslandHomeView
+			initialLanguage={activeAppearancePreview()||appearance.island.allowVisitorDisplaySettings===false?"zh-CN":parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value).language||"zh-CN"}
 			client:load
 			siteName={profile?.site_name || siteConfig.title}
 			bio={profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。"}
@@ -89,8 +98,11 @@ if (siteTheme === "island-journal") {
 			pageSize={size}
 			totalPosts={posts.length}
 			showHomeCarousel={appearance.island.showHomeCarousel !== false}
-			showCategoryBar={appearance.layout.showCategoryBar}
+			showCategoryBar={appearance.island.showCategoryBar}
 			centerCardInstances={islandCardInstances}
+			cardSettings={appearance.island}
+			centerItems={centerItems}
+			centerAnalytics={centerAnalytics}
 			designPreview={design}
 		/>
 	</IslandJournalLayout>

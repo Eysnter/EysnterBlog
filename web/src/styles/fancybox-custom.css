@@ -113,3 +113,68 @@
 		transform: none;
 	}
 }
+
+html[data-site-theme='island-journal'].with-fancybox { scrollbar-gutter: auto !important; }
+
+/* Island original-photo viewing: neutral gallery backdrop, unobstructed image,
+   compact persistent touch controls and restrained leaf-green selected states. */
+html[data-site-theme="island-journal"] .fancybox__container.ij-photo-viewer {
+	--fancybox-backdrop-bg: #191f20;
+	--f-button-width: 44px;
+	--f-button-height: 44px;
+	--f-button-border-radius: 12px;
+	--f-button-bg: #ffffff12;
+	--f-button-hover-bg: #ffffff26;
+	--f-button-active-bg: #ffffff35;
+	--f-caption-color: #f9f7ed;
+	font-family: system-ui, sans-serif;
+}
+html[data-site-theme="island-journal"] .ij-photo-viewer .f-carousel__toolbar {
+	padding: max(8px, env(safe-area-inset-top)) 12px 10px;
+	background: linear-gradient(to bottom, #101718e8, transparent);
+	gap: 4px;
+}
+html[data-site-theme="island-journal"] .ij-photo-viewer .f-button:focus-visible {
+	outline: 2px solid #91dfc2;
+	outline-offset: -2px;
+}
+html[data-site-theme="island-journal"] .ij-photo-viewer .f-caption {
+	max-width: min(800px, 92vw);
+	margin: 0 auto 10px;
+	padding: 8px 14px;
+	text-align: center;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	max-height: min(18vh, 140px);
+	overflow: auto;
+	background: #101718c9;
+	border-radius: 12px;
+	backdrop-filter: none;
+}
+html[data-site-theme="island-journal"] .ij-photo-viewer .fancybox__thumbs {
+	background: transparent;
+	padding: 6px 0 max(8px, env(safe-area-inset-bottom));
+	backdrop-filter: none;
+}
+html[data-site-theme="island-journal"] .ij-photo-viewer .f-thumbs__slide.is-selected button {
+	outline: 2px solid #91dfc2;
+	outline-offset: -2px;
+}
+@media (max-width: 600px) {
+	html[data-site-theme="island-journal"] .fancybox__container.ij-photo-viewer {
+		--f-button-height: 42px;
+		--f-button-width: 38px;
+		--f-button-border-radius: 10px;
+	}
+	html[data-site-theme="island-journal"] .ij-photo-viewer .f-carousel__toolbar {
+		padding-inline: 5px;
+	}
+	html[data-site-theme="island-journal"] .ij-photo-viewer .f-counter {
+		font-size: 12px;
+		padding-inline: 4px;
+	}
+	html[data-site-theme="island-journal"] .ij-photo-viewer .f-caption {
+		margin-bottom: max(8px, env(safe-area-inset-bottom));
+		padding: 6px 10px;
+	}
+}

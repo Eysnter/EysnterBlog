@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 // Only the shipped/public generated font files that the genuine SSR HTML references.
 // No network fetch, dynamic upload path, arbitrary disk path or global CORS behavior.
 const isGeneratedFont=(url:string)=>/^\/_astro\/fonts\/[a-f0-9]{16}\.woff2$/.test(url);
+// Vite's public, hashed font files referenced by the compiled theme and KaTeX styles.
+const isCompiledFont=(url:string)=>/^\/_astro\/(?:(?:noto-sans-sc-(?:chinese-simplified|latin)-(?:400|500|700)|nunito-latin-(?:500|700|900))-normal\.[a-f0-9]{8}|KaTeX_[A-Za-z0-9-]+)\.[A-Za-z0-9_-]{8}\.woff2$/.test(url);
+const isPublicStylesheet=(url:string)=>/^\/_astro\/(?:site-theme|_slug_|katex)\.[A-Za-z0-9_-]{8}\.css$/.test(url);
 const packagedFonts=new Set([
  "/fonts/cjkFonts-allseto-v1-11.woff2",
  "/fonts/Hanalei.woff2",
@@ -80,14 +83,14 @@ export function previewFontDelivery(frontOrigin:string,env:Readonly<Record<strin
 }
 const publicFontChecks=new Map<string,boolean>();
 function verifiedPublicFont(path:string):boolean{
- if(!isGeneratedFont(path)&&!packagedFonts.has(path))return false;
+ if(!isGeneratedFont(path)&&!isCompiledFont(path)&&!packagedFonts.has(path))return false;
  const root=clientRoot();if(!root)return false;
  const key=root+"|"+path;
  const cached=publicFontChecks.get(key);if(cached!==undefined)return cached;
  let valid=false;
  try{
   const local=realpathSync(join(root,path.slice(1)));
-  const allowedDir=realpathSync(join(root,isGeneratedFont(path)?"_astro/fonts":"fonts"));
+  const allowedDir=realpathSync(join(root,isGeneratedFont(path)?"_astro/fonts":isCompiledFont(path)?"_astro":"fonts"));
   const stats=statSync(local);
   if(local.startsWith(allowedDir+sep)&&allowedDir.startsWith(root+sep)&&dirname(local)===allowedDir&&stats.isFile()&&stats.size>=8&&stats.size<=MAX_FONT_BYTES){
    const fd=openSync(local,"r");
@@ -115,27 +118,61 @@ export function absoluteAppearancePreviewFonts(html:string,verify:(path:string)=
 }
 /** Workbench design canvas loads only verified, shipped public fonts via a
  * narrowly scoped anonymous asset route. Family/weight/unicode-range remain. */
-export function workbenchAppearancePreviewFonts(html:string,frontOrigin:string):string{
- const rewrite=(path:string)=>verifiedPublicFont(path)?frontOrigin+"/fonts/workbench/"+(isGeneratedFont(path)?"generated/":"packaged/")+basename(path)+"/":null;
- const result=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,style=>style.replace(/@font-face\s*\{[^}]*\}/gi,face=>face.replace(/url\(\s*(["']?)(\/(?:_astro\/fonts|fonts)\/[a-zA-Z0-9_.-]+)\1\s*\)/gi,(match,_quote:string,path:string)=>{const href=rewrite(path);return href?'url("'+href+'")':match})));
- return result.replace(/<link\b[^>]*>/gi,tag=>/\bas\s*=\s*["']?font\b/i.test(tag)?tag.replace(/\bhref\s*=\s*(["'])([^"']+)\1/i,(match,quote:string,path:string)=>{const href=rewrite(path);return href?"href="+quote+href+quote:match}):tag);
+function workbenchFontUrl(path:string,frontOrigin:string,verify:(path:string)=>boolean):string|null{
+ const kind=isGeneratedFont(path)?"generated":isCompiledFont(path)?"compiled":packagedFonts.has(path)?"packaged":null;
+ return kind&&verify(path)?frontOrigin+"/fonts/workbench/"+kind+"/"+basename(path)+"/":null;
 }
+export function rewriteWorkbenchFontStyles(css:string,frontOrigin:string,verify:(path:string)=>boolean=verifiedPublicFont):string{
+ return css.replace(/@font-face\s*\{[^}]*\}/gi,face=>face.replace(/url\(\s*(["']?)(\/(?:_astro\/fonts|_astro|fonts)\/[a-zA-Z0-9_.-]+)\1\s*\)/gi,(match,_quote:string,path:string)=>{
+  const href=workbenchFontUrl(path,frontOrigin,verify);return href?'url("'+href+'")':match;
+ }));
+}
+const MAX_STYLESHEET_BYTES=1024*1024;
+function readPublicStylesheet(path:string):string|null{
+ if(!isPublicStylesheet(path))return null;
+ const root=clientRoot();if(!root)return null;
+ try{
+  const dir=realpathSync(join(root,"_astro"));
+  const local=realpathSync(join(root,path.slice(1)));
+  const stats=statSync(local);
+  if(!dir.startsWith(root+sep)||dirname(local)!==dir||!stats.isFile()||stats.size<1||stats.size>MAX_STYLESHEET_BYTES)return null;
+  return readFileSync(local,"utf8");
+ }catch{return null}
+}
+export function workbenchAppearancePreviewFonts(html:string,frontOrigin:string,verify:(path:string)=>boolean=verifiedPublicFont,verifyCss:(path:string)=>boolean=path=>readPublicStylesheet(path)!==null):string{
+ const result=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,style=>rewriteWorkbenchFontStyles(style,frontOrigin,verify));
+ return result.replace(/<link\b[^>]*>/gi,tag=>{
+  if(/\bas\s*=\s*["']?font\b/i.test(tag))return tag.replace(/\bhref\s*=\s*(["'])([^"']+)\1/i,(match,quote:string,path:string)=>{const href=workbenchFontUrl(path,frontOrigin,verify);return href?"href="+quote+href+quote:match});
+  if(!/\brel\s*=\s*["']?stylesheet\b/i.test(tag))return tag;
+  return tag.replace(/\bhref\s*=\s*(["'])([^"']+)\1/i,(match,quote:string,path:string)=>isPublicStylesheet(path)&&verifyCss(path)?"href="+quote+frontOrigin+"/shell-styles/workbench-"+basename(path)+quote:match);
+ });
+}
+const unavailable=()=>new Response("Not found",{status:404,headers:{"Cache-Control":"no-store"}});
 export function serveWorkbenchFont(pathname:string,method:string):Response|null{
  if(!pathname.startsWith("/fonts/workbench/"))return null;
- const unavailable=()=>new Response("Not found",{status:404,headers:{"Cache-Control":"no-store"}});
  if(method!=="GET"&&method!=="HEAD")return unavailable();
- const m=/^\/fonts\/workbench\/(generated|packaged)\/([a-zA-Z0-9_.-]+)\/?$/.exec(pathname);
+ const m=/^\/fonts\/workbench\/(generated|compiled|packaged)\/([a-zA-Z0-9_.-]+)\/?$/.exec(pathname);
  if(!m)return unavailable();
- const path=(m[1]==="generated"?"/_astro/fonts/":"/fonts/")+m[2];
+ const path=(m[1]==="generated"?"/_astro/fonts/":m[1]==="compiled"?"/_astro/":"/fonts/")+m[2];
  if(!verifiedPublicFont(path))return unavailable();
  try{
   const root=clientRoot();if(!root)return unavailable();
   const bytes=readFileSync(join(root,path.slice(1)));
-  const headers={"Access-Control-Allow-Origin":"*","Cross-Origin-Resource-Policy":"cross-origin","Content-Type":path.endsWith(".woff2")?"font/woff2":"font/ttf","Cache-Control":m[1]==="generated"?"public, max-age=31536000, immutable":"public, max-age=86400","Content-Length":String(bytes.length),"X-Content-Type-Options":"nosniff"};
+  const headers={"Access-Control-Allow-Origin":"*","Cross-Origin-Resource-Policy":"cross-origin","Content-Type":path.endsWith(".woff2")?"font/woff2":"font/ttf","Cache-Control":m[1]==="packaged"?"public, max-age=86400":"public, max-age=31536000, immutable","Content-Length":String(bytes.length),"X-Content-Type-Options":"nosniff"};
   return new Response(method==="HEAD"?null:new Uint8Array(bytes),{headers});
  }catch{return unavailable()}
 }
-
+/** Only a known public stylesheet can be transformed. The browser receives the
+ * original CSS with verified font URLs replaced; no private data or auth is read. */
+export function serveWorkbenchStylesheet(pathname:string,method:string,frontOrigin=""):Response|null{
+ if(!pathname.startsWith("/shell-styles/workbench-"))return null;
+ if(method!=="GET"&&method!=="HEAD")return unavailable();
+ const m=/^\/shell-styles\/workbench-([a-zA-Z0-9_.-]+\.css)\/?$/.exec(pathname);
+ if(!m)return unavailable();
+ const css=readPublicStylesheet("/_astro/"+m[1]);if(css===null)return unavailable();
+ const body=rewriteWorkbenchFontStyles(css,frontOrigin);
+ return new Response(method==="HEAD"?null:body,{headers:{"Content-Type":"text/css; charset=utf-8","Cache-Control":"public, max-age=31536000, immutable","X-Content-Type-Options":"nosniff"}});
+}
 /** The design consumer never executes SSR scripts, nor hydrates Astro islands.
  * Keep rendered markup/styles and skip transporting redundant hydration data. */
 export function compactDesignPreviewHtml(html:string):string{

@@ -325,11 +325,11 @@ export default function Admin() {
               <span className="admin-value">{biz?.total_diaries ?? '-'}</span>
             </div>
             <div className="admin-metric">
-              <span>总访问</span>
+              <span>近90日访客估计</span>
               <span className="admin-value">{biz?.total_visitors ?? '-'}</span>
             </div>
             <div className="admin-metric">
-              <span>今日访问</span>
+              <span>今日访客估计</span>
               <span className="admin-value">{biz?.today_visitors ?? '-'}</span>
             </div>
           </div>

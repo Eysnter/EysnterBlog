@@ -36,12 +36,47 @@ function Tags({kind,value}:{kind:string;value:string}){
  const labels=kind==='tag-sort'&&value==='alpha'?['Astro','CSS','Vue','生活','随笔']:kind==='tag-sort'&&value==='count'?['生活','前端','日常','Astro','学习']:kind==='tag-sort'&&value==='smart-pack'?['前端开发','Vue','CSS','日常','学习']:['前端','生活','Astro','TypeScript','随笔'];
  return <span className={'st-tag-card st-tag-'+(kind==='tag-chip'?value:'shirone')}><b>标签</b><span>{labels.map(x=><i key={x}>{x}</i>)}</span></span>;
 }
+/** Native Island paper cards; sample artwork is intentionally local and inert. */
+function IslandMiniPost({withCover=true,alt=false,right=false}:{withCover?:boolean;alt?:boolean;right?:boolean}){
+  return <span className={'st-island-post'+(alt?' st-island-post-alt':'')+(right?' st-island-post-right':'')}>
+    {withCover&&<span className="st-island-cover"><MiniCover/></span>}
+    <span className="st-island-copy"><span className="st-island-meta"><i>笔记</i><span>05-23</span></span><b>{alt?'岛屿来信':'学习手账'}</b><Lines count={2}/><span className="st-island-footer"><i>#日常</i><span>430 字</span></span></span>
+  </span>;
+}
+function IslandMetaPreview({value}:{value:string}){
+ const chips=value==='journal',icons=value==='icons',bottom=value==='bottom-text';
+ const details=<span className={'st-island-info-line'+(icons?' st-island-info-pills':'')}><span>{icons?'▣ ':''}05-23</span><span>{icons?'▰ ':''}笔记</span><span>430 字</span></span>;
+ return <span className="st-island-post st-island-meta-sample" data-island-meta-preview={value}>
+   {chips&&<span className="st-island-meta"><i>笔记</i><span>05-23</span></span>}
+   <span className="st-island-copy"><b>学习手账</b>{!chips&&!bottom&&details}<Lines count={2}/><span className="st-island-footer"><i>#日常</i>{chips&&<span>430 字</span>}</span>{bottom&&details}</span>
+ </span>
+}
+function IslandPostList({value,coverDisplay='follow'}:{value:string;coverDisplay?:string}){
+  const grid=value==='grid',right=value==='list-right';
+  return <span className={'st-island-list '+(grid?'st-island-grid':right?'st-island-list-right':'st-island-list-top')}>
+    <IslandMiniPost withCover={coverDisplay!=='hide'} right={right}/><IslandMiniPost withCover={coverDisplay==='show'} alt right={right}/>
+  </span>;
+}
+function IslandSidebar({kind,value}:{kind:string;value:string}){
+  const dual=kind==='island-sidebar-layout'&&value==='dual';
+  const right=kind==='island-sidebar-side'&&value==='right';
+  const side=(id:string)=><span className={'st-island-side st-island-side-'+id}><i className="st-island-side-profile"/><i/><i/></span>;
+  return <span className="st-island-page"><span className="st-island-nav"><i/><b/><b/><b/></span><span className="st-island-columns">{(!right||dual)&&side('left')}<span className="st-island-main"><i/><span><MiniCover/><MiniCover/></span><Lines/></span>{(right||dual)&&side('right')}</span></span>;
+}
+export function IslandArticleStyleSample({list,coverDisplay='follow'}:{list:'grid'|'list'|'list-right';coverDisplay?:string}){
+  return <span className="style-thumbnail st-native-island st-island-composed" data-thumbnail-theme="island-journal" data-style-composed-list={list} data-style-composed-cover-display={coverDisplay} aria-hidden="true"><IslandPostList value={list} coverDisplay={coverDisplay}/></span>;
+}
 /** Tiny, inert visual examples of existing style settings. These are static illustrative
  * samples only: never display private content or connect to the backend. */
 export function StyleThumbnail({kind,value,preview=EMPTY_PROFILE}:Props){
  let sample:ReactNode;
  switch(kind){
   case 'profile':sample=<ProfileStyleThumbnail value={value} preview={preview}/>;break;
+  case 'island-profile':sample=<ProfileStyleThumbnail island value={value} preview={preview}/>;break;
+  case 'island-post-meta':sample=<IslandMetaPreview value={value}/>;break;
+   case 'island-post-list':sample=<IslandPostList value={value}/>;break;
+  case 'island-cover-display':sample=<IslandPostList value="grid" coverDisplay={value}/>;break;
+  case 'island-sidebar-layout':case 'island-sidebar-side':sample=<IslandSidebar kind={kind} value={value}/>;break;
   case 'tag-chip':case 'tag-sort':sample=<Tags kind={kind} value={value}/>;break;
   case 'cover':case 'cover-hover':case 'meta':case 'border-hover':case 'text-hover':case 'cover-badge':sample=<Article kind={kind} value={value}/>;break;
   case 'post-list':case 'card-width':case 'cover-position':sample=<LayoutSample kind={kind} value={value}/>;break;case 'sidebar-layout':case 'sidebar-side':sample=<Sidebar kind={kind} value={value}/>;break;
@@ -49,7 +84,7 @@ export function StyleThumbnail({kind,value,preview=EMPTY_PROFILE}:Props){
   case 'brand':sample=<Brand value={value} preview={preview}/>;break;
   default:return null;
  }
- return <span className={'style-thumbnail st-kind-'+kind} data-style-preview-kind={kind} data-style-preview-value={value} aria-hidden="true">{sample}</span>;
+ return <span className={'style-thumbnail st-kind-'+kind+(kind.startsWith('island-')?' st-native-island':'')} data-thumbnail-theme={kind.startsWith('island-')?'island-journal':undefined} data-style-preview-kind={kind} data-style-preview-value={value} aria-hidden="true">{sample}</span>;
 }
 export default StyleThumbnail;
 

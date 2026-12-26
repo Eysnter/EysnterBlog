@@ -8,9 +8,9 @@ import {
 import './AdminFontSettings.css';
 
 const OPTIONS:{value:AdminFontPreference;label:string;description:string}[]=[
-  {value:'sans',label:'清晰黑体',description:'优先本机中文黑体，笔画清楚，适合日常管理。'},
-  {value:'system',label:'系统界面',description:'使用操作系统默认界面字体，保持熟悉的感觉。'},
-  {value:'serif',label:'阅读宋体',description:'采用本机中文衬线字体，给正文和长篇阅读更多书卷感。'},
+  {value:'sans',label:'清晰黑体',description:'清晰易读，适合日常管理。'},
+  {value:'system',label:'系统界面',description:'跟随操作系统的界面字体。'},
+  {value:'serif',label:'阅读宋体',description:'衬线字，适合长文阅读。'},
 ];
 
 export default function AdminFontSettings(){
@@ -28,7 +28,7 @@ export default function AdminFontSettings(){
           <RotateCcw size={14} aria-hidden="true"/> 恢复默认字体
         </button>
       </header>
-      <p className="admin-font-hint">选择后立即生效，无需点击「保存样式」。只影响当前浏览器的后台界面，不会改变公开博客字体。</p>
+      <p className="admin-font-hint">立即生效 · 仅影响本机后台，不改变博客字体。</p>
       <fieldset className="admin-font-radio-group">
         <legend className="admin-font-sr-only">后台显示字体</legend>
         <div className="admin-font-options">
@@ -44,9 +44,9 @@ export default function AdminFontSettings(){
                   <span className="admin-font-option-selected" aria-hidden="true">{selected?<CheckCircle2 size={17}/>:<span className="admin-font-option-circle"/>}</span>
                 </div>
                 <div className="admin-font-sample" data-font={option.value} style={{fontFamily:ADMIN_FONT_STACKS[option.value]}} aria-hidden="true">
-                  <span className="admin-font-sample-title">你好，欢迎回来</span>
-                  <span className="admin-font-sample-text">博客管理 · 文章与设置</span>
-                  <span className="admin-font-sample-latin">Eysnter Aa 0123</span>
+                  <span className="admin-font-sample-title">今天的灵感</span>
+                  <span className="admin-font-sample-text">文章管理 · 12 篇</span>
+                  <span className="admin-font-sample-latin">Eysnter Aa · 0123</span>
                 </div>
                 <span className="admin-font-option-description" id={descriptionId}>{option.description}</span>
               </label>

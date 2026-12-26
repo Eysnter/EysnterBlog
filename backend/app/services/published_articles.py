@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from app.models.md_file import MDFile
 from app.services.md_file import MDFileService
+from app.services.article_reading import count_body_characters
 
 
 def published(db, article_id=None, include_body=False):
@@ -48,7 +49,7 @@ def published(db, article_id=None, include_body=False):
                     tags=[t.strip() for t in (row.tags or '').split(',') if t.strip()],
                     category=row.category or '', pinned=bool(row.pinned),
                     image=cover_url, raw_image=valid_raw_cover, show_cover=show_cover,
-                    words=row.word_count or 0)
+                    words=count_body_characters(post.content))
         item['revision'] = hashlib.sha256((json.dumps(item) + raw).encode()).hexdigest()
         item['updated'] = row.updated_at.isoformat() + 'Z'
         if article_id is not None or include_body:

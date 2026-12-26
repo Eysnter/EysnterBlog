@@ -239,7 +239,7 @@ export default function Links() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">友人账 &amp; 朋友圈管理</h1>
-            <p className="wc-page-subtitle">管理友情链接、审核访客提交的友链申请，以及同步朋友圈 RSS 文章聚合。</p>
+            <p className="wc-page-subtitle">友链管理、申请审核与 RSS 同步。</p>
           </div>
         </div>
         <div className="wc-page-actions">
@@ -702,7 +702,7 @@ export default function Links() {
                           </span>
                         </div>
                         <div className="links-source-sub">
-                          {src.rss_url ? <span className="links-url">{src.rss_url}</span> : <span>自动探测模式（可在编辑中手动指定 RSS 地址）</span>}
+                          {src.rss_url ? <span className="links-url">{src.rss_url}</span> : <span>自动探测（可手动设址）</span>}
                           {src.rss_error && <span className="links-source-err"> · {src.rss_error}</span>}
                         </div>
                       </div>
@@ -717,7 +717,7 @@ export default function Links() {
               <div className="wc-card wc-card-pad">
                 <h3 className="links-sub-heading">最新聚合文章预览（前 20 条）</h3>
                 {circleData.articles.length === 0 ? (
-                  <p className="links-empty-inline">暂无已缓存的朋友圈文章，请点击右上角「立即抓取更新朋友圈 RSS」。</p>
+                  <p className="links-empty-inline">暂无文章，点击右上角更新 RSS。</p>
                 ) : (
                   <div className="wc-list">
                     {circleData.articles.slice(0, 20).map((art) => (

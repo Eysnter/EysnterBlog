@@ -1,14 +1,14 @@
 import axios from 'axios';
 import { getAuthToken } from '../config/api';
-import { setTheme } from './theme';
-import { setHue } from './hue';
+import { applyTheme,setTheme } from './theme';
+import { applyHue,setHue } from './hue';
 
 export type AdminBgMode = 'default' | 'custom' | 'gradient';
 export type AdminCardRadius = 'compact' | 'standard' | 'soft';
 export type AdminIslandPosition = 'top-right' | 'top-center' | 'hidden';
 export type AdminContentWidth = 'standard' | 'wide' | 'full';
 export type AdminDensity = 'comfortable' | 'compact';
-export type AdminLayoutMode = 'cozy';
+export type AdminLayoutMode = 'cozy' | 'paper-island';
 export type AdminCozyPalette = 'latte' | 'mint' | 'peach';
 export type AdminCozyNavStyle = 'notebook' | 'dock';
 
@@ -38,9 +38,9 @@ export const DEFAULT_ADMIN_UI_STYLE: AdminUiStyle = {
   cozyNavStyle: 'notebook',
   bgMode: 'default',
   bgCustomUrl: '',
-  bgOverlayOpacity: 20,
-  bgBlur: 2,
-  bgDrift: true,
+  bgOverlayOpacity: 0,
+  bgBlur: 0,
+  bgDrift: false,
   cardOpacity: 84,
   cardBlur: 12,
   cardRadius: 'standard',
@@ -63,8 +63,8 @@ function clampNumber(val: unknown, min: number, max: number, fallback: number): 
 
 export function normalizeAdminUiStyle(raw: unknown): AdminUiStyle {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  // All saved legacy layout preferences migrate to the only supported shell.
-  const layoutMode: AdminLayoutMode = 'cozy';
+  // Legacy retired styles stay on Cozy; Paper Island is a separate opt-in shell.
+  const layoutMode: AdminLayoutMode = obj.layoutMode === 'paper-island' ? 'paper-island' : 'cozy';
   const cozyPalette: AdminCozyPalette =
     obj.cozyPalette === 'latte' || obj.cozyPalette === 'mint' || obj.cozyPalette === 'peach'
       ? obj.cozyPalette
@@ -145,12 +145,18 @@ export function getCachedAdminUiStyle(): AdminUiStyle {
   return { ...DEFAULT_ADMIN_UI_STYLE };
 }
 
+export function cacheAdminUiStyle(style:AdminUiStyle):void {
+  try {localStorage.setItem(ADMIN_UI_STYLE_KEY,JSON.stringify(style));} catch {/* unavailable */}
+}
+let styleApplicationEpoch=0;
+
 export function applyAdminUiStyle(
   input: AdminUiStyle,
   options?: { persistLocal?: boolean; applyColorTokens?: boolean },
 ): AdminUiStyle {
   const style = normalizeAdminUiStyle(input);
   const root = document.documentElement;
+  styleApplicationEpoch++;
 
   const cardAlpha = +(style.cardOpacity / 100).toFixed(2);
   const glassAlpha = +Math.max(0.32, cardAlpha - 0.14).toFixed(2);
@@ -169,7 +175,7 @@ export function applyAdminUiStyle(
   } else if (style.bgMode === 'gradient') {
     root.style.setProperty('--admin-bg-image', 'none');
   } else {
-    root.style.setProperty('--admin-bg-image', "url('/images/bg.jpg')");
+    root.style.setProperty('--admin-bg-image', 'none');
   }
 
   const radiusMap: Record<AdminCardRadius, { lg: string; xl: string }> = {
@@ -187,7 +193,9 @@ export function applyAdminUiStyle(
   };
   root.style.setProperty('--admin-content-max-width', widthMap[style.contentMaxWidth]);
 
-  root.dataset.adminMode = style.layoutMode;
+  // keep the existing control token bridge, but select the independent shell separately
+  root.dataset.adminMode = 'cozy';
+  root.dataset.adminStyle = style.layoutMode;
   root.dataset.cozyPalette = style.cozyPalette;
   root.dataset.cozyNav = style.cozyNavStyle;
   root.dataset.adminBgMode = style.bgMode;
@@ -197,20 +205,14 @@ export function applyAdminUiStyle(
 
   if (options?.applyColorTokens) {
     if (style.defaultTheme === 'light' || style.defaultTheme === 'dark') {
-      setTheme(style.defaultTheme);
+      (options.persistLocal===false?applyTheme:setTheme)(style.defaultTheme);
     }
     if (typeof style.defaultHue === 'number') {
-      setHue(style.defaultHue);
+      (options.persistLocal===false?applyHue:setHue)(style.defaultHue);
     }
   }
 
-  if (options?.persistLocal !== false) {
-    try {
-      localStorage.setItem(ADMIN_UI_STYLE_KEY, JSON.stringify(style));
-    } catch {
-      // 忽略本地存储异常
-    }
-  }
+  if (options?.persistLocal !== false) cacheAdminUiStyle(style);
 
   window.dispatchEvent(new CustomEvent<AdminUiStyle>(ADMIN_UI_STYLE_EVENT, { detail: style }));
   return style;
@@ -220,6 +222,7 @@ export async function initAdminUiStyle(): Promise<AdminUiStyle> {
   // 1. 先立即应用本地缓存，防止首屏闪烁
   const cached = getCachedAdminUiStyle();
   applyAdminUiStyle(cached, { persistLocal: false });
+  const startedAt=styleApplicationEpoch;
 
   // 2. 通过公开站点配置接口同步已持久化的后台样式（登录页同样零 401 生效）
   try {
@@ -228,6 +231,7 @@ export async function initAdminUiStyle(): Promise<AdminUiStyle> {
     const serverAdminUi = rawSettings?.adminUi;
     if (serverAdminUi && typeof serverAdminUi === 'object') {
       const normalized = normalizeAdminUiStyle(serverAdminUi);
+      if(startedAt!==styleApplicationEpoch)return getCachedAdminUiStyle();
       // 若用户尚未在本地手动切换主题/色相，则尊重服务端默认值
       const hasLocalTheme = Boolean(localStorage.getItem('witchcat-theme'));
       const hasLocalHue = Boolean(localStorage.getItem('witchcat-hue'));
@@ -268,38 +272,23 @@ export async function fetchAdminUiStyleFromServer(): Promise<AdminUiStyle> {
   return normalizeAdminUiStyle(rawSettings?.adminUi);
 }
 
-export async function saveAdminUiStyleToServer(nextStyle: AdminUiStyle): Promise<AdminUiStyle> {
-  const normalized = normalizeAdminUiStyle(nextStyle);
-  const task = (async () => {
-    // 先读取完整外观配置，仅合并 adminUi 字段，绝不覆盖前台个性化配置
-    const currentRes = await axios.get('/api/v1/site-config/appearance', authConfig());
-    const currentSettings =
-      (currentRes.data?.settings ?? currentRes.data?.appearance_settings ?? {}) as Record<
-        string,
-        unknown
-      >;
-
-    const mergedPayload = {
-      ...currentSettings,
-      adminUi: normalized,
-    };
-
-    await axios.put(
-      '/api/v1/site-config/appearance',
-      {
-        settings: mergedPayload,
-        reset_visitor_cache: false,
-      },
-      authConfig(),
-    );
-
-    return applyAdminUiStyle(normalized, { persistLocal: true });
+/** Save only explicitly confirmed fields. Serialize requests within this tab. */
+export async function saveAdminUiStyleToServer(
+  patch: Partial<AdminUiStyle>, options?:{apply?:boolean},
+): Promise<AdminUiStyle> {
+  const previous=pendingSavePromise;
+  const task=(async()=>{
+    if(previous)try{await previous}catch{/* retry only this new request */}
+    const normalized=normalizeAdminUiStyle({...getCachedAdminUiStyle(),...patch});
+    const selected=Object.fromEntries(Object.keys(patch).filter(key=>Object.hasOwn(DEFAULT_ADMIN_UI_STYLE,key)).map(key=>[key,normalized[key as keyof AdminUiStyle]]));
+    if(!Object.keys(selected).length)return getCachedAdminUiStyle();
+    const result=await axios.put('/api/v1/site-config/admin-ui',{patch:selected},authConfig());
+    if(!result.data?.adminUi || typeof result.data.adminUi!=='object')throw Error('未确认后台样式保存结果');
+    const saved=normalizeAdminUiStyle(result.data.adminUi);
+    cacheAdminUiStyle(saved);
+    if(options?.apply!==false)applyAdminUiStyle(saved,{persistLocal:false});
+    return saved;
   })();
-
-  pendingSavePromise = task;
-  try {
-    return await task;
-  } finally {
-    if (pendingSavePromise === task) pendingSavePromise = null;
-  }
+  pendingSavePromise=task;
+  try{return await task;}finally{if(pendingSavePromise===task)pendingSavePromise=null;}
 }

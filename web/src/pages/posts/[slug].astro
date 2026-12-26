@@ -10,7 +10,8 @@ import { resolveSiteTheme } from "@utils/site-theme";
 import { legacyPost } from "../../utils/legacy-post";
 import Markdown from "@components/content/Markdown.astro";
 import Card from "@components/atoms/display/Card.svelte";
-import { mergeAppearance } from "@utils/appearance";
+import { mergeAppearance, resolveIslandPageWidgets } from "@utils/appearance";
+import { resolveIslandCenterItems } from "@utils/island-center-layout";
 import { formatInstantDateInSiteTimeZone } from "@utils/content-date";
 import { getCategoryUrl, getTagUrl } from "@utils/url-utils";
 import { buildPostNavigation, emptyNavigation } from "@utils/post-visibility";
@@ -36,15 +37,16 @@ Astro.response.headers.set("Cache-Control", "no-store");
 
 const appearance = mergeAppearance(profile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const islandPostModules=resolveIslandCenterItems(resolveIslandPageWidgets(appearance,"post"),"post");
 const { html, css, packs, scripts, headings } = await renderRevision(article.revision, article.body, {
 	lightTheme: appearance.article.codeLightTheme,
 	darkTheme: appearance.article.codeDarkTheme,
 });
-const words = article.words || article.body.replace(/\s+/g, "").length;
+const words = article.words ?? [...article.body.replace(/[\t\n\r\f\v \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/gu, "")].length;
 const readMinutes = Math.max(1, Math.ceil(words / 250));
 const visitMetrics=(await readPublicArticleVisits([article.id],profile)).get(article.id);
 
-const coverPolicy = appearance.layout.globalCoverDisplay;
+const coverPolicy = siteTheme === "island-journal" ? appearance.island.globalCoverDisplay : appearance.layout.globalCoverDisplay;
 const displayCover =
 	coverPolicy === "hide"
 		? ""
@@ -112,12 +114,14 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
   {css && <style slot="head" is:inline set:html={css} />}
   {packs.map(({ css: packCss }) => <style slot="head" is:inline set:html={packCss} />)}
   {scripts.map((js) => <script type="module" is:inline set:html={js} />)}
-  <article class="ij-article-sheet" data-center-card="post-body-card" data-revision={article.revision}>
+  {islandPostModules.map(item => (
+  <div data-island-center-module={item.id} style="display:contents">
+  {item.id==="center-post-body" && <article class="ij-article-sheet" data-center-card="post-body-card" data-revision={article.revision}>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--ij-ink-soft);">
      <span>发布 <time datetime={article.published}>{article.published}</time></span>
      {showUpdatedDate && <span>· 更新 <time datetime={article.updated}>{updatedDay}</time></span>}
-     <span>· {words} 字</span>
+     <span>· {words} 字符</span>
      <span>· 约 {readMinutes} 分钟</span>
      {visitMetrics && (
       <span>· 近30天浏览 {visitMetrics.pageviews} · 访客 {visitMetrics.visitors}</span>
@@ -223,9 +227,9 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      )}
     </div>
    )}
-  </article>
+  </article>}
 
-  {(navigation.prev || navigation.next) && (
+  {item.id==="center-post-nav" && (navigation.prev || navigation.next) && (
    <IslandArticleNav
     client:load
     prev={navigation.next ? { title: navigation.next.title, url: navigation.next.url } : null}
@@ -233,13 +237,15 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
    />
   )}
 
-  <IslandComments
+  {item.id==="center-post-comments" && <IslandComments
    client:load
    pageKey={`post:${article.slug}`}
    pageTitle={article.title}
    enabled={appearance.extras.comments.enable}
    requireModeration={appearance.extras.comments.requireModeration}
-  />
+  />}
+  </div>
+  ))}
  </IslandJournalLayout>
 ) : (
 <MainGridLayout headings={headings} title={article.title} description={article.description} ogImage={displayCover || `/og/${article.slug}.svg`} postCategory={article.category} page="post" setOGTypeArticle={true}>
@@ -250,7 +256,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
   <article data-revision={article.revision}>
    <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--on-surface-variant)]">
-     <span>📝 {words} 字</span>
+     <span>📝 {words} 字符</span>
      <span>⏱ 预计阅读 {readMinutes} 分钟</span>
     </div>
     <div class="flex items-center gap-2">

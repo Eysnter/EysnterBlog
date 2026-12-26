@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { BookOpen, CalendarDays, ChevronDown, ChevronRight, CloudSun, Home, Link2, Menu, Music2, Pin, Search, User, X, Text as TextIcon, Image as ImageIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { GripVertical, BookOpen, CalendarDays, ChevronDown, ChevronRight, CloudSun, Home, Link2, Menu, Music2, Pin, Search, User, X, Text as TextIcon, Image as ImageIcon } from 'lucide-react';
 import { WIDGET_BG_GRADIENT_PRESETS, PAGE_SCOPE_LIST, resolveWidgetCatalogEntry, type CustomWidgetDef, type PageWidgetItem, type PageWidgetScope } from '../utils/pageWidgetsCatalog';
 import { previewOrigin } from '../utils/appearanceLiveDocument';
 import type { PublicImageAsset, PublicPostCard, PublicWidgetContent, WidgetStudioPublicData, WidgetStudioPublicPreview } from '../utils/widgetStudioPublicPreview';
@@ -11,7 +11,7 @@ export { useWidgetStudioPublicPreview };
 export type { WidgetStudioPublicPreview };
 type SidebarDraft={profileCardStyle?:string;tagChipStyle?:string;tagSortMode?:string;announcementClosable?:boolean;socialLinks?:{icon?:string;name?:string}[]};
 type ArticleDraft={tocStyle?:string;tocBadgeStyle?:string;tocDepth?:number;tocMaxDepth?:number;tocDefaultExpand?:string;tocShowToolbar?:boolean;tocIndicatorMode?:string;tocShowNumbers?:boolean};
-type Draft={sidebar?:SidebarDraft;article?:ArticleDraft;layout?:{listMode?:string;coverPosition?:string};theme?:{siteTheme?:'shirone'|'island-journal';wallpaperMode?:string;fullscreenLayout?:'classic'|'hero';overlayOpacity?:number;overlayBlur?:number;overlayCardOpacity?:number;fullscreenBlurRampEnable?:boolean};fonts?:{baseFontSize?:number;cardTitleSize?:number};banner?:{desktopImages?:string[];mobileImages?:string[];homeTextEnable?:boolean;homeTitle?:string;homeSubtitles?:string[];wavesEnable?:boolean}};
+type Draft={island?:{listMode?:string};sidebar?:SidebarDraft;article?:ArticleDraft;layout?:{listMode?:string;coverPosition?:string};theme?:{siteTheme?:'shirone'|'island-journal';wallpaperMode?:string;fullscreenLayout?:'classic'|'hero';overlayOpacity?:number;overlayBlur?:number;overlayCardOpacity?:number;fullscreenBlurRampEnable?:boolean};fonts?:{baseFontSize?:number;cardTitleSize?:number};banner?:{desktopImages?:string[];mobileImages?:string[];homeTextEnable?:boolean;homeTitle?:string;homeSubtitles?:string[];wavesEnable?:boolean}};
 type Device='desktop'|'tablet'|'mobile';
 const themeStyle=(data?:WidgetStudioPublicData)=>data?.theme?Object.fromEntries(Object.entries({'--wsp-primary':data.theme.primary,'--wsp-ink':data.theme.ink,'--wsp-muted':data.theme.muted,'--wsp-soft':data.theme.soft,'--wsp-bg':data.theme.surface,'--wsp-page':data.theme.page}).filter(([,v])=>!!v)):undefined;
 const draftTextStyle=(data:WidgetStudioPublicData|undefined,draft:Draft):CSSProperties=>{
@@ -35,14 +35,19 @@ function PublicImage({asset,origin,alt,position='center',fit='cover'}:{asset?:Pu
 // Keep the last painted center document visible until the replacement sends a
 // validated height message. Keyed frames preserve their actual DOM and loading
 // state when promoted; rapid draft edits cancel only the staging frame.
-function PreviewFrame({doc,height,centerSelected,onCenterSelect,area='center'}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;area?:'center'|'header'|'clock'}){
+type CenterModuleBox={id:string;x:number;y:number;width:number;height:number};
+type CenterPointerStarter=(e:ReactPointerEvent<HTMLElement>,id:string,onTap:()=>void)=>void;
+type CenterFrameDrag={source:string|null;selectedModule?:string|null;target?:{id:string;before:boolean}|null;labels:Record<string,string>;onPointerDown:CenterPointerStarter};
+function PreviewFrame({doc,height,centerSelected,onCenterSelect,onCenterDrag,onCenterDrop,centerFrameDrag,area='center'}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string,module?:string)=>void;onCenterDrag?:(id:string)=>void;onCenterDrop?:(id:string,target:string,after:boolean)=>void;centerFrameDrag?:CenterFrameDrag;area?:'center'|'header'|'clock'}){
  const seq=useRef(0);
  const [layers,setLayers]=useState<{active:{id:number;doc:string};staging?:{id:number;doc:string}}>(()=>({active:{id:seq.current++,doc}}));
  useLayoutEffect(()=>{setLayers(old=>old.active.doc===doc?(old.staging?{active:old.active}:old):old.staging?.doc===doc?old:{active:old.active,staging:{id:seq.current++,doc}})},[doc]);
- return <div className={area==='center'?'wsp-center-stack':'wsp-aux-stack'}>{[layers.active,...(layers.staging?[layers.staging]:[])].map(layer=><PreviewFrameLayer key={layer.id} doc={layer.doc} height={height} area={area} staging={layer.id!==layers.active.id} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onPaint={()=>setLayers(old=>old.staging?.id===layer.id?{active:old.staging}:old)}/>)}</div>;
+ return <div className={area==='center'?'wsp-center-stack':'wsp-aux-stack'}>{[layers.active,...(layers.staging?[layers.staging]:[])].map(layer=><PreviewFrameLayer key={layer.id} doc={layer.doc} height={height} area={area} staging={layer.id!==layers.active.id} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onCenterDrag={onCenterDrag} onCenterDrop={onCenterDrop} centerFrameDrag={centerFrameDrag} onPaint={()=>setLayers(old=>old.staging?.id===layer.id?{active:old.staging}:old)}/>)}</div>;
 }
-function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onPaint,area}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string)=>void;staging:boolean;onPaint:()=>void;area:'center'|'header'|'clock'}){
- const ref=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();const selectRef=useRef(onCenterSelect);selectRef.current=staging?undefined:onCenterSelect;const paintRef=useRef(onPaint);paintRef.current=onPaint;
+function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,onCenterDrag,onCenterDrop,centerFrameDrag,staging,onPaint,area}:{doc:string;height:number;centerSelected?:string|null;onCenterSelect?:(id:string,module?:string)=>void;onCenterDrag?:(id:string)=>void;onCenterDrop?:(id:string,target:string,after:boolean)=>void;centerFrameDrag?:CenterFrameDrag;staging:boolean;onPaint:()=>void;area:'center'|'header'|'clock'}){
+ const ref=useRef<HTMLIFrameElement>(null);const preferTrusted=usePreferTrustedWorkbenchFrame();const selectRef=useRef(onCenterSelect);selectRef.current=staging?undefined:onCenterSelect;const dragRef=useRef(onCenterDrag);dragRef.current=staging?undefined:onCenterDrag;const dropRef=useRef(onCenterDrop);dropRef.current=staging?undefined:onCenterDrop;const paintRef=useRef(onPaint);paintRef.current=onPaint;
+ const [moduleBoxes,setModuleBoxes]=useState<CenterModuleBox[]>([]),[selectionBoxes,setSelectionBoxes]=useState<CenterModuleBox[]>([]);
+ const pointSender=useRef<((x:number,y:number)=>void)|null>(null);
  const selectedRef=useRef(centerSelected);selectedRef.current=centerSelected;
  const selectionSender=useRef<(()=>void)|null>(null);
  useLayoutEffect(()=>{selectionSender.current?.()},[centerSelected]);
@@ -54,10 +59,11 @@ function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onP
   let channel:string,nonce:string,rendered:string;
   try{channel=makeSecret();nonce=makeSecret();rendered=measuredCenterDocument(doc,nonce,channel,location.origin)}catch{el.setAttribute('sandbox','');const loaded=()=>paintRef.current();el.addEventListener('load',loaded,{once:true});el.srcdoc=doc;return()=>el.removeEventListener('load',loaded);}
   const mount=mountWorkbenchFrame(el,{html:rendered,nonce,channel,preferTrusted,fallback:'blob'});
+  const point=(x:number,y:number)=>{const r=el.getBoundingClientRect();if(r.width>0&&r.height>0&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)mount.post({type:'studio:center-pointer',channel,x:(x-r.left)/r.width,y:(y-r.top)/r.height})};pointSender.current=point;
   const syncSelection=()=>{const id=selectedRef.current;mount.post({type:'studio:center-selection-state',channel,id:typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id)?id:null})};selectionSender.current=syncSelection;
   let painted=false,paintRaf=0;const onMessage=(event:MessageEvent)=>{
    if(!mount.matches(event))return;
-   const data=event.data;if(data?.type==='studio:center-select'&&data.channel===channel&&typeof data.id==='string'&&/^[a-z0-9-]{1,80}$/.test(data.id)){selectRef.current?.(data.id);return;}if(!data||data.type!=='studio:center-height'||data.channel!==channel||typeof data.height!=='number'||!Number.isFinite(data.height)||data.height<1||data.height>100000)return;
+   const data=event.data;if(data?.type==='studio:center-selection-boxes'&&data.channel===channel&&Array.isArray(data.rows)&&data.rows.length<=80){const rows:CenterModuleBox[]=data.rows.filter((row:CenterModuleBox)=>row&&typeof row.id==='string'&&/^[a-z0-9-]{1,80}$/.test(row.id)&&[row.x,row.y,row.width,row.height].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100000)&&row.width>0&&row.height>0);setSelectionBoxes(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows);return;}if(data?.type==='studio:center-module-boxes'&&data.channel===channel&&Array.isArray(data.rows)&&data.rows.length<=45){const seen=new Set<string>();const rows:CenterModuleBox[]=data.rows.filter((row:CenterModuleBox)=>row&&typeof row.id==='string'&&/^[a-z0-9-]{1,80}$/.test(row.id)&&!seen.has(row.id)&&(seen.add(row.id),true)&&[row.x,row.y,row.width,row.height].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100000)&&row.width>0&&row.height>0);setModuleBoxes(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows);return;}if(data?.type==='studio:center-select'&&data.channel===channel&&typeof data.id==='string'&&/^[a-z0-9-]{1,80}$/.test(data.id)){selectRef.current?.(data.id,typeof data.module==='string'&&/^[a-z0-9-]{1,80}$/.test(data.module)?data.module:undefined);return;}if(data?.type==='studio:center-drag'&&data.channel===channel&&typeof data.id==='string'&&(data.id===''||/^[a-z0-9-]{1,80}$/.test(data.id))){dragRef.current?.(data.id);return;}if(data?.type==='studio:center-drop'&&data.channel===channel&&typeof data.id==='string'&&typeof data.target==='string'&&/^[a-z0-9-]{1,80}$/.test(data.id)&&/^[a-z0-9-]{1,80}$/.test(data.target)&&typeof data.after==='boolean'){dropRef.current?.(data.id,data.target,data.after);return;}if(!data||data.type!=='studio:center-height'||data.channel!==channel||typeof data.height!=='number'||!Number.isFinite(data.height)||data.height<1||data.height>100000)return;
    const next=Math.min(12000,Math.ceil(data.height))+'px';if(el.style.getPropertyValue('--wsp-center-measured-height')!==next)el.style.setProperty('--wsp-center-measured-height',next);el.dataset.centerMeasured='true';syncSelection();
    if(!painted){painted=true;paintRaf=requestAnimationFrame(()=>{paintRaf=requestAnimationFrame(()=>paintRef.current())});}
   };
@@ -69,9 +75,9 @@ function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,staging,onP
   el.addEventListener('click',forwardClick);
   const ask=()=>{if(el.isConnected)mount.post({type:'studio:center-height-request',channel})};
   el.addEventListener('load',ask);const timers=[80,350,1000,2500,5000].map(delay=>window.setTimeout(ask,delay));
-  return()=>{if(selectionSender.current===syncSelection)selectionSender.current=null;cancelAnimationFrame(paintRaf);window.removeEventListener('message',onMessage);el.removeEventListener('click',forwardClick);el.removeEventListener('load',ask);timers.forEach(timer=>window.clearTimeout(timer));mount.dispose()};
+  return()=>{if(pointSender.current===point)pointSender.current=null;if(selectionSender.current===syncSelection)selectionSender.current=null;cancelAnimationFrame(paintRaf);window.removeEventListener('message',onMessage);el.removeEventListener('click',forwardClick);el.removeEventListener('load',ask);timers.forEach(timer=>window.clearTimeout(timer));mount.dispose()};
  },[doc,preferTrusted]);
- return <iframe ref={ref} className={area==='center'?(staging?"wsp-center-staging":"wsp-live-center"):(staging?'wsp-aux-staging':'wsp-native-'+area)} aria-hidden={staging||area!=='center'||undefined} title={area==='center'?'公开页面内容预览':area==='header'?'站点导航设计预览':'海岛时钟设计预览'} sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={staging||area!=='center'?-1:0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>;
+ return <><iframe ref={ref} className={area==='center'?(staging?"wsp-center-staging":"wsp-live-center"):(staging?'wsp-aux-staging':'wsp-native-'+area)} aria-hidden={staging||area!=='center'||undefined} title={area==='center'?'公开页面内容预览':area==='header'?'站点导航设计预览':'海岛时钟设计预览'} sandbox="allow-scripts" referrerPolicy="no-referrer" tabIndex={staging||area!=='center'?-1:0} allow="autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; clipboard-read 'none'; clipboard-write 'none'" style={{height:`var(--wsp-center-measured-height, ${height}px)`}}/>{area==='center'&&!staging&&centerFrameDrag&&moduleBoxes.filter(box=>Object.hasOwn(centerFrameDrag.labels,box.id)).map(box=>{const position={left:box.x,top:box.y,width:box.width,height:box.height};const label=centerFrameDrag.labels[box.id];return <div key={box.id} className={'wsp-center-module-box'+(centerFrameDrag.source===box.id?' is-dragging':'')+(centerFrameDrag.selectedModule===box.id?' is-selected-module':'')+(centerFrameDrag.target?.id===box.id?(centerFrameDrag.target.before?' is-before':' is-after'):'')} data-studio-center-box={box.id} style={position} onPointerDown={e=>{if(e.pointerType==='touch'&&!(e.target as Element).closest('.wsp-center-module-grip'))return;const x=e.clientX,y=e.clientY;centerFrameDrag.onPointerDown(e,box.id,()=>pointSender.current?.(x,y))}} onClick={e=>{if(e.detail===0)return;pointSender.current?.(e.clientX,e.clientY)}}><button type="button" className="wsp-center-module-grip" title={'拖动：'+label} aria-label={'拖动：'+label} onClick={e=>{if(e.detail===0)onCenterSelect?.(box.id,box.id);e.stopPropagation()}}><GripVertical size={14}/><span>{label}</span></button></div>})}{area==='center'&&!staging&&centerFrameDrag&&selectionBoxes.filter(box=>box.id===centerSelected).map((box,index)=><div key={box.id+'-'+index} className="wsp-center-selection-frame" data-studio-selected-frame={box.id} aria-hidden="true" style={{left:box.x,top:box.y,width:box.width,height:box.height}}/>)}</>;
 }
 function Heading({title,close}:{title:string;close?:boolean}){return <div className="wsp-heading"><i/><b>{title}</b>{close&&<X size={16}/>}</div>}
 function EmptyNote({status,text}:{status?:WidgetStudioPublicPreview['status'];text?:string}){return <p className="wsp-empty-note">{status==='loading'?'正在读取公开页面…':status==='unavailable'?'未取得公开内容 · 布局可继续调整':text||'暂无公开内容'}</p>}
@@ -101,23 +107,23 @@ function ProfileSemantic({data,sidebar={},forcedStyle}:{data:WidgetStudioPublicD
  * dimensions: transformed subframes can show only part of the avatar on Chromium.
  * Render the actual public portrait as an ordinary raster; nested frame
  * painting can also disappear during mobile scrolling. */
-export function ProfileStyleThumbnail({value,preview}:{value:string;preview:WidgetStudioPublicPreview}){
+export function ProfileStyleThumbnail({value,preview,island=false}:{value:string;preview:WidgetStudioPublicPreview;island?:boolean}){
  const data=preview.data,profile=data?.profile;
  const hero=profile?.avatar;const raster=usePublicMiniAvatar(hero?.src,data?.origin);
  if(!data||!profile)return <span className="pf-mini-state"><User size={20}/>{preview.status==='unavailable'?'资料暂不可用':'正在载入资料'}</span>;
  const kind=['reference','witchcat','minimal'].includes(value)?value:'shirone';
  const owner=profile.name||data.name||'站主资料';
- return <span className={'pf-mini pf-mini--'+kind} data-profile-thumbnail={kind} style={themeStyle(data)}>
+ return <span className={'pf-mini pf-mini--'+kind+(island?' pf-mini--island':'')} data-profile-thumbnail={kind} data-thumbnail-theme={island?'island-journal':'shirone'} style={island?undefined:themeStyle(data)}>
   <span className="pf-mini-avatar" data-mini-profile-avatar="">
    {raster&&hero?<img className="pf-mini-img" data-public-avatar-src={hero.src} src={raster} alt={owner+'的公开头像'} decoding="sync" draggable={false}/>:<User size={22} aria-label="暂无可显示的公开头像"/>}
   </span>
   <span className="pf-mini-copy">
    <strong className="pf-mini-name" data-mini-profile-name="">{owner}</strong>
-   {(kind==='reference'||kind==='shirone')&&<i className="pf-mini-accent"/>}
+   {!island&&(kind==='reference'||kind==='shirone')&&<i className="pf-mini-accent"/>}
    {profile.bio&&<span className="pf-mini-bio">{profile.bio}</span>}
   </span>
-  {!!profile.social.length&&<span className="pf-mini-links">{profile.social.slice(0,6).map((name,i)=><span key={name+i} title={name}><SocialGlyph name={name}/></span>)}</span>}
-  {kind==='reference'&&profile.stats.length>0&&<span className="pf-mini-stats" data-mini-profile-stats="">{profile.stats.map((stat,i)=><span key={stat+i}>{stat}</span>)}</span>}
+  {!!profile.social.length&&<span className="pf-mini-links">{profile.social.slice(0,island?4:6).map((name,i)=><span key={name+i} title={name} data-mini-social-brand={island?(SOCIAL_ALIASES[name.toLowerCase()]||"link").split(":").pop():undefined}><SocialGlyph name={name}/></span>)}</span>}
+  {(kind==='reference'||(island&&kind==='witchcat'))&&profile.stats.length>0&&<span className="pf-mini-stats" data-mini-profile-stats="">{profile.stats.map((stat,i)=><span key={stat+i}>{stat}</span>)}</span>}
  </span>;
 }
 export function ProfileAvatarThumbnail({preview}:{preview:WidgetStudioPublicPreview}){
@@ -189,12 +195,12 @@ function HomePost({item,data}:{item:PublicPostCard;data:WidgetStudioPublicData})
  const cover=item.cover&&credentialless()?item.cover:undefined;
  return <article className={'wsp-post-card'+(cover?' has-cover':'')}><div className="wsp-post-copy"><h3 className="wsp-post-title"><i/>{item.pinned&&<Pin size={18}/>}<span>{item.title}</span></h3>{item.meta.length>0&&<div className="wsp-post-meta">{item.meta.slice(0,4).map((m,i)=><span key={i}>{i===0?<CalendarDays size={13}/>:i===1?<BookOpen size={13}/>:<TextIcon size={13}/>}<span>{m}</span></span>)}</div>}{item.description&&<p>{item.description}</p>}{item.tags.length>0&&<div className="wsp-post-tags">{item.tags.slice(0,8).map(t=><span key={t}># {t.replace(/^\s*(?:#\s*)+/,'')}</span>)}</div>}</div>{cover?<div className="wsp-post-cover"><PublicImage asset={cover} origin={data.origin} alt={item.title+'封面'}/></div>:<div className="wsp-post-enter"><ChevronRight size={21}/></div>}</article>;
 }
-export function PageContentPreview({scope,device='desktop',preview=EMPTY,appearance,centerSelected,onCenterSelect}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown;centerSelected?:string|null;onCenterSelect?:(id:string)=>void}){
- const data=preview.data,draft=(appearance||{}) as Draft,grid=(draft.layout?.listMode||data?.postLayout)==='grid'&&device==='desktop',left=(draft.layout?.coverPosition||data?.coverSide)==='left';
+export function PageContentPreview({scope,device='desktop',preview=EMPTY,appearance,centerSelected,onCenterSelect,onCenterDrag,onCenterDrop,centerFrameDrag}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown;centerSelected?:string|null;onCenterSelect?:(id:string,module?:string)=>void;onCenterDrag?:(id:string)=>void;onCenterDrop?:(id:string,target:string,after:boolean)=>void;centerFrameDrag?:CenterFrameDrag}){
+ const data=preview.data,draft=(appearance||{}) as Draft,island=draft.theme?.siteTheme==='island-journal',grid=(island?(draft.island?.listMode||'grid'):(draft.layout?.listMode||data?.postLayout))==='grid'&&(island?device!=='mobile':device==='desktop'),left=(draft.layout?.coverPosition||data?.coverSide)==='left';
  const height=scope==='home'&&data?.posts.length?Math.min(3200,Math.max(680,(grid?Math.ceil(data.posts.length/2)*245:data.posts.length*195)+200)):device==='mobile'?1080:1350;
  return <div className="wsp-page-content" data-preview-scope={scope} data-preview-status={preview.status} data-preview-title={data?.articleTitle||data?.posts[0]?.title} style={themeStyle(data)}>
  {preview.status==='loading'&&data&&<span className="wsp-updating" role="status">正在更新设计预览…</span>}
- {!data?<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote status={preview.status}/></div>:data.centerDocument&&credentialless()?<PreviewFrame doc={data.centerDocument} height={height} centerSelected={centerSelected} onCenterSelect={onCenterSelect}/>:scope==='home'||scope==='default'&&!data.centerDocument?data.posts.length?<div className={'wsp-home-posts'+(grid?' is-grid':'')+(left?' cover-left':'')} data-device={device}>{data.posts.map((item,i)=><HomePost item={item} data={data} key={item.title+i}/>)}</div>:<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote text="暂无公开文章"/></div>:<div className="wsp-main-card"><h2 className="wsp-post-title">{data.articleTitle||TITLES[scope]}</h2>{data.centerLines.length?<div className="wsp-public-lines">{data.centerLines.map((line,i)=><p key={i}>{line}</p>)}</div>:<EmptyNote text="暂无设计预览内容"/>}</div>}
+ {!data?<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote status={preview.status}/></div>:data.centerDocument&&credentialless()?<PreviewFrame doc={data.centerDocument} height={height} centerSelected={centerSelected} onCenterSelect={onCenterSelect} onCenterDrag={onCenterDrag} onCenterDrop={onCenterDrop} centerFrameDrag={centerFrameDrag}/>:island?<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote text="海岛设计预览暂不可用"/></div>:scope==='home'||scope==='default'&&!data.centerDocument?data.posts.length?<div className={'wsp-home-posts'+(grid?' is-grid':'')+(left?' cover-left':'')} data-device={device}>{data.posts.map((item,i)=><HomePost item={item} data={data} key={item.title+i}/>)}</div>:<div className="wsp-main-card"><h2>{TITLES[scope]}</h2><EmptyNote text="暂无公开文章"/></div>:<div className="wsp-main-card"><h2 className="wsp-post-title">{data.articleTitle||TITLES[scope]}</h2>{data.centerLines.length?<div className="wsp-public-lines">{data.centerLines.map((line,i)=><p key={i}>{line}</p>)}</div>:<EmptyNote text="暂无设计预览内容"/>}</div>}
  </div>;
 }
 export function StudioWallpaper({device="desktop",scope="home",preview=EMPTY,appearance}:{device?:Device;scope?:PageWidgetScope;preview?:WidgetStudioPublicPreview;appearance?:unknown}){
@@ -208,10 +214,6 @@ export function StudioWallpaper({device="desktop",scope="home",preview=EMPTY,app
  {usable&&data?.banner?.image?<PublicImage asset={data.banner.image} origin={data.origin} alt="本地背景图" position={position}/>:<svg viewBox="0 0 1000 680" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true"><rect width="1000" height="680" fill="#cddce1"/><circle cx="780" cy="160" r="92" fill="#f5ead0"/><path d="M0 495L185 236 381 478 586 182 826 487 1000 280V680H0Z" fill="#a3bab6"/><path d="M0 534L240 375 488 530 707 361 1000 500V680H0Z" fill="#789995"/><path d="M0 612Q260 486 500 606T1000 560V680H0Z" fill="#516c67"/></svg>}
  {mode==="fullscreen"&&scope==="home"&&!!data?.banner?.dim&&<i style={{opacity:data.banner.dim}}/>}{!usable&&<span className="wsp-wallpaper-sample">示意壁纸 · 未加载实际本地图</span>}
  </div></div>;
-}
-export function IslandClockPreview({preview=EMPTY}:{preview?:WidgetStudioPublicPreview}){
- const doc=preview.data?.islandClockDocument;
- return doc&&credentialless()?<div className="wsp-island-clock" aria-hidden="true"><PreviewFrame area="clock" doc={doc} height={125}/></div>:null;
 }
 export function StudioPageHeader({scope,device='desktop',preview=EMPTY,appearance}:{scope:PageWidgetScope;device?:Device;preview?:WidgetStudioPublicPreview;appearance?:unknown}){
  const data=preview.data,draft=(appearance||{}) as Draft;

@@ -1,0 +1,9 @@
+.account-security-page { max-width:880px;padding-bottom:3rem; }
+.account-security-loading { min-height:12rem; }
+.account-security-page .account-security-card { display:grid;gap:1rem;min-width:0; }
+.account-security-card h2 { display:flex;align-items:center;gap:.6rem;margin:0;color:var(--text-primary);font-size:1rem;font-weight:750;border-bottom:1px solid var(--hairline);padding-bottom:.7rem; }
+.account-security-card .wc-field { min-width:0; }
+.account-security-card .wc-input { width:100%; }
+.account-security-card small { color:var(--text-secondary);line-height:1.55; }
+.account-current-name { align-self:flex-start;max-width:100%;overflow-wrap:anywhere;font-weight:700;color:var(--text-primary); }
+.account-security-notice { color:var(--text-secondary);margin:0;font-size:.86rem;line-height:1.65; }

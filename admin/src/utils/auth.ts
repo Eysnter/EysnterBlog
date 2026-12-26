@@ -75,3 +75,15 @@ export const isAuthenticated = (): boolean => {
 };
 
 export const getCurrentUser = async () => Service.readUserMeApiV1UsersMeGet();
+
+export async function changeCurrentAccount(payload: import('./accountSecurity').AccountChangePayload): Promise<void> {
+  const token=getAuthToken();
+  if(!token)throw new Error('登录已失效');
+  const response=await axios.patch(
+    API_BASE_URL+'/api/v1/auth/account',
+    payload,
+    {headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},withCredentials:true}
+  );
+  if(response.data?.reauthenticate!==true)throw new Error('未确认修改结果');
+  setAuthToken(null);
+}

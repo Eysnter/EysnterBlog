@@ -23,6 +23,9 @@ export const zh_CN: Translation = {
 	[Key.archiveGroupCategory]: "按分类",
 	[Key.archiveGroupTag]: "按标签",
 	[Key.search]: "搜索",
+	[Key.searchLoading]: "正在搜索…",
+	[Key.searchNoResults]: "未找到相关内容",
+	[Key.searchUnavailable]: "搜索暂不可用，请稍后重试",
 	[Key.clear]: "清除",
 
 	[Key.friends]: "友链",

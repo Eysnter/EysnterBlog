@@ -1,6 +1,9 @@
+import { translateIsland, type IslandLanguage } from "./island-locale";
 import React, { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Card, CountUp, NoData, Progress, Tag, type TagColor } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { IslandMusicDedicatedWidget } from "./IslandMusicWidgets";
+import { FriendOverview, FriendHealth, FriendRecentLetters } from "./IslandFriendWidgets";
 import {
 	DeltaBadge,
 	ISLAND_COOL_PALETTE,
@@ -162,120 +165,13 @@ const FriendSiteCardWidget: React.FC<{ data: IslandSidebarData; title?: string }
 	);
 };
 
-const MusicPlayerWidget: React.FC<{ data: IslandSidebarData; title?: string; isPreview?: boolean }> = ({
-	data,
-	title,
-	isPreview,
-}) => {
-	const tracks = data.musicTracks || [];
-	const [index, setIndex] = useState(0);
-	const [playing, setPlaying] = useState(false);
-	const [progress, setProgress] = useState(0);
-	const audioRef = useRef<HTMLAudioElement | null>(null);
-	const current = tracks[index] || tracks[0];
-
-	useEffect(() => {
-		const el = audioRef.current;
-		if (!el) return;
-		const onTime = () => {
-			if (el.duration && Number.isFinite(el.duration)) {
-				setProgress(Math.round((el.currentTime / el.duration) * 100));
-			}
-		};
-		const onEnd = () => {
-			if (tracks.length > 1) setIndex((i) => (i + 1) % tracks.length);
-			else setPlaying(false);
-		};
-		el.addEventListener("timeupdate", onTime);
-		el.addEventListener("ended", onEnd);
-		return () => {
-			el.removeEventListener("timeupdate", onTime);
-			el.removeEventListener("ended", onEnd);
-		};
-	}, [tracks.length]);
-
-	const togglePlay = () => {
-		if (isPreview || !current?.url) return;
-		const el = audioRef.current;
-		if (!el) return;
-		if (playing) {
-			el.pause();
-			setPlaying(false);
-		} else {
-			el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-		}
-	};
-
-	const switchTrack = (delta: number) => {
-		if (tracks.length <= 1) return;
-		setIndex((i) => (i + delta + tracks.length) % tracks.length);
-		setProgress(0);
-		setPlaying(false);
-	};
-
-	return (
-		<Card pattern="app-pink" className="ij-widget-card">
-			<div className="ij-widget-head">
-				<span className="ij-widget-head-title">
-					<IslandIcon name="music" size={18} />
-					<span>{title || "海岛唱片机"}</span>
-				</span>
-				<a href="/music/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-					音乐馆
-				</a>
-			</div>
-			{!current ? (
-				<NoData variant="simple" size="small" title="暂无曲目" />
-			) : (
-				<div style={{ display: "grid", gap: 10 }}>
-					{!isPreview && current.url && <audio ref={audioRef} src={current.url} preload="none" />}
-					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-						<div className={`ij-vinyl-disc ${playing ? "is-spinning" : ""}`}>
-							{current.cover ? (
-								<img src={current.cover} alt={current.title} />
-							) : (
-								<IslandIcon name="music" size={20} />
-							)}
-						</div>
-						<div style={{ minWidth: 0, flex: 1 }}>
-							<div style={{ fontSize: 13.5, fontWeight: 800, color: "var(--ij-ink-strong)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-								{current.title}
-							</div>
-							<div style={{ fontSize: 11.5, color: "var(--ij-ink-soft)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-								{current.artist}
-							</div>
-							{current.playlistTitle && (
-								<div style={{ marginTop: 3 }}>
-									<Tag size="small" variant="soft" color="app-pink">
-										{current.playlistTitle}
-									</Tag>
-								</div>
-							)}
-						</div>
-					</div>
-					<Progress percent={progress} size="small" tone="pink" showInfo={false} />
-					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-						<Button size="small" type="default" onClick={() => switchTrack(-1)}>
-							上一首
-						</Button>
-						<Button size="small" type="primary" onClick={togglePlay}>
-							{playing ? "暂停" : "播放"}
-						</Button>
-						<Button size="small" type="default" onClick={() => switchTrack(1)}>
-							下一首
-						</Button>
-					</div>
-				</div>
-			)}
-		</Card>
-	);
-};
-
 export function renderIslandDedicatedWidget(
 	w: IslandWidgetPlacement,
 	data: IslandSidebarData,
 	isPreview = false,
+	language:IslandLanguage = "zh-CN",
 ): React.ReactNode | undefined {
+	const t=(text:string)=>translateIsland(text,language);
 	const id = w.id;
 	const title = w.customTitle;
 	const ded = data.dedicated;
@@ -314,113 +210,12 @@ export function renderIslandDedicatedWidget(
 				</Card>
 			);
 
-		case "friend-stats": {
-			const total = friends?.total ?? 0;
-			const subPct = total > 0 ? Math.round(((friends?.subscribed ?? 0) / total) * 100) : 0;
-			return (
-				<Card key={id} pattern="app-teal" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="friends" size={18} />
-							<span>{title || "友人账概览"}</span>
-						</span>
-						<Tag size="small" variant="soft" color="app-teal">
-							{total} 位友人
-						</Tag>
-					</div>
-					<IslandChartBox
-						type="arcbar"
-						compact
-						isPreview={isPreview}
-						height={180}
-						legend={false}
-						max={100}
-						valueFormatter={(v) => `${Math.round(v)}%`}
-						series={[{ name: "RSS 订阅覆盖", data: [{ name: "RSS 订阅率", value: subPct, color: "#19c8b9" }] }]}
-					/>
-					<div className="ij-strip-trio">
-						<div className="ij-strip-trio__item">
-							<strong>{friends?.recommended ?? 0}</strong>
-							<span>推荐</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{friends?.subscribed ?? 0}</strong>
-							<span>已订阅</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{friends?.healthy ?? 0}</strong>
-							<span>状态良好</span>
-						</div>
-					</div>
-				</Card>
-			);
-		}
-
+		case "friend-stats":
+			return <FriendOverview key={id} friends={friends} title={title} t={t}/>;
 		case "friend-rss-mini":
-			return (
-				<Card key={id} pattern="app-green" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="rss" size={18} />
-							<span>{title || "友圈最新动态"}</span>
-						</span>
-						<a href="/circle/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-							朋友圈
-						</a>
-					</div>
-					{!friends || friends.recentArticles.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无友圈更新" />
-					) : (
-						<div className="ij-timeline-mini">
-							{friends.recentArticles.slice(0, 4).map((a, idx) => (
-								<a key={a.link + idx} href={a.link} target="_blank" rel="noopener noreferrer" className="ij-timeline-mini__item">
-									<span className="ij-timeline-mini__dot" />
-									<div className="ij-timeline-mini__body">
-										<div className="ij-timeline-mini__title">{a.title}</div>
-										<div className="ij-timeline-mini__meta">
-											<span>{a.author}</span>
-											<span>{a.published}</span>
-										</div>
-									</div>
-								</a>
-							))}
-						</div>
-					)}
-				</Card>
-			);
-
-		case "friend-status": {
-			const total = friends?.total ?? 0;
-			const healthy = friends?.healthy ?? 0;
-			const ratio = total > 0 ? Math.round((healthy / total) * 100) : 100;
-			return (
-				<Card key={id} pattern="app-blue" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="compass" size={18} />
-							<span>{title || "友链连通健康度"}</span>
-						</span>
-						<Tag size="small" variant="solid" color="app-green">
-							{ratio}%
-						</Tag>
-					</div>
-					<IslandChartBox
-						type="gauge"
-						compact
-						isPreview={isPreview}
-						height={180}
-						legend={false}
-						max={100}
-						valueFormatter={(v) => `${Math.round(v)}%`}
-						series={[{ name: "健康度", data: [{ name: "连通率", value: ratio, color: "#19c8b9" }] }]}
-					/>
-					<div className="ij-metric-ribbon">
-						<span>正常连通 <strong>{healthy}/{total}</strong></span>
-						<span>已接入 RSS <strong>{friends?.subscribed ?? 0}</strong></span>
-					</div>
-				</Card>
-			);
-		}
+			return <FriendRecentLetters key={id} friends={friends} title={title} item={w} t={t}/>;
+		case "friend-status":
+			return <FriendHealth key={id} friends={friends} title={title} isPreview={isPreview} t={t}/>;
 
 		case "friend-tags":
 			return (
@@ -436,7 +231,7 @@ export function renderIslandDedicatedWidget(
 					) : (
 						<div className="ij-tag-cloud">
 							{friends.tags.slice(0, 14).map((t, idx) => (
-								<a key={t.name} href="/friends/">
+								<a key={t.name} href={"/friends/?tag="+encodeURIComponent(t.name)+"#ij-friend-results"}>
 									<Tag size="small" variant="soft" color={TAG_PALETTE[idx % TAG_PALETTE.length]}>
 										#{t.name} · {t.count}
 									</Tag>
@@ -505,7 +300,7 @@ export function renderIslandDedicatedWidget(
 					) : (
 						<div style={{ display: "grid", gap: 7 }}>
 							{circle.sources.slice(0, w.collapseAfter || 6).map((s) => (
-								<a key={s.name} href="/circle/" className="ij-cat-item">
+								<a key={s.name} href={s.id!=null?"/circle/?source="+encodeURIComponent(String(s.id))+"#ij-circle-results":"/circle/"} className="ij-cat-item">
 									<span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
 										<Avatar size={22} src={s.avatar || undefined} alt={s.name}>
 											{s.name.slice(0, 1)}
@@ -532,7 +327,7 @@ export function renderIslandDedicatedWidget(
 						</span>
 					</div>
 					<RankedBarList
-						rows={(circle?.sources || []).map((s) => ({ name: s.name, count: s.count, href: "/circle/" }))}
+						rows={(circle?.sources || []).map((s) => ({ name: s.name, count: s.count, href: s.id!=null?"/circle/?source="+encodeURIComponent(String(s.id))+"#ij-circle-results":"/circle/" }))}
 						limit={w.collapseAfter || 5}
 						emptyText="暂无活跃排行"
 					/>
@@ -568,136 +363,12 @@ export function renderIslandDedicatedWidget(
 			);
 
 		/* ================= 3. 音乐馆 5 卡 ================= */
-		case "music-overview": {
-			const mins = Math.round((music?.totalDurationSec ?? 0) / 60);
-			const topCats = (music?.categories || []).slice(0, 4);
-			return (
-				<Card key={id} pattern="app-pink" className="ij-widget-card ij-has-sticker">
-					<img className="ij-corner-sticker" src="/images/island-stickers/music-hedgehog.webp" alt="" loading="lazy" aria-hidden="true" />
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="music" size={18} />
-							<span>{title || "音乐馆馆藏"}</span>
-						</span>
-						<Tag size="small" variant="soft" color="app-pink">
-							{mins} 分钟
-						</Tag>
-					</div>
-					<div className="ij-strip-trio" style={{ marginBottom: topCats.length ? 8 : 0 }}>
-						<div className="ij-strip-trio__item">
-							<strong>{music?.trackCount ?? 0}</strong>
-							<span>总曲目</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{music?.playlistCount ?? 0}</strong>
-							<span>歌单</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{music?.favoriteCount ?? 0}</strong>
-							<span>红心收藏</span>
-						</div>
-					</div>
-					{topCats.length > 0 && (
-						<IslandChartBox
-							type="bar"
-							compact
-							isPreview={isPreview}
-							height={180}
-							legend={false}
-							colors={ISLAND_WARM_PALETTE}
-							categories={topCats.map((c) => c.name)}
-							series={[{ name: "曲目数", data: topCats.map((c) => c.count), color: "#f472b6" }]}
-						/>
-					)}
-				</Card>
-			);
-		}
-
+		case "music-overview":
 		case "music-player":
-			return <MusicPlayerWidget key={id} data={data} title={title} isPreview={isPreview} />;
-
-		case "music-categories": {
-			const cats = (music?.categories || []).slice(0, 6);
-			return (
-				<Card key={id} pattern="app-yellow" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="tag" size={18} />
-							<span>{title || "曲风分布"}</span>
-						</span>
-					</div>
-					{cats.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无曲风分类" />
-					) : (
-						<IslandPolarChart
-							variant="ring"
-							rows={cats}
-							palette={ISLAND_WARM_PALETTE}
-							centerTitle="曲目"
-							unit="首"
-							isPreview={isPreview}
-						/>
-					)}
-				</Card>
-			);
-		}
-
+		case "music-categories":
 		case "music-playlists":
-			return (
-				<Card key={id} pattern="app-teal" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="folder" size={18} />
-							<span>{title || "精选歌单"}</span>
-						</span>
-					</div>
-					{!music || music.playlists.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无歌单" />
-					) : (
-						<div style={{ display: "grid", gap: 7 }}>
-							{music.playlists.slice(0, 5).map((pl) => (
-								<a key={pl.id} href="/music/" className="ij-cat-item">
-									<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pl.title}</span>
-									<Tag size="small" variant="soft" color="app-teal">
-										{pl.count} 首
-									</Tag>
-								</a>
-							))}
-						</div>
-					)}
-				</Card>
-			);
-
 		case "music-recent":
-			return (
-				<Card key={id} pattern="app-blue" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="star" size={18} />
-							<span>{title || "常听热曲榜"}</span>
-						</span>
-					</div>
-					{!music || music.recentTracks.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无播放记录" />
-					) : (
-						<div style={{ display: "grid", gap: 7 }}>
-							{music.recentTracks.slice(0, 5).map((t, idx) => (
-								<a key={String(t.id) + idx} href="/music/" className="ij-track-row">
-									<span className={`ij-rank-badge ${idx < 3 ? `is-top-${idx + 1}` : ""}`}>
-										{String(idx + 1).padStart(2, "0")}
-									</span>
-									<div style={{ minWidth: 0, flex: 1 }}>
-										<div style={{ fontSize: 12.5, fontWeight: 800, color: "var(--ij-ink-strong)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-											{t.title}
-										</div>
-										<div style={{ fontSize: 11, color: "var(--ij-ink-soft)" }}>{t.artist}</div>
-									</div>
-								</a>
-							))}
-						</div>
-					)}
-				</Card>
-			);
+			return <IslandMusicDedicatedWidget key={id} item={w} data={data} preview={isPreview} t={t} />;
 
 		/* ================= 4. 技能树 5 卡 ================= */
 		case "skill-summary":
@@ -830,7 +501,7 @@ export function renderIslandDedicatedWidget(
 							<IslandIcon name="projects" size={18} />
 							<span>{title || "代表项目集"}</span>
 						</span>
-						<a href="/projects/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
+						<a href="/projects/" className="ij-widget-jump">
 							全部
 						</a>
 					</div>
@@ -858,31 +529,31 @@ export function renderIslandDedicatedWidget(
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
 							<IslandIcon name="dashboard" size={18} />
-							<span>{title || "海岛访问脉搏"}</span>
+							<span>{title || t("海岛访问脉搏")}</span>
 						</span>
-						<a href="/dashboard/" style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>
-							观测站 →
+						<a href="/dashboard/" className="ij-widget-jump">
+							{t("观测站 →")}
 						</a>
 					</div>
 					{!hasReport ? (
 						<div className="ij-analytics-quiet">
 							<IslandIcon name="compass" size={20} />
 							<div>
-								<strong>匿名统计待开启</strong>
-								<span>开启公开统计后展示实时访客曲线</span>
+								<strong>{t("匿名统计待开启")}</strong>
+								<span>{t("开启公开统计后展示实时访客曲线")}</span>
 							</div>
 						</div>
 					) : (
 						<div className="ij-pulse-card">
 							<div className="ij-pulse-hero">
 								<div>
-									<span className="ij-pulse-kicker">ALL-TIME PV</span>
+									<span className="ij-pulse-kicker">{t("ALL-TIME PV")}</span>
 									<div className="ij-pulse-big">
 										<StatNum value={analytics?.allTimePv ?? 0} isPreview={isPreview} />
 									</div>
 								</div>
 								<div style={{ textAlign: "right" }}>
-									<span className="ij-pulse-kicker">TODAY</span>
+									<span className="ij-pulse-kicker">{t("TODAY")}</span>
 									<div className="ij-pulse-sub">
 										<strong>+{analytics?.todayPv ?? 0}</strong>
 										<DeltaBadge current={analytics?.todayPv ?? 0} previous={analytics?.yesterdayPv} />
@@ -899,8 +570,8 @@ export function renderIslandDedicatedWidget(
 								/>
 							)}
 							<div className="ij-metric-ribbon">
-								<span>累计访客 <strong>{formatCompactNum(analytics?.allTimeUv ?? 0)}</strong></span>
-								<span>今日访客 <strong>{analytics?.todayUv ?? 0}</strong></span>
+								<span>{t("累计访客")} <strong>{formatCompactNum(analytics?.allTimeUv ?? 0)}</strong></span>
+								<span>{t("今日访客")} <strong>{analytics?.todayUv ?? 0}</strong></span>
 							</div>
 						</div>
 					)}

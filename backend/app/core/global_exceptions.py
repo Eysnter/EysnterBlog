@@ -165,7 +165,7 @@ async def validation_exception_handler(
 
     # 记录验证异常日志
     logger.warning(
-        f"数据验证异常: {exc.__class__.__name__}: {str(exc)}",
+        f"数据验证异常: {exc.__class__.__name__}",
         extra={
             "request_id": request_id,
             "path": str(request.url),
@@ -189,7 +189,7 @@ async def validation_exception_handler(
             validation_errors = field_errors
         except Exception:
             # 如果无法提取详细错误，使用原始异常信息
-            validation_errors = {"error": str(exc)}
+            validation_errors = {"error": "请求参数格式无效"}
 
     # 使用响应构建器创建标准响应
     response_data = ResponseBuilder.validation_error(

@@ -1,0 +1,599 @@
+/* Full-screen postcard entrance and wallpaper-only view.
+ * Motion staging inspired by the MIT Aemeath HomeWallpaperDecor implementation;
+ * this theme keeps its own layout, art, settings and Swup lifecycle.
+ */
+.ij-wp-hero {
+	--ij-hero-ease: cubic-bezier(.16, 1, .3, 1);
+	--ij-hero-ink: #334f65;
+	--ij-hero-muted: #627a88;
+}
+
+/* Reference-like paper card, rather than a dark glass rectangle. */
+.ij-wp-hero--aemeath-hero .ij-hero-card--aemeath {
+	color: var(--ij-hero-ink);
+	background-color: #fffbef;
+	background-image: radial-gradient(circle, rgba(100, 145, 167, .15) .8px, transparent 1px);
+	background-size: 12px 12px;
+	border: 2px solid #e4d7bd;
+	border-radius: 22px 18px 25px 17px;
+	box-shadow: 0 11px 0 -5px #d6c5aa, 0 25px 50px rgba(23, 40, 50, .25);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-card--aemeath::before {
+	content: "";
+	position: absolute;
+	inset: 6px;
+	border: 1px dashed rgba(164, 128, 89, .45);
+	border-radius: 16px 12px 19px 11px;
+	pointer-events: none;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-tape {
+	background-color: #91b6e6;
+	background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.34) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, rgba(255,255,255,.3) 0 4px, transparent 4px 8px);
+}
+.ij-wp-hero--aemeath-hero .ij-hero-title,
+.ij-wp-hero--aemeath-hero .ij-hero-bio {
+	color: var(--ij-hero-ink);
+	text-shadow: none;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-title--wavy {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='8' viewBox='0 0 18 8'%3E%3Cpath d='M0 4C1.5 1.1 3 1.1 4.5 4S7.5 6.9 9 4S12 1.1 13.5 4S16.5 6.9 18 4' fill='none' stroke='%2385b8d9' stroke-linecap='round' stroke-width='3' opacity='.72'/%3E%3C/svg%3E");
+}
+.ij-wp-hero--aemeath-hero .ij-hero-identity,
+.ij-wp-hero--aemeath-hero .ij-hero-days {
+	color: var(--ij-hero-muted);
+}
+.ij-wp-hero--aemeath-hero .ij-hero-days {
+	background: #eaeef0;
+	border-color: #d7e1e7;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-avatar-round {
+	border-color: #fffdf7;
+	box-shadow: 0 4px 10px #64777c35;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-pill {
+	color: var(--ij-hero-ink) !important;
+	background: #edf4f5;
+	border: 1px dashed #bdcdd0;
+	border-radius: 10px;
+}
+.ij-wp-hero--aemeath-hero .ij-hero-pill:hover {
+	color: #365f78 !important;
+	background: #d8e8ed;
+}
+html.dark .ij-wp-hero--aemeath-hero {
+	--ij-hero-ink: #e5e9e5;
+	--ij-hero-muted: #b5c5cb;
+}
+html.dark .ij-wp-hero--aemeath-hero .ij-hero-card--aemeath {
+	background-color: #303d45;
+	border-color: #617177;
+	box-shadow: 0 11px 0 -5px #28333a, 0 25px 50px rgba(0,0,0,.35);
+}
+html.dark .ij-wp-hero--aemeath-hero .ij-hero-days,
+html.dark .ij-wp-hero--aemeath-hero .ij-hero-pill {
+	background: #465962;
+	border-color: #708790;
+}
+html.dark .ij-wp-hero--aemeath-hero .ij-hero-pill:hover { background: #536b76; color: #eef8f8 !important; }
+
+/* Actual brand icons in individual scrapbook bookmark tabs. */
+.ij-wp-hero .ij-hero-socials {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: calc(100% - 1px);
+	margin-top: 0;
+	gap: 7px;
+	flex-wrap: nowrap;
+}
+.ij-wp-hero .ij-hero-social-tag {
+	--ij-tag-bg: #e9e5d9;
+	--ij-tag-ink: #5c665c;
+	display: inline-grid;
+	place-items: center;
+	width: 38px;
+	height: 54px;
+	flex: 0 0 38px;
+	padding: 4px 8px 12px;
+	border: 1px solid rgba(106, 86, 64, .2);
+	border-radius: 3px 3px 0 0;
+	background-color: var(--ij-tag-bg);
+	background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.32) 0 2px, transparent 2px 6px);
+	color: var(--ij-tag-ink) !important;
+	clip-path: polygon(0 0,100% 0,100% 100%,50% 87%,0 100%);
+	filter: drop-shadow(0 3px 5px #0002);
+}
+.ij-wp-hero .ij-hero-social-tag svg { width: 20px; height: 20px; }
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":bilibili"] { --ij-tag-bg: #f3b7ca; --ij-tag-ink:#973f65; }
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":pixiv"] { --ij-tag-bg: #a9d2f2; --ij-tag-ink:#376b9a; }
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":github"] { --ij-tag-bg: #c7bfdf; --ij-tag-ink:#4e446e; }
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":twitter"],
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":x-twitter"] { --ij-tag-bg: #a6dedf; --ij-tag-ink:#356f80; }
+.ij-wp-hero .ij-hero-social-tag[data-social-brand$=":telegram"] { --ij-tag-bg: #afd9f5; --ij-tag-ink:#316995; }
+.ij-wp-hero .ij-hero-social-tag:hover { background-color: var(--ij-tag-bg); color: var(--ij-tag-ink)!important; filter: brightness(1.06); }
+
+/* Stagger the foreground entrance only; the wallpaper is immediately visible
+ * to avoid a black screen and SSR/hydration mismatch. */
+.ij-wp-hero--enhanced .ij-hero-card {
+	animation: ij-wallpaper-card-enter 760ms var(--ij-hero-ease) 80ms both;
+}
+.ij-wp-hero--enhanced .ij-hero-avatar-wrap,
+.ij-wp-hero--enhanced .ij-hero-identity,
+.ij-wp-hero--enhanced .ij-hero-title,
+.ij-wp-hero--enhanced .ij-hero-bio,
+.ij-wp-hero--enhanced .ij-hero-pills,
+.ij-wp-hero--enhanced .ij-hero-eyebrow,
+.ij-wp-hero--enhanced .ij-hero-links {
+	animation: ij-wallpaper-foreground-enter 520ms var(--ij-hero-ease) both;
+}
+.ij-wp-hero--enhanced .ij-hero-avatar-wrap { animation-delay: 210ms; }
+.ij-wp-hero--enhanced .ij-hero-identity,
+.ij-wp-hero--enhanced .ij-hero-eyebrow { animation-delay: 300ms; }
+.ij-wp-hero--enhanced .ij-hero-title { animation-delay: 360ms; }
+.ij-wp-hero--enhanced .ij-hero-bio { animation-delay: 490ms; }
+.ij-wp-hero--enhanced .ij-hero-pills,
+.ij-wp-hero--enhanced .ij-hero-links { animation-delay: 550ms; }
+.ij-wp-hero--enhanced .ij-hero-social-tag {
+	animation: ij-wallpaper-bookmark-enter 620ms var(--ij-hero-ease) var(--ij-tag-delay,570ms) backwards;
+}
+.ij-wp-hero--enhanced .ij-wp-sticker {
+	animation: ij-wallpaper-sticker-enter 760ms var(--ij-hero-ease) var(--ij-sticker-delay,570ms) backwards;
+}
+@keyframes ij-wallpaper-card-enter {
+	from { opacity: 0; transform: translateY(22px) scale(.965); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ij-wallpaper-foreground-enter {
+	from { opacity: 0; translate: 0 12px; }
+	to { opacity: 1; translate: 0 0; }
+}
+@keyframes ij-wallpaper-bookmark-enter {
+	from { opacity: 0; translate: 0 -8px; scale: .86; }
+	to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes ij-wallpaper-sticker-enter {
+	from { opacity: 0; translate: 0 20px; scale: .82; }
+	to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+/* Ready-to-show current layer over the previous layer: no fade through black. */
+.ij-wp-media .ij-wp-slide.is-previous,
+.ij-glass-wallpaper .ij-glass-wallpaper__slide.is-previous {
+	opacity: 1;
+	z-index: 0;
+}
+.ij-wp-media .ij-wp-slide.is-active,
+.ij-glass-wallpaper .ij-glass-wallpaper__slide.is-active { z-index: 1; }
+.ij-wp-media .ij-wp-slide.is-transitioning,
+.ij-glass-wallpaper .ij-glass-wallpaper__slide.is-transitioning {
+	animation: ij-wallpaper-crossfade 1.1s ease both;
+}
+.ij-wp-media.ij-wp-anim--ken-burns .ij-wp-slide.is-transitioning,
+.ij-wp-media.ij-wp-anim--zoom-in .ij-wp-slide.is-transitioning {
+	animation: ij-wallpaper-crossfade 1.1s ease both, ij-wp-kenburns 14s ease-in-out infinite alternate;
+}
+.ij-wp-media.ij-wp-anim--zoom-out .ij-wp-slide.is-active {
+	animation: ij-wallpaper-zoomout 12s ease-out both;
+}
+.ij-wp-media.ij-wp-anim--zoom-out .ij-wp-slide.is-transitioning {
+	animation: ij-wallpaper-crossfade 1.1s ease both, ij-wallpaper-zoomout 12s ease-out both;
+}
+.ij-wp-media.ij-wp-anim--pan-left .ij-wp-slide.is-active { animation: ij-wallpaper-pan-left 14s ease-in-out infinite alternate; }
+.ij-wp-media.ij-wp-anim--pan-right .ij-wp-slide.is-active { animation: ij-wallpaper-pan-right 14s ease-in-out infinite alternate; }
+.ij-wp-media.ij-wp-anim--pan-left .ij-wp-slide.is-transitioning { animation: ij-wallpaper-crossfade 1.1s ease both, ij-wallpaper-pan-left 14s ease-in-out infinite alternate; }
+.ij-wp-media.ij-wp-anim--pan-right .ij-wp-slide.is-transitioning { animation: ij-wallpaper-crossfade 1.1s ease both, ij-wallpaper-pan-right 14s ease-in-out infinite alternate; }
+@keyframes ij-wallpaper-crossfade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ij-wallpaper-zoomout { from { transform: scale(1.12); } to { transform: scale(1.015); } }
+@keyframes ij-wallpaper-pan-left { from { transform: scale(1.12) translateX(3%); } to { transform: scale(1.12) translateX(-3%); } }
+@keyframes ij-wallpaper-pan-right { from { transform: scale(1.12) translateX(-3%); } to { transform: scale(1.12) translateX(3%); } }
+
+/* Pure wallpaper view is non-destructive and exits on Escape or navigation. */
+.ij-wp-pure-toggle {
+	position: absolute;
+	right: clamp(12px, 2vw, 32px);
+	bottom: clamp(28px, 4vh, 42px);
+	z-index: 30;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 11px 18px;
+	border: 1px solid rgba(226, 241, 245, .9);
+	border-radius: 999px;
+	background: rgba(255, 253, 247, .9);
+	color: #365f78;
+	font-weight: 750;
+	font-size: 13px;
+	box-shadow: 0 8px 24px rgba(35, 57, 74, .18);
+	backdrop-filter: blur(8px);
+}
+.ij-wp-pure-toggle:hover { background: #fffdf7; }
+.ij-wp-pure-toggle:focus-visible { outline: 3px solid #86b4d4; outline-offset: 3px; }
+html.ij-wallpaper-pure, html.ij-wallpaper-pure body { overflow: hidden !important; }
+html.ij-wallpaper-pure body { visibility: hidden; }
+html.ij-wallpaper-pure .ij-wp-hero--pure {
+	visibility: visible;
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100dvh;
+	min-height: 100dvh;
+	padding: 0;
+	z-index: 2147483000;
+	--ij-hero-scale: 1 !important;
+	--ij-hero-blur: none !important;
+}
+.ij-wp-hero--pure .ij-wp-center,
+.ij-wp-hero--pure .ij-wp-stickers,
+.ij-wp-hero--pure .ij-wp-scroll-cue,
+.ij-wp-hero--pure .ij-wp-waves,
+.ij-wp-hero--pure .ij-wp-bottom-fade,
+.ij-wp-hero--pure .ij-wp-dim,
+.ij-wp-hero--pure .ij-wp-paper-grain { display: none !important; }
+.ij-wp-hero--pure .ij-wp-backdrop { inset: 0; height: 100%; }
+.ij-wp-hero--pure .ij-wp-media .ij-wp-slide { animation: none !important; transform: none !important; }
+.ij-wp-hero--pure .ij-wp-pure-toggle { bottom: max(18px, env(safe-area-inset-bottom)); }
+.ij-wp-hero--pure .ij-wp-tools { top: max(18px, env(safe-area-inset-top)); }
+
+@media (max-width: 767px) {
+	.ij-wp-hero--aemeath-hero .ij-hero-card--aemeath { margin-bottom: 25px; }
+	.ij-wp-hero .ij-wp-pure-toggle { padding: 9px 12px; bottom: 18px; right: 12px; font-size: 12px; }
+	.ij-wp-hero--aemeath-hero .ij-wp-sticker.is-mobile-visible { top: 83% !important; }
+	.ij-wp-hero .ij-hero-social-tag { height: 47px; width: 34px; flex-basis: 34px; }
+}
+@media (max-height: 680px) and (min-width: 768px) {
+	.ij-wp-hero--aemeath-hero .ij-wp-sticker { width: min(7vw, 78px) !important; top: 89% !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.ij-wp-hero--enhanced .ij-hero-card,
+	.ij-wp-hero--enhanced .ij-hero-card *,
+	.ij-wp-hero--enhanced .ij-wp-sticker,
+	.ij-wp-media .ij-wp-slide,
+	.ij-glass-wallpaper .ij-glass-wallpaper__slide {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+/* Studio draws a stable final-frame preview, including the same paper palette. */
+.ij-wp-hero:not(.ij-wp-hero--enhanced) .ij-hero-card,
+.ij-wp-hero--static-preview .ij-wp-sticker img,
+.ij-wp-hero--static-preview .ij-wp-slide {
+	animation: none !important;
+}
+/* Isolate the postcard title on its own line. */
+.ij-wp-hero--aemeath-hero .ij-hero-identity { display:flex; justify-content:center; }
+
+html.ij-wallpaper-pure { scrollbar-gutter:auto !important; }
+html.ij-wallpaper-pure .ij-wp-hero--pure { width:100vw; }
+
+html.ij-wallpaper-pure :is(.ij-header-shell,.ij-stage,.ij-footer-shell,.mascot-root,#eysnter-langcore-mascot) { visibility:hidden !important; pointer-events:none !important; }
+
+/* Faithful, optional reference-glass cover. Derived from Aemeath's original
+ * non-holiday HomeWallpaperDecor; deliberately distinct from our paper card. */
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass {
+	width: min(calc(100vw - 2rem), 520px);
+	min-width: 0;
+	padding: 2.2rem 2.15rem .85rem;
+	border: 0;
+	border-radius: 10px 7px 12px 8px;
+	background: transparent;
+	box-shadow: none;
+	color: rgba(255,250,243,.96);
+	isolation: isolate;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass::before {
+	inset: 0;
+	z-index: -1;
+	border: 1px dashed rgba(255,246,219,.2);
+	border-radius: 10px 7px 12px 8px;
+	background: rgba(255,250,243,var(--ij-hero-card-opacity,.16));
+	box-shadow: 0 22px 54px rgba(17,17,25,.2), 0 7px 20px rgba(17,17,25,.12), 0 0 26px rgba(17,17,25,.08), inset 0 1px 0 rgba(255,255,255,.1);
+	-webkit-backdrop-filter: blur(2px) saturate(1.02);
+	backdrop-filter: blur(2px) saturate(1.02);
+	transform: rotate(-.45deg);
+}
+.ij-wp-hero--reference-glass .ij-hero-card--reference-glass .ij-hero-tape {
+	top: -10px;
+	width: 84px;
+	height: 20px;
+	border-radius: 0;
+	background: repeating-linear-gradient(-45deg,rgba(255,244,184,.82) 0 5px,rgba(239,206,111,.82) 5px 10px);
+	box-shadow: 0 2px 5px rgba(41,33,25,.12);
+	transform: translateX(-50%) rotate(.6deg);
+}
+.ij-wp-hero--reference-glass .ij-hero-card--reference-glass .ij-hero-avatar-wrap {
+	width: 64px;
+	height: 64px;
+	margin: 0 auto;
+}
+.ij-wp-hero--reference-glass .ij-hero-card--reference-glass .ij-hero-avatar-round {
+	width: 64px;
+	height: 64px;
+	border: 1px solid rgba(255,255,255,.78);
+	border-radius: 15px;
+	background: rgba(255,255,255,.82);
+	box-shadow: 0 6px 16px rgba(23,26,36,.18);
+}
+.ij-wp-hero--reference-glass .ij-hero-avatar-buddy {
+	top: -.65rem;
+	left: calc(100% - .95rem);
+	right: auto;
+	bottom: auto;
+	width: 78px;
+	max-width: none;
+	transform: translate(-7px,-3px);
+	filter: drop-shadow(0 5px 7px rgba(28,22,28,.25));
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-identity {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: .45rem;
+	margin: .78rem 0 .3rem;
+	font-size: .76rem;
+	font-weight: 700;
+	letter-spacing: .04em;
+	color: rgba(255,250,243,.96);
+	text-shadow: 0 1px 8px rgba(23,17,20,.35);
+}
+.ij-wp-hero--reference-glass .ij-hero-identity::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	background: #f2b3bf;
+	box-shadow: 0 0 0 2px rgba(255,255,255,.1);
+	transform: rotate(15deg);
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-title {
+	margin: 0;
+	padding: 0;
+	font-size: clamp(2.1rem,4.2vw,3.35rem);
+	font-weight: 750;
+	line-height: 1;
+	letter-spacing: -.035em;
+	color: #fff1d0;
+	background: none;
+	text-shadow: -.025em -.025em 0 rgba(119,38,13,.78), .025em -.025em 0 rgba(119,38,13,.78), -.025em .025em 0 rgba(119,38,13,.78), .025em .025em 0 rgba(119,38,13,.78), 0 2px 0 rgba(119,38,13,.68), 0 4px 10px rgba(33,12,12,.44), 0 0 16px rgba(255,197,91,.3);
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-bio {
+	max-width: 34rem;
+	margin: .75rem auto 0;
+	font-size: .92rem;
+	line-height: 1.6;
+	color: rgba(255,247,236,.92);
+	text-shadow: 0 2px 8px rgba(18,17,22,.36);
+}
+.ij-wp-hero--reference-glass .ij-hero-pills {
+	gap: .35rem 1.05rem;
+	margin-top: 1.1rem;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-pill {
+	position: relative;
+	padding: .15rem .1rem .22rem;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: rgba(255,249,239,.94) !important;
+	font-size: .78rem;
+	font-weight: 650;
+	line-height: 1;
+	text-shadow: 0 1px 7px rgba(18,17,22,.32);
+}
+.ij-wp-hero--reference-glass .ij-hero-pill::after {
+	position: absolute;
+	inset: auto .1rem -.28rem;
+	height: .46rem;
+	content: "";
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='8' viewBox='0 0 18 8'%3E%3Cpath d='M0 4C1.5 1.1 3 1.1 4.5 4S7.5 6.9 9 4S12 1.1 13.5 4S16.5 6.9 18 4' fill='none' stroke='%23f2b3bf' stroke-linecap='round' stroke-width='3.2' opacity='.8'/%3E%3Cpath d='M0 3.5C1.5 1.1 3 1.1 4.5 3.5S7.5 5.9 9 3.5S12 1.1 13.5 3.5S16.5 5.9 18 3.5' fill='none' stroke='%23fff9ef' stroke-linecap='round' stroke-width='1.55'/%3E%3C/svg%3E") repeat-x left center / 18px 8px;
+	pointer-events: none;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-pill:hover {
+	background: transparent;
+	color: #fff !important;
+	text-shadow: 0 2px 10px rgba(255,224,198,.28);
+}
+.ij-wp-hero--reference-glass .ij-hero-social-tag {
+	clip-path: none;
+	width: 35px;
+	height: 48px;
+	flex-basis: 35px;
+	padding: 10px 7px 6px;
+	border-radius: 2px;
+}
+.ij-wp-hero--reference-glass .ij-hero-social-tag[data-social-brand*="rss"],
+.ij-wp-hero--reference-glass .ij-hero-social-tag[aria-label="RSS"] {
+	--ij-tag-bg: #ee98ae;
+	--ij-tag-ink: #8e4254;
+}
+.ij-wp-reference-decor {
+	position: absolute;
+	z-index: 2;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	filter: drop-shadow(0 7px 10px rgba(28,22,28,.27));
+}
+.ij-wp-reference-decor:active { cursor: grabbing; }
+.ij-wp-reference-decor img { display:block; width:100%; height:auto; pointer-events:none; }
+.ij-wp-reference-decor--left { left: 1%; top: 0; width: 105px; transform: rotate(-3deg); }
+.ij-wp-reference-decor--right { right: 2.5%; top: 21%; width: 112px; transform: rotate(3deg); }
+.ij-wp-reference-note {
+	position: absolute;
+	right: -42px;
+	bottom: -28px;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	width: 84px;
+	min-height: 63px;
+	padding: 14px 9px 9px;
+	background: #fff1a8;
+	color: #6a5430;
+	font-size: .7rem;
+	font-weight: 700;
+	line-height: 1.35;
+	box-shadow: 4px 6px 12px rgba(45,36,29,.2);
+	transform: rotate(4deg);
+}
+.ij-wp-reference-note::before {
+	position: absolute;
+	top: -7px;
+	left: 50%;
+	width: 42px;
+	height: 13px;
+	content: "";
+	background: repeating-linear-gradient(-45deg,rgba(135,193,163,.75) 0 5px,rgba(177,220,187,.74) 5px 10px);
+	transform: translateX(-50%) rotate(4deg);
+}
+.ij-wp-reference-note img { display:block; width: 100%; height:auto; }
+.ij-wp-hero--enhanced .ij-wp-reference-decor { animation: ij-wallpaper-reference-decor-enter 760ms var(--ij-hero-ease) 680ms backwards; }
+.ij-wp-hero--enhanced .ij-wp-reference-decor--right { animation-delay: 735ms; }
+.ij-wp-hero--enhanced .ij-wp-reference-note { animation: ij-wallpaper-reference-note-enter 680ms var(--ij-hero-ease) 490ms backwards; }
+@keyframes ij-wallpaper-reference-decor-enter { from { opacity:0; scale:.82; } to { opacity:1; scale:1; } }
+@keyframes ij-wallpaper-reference-note-enter { from { opacity:0; translate:0 -14px; scale:.86; } to { opacity:1; translate:0 0; scale:1; } }
+
+/* Reference character row sits above the wave strip, without changing the hero
+ * or body layout. Each location can still be independently dragged. */
+.ij-wp-hero--reference-stickers .ij-wp-stickers { z-index: 11; }
+.ij-wp-hero--reference-stickers .ij-wp-sticker img { animation: none; }
+.ij-wp-hero--reference-stickers .ij-wp-sticker { filter: drop-shadow(0 3px 5px rgba(28,22,28,.20)); }
+.ij-wp-hero--reference-glass .ij-wp-scroll-cue {
+	background: transparent;
+	border: 0;
+	backdrop-filter: none;
+	bottom: 9.5%;
+}
+.ij-wp-hero--reference-glass .ij-wp-scroll-cue__chev { font-size: 43px; line-height: 1; }
+
+/* Lightweight CSS petals: one decorative layer, deterministic SSR positions,
+ * no canvas/WebGL, image requests or audio. */
+.ij-wp-petals { position:absolute; inset:0; overflow:hidden; z-index:3; pointer-events:none; }
+.ij-wp-petals i {
+	position:absolute;
+	top:-25px;
+	width:var(--ij-petal-size,12px);
+	height:calc(var(--ij-petal-size,12px)*.7);
+	border-radius: 90% 10% 75% 35% / 75% 20% 80% 45%;
+	background: linear-gradient(125deg,rgba(255,244,248,.82),rgba(248,166,185,.57));
+	box-shadow: inset 0 0 2px rgba(255,255,255,.45);
+	opacity:.63;
+	animation: ij-wallpaper-petal linear infinite;
+	will-change: transform;
+}
+@keyframes ij-wallpaper-petal {
+	0% { transform: translate3d(0,-2vh,0) rotate(0deg); opacity:0; }
+	10% { opacity:.63; }
+	48% { transform: translate3d(calc(var(--ij-petal-drift)*.38),48vh,0) rotate(150deg); }
+	95% { opacity:.5; }
+	100% { transform: translate3d(var(--ij-petal-drift),106vh,0) rotate(340deg); opacity:0; }
+}
+.ij-wp-hero--pure .ij-wp-petals { display:none!important; }
+@media (min-width:768px) and (max-width:1199px) {
+	html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass {
+		width:min(calc(100vw - 1.5rem),440px);
+		padding:1.65rem 1.45rem .85rem;
+	}
+	html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-title {font-size:clamp(1.85rem,5.5vw,2.8rem);}
+	.ij-wp-reference-decor--left {width:85px;}
+	.ij-wp-reference-decor--right {width:90px;}
+}
+@media (max-width:767px) {
+	html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass {
+		width:min(calc(100vw - 2rem),360px);
+		padding:1.7rem 1rem .85rem;
+	}
+	html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-title {font-size:clamp(1.95rem,10vw,2.6rem);}
+	html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-bio {font-size:.84rem; margin-top:.6rem;}
+	.ij-wp-reference-decor--left {width:64px; left:0; top:-6px;}
+	.ij-wp-reference-decor--right {width:65px; right:0; top:13px;}
+	.ij-wp-reference-note {width:65px; min-height:49px; right:-3px; bottom:-34px; padding:9px 4px 4px;font-size:10px;}
+	.ij-wp-hero--reference-stickers .ij-wp-sticker.is-mobile-visible {top:90% !important;width:62px !important;}
+	.ij-wp-hero--reference-glass .ij-hero-pills {gap:.35rem .72rem;}
+	.ij-wp-petals i:nth-child(n+13) {display:none;}
+}
+@media (max-height:680px) and (min-width:768px) {
+	.ij-wp-hero--reference-stickers .ij-wp-sticker {top:91%!important;}
+}
+@media (prefers-reduced-motion:reduce) {
+	.ij-wp-hero .ij-wp-reference-decor, .ij-wp-hero .ij-wp-reference-note,
+	.ij-wp-hero .ij-wp-cursor {animation:none!important;}
+	.ij-wp-petals {display:none;}
+}
+/* Visitor controls are independent of saved site appearance. */
+.ij-wp-hero .ij-wp-media {filter: blur(calc(var(--ij-wp-background-blur,0px) + var(--ij-wp-scroll-blur,0px)));}
+.ij-wp-hero {--ij-hero-blur: blur(0px);}
+.ij-wp-hero--pure {--ij-hero-blur: blur(0px)!important;--ij-wp-background-blur:0px!important;--ij-wp-scroll-blur:0px!important;}
+.ij-wp-hero--aemeath-hero:not(.ij-wp-hero--reference-glass) .ij-hero-card--aemeath {
+	background-color:color-mix(in srgb,#fffbef calc(var(--ij-hero-card-opacity,1)*100%),transparent);
+}
+html.dark .ij-wp-hero--aemeath-hero:not(.ij-wp-hero--reference-glass) .ij-hero-card--aemeath {
+	background-color:color-mix(in srgb,#303d45 calc(var(--ij-hero-card-opacity,1)*100%),transparent);
+}
+.ij-wp-hero--journal-hero .ij-hero-card--journal::before {
+	background: rgba(30,25,22,var(--ij-hero-card-opacity,.3));
+}
+/* Glass is the quiet alternative to the journal postcard. Keep its dimensions,
+   artwork, interactive links and entrance motion; use the native Island tokens. */
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass {
+ color:var(--ij-ink-strong);border-radius:22px;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-card--reference-glass::before {
+ border:1px solid color-mix(in srgb,var(--ij-paper) 80%,transparent);border-radius:22px;
+ background:color-mix(in srgb,var(--ij-paper) calc(var(--ij-hero-card-opacity,.62)*100%),transparent);
+ box-shadow:0 12px 44px #24201e35;
+ backdrop-filter:blur(12px) saturate(1.08);-webkit-backdrop-filter:blur(12px) saturate(1.08);
+ transform:none;
+}
+.ij-wp-hero--reference-glass :is(.ij-hero-tape,.ij-wp-reference-decor,.ij-wp-reference-note){display:none;}
+.ij-wp-hero--reference-glass .ij-hero-card--reference-glass .ij-hero-avatar-round {
+ border:2px solid var(--ij-paper);border-radius:50%;background:var(--ij-paper);
+ box-shadow:0 2px 8px #2c201e22;
+}
+.ij-wp-hero--reference-glass .ij-hero-avatar-buddy{width:42px;top:auto;bottom:-3px;left:calc(100% - 15px);transform:rotate(5deg);}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-identity {
+ color:var(--ij-ink-strong);text-shadow:none;letter-spacing:0;
+}
+.ij-wp-hero--reference-glass .ij-hero-identity::before{
+ border-radius:50%;background:var(--ij-mint);box-shadow:0 0 0 2px var(--ij-mint-soft);transform:none;
+}
+.ij-wp-hero--reference-glass .ij-hero-identity .ij-hero-days{
+ color:var(--ij-ink-strong);background:color-mix(in srgb,var(--ij-paper) 82%,transparent);padding:2px 8px;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-title {
+ color:var(--ij-ink-strong);font-weight:800;letter-spacing:0;line-height:1.16;
+ text-shadow:0 1px 6px color-mix(in srgb,var(--ij-paper) 55%,transparent);background:none;
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-bio {
+ color:var(--ij-ink-strong);text-shadow:0 1px 3px color-mix(in srgb,var(--ij-paper) 55%,transparent);
+}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-pill{
+ padding:6px 8px;border-radius:999px;border:1px solid var(--ij-border);
+ color:var(--ij-ink-strong)!important;background:color-mix(in srgb,var(--ij-paper) 90%,transparent);
+ text-shadow:none;line-height:1.2;gap:3px;
+}
+.ij-wp-hero--reference-glass .ij-hero-pill::after{display:none;}
+.ij-wp-hero--reference-glass .ij-hero-pills{gap:6px;margin-top:1rem;}
+html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-pill:hover{
+ background:var(--ij-mint-soft);color:var(--ij-ink-strong)!important;border-color:var(--ij-mint);text-shadow:none;
+}
+.ij-wp-hero--reference-glass .ij-hero-social-tag{
+ clip-path:none;border:1px solid var(--ij-border);border-top:0;border-radius:0 0 9px 9px;
+ box-shadow:0 2px 5px #4e43241a;
+ background:color-mix(in srgb,var(--ij-tag-bg) 35%,var(--ij-paper));height:38px;padding:3px 6px 6px;
+}
+.ij-wp-hero--reference-glass .ij-wp-sticker img{scale:.84;}
+.ij-wp-pure-toggle{
+ background:var(--ij-paper);color:var(--ij-ink-strong);border-color:var(--ij-border);box-shadow:var(--ij-shadow-card);
+}
+.ij-wp-pure-toggle:hover{background:var(--ij-mint-soft);border-color:var(--ij-mint);}
+.ij-wp-pure-toggle:focus-visible{outline-color:var(--ij-mint);}
+@media(max-width:767px){
+ html[data-site-theme="island-journal"] .ij-wp-hero--reference-glass .ij-hero-pill{padding:5px 6px;font-size:11px;}
+ .ij-wp-hero--reference-glass .ij-hero-pills{gap:4px;}
+ .ij-wp-hero--reference-glass .ij-hero-avatar-buddy{width:36px;}
+}
+html[data-site-theme="island-journal"].dark .ij-wp-hero--reference-glass .ij-hero-social-tag{color:var(--ij-ink-strong)!important;}

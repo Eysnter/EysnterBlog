@@ -43,7 +43,7 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 
 const GROUPS = {
  theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion",
- island:"accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor chartTooltipMode",
+ island:"postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle",
  banner:"desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
  layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar dashboardDemoData",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
@@ -104,8 +104,8 @@ function pageWidgets(value:unknown):PublicAppearance{
  const result:PublicAppearance={};
  for(const key of SCOPE_KEYS){
   const scope=object(object(value)[key]); if(!Object.keys(scope).length)continue;
-  const pair:PublicAppearance={};
-  for(const col of ["left","right"]){
+  const pair:PublicAppearance=scope.clockPlacementVersion===1?{clockPlacementVersion:1}:{};
+  for(const col of ["left","right","center"]){
    if(!Array.isArray(scope[col]))continue;
    pair[col]=(scope[col] as unknown[]).slice(0,40).flatMap(row=>{
     const v=object(row),id=token(v.id);if(!id)return [];
@@ -115,7 +115,7 @@ function pageWidgets(value:unknown):PublicAppearance{
     const customTitle=plainString(v.customTitle,40).trim();
     const surfaceStyle=v.surfaceStyle==="glass"||v.surfaceStyle==="borderless"||v.surfaceStyle==="flat"?v.surfaceStyle:undefined;
     const chartTooltipMode=v.chartTooltipMode==="docked"||v.chartTooltipMode==="floating"||v.chartTooltipMode==="corner"||v.chartTooltipMode==="smart"?v.chartTooltipMode:undefined;
-    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{})}];
+    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{}),...(id==='island-clock'&&['digital','analog','flip','lcd'].includes(String(v.clockStyle))?{clockStyle:v.clockStyle}:{})}];
    });
   }
   if(Array.isArray(pair.left)&&Array.isArray(pair.right))result[key]=pair;
@@ -143,6 +143,10 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
   }
   if(Object.keys(clean).length)result[group]=clean;
  }
+ if(Object.hasOwn(object(source.island),"fonts")){
+   const islandFonts=projectAppearanceDraft({fonts:object(source.island).fonts}).fonts;
+   if(islandFonts)result.island={...object(result.island),fonts:islandFonts};
+ }
  if(Object.hasOwn(source,"pageWidgets"))result.pageWidgets=pageWidgets(source.pageWidgets);
  if(Object.hasOwn(source,"islandPageWidgets"))result.islandPageWidgets=pageWidgets(source.islandPageWidgets);
  if(Array.isArray(source.customWidgets)){
@@ -153,16 +157,16 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
    return [{id,name,kind,content:plainString(w.content,2000),imageUrl:asset(w.imageUrl),targetDate:/^\d{4}-\d{2}-\d{2}$/.test(plainString(w.targetDate,16))?plainString(w.targetDate,16):"",linkText:plainString(w.linkText,40)}];
   });
  }
- if(Object.hasOwn(object(source.layout),"centerCardBackgrounds")) {
-   result.layout={...object(result.layout),centerCardBackgrounds:Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(object(source.layout).centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:widgetCardBg(bg);return clean?[[id,clean]]:[]}))};
- }
- if(Array.isArray(object(source.layout).dashboardSections)){
-  const allowed=new Set(["metrics","trend","rhythm","activity","donuts","map"]);
-  const cleanSections=(object(source.layout).dashboardSections as unknown[]).slice(0,10).flatMap(entry=>{
-   const s=object(entry),id=token(s.id);
-   return id&&allowed.has(id)?[{id,visible:s.visible!==false}]:[];
-  });
-  if(cleanSections.length)result.layout={...object(result.layout),dashboardSections:cleanSections};
+ for(const branch of ["layout","island"] as const){
+   const group=object(source[branch]);
+   if(Object.hasOwn(group,"centerCardBackgrounds")){
+     result[branch]={...object(result[branch]),centerCardBackgrounds:Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(group.centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:widgetCardBg(bg);return clean?[[id,clean]]:[]}))};
+   }
+   if(Array.isArray(group.dashboardSections)){
+     const allowed=new Set(["metrics","trend","rhythm","activity","donuts","map"]);
+     const cleanSections=group.dashboardSections.slice(0,10).flatMap(entry=>{const s=object(entry),id=token(s.id);return id&&allowed.has(id)?[{id,visible:s.visible!==false}]:[]});
+     if(cleanSections.length)result[branch]={...object(result[branch]),dashboardSections:cleanSections};
+   }
  }
  return result;
 }

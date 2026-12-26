@@ -366,7 +366,7 @@ export default function DiaryEdit() {
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 required
-                placeholder="请输入标题或摘要（动态页按 Shirone 规范直接渲染正文）"
+                placeholder="标题或摘要"
               />
             </div>
 
@@ -398,11 +398,11 @@ export default function DiaryEdit() {
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onPaste={handlePaste}
-                placeholder="支持 Markdown（图片、表格、代码块、公式）与 Shirone 增强语法（:::note、:::file-tree、:::code-tree、||剧透|| 等）"
+                placeholder="支持 Markdown 与 :::note、:::file-tree、:::code-tree、||剧透|| 等"
                 style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', lineHeight: 1.65 }}
                 required
               />
-              <p className="wc-help">提示：可直接拖拽或粘贴图片到正文，也可在下方「配图画廊」管理 Shirone 多图网格</p>
+              <p className="wc-help">可拖入或粘贴图片，也可在下方画廊管理配图。</p>
             </div>
 
             {/* Shirone 配图画廊编辑器：展示每张图片的缩略图、可编辑直链和说明 */}

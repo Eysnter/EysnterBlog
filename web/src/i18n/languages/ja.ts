@@ -23,6 +23,9 @@ export const ja: Translation = {
 	[Key.archiveGroupCategory]: "カテゴリ別",
 	[Key.archiveGroupTag]: "タグ別",
 	[Key.search]: "検索",
+	[Key.searchLoading]: "検索中…",
+	[Key.searchNoResults]: "該当する記事がありません",
+	[Key.searchUnavailable]: "検索できません。もう一度お試しください。",
 	[Key.clear]: "クリア",
 
 	[Key.friends]: "フレンド",

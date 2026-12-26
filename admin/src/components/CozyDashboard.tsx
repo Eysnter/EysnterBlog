@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { publicBlogHref } from '../utils/publicBlogNavigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -26,12 +27,14 @@ import {
   Clock,
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Service, MdService } from '../services';
+import { Service } from '../services';
 import type { MDFile } from '../services/models/MDFile';
 import { readVisitSummary } from '../services/visitAnalyticsApi';
 import { siteStatsApi, type SiteStatsOverview } from '../services/siteStatsApi';
 import { getCurrentUser } from '../utils/auth';
-import { getAuthToken } from '../config/api';
+import { API_BASE_URL, getAuthToken } from '../config/api';
+import { listAdminArticles } from '../services/articleListApi';
+import { localDayKey as toDayKey, shanghaiDayKey, articleDashboardCounts, countOrNull, publishPercentage, dashboardNumber as metric, calendarMayBeIncomplete } from '../utils/dashboardData';
 import { useToast } from './useToast';
 import type { User } from '../services/models/User';
 import { PaperCatEmptySvg, StampBlossomSvg, StampSparkleSvg } from './CozyIcons';
@@ -44,8 +47,8 @@ interface MemoItem {
 }
 
 interface CommentSummary {
-  total: number;
-  pending: number;
+  total: number | null;
+  pending: number | null;
 }
 
 interface ChartPoint {
@@ -56,9 +59,9 @@ interface ChartPoint {
 
 const MEMO_STORAGE_KEY = 'eysnter-cozy-desk-memos-v1';
 const DEFAULT_MEMOS: MemoItem[] = [
-  { id: 'm1', text: '去「评论与留言」看看访客有没有新留下的脚印', done: false },
-  { id: 'm2', text: '写一篇新的生活记录或技术笔记并点亮本月日历', done: false },
-  { id: 'm3', text: '在「装扮工坊」挑一套喜欢的页面组件背景', done: false },
+  { id: 'm1', text: '查看评论与留言', done: false },
+  { id: 'm2', text: '写一篇生活或技术笔记', done: false },
+  { id: 'm3', text: '挑选组件背景', done: false },
 ];
 
 const QUICK_ENTRIES = [
@@ -72,21 +75,11 @@ const QUICK_ENTRIES = [
 
 function getGreeting(): { text: string; sub: string } {
   const h = new Date().getHours();
-  if (h < 6) return { text: '夜深了', sub: '书桌台灯还亮着，打理完记得早点休息。' };
-  if (h < 11) return { text: '早安', sub: '泡一杯热饮，从容开启今天的创作与整理。' };
-  if (h < 14) return { text: '午安', sub: '午休片刻，看看小站今天来了哪些朋友。' };
-  if (h < 18) return { text: '下午好', sub: '光线柔和，适合打磨文章或给页面换新装。' };
-  return { text: '晚上好', sub: '安静的夜晚最适合整理灵感与回复留言。' };
-}
-
-function toDayKey(dateStr?: string | null): string {
-  if (!dateStr) return '';
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(dateStr);
-  if (m) return m[1];
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  if (h < 6) return { text: '夜深了', sub: '早点休息。' };
+  if (h < 11) return { text: '早安', sub: '从容开启今天。' };
+  if (h < 14) return { text: '午安', sub: '看看今天的来访。' };
+  if (h < 18) return { text: '下午好', sub: '享受午后创作。' };
+  return { text: '晚上好', sub: '整理灵感，回复留言。' };
 }
 
 export default function CozyDashboard() {
@@ -95,9 +88,9 @@ export default function CozyDashboard() {
   const [overview, setOverview] = useState<SiteStatsOverview | null>(null);
   const [recentFiles, setRecentFiles] = useState<MDFile[]>([]);
   const [allStampDays, setAllStampDays] = useState<Map<string, Array<{ title: string; kind: 'post' | 'diary' }>>>(new Map());
-  const [counts, setCounts] = useState({ posts: 0, publishedPosts: 0, diaries: 0, links: 0, pendingApps: 0 });
-  const [commentStats, setCommentStats] = useState<CommentSummary>({ total: 0, pending: 0 });
-  const [todayVisitors, setTodayVisitors] = useState<number>(0);
+  const [counts, setCounts] = useState<{posts:number|null;publishedPosts:number|null;diaries:number|null;links:number|null;pendingApps:number|null}>({posts:null,publishedPosts:null,diaries:null,links:null,pendingApps:null});
+  const [commentStats, setCommentStats] = useState<CommentSummary>({ total: null, pending: null });
+  const [todayVisitors, setTodayVisitors] = useState<number | null>(null);
   const [chartRows, setChartRows] = useState<ChartPoint[]>([]);
   const [leftTab, setLeftTab] = useState<'calendar' | 'trend'>('calendar');
   const [trendDays, setTrendDays] = useState<7 | 30>(30);
@@ -106,8 +99,12 @@ export default function CozyDashboard() {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
-  const [selectedDay, setSelectedDay] = useState<string>(() => toDayKey(new Date().toISOString()));
+  const [selectedDay, setSelectedDay] = useState<string>(() => toDayKey(new Date()));
   const [loading, setLoading] = useState(true);
+  const loadLock=useRef(false);
+  const [recentFailed,setRecentFailed]=useState(false);
+  const [trendStatus,setTrendStatus]=useState<"pending"|"ready"|"disabled"|"error">("pending");
+  const [calendarScope,setCalendarScope]=useState<{posts:string[]|null;postTotal:number|null;diaries:string[]|null;diaryTotal:number|null}>({posts:null,postTotal:null,diaries:null,diaryTotal:null});
 
   const [memos, setMemos] = useState<MemoItem[]>(() => {
     try {
@@ -135,85 +132,62 @@ export default function CozyDashboard() {
   };
 
   const loadAll = async () => {
-    setLoading(true);
+    if(loadLock.current)return false;loadLock.current=true;setLoading(true);
     const token = getAuthToken();
     const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
     try {
+      // Global article stats and a bounded creation-date calendar sample come
+      // from the same metadata-only catalog. Recent edited posts use their own
+      // server-side sort; private owner diaries use the existing owner scope.
       const results = await Promise.allSettled([
-        getCurrentUser().catch(() => null),
-        MdService.listMdFilesApiV1MdFilesGet(0, 80).catch(() => ({ total: 0, files: [] })),
-        Service.getDiariesApiV1DiariesGet(0, 40).catch(() => ({ total: 0, diaries: [] })),
-        Service.getLinksApiV1LinksGet(null, null, null, 0, 200).catch(() => []),
-        siteStatsApi.getOverview().catch(() => null),
-        readVisitSummary(30).catch(() => null),
-        axios.get('/api/v1/comments', { params: { limit: 1 }, headers: authHeaders, withCredentials: true }).catch(() => null),
-        axios.get('/api/v1/links/applications', { params: { status: 'pending' }, headers: authHeaders, withCredentials: true }).catch(() => null),
+        getCurrentUser(),
+        listAdminArticles({skip:0,limit:100,sort:"created-desc"}),
+        Service.getDiariesApiV1DiariesGet(0,40,false),
+        axios.get(API_BASE_URL+'/api/v1/links/list',{params:{category:"friend",include_inactive:true,page:1,size:1},headers:authHeaders,withCredentials:true}),
+        siteStatsApi.getUptime(),
+        readVisitSummary(30),
+        axios.get(API_BASE_URL+'/api/v1/comments',{params:{page_size:1},headers:authHeaders,withCredentials:true}),
+        axios.get(API_BASE_URL+'/api/v1/links/applications',{params:{status:"pending",limit:1},headers:authHeaders,withCredentials:true}),
+        listAdminArticles({skip:0,limit:5,sort:"updated-desc"}),
       ]);
-
-      if (results[0].status === 'fulfilled' && results[0].value) setUser(results[0].value);
-
-      const mdRes = results[1].status === 'fulfilled' ? results[1].value : { total: 0, files: [] };
-      const files = mdRes.files || [];
-      setRecentFiles(files.slice(0, 5));
-
-      const diaryRes = results[2].status === 'fulfilled'
-        ? (results[2].value as { total?: number; diaries?: Array<{ title?: string; created_at?: string }> })
-        : {};
-      const diaries = Array.isArray(diaryRes?.diaries) ? diaryRes.diaries : [];
-
-      const linksArr = results[3].status === 'fulfilled' && Array.isArray(results[3].value) ? results[3].value : [];
-      const appsRes = results[7].status === 'fulfilled' ? results[7].value : null;
-      const pendingApps = Array.isArray(appsRes?.data)
-        ? appsRes.data.length
-        : Array.isArray(appsRes?.data?.items)
-          ? appsRes.data.items.length
-          : 0;
-
-      setCounts({
-        posts: mdRes.total || files.length,
-        publishedPosts: files.filter((f) => f.published).length,
-        diaries: diaryRes?.total || diaries.length,
-        links: linksArr.length,
-        pendingApps,
-      });
-
-      if (results[4].status === 'fulfilled') setOverview(results[4].value);
-
-      if (results[5].status === 'fulfilled' && results[5].value?.enabled) {
-        const trend = results[5].value.trend || [];
-        setTodayVisitors(trend.at(-1)?.visitors ?? 0);
-        setChartRows(
-          trend.map((item) => ({
-            name: item.date.slice(5),
-            visitors: item.visitors,
-            pageviews: item.pageviews,
-          })),
-        );
+      if(results[0].status==="fulfilled")setUser(results[0].value);
+      const mdRes=results[1].status==="fulfilled"?results[1].value:null;
+      const recentRes=results[8].status==="fulfilled"?results[8].value:null;
+      const files=Array.isArray(mdRes?.files)?mdRes.files:null;
+      setRecentFiles(Array.isArray(recentRes?.files)?recentRes.files:[]);
+      setRecentFailed(!Array.isArray(recentRes?.files));
+      const diaryRes=results[2].status==="fulfilled"?results[2].value:null;
+      const diaries=Array.isArray(diaryRes?.diaries)?diaryRes.diaries:null;
+      const linksRes=results[3].status==="fulfilled"?results[3].value.data:null;
+      const appsRes=results[7].status==="fulfilled"?results[7].value.data:null;
+      const articleCounts=articleDashboardCounts(mdRes??recentRes);
+      const diaryTotal=countOrNull(diaryRes?.total);
+      const actualCounts={...articleCounts,diaries:diaryTotal,links:countOrNull(linksRes?.total),pendingApps:countOrNull(appsRes?.pending_count)};
+      setCounts(actualCounts);
+      const runtime=results[4].status==="fulfilled"?results[4].value:null;
+      const uptime=runtime&&countOrNull(runtime.uptime_days)!==null?runtime:null;
+      setOverview(uptime);
+      const summary=results[5].status==="fulfilled"?results[5].value:null;
+      setTrendStatus(summary?(summary.enabled?"ready":"disabled"):"error");
+      setTodayVisitors(summary?.enabled ? summary.trend.find(point=>point.date===shanghaiDayKey(new Date()))?.visitors??null : null);
+      setChartRows(summary?.enabled ? summary.trend.map(item=>({name:item.date.slice(5),visitors:item.visitors,pageviews:item.pageviews})) : []);
+      const comments=results[6].status==="fulfilled"?results[6].value.data?.counts:null;
+      const actualComments={total:countOrNull(comments?.total),pending:countOrNull(comments?.pending)};
+      setCommentStats(actualComments);
+      const stampMap=new Map<string,Array<{title:string;kind:"post"|"diary"}>>();
+      for(const f of files??[]){
+        const k=toDayKey(f.created_at||f.updated_at);if(!k)continue;
+        const arr=stampMap.get(k)||[];arr.push({title:f.title||f.original_filename||"文章",kind:"post"});stampMap.set(k,arr);
       }
-
-      if (results[6].status === 'fulfilled' && results[6].value?.data?.counts) {
-        const c = results[6].value.data.counts;
-        setCommentStats({ total: Number(c.total || 0), pending: Number(c.pending || 0) });
-      }
-
-      const stampMap = new Map<string, Array<{ title: string; kind: 'post' | 'diary' }>>();
-      for (const f of files) {
-        const k = toDayKey(f.created_at || f.updated_at);
-        if (!k) continue;
-        const arr = stampMap.get(k) || [];
-        arr.push({ title: f.title || f.original_filename || '文章', kind: 'post' });
-        stampMap.set(k, arr);
-      }
-      for (const d of diaries) {
-        const k = toDayKey(d.created_at);
-        if (!k) continue;
-        const arr = stampMap.get(k) || [];
-        arr.push({ title: d.title || '日常随笔', kind: 'diary' });
-        stampMap.set(k, arr);
+      for(const d of diaries??[]){
+        const k=toDayKey(d.created_at);if(!k)continue;
+        const arr=stampMap.get(k)||[];arr.push({title:d.title||"日常随笔",kind:"diary"});stampMap.set(k,arr);
       }
       setAllStampDays(stampMap);
+      setCalendarScope({posts:files?.map(f=>toDayKey(f.created_at||f.updated_at))??null,postTotal:countOrNull(mdRes?.total),diaries:diaries?.map(d=>toDayKey(d.created_at))??null,diaryTotal});
+      return results.every(result=>result.status==="fulfilled")&&Object.values(actualCounts).every(value=>value!==null)&&actualComments.total!==null&&actualComments.pending!==null&&!!summary&&!!uptime;
     } finally {
-      setLoading(false);
+      loadLock.current=false;setLoading(false);
     }
   };
 
@@ -224,10 +198,10 @@ export default function CozyDashboard() {
   const greeting = getGreeting();
 
   // BloomTasks 进度环数据（公开率与待办完成度）
-  const publishPercent = counts.posts > 0 ? Math.min(100, Math.round((counts.publishedPosts / counts.posts) * 100)) : 100;
+  const publishPercent = publishPercentage(counts.posts,counts.publishedPosts);
   const ringRadius = 28;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference * (1 - publishPercent / 100);
+  const ringOffset = ringCircumference * (1 - (publishPercent??0) / 100);
 
   const calendarCells = useMemo(() => {
     const { year, month } = calMonth;
@@ -243,8 +217,9 @@ export default function CozyDashboard() {
     return cells;
   }, [calMonth]);
 
-  const todayKey = toDayKey(new Date().toISOString());
+  const todayKey = toDayKey(new Date());
   const selectedStamps = allStampDays.get(selectedDay) || [];
+  const incompleteCalendar=calendarMayBeIncomplete(selectedDay,calendarScope.posts,calendarScope.postTotal)||calendarMayBeIncomplete(selectedDay,calendarScope.diaries,calendarScope.diaryTotal);
 
   const handleAddMemo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,11 +252,11 @@ export default function CozyDashboard() {
     }
   };
 
-  const shiftMonth = (delta: number) => {
-    setCalMonth((prev) => {
-      const d = new Date(prev.year, prev.month + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
-    });
+  const shiftMonth=(delta:number)=>{
+    const date=new Date(calMonth.year,calMonth.month+delta,1);
+    const day=Math.min(Number(selectedDay.slice(-2))||1,new Date(date.getFullYear(),date.getMonth()+1,0).getDate());
+    setCalMonth({year:date.getFullYear(),month:date.getMonth()});
+    setSelectedDay(toDayKey(new Date(date.getFullYear(),date.getMonth(),day)));
   };
 
   return (
@@ -297,15 +272,15 @@ export default function CozyDashboard() {
 
         <div className="cozy-hero__right">
           <div className="cozy-uptime-chip">
-            <span className="cozy-status-dot" />
-            <span>运行中</span>
-            {overview?.uptime_days ? <strong>{overview.uptime_days} 天</strong> : null}
+            {overview && <span className="cozy-status-dot" />}
+            <span>{overview ? "运行中" : "运行时间未知"}</span>
+            {overview?.uptime_days !== null && overview?.uptime_days !== undefined ? <strong>{overview.uptime_days} 天</strong> : null}
           </div>
           <Link to="/md-files/new" className="wc-btn wc-btn-primary">
             <PenTool size={14} /> 写新文章
           </Link>
           <a
-            href="http://127.0.0.1:13471/"
+            href={publicBlogHref()}
             target="_blank"
             rel="noopener noreferrer"
             className="wc-btn wc-btn-secondary"
@@ -315,10 +290,8 @@ export default function CozyDashboard() {
           <button
             type="button"
             className="cozy-round-action"
-            onClick={() => {
-              void loadAll();
-              toast.success('数据已同步');
-            }}
+            onClick={async()=>{if(await loadAll())toast.success("数据已同步");else toast.warning("部分数据未能同步");}}
+            disabled={loading}
             title="刷新数据"
             aria-label="刷新数据"
           >
@@ -345,11 +318,11 @@ export default function CozyDashboard() {
                 strokeDashoffset={ringOffset}
               />
             </svg>
-            <span className="cozy-ring-val">{publishPercent}%</span>
+            <span className="cozy-ring-val">{publishPercent===null?"—":publishPercent+"%"}</span>
           </div>
           <div className="cozy-ring-meta">
             <strong>内容公开率</strong>
-            <p>已公开 {counts.publishedPosts} / {counts.posts} 篇文章 · {counts.diaries} 篇随记</p>
+            <p>已公开 {metric(counts.publishedPosts)} / {metric(counts.posts)} 篇文章 · {metric(counts.diaries)} 篇随记</p>
           </div>
         </div>
 
@@ -358,9 +331,9 @@ export default function CozyDashboard() {
             <FileText size={20} />
           </span>
           <div className="cozy-stat-info">
-            <strong className="cozy-stat-num">{counts.posts}</strong>
+            <strong className="cozy-stat-num">{metric(counts.posts)}</strong>
             <span className="cozy-stat-lbl">博客文章</span>
-            <small>{counts.diaries} 条随记</small>
+            <small>{metric(counts.diaries)} 条随记</small>
           </div>
         </Link>
 
@@ -370,11 +343,11 @@ export default function CozyDashboard() {
           </span>
           <div className="cozy-stat-info">
             <strong className="cozy-stat-num">
-              {commentStats.total}
-              {commentStats.pending > 0 && <em className="cozy-mini-badge">{commentStats.pending} 待审</em>}
+              {metric(commentStats.total)}
+              {(commentStats.pending??0) > 0 && <em className="cozy-mini-badge">{commentStats.pending} 待审</em>}
             </strong>
             <span className="cozy-stat-lbl">评论留言</span>
-            <small>{commentStats.pending > 0 ? '有待审核项' : '全部已处理'}</small>
+            <small>{(commentStats.pending??0) > 0 ? '有待审核项' : commentStats.pending===null?'审核状态未知':'全部已处理'}</small>
           </div>
         </Link>
 
@@ -384,11 +357,11 @@ export default function CozyDashboard() {
           </span>
           <div className="cozy-stat-info">
             <strong className="cozy-stat-num">
-              {counts.links}
-              {counts.pendingApps > 0 && <em className="cozy-mini-badge">{counts.pendingApps} 新</em>}
+              {metric(counts.links)}
+              {(counts.pendingApps??0) > 0 && <em className="cozy-mini-badge">{counts.pendingApps} 新</em>}
             </strong>
             <span className="cozy-stat-lbl">友人账</span>
-            <small>{counts.pendingApps > 0 ? '待审批友链' : '稳定收录中'}</small>
+            <small>{(counts.pendingApps??0) > 0 ? '待审批友链' : counts.pendingApps===null?'审批状态未知':'稳定收录中'}</small>
           </div>
         </Link>
 
@@ -397,9 +370,9 @@ export default function CozyDashboard() {
             <Eye size={20} />
           </span>
           <div className="cozy-stat-info">
-            <strong className="cozy-stat-num">{todayVisitors}</strong>
+            <strong className="cozy-stat-num">{todayVisitors ?? "—"}</strong>
             <span className="cozy-stat-lbl">今日访客</span>
-            <small>近 30 天脉冲</small>
+            <small>{trendStatus==="disabled"?"未启用统计":trendStatus==="error"?"统计读取失败":"近 30 天脉冲"}</small>
           </div>
         </Link>
       </section>
@@ -412,7 +385,7 @@ export default function CozyDashboard() {
             <header className="cozy-panel__head">
               <div className="cozy-panel__title">
                 {leftTab === 'calendar' ? <CalendarIcon size={16} /> : <TrendingUp size={16} />}
-                <h2>{leftTab === 'calendar' ? '创作印章日历' : ('近 ' + trendDays + ' 天访问趋势')}</h2>
+                <h2 title={leftTab==="calendar"?"仅载入最近100篇文章及40篇本人随记":undefined}>{leftTab === 'calendar' ? '创作印章日历' : ('近 ' + trendDays + ' 天访问趋势')}</h2>
               </div>
               <div className="cozy-pill-tabs">
                 <button
@@ -481,10 +454,10 @@ export default function CozyDashboard() {
 
                 <div className="cozy-cal-detail">
                   <div className="cozy-cal-detail__date">
-                    <Clock size={12.5} /> {selectedDay}
+                    <Clock size={12.5} /> {selectedDay}{loading?" · 载入中":incompleteCalendar?" · 近期记录（可能不全）":""}
                   </div>
                   {selectedStamps.length === 0 ? (
-                    <p className="cozy-cal-detail__empty">当日暂无创作记录，点击右上角「写新文章」点亮这一天。</p>
+                    <p className="cozy-cal-detail__empty">{loading?"创作记录加载中":incompleteCalendar?"此日期超出近期载入范围，或记录读取不完整。":"当日暂无创作记录，点击右上角「写新文章」点亮这一天。"}</p>
                   ) : (
                     <ul>
                       {selectedStamps.map((s, idx) => (
@@ -505,7 +478,7 @@ export default function CozyDashboard() {
                 {chartRows.length === 0 ? (
                   <div className="cozy-empty-box">
                     <PaperCatEmptySvg size={54} />
-                    <p>近 {trendDays} 天暂无访问记录</p>
+                    <p>{trendStatus==="error"?"访问趋势暂不可用":trendStatus==="disabled"?"尚未启用访问统计":trendStatus==="pending"?"数据加载中":("近 "+trendDays+" 天暂无访问记录")}</p>
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height={235}>
@@ -556,7 +529,7 @@ export default function CozyDashboard() {
             {recentFiles.length === 0 ? (
               <div className="cozy-empty-box">
                 <PaperCatEmptySvg size={54} />
-                <p>书桌上还没有文章，点击「写新文章」开启第一篇创作吧</p>
+                <p>{loading?"最近文章加载中":recentFailed?"最近文章暂不可用":"书桌上还没有文章，点击「写新文章」开启第一篇创作吧"}</p>
               </div>
             ) : (
               <div className="cozy-post-list">
@@ -564,7 +537,7 @@ export default function CozyDashboard() {
                   <Link
                     key={file.id}
                     to={`/md-files/${file.id}/edit`}
-                    className={`cozy-post-item${file.published ? ' is-live' : ''}`}
+                    className={`cozy-post-item${file.is_public === true ? ' is-live' : ''}`}
                   >
                     <div className="cozy-post-item__body">
                       <strong>{file.title || file.original_filename}</strong>
@@ -572,8 +545,8 @@ export default function CozyDashboard() {
                         {file.category || '未分类'} · {toDayKey(file.updated_at || file.created_at)}
                       </span>
                     </div>
-                    <span className={`cozy-state-pill ${file.published ? 'is-pub' : 'is-draft'}`}>
-                      {file.published ? '已发布' : '草稿'}
+                    <span className={`cozy-state-pill ${file.is_public === true ? 'is-pub' : 'is-draft'}`}>
+                      {file.is_public===true?'已公开':file.is_public===false?(file.published?'私有':'草稿'):'未知'}
                     </span>
                   </Link>
                 ))}
@@ -662,7 +635,7 @@ export default function CozyDashboard() {
                   rows={4}
                   value={quickDraft}
                   onChange={(e) => setQuickDraft(e.target.value)}
-                  placeholder="记下一段文章灵感或此刻心情，一键存入私密日记..."
+                  placeholder="记下灵感或心情…"
                 />
                 <div className="cozy-diary-form__foot">
                   <span>仅自己可见</span>

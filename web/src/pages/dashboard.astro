@@ -10,6 +10,7 @@ import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { mergeAppearance, resolveIslandPageWidgets, resolvePageWidgets } from "@utils/appearance";
 import { wc3GridModifier } from "@utils/page-widgets";
+import { resolveIslandCenterItems } from "@utils/island-center-layout";
 import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import { articleIndex, requestProfile } from "@utils/preview";
 import { period, readPublicDashboard } from "@utils/public-analytics-dashboard";
@@ -66,7 +67,8 @@ const title = i18n(I18nKey.siteDashboard);
 			photoCount={siteSummary.photo_count || 0}
 			categories={(idx?.categories || []).map((c) => ({ name: c.name, count: c.count }))}
 			tags={(idx?.tags || []).map((t) => ({ name: t.name, count: t.count }))}
-			sections={appearance.layout.dashboardSections}
+			sections={appearance.island.dashboardSections}
+			centerItems={resolveIslandCenterItems(widgets,"dashboard",appearance.island.dashboardSections)}
 			sideWidgetIds={sideWidgetIds}
 			contentActivity={siteSummary.content_activity ?? []}
 			designPreview={design}

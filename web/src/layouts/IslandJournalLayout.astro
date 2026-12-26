@@ -295,7 +295,7 @@ const collapseEmpty = islandCfg.collapseEmptySidebars === true;
 const effectiveScope = isPostPage ? "post" : pageScope;
 const plan = resolveIslandSidebarPlan(resolvedWidgets,effectiveScope,{
  design,enabled:islandCfg.sidebarEnable,arrangement:islandCfg.sidebarArrangement,side:islandCfg.sidebarSide,
- collapseEmpty,clock:islandCfg.showHudClock !== false,headings:headings.length>0
+ collapseEmpty,headings:headings.length>0
 });
 const {left:leftWidgetsClean,right:rightWidgetsClean,hasLeft:hasLeftSidebar,hasRight:hasRightSidebar}=plan;
 

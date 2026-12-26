@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Avatar, Button, Card, Input, NoData, Pagination, Tag, Title, type CardProps } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
+import "./island-friend-widgets.css";
 
 export interface IslandCircleArticle {
 	id: number;
@@ -33,6 +35,8 @@ interface IslandCircleViewProps {
 	};
 	sources: IslandCircleSource[];
 	articles: IslandCircleArticle[];
+	initialSource?: string;
+	centerItems?: readonly IslandCenterModuleItem[];
 }
 
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = [
@@ -50,9 +54,10 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 	stats,
 	sources,
 	articles,
+	initialSource = "all", centerItems,
 }) => {
 	const [query, setQuery] = useState("");
-	const [selectedSource, setSelectedSource] = useState<string>("all");
+	const [selectedSource, setSelectedSource] = useState<string>(initialSource==="own"||sources.some(s=>String(s.friend_id)===initialSource)?initialSource:"all");
 	const [page, setPage] = useState(1);
 	const [randomIdx, setRandomIdx] = useState(0);
 
@@ -84,9 +89,8 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 		setRandomIdx((prev) => (prev + 1 + Math.floor(Math.random() * (articles.length - 1))) % articles.length);
 	};
 
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			{/* Torn-paper Header */}
+	const orderedModules: Record<string, React.ReactNode> = {
+		"center-circle-hero": (<>{/* Torn-paper Header */}
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" data-center-card="circle-hero" style={{ padding: "22px 24px" }}>
@@ -108,9 +112,8 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 					</div>
 				</div>
 				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			{/* Random Spotlight Card */}
+			</div></>),
+		"center-circle-random": (<>{/* Random Spotlight Card */}
 			{spotlight && (
 				<Card pattern="app-yellow" className="ij-widget-card" data-center-card="circle-random">
 					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
@@ -142,10 +145,9 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 						)}
 					</a>
 				</Card>
-			)}
-
-			{/* Search & Friend Source Filter */}
-			<div data-center-card="circle-toolbar" style={{ display: "grid", gap: 10 }}>
+			)}</>),
+		"center-circle-filter": (<>{/* Search & Friend Source Filter */}
+			<div id="ij-circle-results" data-center-card="circle-toolbar" style={{ display: "grid", gap: 10 }}>
 				<div className="ij-comment-inputs">
 					<Input
 						value={query}
@@ -163,35 +165,12 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 					/>
 				</div>
 				<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-					<Tag
-						size="small"
-						variant={selectedSource === "all" ? "solid" : "outlined"}
-						color="app-teal"
-						onClick={() => {
-							setSelectedSource("all");
-							setPage(1);
-						}}
-					>
-						全部动态 ({articles.length})
-					</Tag>
-					{sources.slice(0, 10).map((s) => (
-						<Tag
-							key={s.friend_id}
-							size="small"
-							variant={selectedSource === String(s.friend_id) ? "solid" : "soft"}
-							color="app-green"
-							onClick={() => {
-								setSelectedSource(selectedSource === String(s.friend_id) ? "all" : String(s.friend_id));
-								setPage(1);
-							}}
-						>
-							{s.name} ({s.article_count})
-						</Tag>
-					))}
+					<button className="ij-source-filter" type="button" aria-pressed={selectedSource==="all"} onClick={()=>{setSelectedSource("all");setPage(1)}}>全部动态 ({articles.length})</button>
+					{articles.some(a=>a.is_own_site)&&<button className="ij-source-filter" type="button" aria-pressed={selectedSource==="own"} onClick={()=>{setSelectedSource(selectedSource==="own"?"all":"own");setPage(1)}}>本站主理人 ({articles.filter(a=>a.is_own_site).length})</button>}
+					{sources.map(s=><button className="ij-source-filter" type="button" key={s.friend_id} aria-pressed={selectedSource===String(s.friend_id)} onClick={()=>{setSelectedSource(selectedSource===String(s.friend_id)?"all":String(s.friend_id));setPage(1)}}>{s.name} ({s.article_count})</button>)}
 				</div>
-			</div>
-
-			<Title variant="ribbon" size="small" color="app-green">
+			</div></>),
+		"center-circle-list": (<><Title variant="ribbon" size="small" color="app-green">
 				友圈来信 ({filtered.length})
 			</Title>
 
@@ -234,9 +213,8 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 						</a>
 					))}
 				</div>
-			)}
-
-			{filtered.length > PAGE_SIZE && (
+			)}</>),
+		"center-circle-pagination": (<>{filtered.length > PAGE_SIZE && (
 				<div data-center-card="circle-pagination" style={{ display: "flex", justifyContent: "center" }}>
 					<Pagination
 						total={filtered.length}
@@ -247,7 +225,13 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({
 						onChange={(p) => setPage(p)}
 					/>
 				</div>
-			)}
+			)}</>),
+	};
+	return (
+		<div style={{ display: "grid", gap: 20 }}>
+			{orderIslandCenterModules(centerItems, Object.keys(orderedModules)).map(id=>(
+				<div key={id} data-island-center-module={id} style={{display:"contents"}}>{orderedModules[id]}</div>
+			))}
 		</div>
 	);
 };

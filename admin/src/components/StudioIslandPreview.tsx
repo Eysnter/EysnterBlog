@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react';
+import { IslandHomeCardChoices } from './IslandHomeCardChoices';
 import {
-  DEFAULT_ISLAND_SETTINGS,
+  DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults,
   type IslandAccentId,
   type IslandCardPatternMode,
   type IslandCursorStyle,
@@ -33,15 +34,15 @@ export function StudioIslandInspector({
         <button
           type="button"
           className="ws-action"
-          onClick={() => onChange({ ...DEFAULT_ISLAND_SETTINGS })}
-          title="仅恢复海岛风默认参数，不影响 Shirone"
+          onClick={() => onChange(restoreIslandDecorDefaults(cur))}
+          title="只恢复本组海岛装饰，不改布局、排版或其他主题"
           style={{ width: 'auto', padding: '4px 8px', fontSize: 11.5 }}
         >
           <RotateCcw size={12} /> 恢复默认
         </button>
       </div>
       <p className="ws-desc" style={{ margin: 0 }}>
-        这里仅设置海岛手账的纸纹、强调色和专属装饰；单卡背景、显隐、位置和其他公共属性在实际组件中统一配置。
+        海岛独立装饰设置。
       </p>
 
       <div style={{ display: 'grid', gap: 6 }}>
@@ -73,6 +74,16 @@ export function StudioIslandInspector({
         </select>
       </label>
 
+      <IslandHomeCardChoices value={cur.homeCardStyle||'auto'} onChange={homeCardStyle=>patch({homeCardStyle})}/>
+
+      <label className="ws-field">
+        首页导航位置
+        <select value={cur.wallpaperNavPosition || "wallpaper"} onChange={(e) => patch({ wallpaperNavPosition: e.target.value === "content" ? "content" : "wallpaper" })}>
+          <option value="wallpaper">壁纸上方 · 悬浮导航</option>
+          <option value="content">文章上方 · 手账纸卡导航</option>
+        </select>
+      </label>
+
       <label className="ws-field">
         手账底纸纹理
         <select value={cur.paperPattern} onChange={(e) => patch({ paperPattern: e.target.value as IslandPaperPattern })}>
@@ -94,7 +105,6 @@ export function StudioIslandInspector({
           <option value="dashed">手账虚线卡</option>
         </select>
       </label>
-
       <label className="ws-field">
         海岛鼠标指针
         <select value={cur.cursor} onChange={(e) => patch({ cursor: e.target.value as IslandCursorStyle })}>
@@ -109,7 +119,6 @@ export function StudioIslandInspector({
           { key: 'showWashiTape' as const, label: '显示和纸胶带装饰' },
           { key: 'showTornEdge' as const, label: '显示手撕纸波浪边' },
           { key: 'showHighlighter' as const, label: '显示荧光笔划痕下划线' },
-          { key: 'showHudClock' as const, label: '右栏显示岛屿时钟 HUD' },
           { key: 'showHomeCarousel' as const, label: '首页显示置顶文章轮播' },
           { key: 'collapseEmptySidebars' as const, label: '空侧栏自动折叠居中' },
         ].map((item) => (

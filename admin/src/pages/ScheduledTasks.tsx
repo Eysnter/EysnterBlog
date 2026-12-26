@@ -107,7 +107,7 @@ export default function ScheduledTasks() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">定时任务</h1>
-            <p className="wc-page-subtitle">查看、启用/禁用与手动触发定时任务</p>
+            <p className="wc-page-subtitle">查看、启停及手动运行</p>
           </div>
         </div>
         <div className="wc-page-actions">

@@ -100,6 +100,7 @@ export const swupOptions: NonNullable<Parameters<typeof swup>[0]> = {
 	},
 	updateBodyClass: false,
 	globalInstance: true,
+	loadOnIdle: false,
 };
 
 /**

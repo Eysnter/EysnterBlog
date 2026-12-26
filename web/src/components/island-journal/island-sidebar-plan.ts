@@ -15,18 +15,18 @@ const nativeIds = new Set<string>([
 /** All 47 built-in widgets and custom widgets have native Island Journal implementations. */
 export const isIslandNativeWidget = (id:string) => nativeIds.has(id) || id.startsWith("custom:");
 export function resolveIslandSidebarPlan(layout: PageWidgetLayout, scope: PageWidgetScope, options: {
- design:boolean; enabled:boolean; arrangement:string; side:Side; collapseEmpty:boolean; clock:boolean; headings:boolean;
+ design:boolean; enabled:boolean; arrangement:string; side:Side; collapseEmpty:boolean; headings:boolean;
 }):{left:IslandWidgetPlacement[]; right:IslandWidgetPlacement[]; hasLeft:boolean; hasRight:boolean} {
- const special = !["default","home","post"].includes(scope);
- const allowed=(side:Side)=> options.design || special || (options.enabled && (options.arrangement==="dual" || options.side===side));
+
+ const allowed=(side:Side)=> options.design || (options.enabled && (options.arrangement==="dual" || options.side===side));
  const seen=new Set<string>();
  const normalize=(side:Side)=>allowed(side)?layout[side].filter(item=>{
    if(seen.has(item.id)||item.id==="toc"&&(scope!=="post"||!options.headings))return false;
    seen.add(item.id);return true;
  }):[];
  const left:IslandWidgetPlacement[]=normalize("left"), right:IslandWidgetPlacement[]=normalize("right");
- // Clock is an explicitly configured theme decoration, not a surprise catalog member.
- if(options.clock && allowed("right"))right.unshift({id:"island-clock",slot:"top"});
+
+
  // Empty placement is authoritative. Collapse only if requested; disabled columns are absent.
  return {left,right,hasLeft:allowed("left")&&(!options.collapseEmpty||left.length>0),hasRight:allowed("right")&&(!options.collapseEmpty||right.length>0)};
 }

@@ -1,0 +1,157 @@
+/* Local Island journal widgets. Preserve the existing 228px clock body and
+   103px statistic tiles, keeping all theme-wide widths and spacing untouched. */
+.ij-journal-stats-link{font-size:12px;color:var(--ij-ink);white-space:nowrap;font-weight:700}
+.ij-journal-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ij-journal-metric{min-width:0;min-height:103px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;align-items:flex-start;justify-content:center;text-decoration:none;color:var(--ij-ink-strong);padding:9px 10px;border:1px solid color-mix(in srgb,var(--tone) 40%,var(--ij-border));border-radius:14px;background:color-mix(in srgb,var(--tone) 13%,var(--ij-paper));box-shadow:0 2px 0 color-mix(in srgb,var(--tone) 22%,transparent);transition:box-shadow .15s,border-color .15s}
+.ij-journal-metric--mint{--tone:#4ba89b}.ij-journal-metric--blue{--tone:#7190ba}.ij-journal-metric--amber{--tone:#dbaa56}.ij-journal-metric--rose{--tone:#d989a5}
+.ij-journal-metric:hover,.ij-journal-metric:focus-visible{border-color:var(--tone);box-shadow:0 2px 0 var(--tone)}
+.ij-journal-metric-icon{display:grid;place-items:center;align-self:flex-start}
+.ij-journal-metric strong{font-size:clamp(18px,2.1vw,24px);font-weight:900;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.ij-journal-metric-label{font-size:11.5px;font-weight:700;color:var(--ij-ink);line-height:1.2;overflow-wrap:anywhere}
+/* Four complete stationery clocks. Their outside card dimensions and the
+   228px body match the previous widget, including in the narrow sidebars. */
+.ij-clock-widget{
+ --clock-ink:#28564f;--clock-muted:#486f65;--clock-line:#b9d0b6;
+ color:var(--clock-ink);min-width:0
+}
+.ij-clock-widget .ij-clock-heading{height:24px;min-width:0;box-sizing:border-box;gap:5px;color:var(--clock-ink)}
+.ij-clock-widget .ij-clock-heading .ij-widget-head-title{min-width:0;display:flex;align-items:center;gap:6px}
+.ij-clock-heading .ij-widget-head-title>svg{flex:none}
+.ij-clock-heading .ij-widget-head-title>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ij-clock-heading>span:last-child{flex:none}
+.ij-clock-body{height:228px;min-width:0;width:100%;box-sizing:border-box;position:relative;display:grid;align-items:center;justify-items:center;gap:6px;color:var(--clock-ink);font-variant-numeric:tabular-nums;container-type:inline-size;overflow:hidden}
+.ij-clock-date{display:flex;flex-wrap:wrap;max-width:100%;min-width:0;align-items:center;justify-content:center;gap:3px 6px;font-size:11.5px;font-weight:750;color:var(--clock-muted);line-height:1.32;text-align:center}
+.ij-clock-date time,.ij-clock-date span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ij-clock-date time{font-weight:850;color:var(--clock-ink)}
+
+/* Daylight: an illustrated island weather-board without claiming live weather. */
+html[data-site-theme="island-journal"] body.ij-body .ij-clock-widget--digital{
+ --clock-ink:#28564f;--clock-muted:#486f65;--clock-line:#bad0bd;
+ background-color:#e9f3db!important;background-image:radial-gradient(#83a88d38 0.7px,transparent 1px)!important;background-size:10px 10px!important;border-color:#b3cdb5!important
+}
+.ij-clock-body--digital{grid-template-rows:100px minmax(0,1fr) 38px;gap:6px}
+.ij-clock-sun-scene{position:relative;isolation:isolate;width:100%;height:100px;border:1px solid #a6c7c1;border-radius:15px 15px 7px 7px;overflow:hidden;background:#cfe8e5;box-sizing:border-box}
+.ij-clock-sun-scene::after{content:"";position:absolute;inset:auto 0 0;height:21%;z-index:-1;background:linear-gradient(#a9d1b3,#8fc0aa)}
+.ij-clock-sun-land{position:absolute;left:-8%;bottom:-12%;height:42%;width:130%;border-radius:50% 50% 0 0;background:#8bbeb0;z-index:-1;transform:rotate(-5deg)}
+.ij-clock-day-icon{display:grid;place-items:center;position:absolute;top:10px;left:12%;width:47px;height:47px;border-radius:50%;background:#fff5d7;box-shadow:0 2px 8px #cfab4b28}
+.ij-clock-sun-cloud{position:absolute;top:31px;left:42%;width:32%;height:9px;border-radius:20px;background:#f7fff4;box-shadow:-10px 7px 0 -2px #f7fff4}
+.ij-clock-sun-scene>img{position:absolute;right:7px;bottom:5px;width:48%;height:88%;object-fit:contain;filter:drop-shadow(0 2px 3px #345c5b35)}
+.ij-clock-widget[data-clock-day="night"] .ij-clock-sun-scene{border-color:#64788c;background:#3c5573}
+.ij-clock-widget[data-clock-day="night"] .ij-clock-sun-scene::after{background:#425e68}
+.ij-clock-widget[data-clock-day="night"] .ij-clock-sun-land{background:#587674}
+.ij-clock-widget[data-clock-day="night"] .ij-clock-day-icon{background:#e9e1b7}
+.ij-clock-widget[data-clock-day="night"] .ij-clock-sun-cloud{background:#b1c5d4;box-shadow:-10px 7px 0 -2px #b1c5d4}
+.ij-clock-sun-readout{display:grid;justify-items:center;align-content:center;gap:1px;min-width:0;width:100%}
+.ij-clock-digital-time{font-size:42px;font-size:clamp(32px,20cqw,45px);font-weight:900;line-height:1.05;letter-spacing:-.045em;white-space:nowrap}
+.ij-clock-digital-time span{color:#438b80;padding-inline:1px}
+.ij-clock-sun-readout>small{font-size:10px;letter-spacing:.14em;font-weight:850;color:var(--clock-muted)}
+.ij-clock-sun-calendar{height:34px;box-sizing:border-box;align-content:center;width:100%;gap:3px 6px;border:1px solid var(--clock-line);border-radius:7px;background:#ffffff70}
+html[data-site-theme="island-journal"].dark body.ij-body .ij-clock-widget--digital{--clock-ink:#eff5df;--clock-muted:#c8ddce;--clock-line:#668d7e;background-color:#354f47!important;background-image:radial-gradient(#b8cdb122 0.7px,transparent 1px)!important;border-color:#6d8b7c!important}
+html.dark .ij-clock-sun-calendar{background:#202f2b66}
+html.dark .ij-clock-digital-time span{color:#a9dfc8}
+
+/* Harbor: a hanging wood-and-paper dial, brass nameplate and woven background. */
+html[data-site-theme="island-journal"] body.ij-body .ij-clock-widget--analog{
+ --clock-ink:#684c32;--clock-muted:#806449;--clock-line:#ceb58b;
+ background-color:#f1e1c4!important;background-image:repeating-linear-gradient(90deg,#af906014 0 1px,transparent 1px 6px),repeating-linear-gradient(0deg,#b3956610 0 1px,transparent 1px 8px)!important;background-size:auto!important;border-color:#d5bd94!important
+}
+.ij-clock-body--analog{grid-template-rows:17px minmax(0,153px) minmax(0,1fr);gap:1px}
+.ij-clock-harbor-hanger{position:relative;display:grid;place-items:center;height:17px;width:55px;align-self:end;margin-bottom:-5px}
+.ij-clock-harbor-hanger>span{position:absolute;top:3px;width:34px;height:17px;border-top:2px solid #8e6c44;border-left:2px solid #8e6c44;border-right:2px solid #8e6c44;border-radius:18px 18px 0 0}
+.ij-clock-harbor-hanger>i{width:6px;height:6px;border-radius:50%;background:#ad854f;position:absolute;top:0;box-shadow:0 1px 0 #805f40}
+.ij-clock-dial{width:148px;max-width:96%;height:148px;overflow:visible;filter:drop-shadow(0 3px 2px #77512a28)}
+.ij-clock-rim{fill:#c49a69;stroke:#8f6942;stroke-width:1.7}.ij-clock-face{fill:#fff9e8;stroke:#ddbc88;stroke-width:1}
+.ij-clock-inner-ring{fill:none;stroke:#ddbc88;stroke-width:.7;stroke-dasharray:2 2}
+.ij-clock-hour-tick{stroke:#8b613e;stroke-width:2;stroke-linecap:round}.ij-clock-minute-tick{stroke:#a38b65;stroke-width:.8;stroke-linecap:round}
+.ij-clock-number{fill:#6c4e32;font-size:10px;text-anchor:middle;dominant-baseline:central;font-weight:780}
+.ij-clock-hand-hour,.ij-clock-hand-minute,.ij-clock-hand-second{stroke:#573e29;stroke-width:6;stroke-linecap:round}
+.ij-clock-hand-minute{stroke-width:4}.ij-clock-hand-second{stroke:#c96557;stroke-width:1.8}.ij-clock-pin{fill:#b58d55;stroke:#5a4230;stroke-width:1}
+.ij-clock-harbor-plaque{position:relative;align-self:center;display:grid;justify-items:center;width:min(100%,180px);padding:5px 12px 4px;background:#fff2d970;border:1px solid var(--clock-line);border-radius:5px;box-sizing:border-box}
+.ij-clock-harbor-plaque::before,.ij-clock-harbor-plaque::after{content:"";position:absolute;top:50%;width:4px;height:4px;border-radius:50%;background:#b19462;transform:translateY(-50%);left:5px}
+.ij-clock-harbor-plaque::after{left:auto;right:5px}
+.ij-clock-analog-time{font-size:20px;font-weight:900;line-height:1.1;letter-spacing:.02em}
+.ij-clock-harbor-plaque .ij-clock-date{font-size:10.5px;gap:2px 5px}
+html[data-site-theme="island-journal"].dark body.ij-body .ij-clock-widget--analog{--clock-ink:#f6e1c2;--clock-muted:#dac5a5;--clock-line:#92795c;background-color:#4e3e31!important;background-image:repeating-linear-gradient(90deg,#d4b68e10 0 1px,transparent 1px 6px),repeating-linear-gradient(0deg,#cba67b10 0 1px,transparent 1px 8px)!important;border-color:#82674d!important}
+html.dark .ij-clock-harbor-plaque{background:#30271f80}
+
+/* Postal flip card: striped airmail rim, postmark and contrasting flip tiles. */
+html[data-site-theme="island-journal"] body.ij-body .ij-clock-widget--flip{
+ --clock-ink:#694b38;--clock-muted:#795f4c;--clock-line:#debfa7;
+ background-color:#fff3e2!important;background-image:repeating-linear-gradient(130deg,#d6927f 0 10px,#fff4e4 10px 16px,#8fb8b5 16px 26px,#fff4e4 26px 32px)!important;
+ background-size:100% 4px!important;background-repeat:repeat-x!important;background-position:0 0!important;border-color:#e5c4ab!important;border-radius:12px!important
+}
+.ij-clock-body--flip{grid-template-rows:55px minmax(0,1fr) 55px;gap:8px}
+.ij-clock-mail-top{width:100%;height:55px;display:flex;align-items:center;gap:5px;justify-content:center;min-width:0;padding-inline:5px;box-sizing:border-box}
+.ij-clock-mail-stamp{display:grid;place-items:center;flex:0 0 35px;height:37px;background:#e7b692;outline:2px dotted #fff4e2;outline-offset:-4px;border:1px solid #be8f67;transform:rotate(-5deg)}
+.ij-clock-mail-lines{display:grid;gap:5px;flex:1;max-width:74px;transform:rotate(-5deg)}
+.ij-clock-mail-lines i{width:100%;height:2px;border-radius:50%;background:#9db3a8}
+.ij-clock-mail-lines i:last-child{width:80%}
+.ij-clock-mail-postmark{display:grid;place-content:center;width:44px;height:44px;flex:0 0 44px;border:2px solid #88a79c;border-radius:50%;font-size:8px;line-height:1.2;font-weight:900;letter-spacing:.11em;text-align:center;color:#4b786e;transform:rotate(11deg);box-sizing:border-box}
+.ij-clock-flip-time{width:100%;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0}
+.ij-clock-flip-time span{background:linear-gradient(#465251 0 49%,#354747 50%);color:#fff6df;box-shadow:0 3px 0 #263838;position:relative;display:grid;place-items:center;min-width:0;flex:0 1 42%;padding:12px 5px;font-size:37px;font-size:clamp(26px,18cqw,44px);font-weight:900;border-radius:8px;line-height:1.05;white-space:nowrap;box-sizing:border-box}
+.ij-clock-flip-time span::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid #1a2b2b}
+.ij-clock-flip-time span::before{content:"";position:absolute;inset:calc(50% - 3px) 1px auto;height:6px;border-left:3px solid #d8c198;border-right:3px solid #d8c198;pointer-events:none}
+.ij-clock-flip-time i{font-size:25px;font-weight:900;font-style:normal;color:var(--clock-muted)}
+.ij-clock-mail-ticket{height:50px;display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;padding:4px 7px;box-sizing:border-box;border-top:1px dashed var(--clock-line);border-radius:0 0 7px 7px;background:#f0d8b83c}
+.ij-clock-mail-ticket>svg{flex:none}
+.ij-clock-mail-ticket .ij-clock-date{justify-content:flex-start;text-align:left;flex:1}
+.ij-clock-mail-ticket img{width:38px;height:38px;object-fit:contain;flex:none}
+html[data-site-theme="island-journal"].dark body.ij-body .ij-clock-widget--flip{--clock-ink:#f9e5d3;--clock-muted:#d8c6b4;--clock-line:#9f785d;background-color:#46392f!important;background-image:repeating-linear-gradient(130deg,#c08171 0 10px,#5b473a 10px 16px,#78a9a4 16px 26px,#5b473a 26px 32px)!important;border-color:#956f59!important}
+html.dark .ij-clock-mail-postmark{color:#b5ddd0;border-color:#8cbab0}
+
+/* Pocket LCD: graph-paper notebook with metal binder loops and a physical display. */
+html[data-site-theme="island-journal"] body.ij-body .ij-clock-widget--lcd{
+ --clock-ink:#4f4a67;--clock-muted:#625b77;--clock-line:#cabfdf;
+ background-color:#eee9fa!important;background-image:linear-gradient(#b9afda42 1px,transparent 1px),linear-gradient(90deg,#b9afda42 1px,transparent 1px),linear-gradient(#cec4eb40 1px,transparent 1px),linear-gradient(90deg,#cec4eb40 1px,transparent 1px)!important;background-size:22px 22px,22px 22px,11px 11px,11px 11px!important;border-color:#c9bddb!important;border-radius:9px 19px 19px 9px!important
+}
+.ij-clock-body--lcd{grid-template-rows:24px minmax(0,1fr) 57px;gap:5px}
+.ij-clock-binder-rings{height:22px;width:100%;display:flex;justify-content:space-evenly;align-items:center}
+.ij-clock-binder-rings i{position:relative;width:16px;height:16px;border:2px solid #a69cb7;border-bottom-color:#776b8e;border-radius:8px;background:linear-gradient(90deg,transparent 0 65%,#ffffff35 65%);box-shadow:0 2px 0 #6d638344;box-sizing:border-box}
+.ij-clock-binder-rings i::after{content:"";position:absolute;width:7px;height:7px;top:1px;left:3px;background:#71688555;border-radius:50%;z-index:-1}
+.ij-clock-lcd-device{width:min(100%,196px);box-sizing:border-box;padding:10px 9px 8px;background:#d9d5ca;border:1px solid #a19a8a;border-radius:12px;box-shadow:0 3px 0 #aca39466;display:grid;gap:7px}
+.ij-clock-lcd-screen{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:5px;width:100%;box-sizing:border-box;padding:8px;background:#aac3a5;border:3px solid #607765;border-radius:7px;color:#1d3326;box-shadow:inset 0 2px 4px #425e4530}
+.ij-clock-lcd-label{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;font-size:10px;font-weight:850;line-height:1.2}
+.ij-clock-lcd-screen strong{font-family:Consolas,"Courier New",monospace!important;font-size:29px;font-size:clamp(21px,13.7cqw,33px);line-height:1;letter-spacing:-.065em;white-space:nowrap;min-width:0}
+.ij-clock-lcd-screen small{font-family:Consolas,"Courier New",monospace!important;font-size:12px;font-weight:850;line-height:1}
+.ij-clock-lcd-device-foot{display:flex;gap:4px;align-items:center;padding:0 3px;height:7px}
+.ij-clock-lcd-device-foot>span{width:16px;height:5px;background:#b4a999;border-radius:3px;border:1px solid #a39683;box-sizing:border-box}
+.ij-clock-lcd-device-foot>span:nth-child(2){background:#baaed1;border-color:#988bab}
+.ij-clock-lcd-device-foot>span:nth-child(3){background:#86aba1;border-color:#729b8f}
+.ij-clock-lcd-device-foot>.ij-clock-lcd-screw{width:5px;height:5px;background:#827b70;border-color:#807a70;border-radius:50%;margin-left:auto}
+.ij-clock-binder-note{position:relative;width:100%;height:54px;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 7px;box-sizing:border-box;background:#fffaf0a6;border:1px solid var(--clock-line);border-radius:7px}
+.ij-clock-binder-note .ij-clock-date{justify-content:flex-start;text-align:left;flex:1}
+.ij-clock-binder-note>img{width:43px;height:43px;object-fit:contain;flex:none}
+html[data-site-theme="island-journal"].dark body.ij-body .ij-clock-widget--lcd{--clock-ink:#f1e9ff;--clock-muted:#dbd1eb;--clock-line:#7e7296;background-color:#413b53!important;background-image:linear-gradient(#9c87b62b 1px,transparent 1px),linear-gradient(90deg,#9c87b62b 1px,transparent 1px),linear-gradient(#8e80ae19 1px,transparent 1px),linear-gradient(90deg,#8e80ae19 1px,transparent 1px)!important;border-color:#82769a!important}
+html.dark .ij-clock-binder-note{background:#2a263b8a}
+
+/* Keep both compact sidebars and full-width placements legible. */
+@container (max-width:175px){
+ .ij-clock-date{font-size:10.5px;gap:3px 4px}
+ .ij-clock-mail-ticket>img,.ij-clock-binder-note>img{width:31px;height:31px}
+ .ij-clock-mail-ticket{padding-inline:4px;gap:3px}
+ .ij-clock-mail-ticket>svg{width:14px;height:14px}
+ .ij-clock-lcd-device{padding-inline:7px}
+ .ij-clock-lcd-screen{padding:6px 5px;gap:3px}
+ .ij-clock-flip-time span{padding-inline:3px}
+}
+@media(prefers-reduced-motion:reduce){.ij-journal-metric{transition:none}}
+
+/* Stable layer order: the daytime scene stays the same whether the UI is light
+   or dark, and actual local time alone controls sun/moon and the animal art. */
+.ij-clock-sun-scene::after,.ij-clock-sun-land{z-index:0}
+.ij-clock-day-icon,.ij-clock-sun-cloud{z-index:1}
+.ij-clock-sun-scene>img{z-index:2}
+
+/* Explicit per-widget backgrounds always win. Keep essential text on a tiny
+   neutral paper label when the user picks an arbitrary (possibly dark/light)
+   color, gradient, transparent surface or photo, instead of masking their
+   chosen outer surface behind our former default texture. */
+html[data-site-theme="island-journal"] .ij-widget-host:is([data-widget-bg="transparent"],[data-widget-bg="inherit"],[data-widget-bg="color"],[data-widget-bg="gradient"],[data-widget-bg="image"]) .ij-clock-widget{
+ --clock-ink:var(--ij-ink-strong)!important;--clock-muted:var(--ij-ink)!important;--clock-line:var(--ij-border)!important
+}
+html[data-site-theme="island-journal"] .ij-widget-host:is([data-widget-bg="transparent"],[data-widget-bg="inherit"],[data-widget-bg="color"],[data-widget-bg="gradient"],[data-widget-bg="image"]) .ij-clock-widget :is(.ij-clock-heading .ij-widget-head-title,.ij-clock-sun-readout,.ij-clock-sun-calendar,.ij-clock-harbor-plaque,.ij-clock-mail-ticket,.ij-clock-binder-note,.ij-clock-mail-postmark,.ij-clock-flip-time>i){
+ background:var(--ij-paper)
+}
+html[data-site-theme="island-journal"] .ij-widget-host:is([data-widget-bg="transparent"],[data-widget-bg="inherit"],[data-widget-bg="color"],[data-widget-bg="gradient"],[data-widget-bg="image"]) .ij-clock-widget .ij-clock-heading .ij-widget-head-title{padding-inline:5px;border-radius:5px;height:24px}
+html[data-site-theme="island-journal"] .ij-widget-host:is([data-widget-bg="transparent"],[data-widget-bg="inherit"],[data-widget-bg="color"],[data-widget-bg="gradient"],[data-widget-bg="image"]) .ij-clock-widget .ij-clock-sun-readout{border-radius:8px}
+html[data-site-theme="island-journal"] .ij-widget-host:is([data-widget-bg="transparent"],[data-widget-bg="inherit"],[data-widget-bg="color"],[data-widget-bg="gradient"],[data-widget-bg="image"]) .ij-clock-widget .ij-clock-flip-time>i{border-radius:5px;line-height:1.1}

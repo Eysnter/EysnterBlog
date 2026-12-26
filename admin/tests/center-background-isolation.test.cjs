@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const ts=require('typescript'),fs=require('node:fs');
-const c={};new Function('exports',ts.transpileModule(fs.readFileSync('src/utils/pageWidgetsCatalog.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(c);
+const c={};const center={};new Function('exports',ts.transpileModule(fs.readFileSync('src/utils/islandCenterLayout.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(center);new Function('require','exports',ts.transpileModule(fs.readFileSync('src/utils/pageWidgetsCatalog.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(name=>name==='./islandCenterLayout'?center:require(name),c);
 const id='home-post-card--0123456789abcdef01234567';const color={mode:'color',color:'#eef9f4',opacity:92};
 test('single main card never changes other type, instance, theme or sidebar settings',()=>{
  const original={'dashboard-hero':{mode:'gradient',gradient:'sakura-mist',opacity:95},'home-post-card:dark':{mode:'transparent'}};

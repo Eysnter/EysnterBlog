@@ -1,0 +1,16 @@
+/* Same origin = same recognition color in the component library and list editor. */
+[data-widget-origin="global"]{--widget-origin-tone:#68758b}
+[data-widget-origin="default"]{--widget-origin-tone:#68758b}
+[data-widget-origin="home"]{--widget-origin-tone:#159384}
+[data-widget-origin="post"]{--widget-origin-tone:#ac7a24}
+[data-widget-origin="friends"]{--widget-origin-tone:#cc5689}
+[data-widget-origin="circle"]{--widget-origin-tone:#8b64c7}
+[data-widget-origin="music"]{--widget-origin-tone:#467fc7}
+[data-widget-origin="skills"]{--widget-origin-tone:#46975b}
+[data-widget-origin="dashboard"]{--widget-origin-tone:#c06837}
+:is(.ws-swatch-icon,.pwm-icon-box,.pwm-pick-ico)[data-widget-origin]{
+ color:color-mix(in srgb,var(--widget-origin-tone) 82%,var(--text-primary,#302d37));
+ background:color-mix(in srgb,var(--widget-origin-tone) 13%,var(--bg-primary,#fff));
+}
+.ws-elsewhere li:has([data-widget-origin]){display:grid;grid-template-columns:23px minmax(0,1fr) 12px;align-items:center;gap:5px}
+.ws-library-filters:has([aria-label="中央组件"]) button:last-child{grid-column:1/-1}

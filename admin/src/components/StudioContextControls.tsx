@@ -2,13 +2,16 @@ import {useId,type ReactNode,type Dispatch,type SetStateAction} from 'react';
 import type {AppearanceSettings} from '../pages/Appearance';
 import type {PageWidgetScope} from '../utils/pageWidgetsCatalog';
 import {InspectorDefault,ArticleDefaultActions} from './InspectorDefaults';
+import {IslandLayoutControls,IslandFeedControls,IslandArticleWidthControl} from './IslandLayoutControls';
+import {StudioIslandInspector} from './StudioIslandPreview';
+import {IslandTypographyControls} from './IslandTypographyControls';
 import {StudioInspectorGroups,type StudioGroup,type StudioInspectorSection} from './StudioSettingsGroups';
 
 export type StudioContext='widget'|'article'|'page'|'theme';
 export type StudioAdvanced='layout'|'theme'|'article';
 type Option={value:string;label:string};
 type Props={
- context:StudioContext;scope:PageWidgetScope;settings:AppearanceSettings;
+ context:StudioContext;scope:PageWidgetScope;settings:AppearanceSettings;theme?:'shirone'|'island-journal';
  setSettings:Dispatch<SetStateAction<AppearanceSettings>>;
  options:{cjk:readonly Option[];latin:readonly Option[];style:readonly Option[];texture:readonly Option[]};
  renderGroup:(group:StudioGroup)=>ReactNode;
@@ -19,7 +22,7 @@ function Range({label,value,min,max,step=1,unit='',onChange,path}:{path:string;l
 const wallpaperLabels={none:'纯色',banner:'横幅',fullscreen:'全屏',overlay:'覆盖透明'} as const;
 const modes={auto:'跟随系统',light:'浅色',dark:'深色'} as const;
 /** Each rendered field uses the canonical appearance draft exactly once. */
-export default function StudioContextControls({context,scope,settings:s,setSettings,options:o,renderGroup}:Props){
+export default function StudioContextControls({context,scope,settings:s,setSettings,options:o,renderGroup,theme='shirone'}:Props){
  const update=<G extends 'layout'|'sidebar'|'fonts'|'theme'|'banner',K extends keyof AppearanceSettings[G]>(group:G,key:K,value:AppearanceSettings[G][K])=>setSettings(p=>({...p,[group]:{...p[group],[key]:value}}));
  const bannerFirst=(key:'desktopImages'|'mobileImages',label:string)=>{
   const images=s.banner[key];if(images.length<2)return null;
@@ -29,6 +32,14 @@ export default function StudioContextControls({context,scope,settings:s,setSetti
   }}>{images.map((_,i)=><option value={i} key={i}>{i===0?'当前首张':('将第 '+(i+1)+' 张移至首位')}</option>)}</select></label>;
  };
  if(context==='widget')return null;
+ if(theme==='island-journal'){
+  const props={settings:s,setSettings};
+  if(context==='page')return <IslandLayoutControls {...props}/>;
+  if(context==='theme')return <><StudioIslandInspector island={s.island} onChange={island=>setSettings(p=>({...p,island}))}/><IslandTypographyControls {...props} context='theme' options={o}/></>;
+  if(scope==='home')return <><IslandFeedControls {...props}/><IslandTypographyControls {...props} context='article' scope='home'/><ArticleDefaultActions target="home" theme="island-journal"/></>;
+  if(scope==='post')return <><IslandArticleWidthControl {...props}/><IslandTypographyControls {...props} context='article' scope='post'/><ArticleDefaultActions target="post" theme="island-journal"/></>;
+  return null;
+ }
  if(context==='page'){
   const sections:StudioInspectorSection[]=[
    {key:'geometry',title:'容器与侧栏',summary:(s.sidebar.arrangement==='dual'?'双侧栏':'单侧栏')+' · '+s.layout.sidebarWidth+'rem',content:<>{renderGroup('sides')}{renderGroup('geometry')}</>},

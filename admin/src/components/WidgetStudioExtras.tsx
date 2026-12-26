@@ -361,19 +361,19 @@ export function WidgetAppearanceTweaks({
           checked={Boolean(item.defaultCollapsed)}
           onChange={(e) => onPatch({ defaultCollapsed: e.target.checked ? true : undefined })}
         />
-        <span>默认折叠此卡片内容（点击标题展开）</span>
+        <span>默认折叠（点击标题展开）</span>
       </label>
 
       {(onSyncStyleToAllPages || onApplyBgToScope) && (
         <div className="wbg-sync-actions">
           {onSyncStyleToAllPages && (
             <button type="button" className="wbg-upload-btn" onClick={onSyncStyleToAllPages}>
-              <CopyCheck size={12} /> 同步此卡样式到全站同名卡片
+              <CopyCheck size={12} /> 同步全站同名卡片
             </button>
           )}
           {onApplyBgToScope && (
             <button type="button" className="wbg-upload-btn" onClick={onApplyBgToScope}>
-              <Layers size={12} /> 应用当前背景到本页全部左右栏
+              <Layers size={12} /> 背景应用到本页侧栏
             </button>
           )}
         </div>
@@ -412,14 +412,14 @@ export function CenterSectionsEditor({
   if (scope === 'home') {
     return (
       <div className="wbg-section">
-        <p className="wbg-note">控制主页中央文章列表区域的可选模块显示。</p>
+        <p className="wbg-note">首页主栏模块</p>
         <label className="ws-ctx-check">
           <input
             type="checkbox"
             checked={showCategoryBar}
             onChange={(e) => onChangeCategoryBar(e.target.checked)}
           />
-          <span>显示顶部快速分类导航条</span>
+          <span>显示分类导航</span>
         </label>
       </div>
     );
@@ -428,7 +428,7 @@ export function CenterSectionsEditor({
   if (scope === 'dashboard') {
     return (
       <div className="wbg-section">
-        <p className="wbg-note">自由调整站点仪表盘中央主栏的 6 大数据可视化模块顺序与显隐。</p>
+        <p className="wbg-note">调整模块顺序与显隐。</p>
         <div className="wbg-center-list">
           {dashboardSections.map((sec, idx) => (
             <div key={sec.id} className={`wbg-center-row${sec.visible ? '' : ' is-off'}`}>
@@ -461,5 +461,5 @@ export function CenterSectionsEditor({
     );
   }
 
-  return <p className="wbg-note">当前页面中央区域为固定主体内容，请在左右栏编排组件。</p>;
+  return <p className="wbg-note">主栏固定，可编辑侧栏。</p>;
 }

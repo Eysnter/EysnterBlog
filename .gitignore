@@ -48,3 +48,18 @@ web/public/assets/music/local-default/
 
 # Local demonstration article assets, installed separately from the release.
 web/public/assets/shirone-examples/
+
+# Private local Aemeath visual reference assets; never commit or deploy.
+/web/public/_reference-aemeath/
+# Retired, unmounted admin pages and local-only diagnostic scripts (kept on disk).
+/admin/src/pages/Diaries.tsx
+/admin/src/pages/Diaries.css
+/admin/src/pages/Games.tsx
+/admin/src/pages/Games.css
+/admin/src/pages/GamesEdit.tsx
+/admin/src/pages/GamesEdit.css
+/admin/src/services/gameShowcaseApi.ts
+/web/scripts/article-workbench-debug.mjs
+/web/scripts/mobile-workshop-article-dpr-probe-temp.mjs
+/web/scripts/widget-studio-captures.mjs
+/web/scripts/admin-style-screenshot.mjs

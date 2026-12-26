@@ -3,7 +3,7 @@
 """
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict
 
 try:
@@ -256,33 +256,19 @@ class PerformanceMonitor:
             return 0
 
     def _get_visitor_stats(self, db_session) -> tuple:
-        """获取访问者统计"""
+        """Anonymous daily visitor estimates from the same first-party visit store."""
         try:
-            from sqlalchemy import text
+            from sqlalchemy import func
+            from app.models.visit_analytics import VisitAnalyticsView as View
+            from app.services.visit_analytics import now_utc, window_start, RETENTION_DAYS
 
-            today_start = datetime.now().replace(
-                hour=0, minute=0, second=0, microsecond=0
-            )
-
-            total_visitors = (
-                db_session.execute(
-                    text("SELECT COUNT(DISTINCT ip_address) FROM request_logs")
-                ).scalar()
-                or 0
-            )
-
-            today_visitors = (
-                db_session.execute(
-                    text(
-                        "SELECT COUNT(DISTINCT ip_address) FROM request_logs "
-                        "WHERE created_at >= :today_start"
-                    ),
-                    {"today_start": today_start},
-                ).scalar()
-                or 0
-            )
-
-            return total_visitors, today_visitors
+            now = now_utc()
+            visits = db_session.query(View).filter(View.site_id == 1, View.created_at <= now)
+            count = func.count(func.distinct(View.visitor))
+            start = max(window_start(now, RETENTION_DAYS), now - timedelta(days=RETENTION_DAYS))
+            total = visits.filter(View.created_at >= start).with_entities(count).scalar() or 0
+            today = visits.filter(View.created_at >= window_start(now, 1)).with_entities(count).scalar() or 0
+            return total, today
         except Exception as e:
             logger.debug(f"获取访问者统计失败: {e}")
             return 0, 0

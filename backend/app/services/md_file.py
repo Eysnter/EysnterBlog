@@ -1,4 +1,3 @@
-import re
 from typing import List, Optional, Tuple
 
 from loguru import logger
@@ -10,6 +9,7 @@ from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.storage_paths import MD_FILES_PREFIX, MD_PROXY_URL_PREFIX
 from app.models.md_file import MDFile
 from app.schemas.md_file import MDFileCreate, MDFileUpdate
+from app.services.article_reading import count_article_source
 from app.services.md_metadata_service import MDMetadataService
 from app.services.md_file_revision import prepare_revisions, read_current_source
 from app.services.md_monitor_service import (
@@ -181,8 +181,8 @@ class MDFileService:
                     minio_info["object_name"], presigned=True
                 )
 
-            # 计算字数
-            word_count = len(re.findall(r"\w+", file_data.content))
+            # 计算正文非空白源字符
+            word_count = count_article_source(file_data.content)
 
             # 创建数据库记录，object_name根据公开状态指向相应位置
             db_file = MDFile(
@@ -287,7 +287,7 @@ class MDFileService:
                         new_object, presigned=not public
                     ),
                     etag=info["etag"],
-                    word_count=len(re.findall(r"\w+", content)),
+                    word_count=count_article_source(content),
                 )
 
             for field, value in update_data.items():

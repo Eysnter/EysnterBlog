@@ -1,6 +1,8 @@
 import React from "react";
 import { Button, Card, CountUp, NoData, Tag, Title, type ChartSeries } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import {IslandCenterAnalytics} from "./IslandCenterAnalytics";
+import {resolveIslandCenterItems,type IslandCenterItem} from "@utils/island-center-layout";
 import {
 	DeltaBadge,
 	ISLAND_COOL_PALETTE,
@@ -32,6 +34,7 @@ interface IslandDashboardViewProps {
 	categories: { name: string; count: number }[];
 	tags: { name: string; count: number }[];
 	sections?: DashboardSectionPref[];
+	centerItems?: readonly IslandCenterItem[];
 	sideWidgetIds?: string[];
 	contentActivity?: string[];
 	designPreview?: boolean;
@@ -78,6 +81,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	albumCount,
 	photoCount,
 	sections = DEFAULT_SECTIONS,
+	centerItems,
 	sideWidgetIds = [],
 	contentActivity = [],
 	designPreview = false,
@@ -479,10 +483,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 		}
 	};
 
-	return (
-		<IslandChartModeProvider value={chartTooltipMode}>
-		<div className="ij-dash-root">
-			{/* Torn-paper Telemetry Header */}
+	const hero=(<>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<Card pattern="app-teal" className="ij-welcome-card ij-dash-hero" data-center-card="dashboard-hero">
@@ -524,8 +525,8 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				</Card>
 			</div>
 
-			{sections.filter((s) => s.visible).map((s) => renderSection(s.id))}
-
+	</>);
+	const popular=(<>
 			{popularArticles.length > 0 && (
 				<Card pattern="app-pink" className="ij-widget-card ij-dash-panel" data-center-card="dashboard-popular">
 					<SectionHeader
@@ -550,6 +551,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				</Card>
 			)}
 
+	</>);const empty=(<>
 			{!report && (
 				<Card pattern="default" className="ij-widget-card" data-center-card="dashboard-empty">
 					<NoData
@@ -566,6 +568,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 				</Card>
 			)}
 
+	</>);const footer=(<>
 			<Card type="dashed" className="ij-widget-card ij-dash-footer-card" data-center-card="dashboard-footer">
 				<div className="ij-dash-footer-row">
 					<div>
@@ -584,7 +587,12 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 					</a>
 				</div>
 			</Card>
-		</div>
-		</IslandChartModeProvider>
-	);
+	</>);
+	const order=centerItems??resolveIslandCenterItems({left:[],right:[]},"dashboard",sections);
+	const moduleSection:Record<string,DashboardSectionPref["id"]>={"center-dashboard-metrics":"metrics","center-dashboard-trend":"trend","center-dashboard-donuts":"donuts","center-dashboard-map":"map"};
+	return <IslandChartModeProvider value={chartTooltipMode}><div className="ij-dash-root">{order.map(item=>{
+		if(item.id==="dash-activity"||item.id==="dash-rhythm")return <IslandCenterAnalytics key={item.id} item={item} data={{state,days,contentActivity:rhythmTimestamps,articleCount,diaryCount}}/>;
+		const content=item.id==="center-dashboard-hero"?hero:item.id==="center-dashboard-popular"?popular:item.id==="center-dashboard-footer"?<>{empty}{footer}</>:moduleSection[item.id]?renderSection(moduleSection[item.id]):null;
+		return <div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{content}</div>;
+	})}{!order.some(x=>x.id==="center-dashboard-footer")&&empty}</div></IslandChartModeProvider>;
 };

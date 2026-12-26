@@ -9,11 +9,9 @@ import { initAdminUiStyle } from './utils/adminUiStyle';
 import { initAdminCursor } from './utils/adminCursor';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import VisitorAnalytics from './pages/VisitorAnalytics';
 import VisitPageAnalytics from './pages/VisitPageAnalytics';
 import LiveLogs from './pages/LiveLogs';
 import MDFiles from './pages/MDFiles';
-import Diaries from './pages/Diaries';
 import DiaryEdit from './pages/DiaryEdit';
 import Moments from './pages/Moments';
 import Links from './pages/Links';
@@ -43,6 +41,7 @@ import Admin from './pages/Admin';
 import Archives from './pages/Archives';
 import ArchiveDetail from './pages/ArchiveDetail';
 import Profile from './pages/Profile';
+import AccountSettings from './pages/AccountSettings';
 import Sponsors from './pages/Sponsors';
 import SponsorEdit from './pages/SponsorEdit';
 import Changelogs from './pages/Changelogs';
@@ -80,13 +79,14 @@ function AdminRoutes() {
                   <Route path="/dashboard" element={<Dashboard />} />
                   {/* 以下为超管专属页面：读接口即要求超管权限 */}
                   <Route path="/visitors" element={<SuperAdminRoute><VisitPageAnalytics /></SuperAdminRoute>} />
-                  <Route path="/visitors/requests" element={<SuperAdminRoute><VisitorAnalytics /></SuperAdminRoute>} />
+                  <Route path="/visitors/requests" element={<SuperAdminRoute><Navigate to="/visitors" replace /></SuperAdminRoute>} />
                   <Route path="/live-logs" element={<SuperAdminRoute><LiveLogs /></SuperAdminRoute>} />
                   <Route path="/profile" element={<Profile />} />
+                  <Route path="/account-security" element={<AccountSettings />} />
                   <Route path="/md-files" element={<MDFiles />} />
                   <Route path="/md-files/new" element={articleEditorPage} />
                   <Route path="/md-files/:id/edit" element={articleEditorPage} />
-                  <Route path="/diaries" element={<Diaries />} />
+                  <Route path="/diaries" element={<Navigate to="/moments" replace />} />
                   <Route path="/diaries/new" element={<DiaryEdit />} />
                   <Route path="/diaries/:id/edit" element={<DiaryEdit />} />
                   <Route path="/moments" element={<Moments />} />

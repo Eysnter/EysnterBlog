@@ -1,4 +1,5 @@
 import type { SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
+import {normalizeIslandCenterItems,type IslandCenterItem} from "./island-center-layout";
 
 export type PageWidgetScope =
 	| "default"
@@ -62,7 +63,7 @@ export type DedicatedWidgetId =
 	| "dash-rhythm";
 
 export type CustomWidgetId = `custom:${string}`;
-export type PageWidgetId = UniversalWidgetId | DedicatedWidgetId | CustomWidgetId;
+export type PageWidgetId = UniversalWidgetId | DedicatedWidgetId | CustomWidgetId | 'island-clock';
 export function isCustomWidgetId(id: string): id is CustomWidgetId {
 	return /^custom:[a-z0-9_-]{1,32}$/.test(id);
 }
@@ -108,6 +109,7 @@ export interface CustomWidgetDef {
 	linkText?: string;
 }
 
+export type IslandWidgetClockStyle='digital'|'analog'|'flip'|'lcd';
 export interface PageWidgetItem {
 	id: PageWidgetId;
 	slot: "top" | "sticky";
@@ -118,6 +120,7 @@ export interface PageWidgetItem {
 	defaultCollapsed?: boolean;
 	surfaceStyle?: WidgetSurfaceStyle;
 	chartTooltipMode?: ChartTooltipMode;
+	clockStyle?: IslandWidgetClockStyle;
 }
 
 export function sanitizeWidgetVisibility(raw: unknown): WidgetVisibility | undefined {
@@ -234,6 +237,8 @@ export function cloneWidgetCardBg(bg?: WidgetCardBg): WidgetCardBg | undefined {
 export interface PageWidgetLayout {
 	left: PageWidgetItem[];
 	right: PageWidgetItem[];
+	center?: IslandCenterItem[];
+	clockPlacementVersion?:1;
 }
 
 export type PageWidgetsConfig = Record<PageWidgetScope, PageWidgetLayout>;
@@ -319,7 +324,8 @@ export function isUniversalWidgetId(id: string): id is UniversalWidgetId {
 	return (UNIVERSAL_WIDGET_IDS as readonly string[]).includes(id);
 }
 
-export function isWidgetAllowedOnScope(scope: PageWidgetScope, id: string): id is PageWidgetId {
+export function isWidgetAllowedOnScope(scope: PageWidgetScope, id: string, island=false): id is PageWidgetId {
+	if(id==='island-clock')return island;
 	if (id === "toc") return scope === "post";
 	if (isCustomWidgetId(id)) return true;
 	if (isUniversalWidgetId(id)) return true;
@@ -521,8 +527,19 @@ export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
 	},
 };
 
-export function mergeIslandPageWidgets(raw: unknown): PageWidgetsConfig {
+export function normalizeIslandClockStyle(value:unknown):IslandWidgetClockStyle|undefined{return value==="digital"||value==="analog"||value==="flip"||value==="lcd"?value:undefined;}
+type LegacyIslandClock={showHudClock?:unknown;clockStyle?:unknown};
+function migrateIslandClock(layout:PageWidgetLayout,legacy:LegacyIslandClock={}):PageWidgetLayout{
+ const fallback=layout.clockPlacementVersion===1?'digital' as const:normalizeIslandClockStyle(legacy.clockStyle)||"digital";
+ const normalize=(items:PageWidgetItem[])=>items.map(item=>item.id==="island-clock"?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
+ const left=normalize(layout.left),right=normalize(layout.right);
+ if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right].some(x=>x.id==="island-clock"))right.unshift({id:"island-clock",slot:"top",clockStyle:fallback});
+ return {...layout,left,right,clockPlacementVersion:1};
+}
+for(const scope of PAGE_WIDGET_SCOPES)DEFAULT_ISLAND_PAGE_WIDGETS[scope]=migrateIslandClock(DEFAULT_ISLAND_PAGE_WIDGETS[scope]);
+export function mergeIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={}): PageWidgetsConfig {
 	const base = clonePageWidgetsConfig(DEFAULT_ISLAND_PAGE_WIDGETS);
+	for(const scope of PAGE_WIDGET_SCOPES){const layout=base[scope];base[scope]=migrateIslandClock({...layout,clockPlacementVersion:undefined,left:layout.left.filter(x=>x.id!=="island-clock"),right:layout.right.filter(x=>x.id!=="island-clock")},legacy);}
 	if (!raw || typeof raw !== "object") return base;
 	const src = raw as Record<string, unknown>;
 	for (const scope of PAGE_WIDGET_SCOPES) {
@@ -531,10 +548,15 @@ export function mergeIslandPageWidgets(raw: unknown): PageWidgetsConfig {
 		const obj = entry as Record<string, unknown>;
 		if (!Array.isArray(obj.left) || !Array.isArray(obj.right)) continue;
 		const seen = new Set<string>();
-		base[scope] = {
-			left: sanitizeColumn(scope, obj.left, seen),
-			right: sanitizeColumn(scope, obj.right, seen),
-		};
+		base[scope] = migrateIslandClock({
+			left: sanitizeColumn(scope, obj.left, seen,true),
+			right: sanitizeColumn(scope, obj.right, seen,true),
+			...(obj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+			...(Array.isArray(obj.center)?{center:normalizeIslandCenterItems(obj.center,scope,seen,(entry,id)=>{
+				const sanitized=sanitizeColumn(scope,[{...entry,id:"dash-activity"}],new Set())[0];
+				return {...sanitized,id,slot:entry.slot==="sticky"?"sticky":"top"};
+			})}:{}),
+		},legacy);
 	}
 	return base;
 }
@@ -550,6 +572,8 @@ export function clonePageWidgetsConfig(src: PageWidgetsConfig = DEFAULT_PAGE_WID
 		out[scope] = {
 			left: src[scope].left.map(cloneItem),
 			right: src[scope].right.map(cloneItem),
+			...(src[scope].clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+			...(src[scope].center?{center:src[scope].center.map(item=>({...item,...(item.cardBg?{cardBg:cloneWidgetCardBg(item.cardBg)}:{}),...(item.visibility?{visibility:{...item.visibility}}:{})}))}:{}),
 		};
 	}
 	return out;
@@ -607,6 +631,7 @@ function sanitizeColumn(
 	scope: PageWidgetScope,
 	raw: unknown,
 	seen: Set<string>,
+	island=false,
 ): PageWidgetItem[] {
 	if (!Array.isArray(raw)) return [];
 	const out: PageWidgetItem[] = [];
@@ -614,10 +639,11 @@ function sanitizeColumn(
 		if (!entry || typeof entry !== "object") continue;
 		const obj = entry as Record<string, unknown>;
 		const id = typeof obj.id === "string" ? obj.id.trim() : "";
-		if (!id || seen.has(id) || !isWidgetAllowedOnScope(scope, id)) continue;
+		if (!id || seen.has(id) || !isWidgetAllowedOnScope(scope, id,island)) continue;
 		seen.add(id);
 		const slot = obj.slot === "sticky" ? "sticky" : "top";
 		const item: PageWidgetItem = { id, slot };
+		if(id==='island-clock'){const clockStyle=normalizeIslandClockStyle(obj.clockStyle);if(clockStyle)item.clockStyle=clockStyle;}
 		if (
 			(id === "categories" || id === "series" || id === "tags" || id === "latest-moments" || id === "recent-comments" || isAnalyticsRankWidget(id)) &&
 			typeof obj.collapseAfter === "number" &&

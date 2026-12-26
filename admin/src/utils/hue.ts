@@ -50,6 +50,12 @@ export function getHue(): number {
   }
 }
 
+export function getAppliedHue(): number {
+  const raw=document.documentElement.style.getPropertyValue('--hue');
+  const resolved=raw?Number(raw):getHue();
+  return Number.isFinite(resolved)?resolved:DEFAULT_HUE;
+}
+export const HUE_PREFERENCE_EVENT='eysnter-admin-local-hue-change';
 export function applyHue(hue: number): void {
   document.documentElement.style.setProperty('--hue', String(hue));
 }
@@ -57,9 +63,11 @@ export function applyHue(hue: number): void {
 export function setHue(hue: number): void {
   const h = Math.round(((hue % 360) + 360) % 360);
   try {
+    localStorage.setItem(MIGRATION_KEY, '1');
     localStorage.setItem(HUE_KEY, String(h));
   } catch {
     /* 隐私模式下忽略写入失败 */
   }
   applyHue(h);
+  window.dispatchEvent(new CustomEvent<number>(HUE_PREFERENCE_EVENT,{detail:h}));
 }

@@ -24,7 +24,7 @@ const islandFixture=`<!doctype html><html data-appearance-preview="true" data-ap
 <header class="ij-header-shell"><div class="ij-header-bar"><a class="ij-brand" href="/">手账</a><nav class="ij-nav-desktop"><a href="/post/" class="ij-nav-pill is-active">文章</a></nav></div></header>
 <div class="ij-stage"><aside class="ij-col-left"><div class="ij-col-flow"><div data-design-widget="announcement"><div class="ij-widget-card"><h3 class="ij-widget-head-title">站点公告</h3><p>测试正文</p><img src="https://example.com/tracker.png" onerror="bad()"></div></div></div></aside>
 <main id="swup-container" class="ij-col-main"><section data-center-card="home-post-card" data-center-card-instance="home-post-card--123"><article class="ij-post-card"><h2 class="ij-post-title">示例文章</h2></article></section><script>globalThis.bad=true</script><video src="https://example.com/music.mp4"></video></main>
-<aside class="ij-col-right"><div data-design-island-clock><div class="ij-widget-card">14:30</div></div></aside></div></body></html>`;
+<aside class="ij-col-right"><div data-design-widget="island-clock"><div class="ij-widget-card">14:30</div></div></aside></div></body></html>`;
 test('theme projection preserves validated island settings and forces original article workbench theme',()=>{
  const island=projection(islandAppearance,'home');
  assert.equal(island.theme.siteTheme,'island-journal');
@@ -33,6 +33,17 @@ test('theme projection preserves validated island settings and forces original a
  const original=projection(islandAppearance,'post',true);
  assert.equal(original.theme.siteTheme,'shirone');
  assert.deepEqual(original.island,{});
+});
+test('Island center background drafts and dashboard sections remain independent from Shirone',()=>{
+ const d=structuredClone(islandAppearance);
+ d.layout={centerCardBackgrounds:{'home-post-card':{mode:'color',color:'#ff0000',opacity:100},'dashboard-trend':{mode:'color',color:'#444444',opacity:100}},dashboardSections:[{id:'trend',visible:false}]};
+ d.island.centerCardBackgrounds={'home-post-card':{mode:'color',color:'#00ff00',opacity:100},'dashboard-trend':{mode:'color',color:'#555555',opacity:100}};
+ d.island.dashboardSections=[{id:'trend',visible:true},{id:'metrics',visible:false}];
+ const island=projection(d,'home'); assert.equal(island.island.centerCardBackgrounds['home-post-card'].color,'#00ff00'); assert.equal(island.layout.centerCardBackgrounds['home-post-card'].color,'#ff0000');
+ assert.equal(island.island.centerCardBackgrounds['dashboard-trend'],undefined);
+ assert.deepEqual(island.island.dashboardSections,[{id:'trend',visible:true},{id:'metrics',visible:false}]);
+ const shirone=projection({...d,theme:{siteTheme:'shirone'}},'home');assert.equal(shirone.layout.centerCardBackgrounds['home-post-card'].color,'#ff0000');assert.deepEqual(shirone.island,{});
+ assert.equal(d.island.centerCardBackgrounds['dashboard-trend'].color,'#555555');
 });
 test('native header, center, widgets and optional clock share sanitized Island SSR context',()=>{
  const data=parsePublicHTML(islandFixture,'/','home','dark',projection(islandAppearance,'home'),'desktop');
@@ -48,8 +59,8 @@ test('native header, center, widgets and optional clock share sanitized Island S
  assert.ok(data.centerDocument.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
  assert.ok(!data.centerDocument.includes('globalThis.bad'));
  assert.ok(!data.centerDocument.includes('<video'));
- assert.ok(data.islandClockDocument.includes('14:30'));
- for(const doc of [data.headerDocument,data.centerDocument,data.islandClockDocument])assert.ok(doc.includes('scrollbar-gutter:auto!important'));
+ const clockDoc=adapter.nativeWidgetDocument(data.widgetContext,data.widgets['island-clock'].fragment);assert.ok(clockDoc.includes('14:30'));
+ for(const doc of [data.headerDocument,data.centerDocument,clockDoc])assert.ok(doc.includes('scrollbar-gutter:auto!important'));
  const native=adapter.nativeWidgetDocument(data.widgetContext,data.widgets.announcement.fragment);
  assert.ok(native.includes('.ij-widget-card'));
  assert.ok(native.includes('测试正文'));
@@ -75,3 +86,15 @@ test('only design request with explicit theme and no credentials is accepted; mi
  }finally{global.fetch=old.fetch}
 });
 require('node:test').after(()=>{dom.window.close();Object.assign(global,old)});
+
+test('native Island geometry and pagination project independently; list CSS respects root preference',()=>{
+ const draft={...islandAppearance,layout:{pageWidthDual:96,articleMaxWidth:820,pageSize:5,listMode:'grid'},island:{...islandAppearance.island,pageWidthDual:1600,pageWidthSingle:1200,pageWidthSolo:940,sidebarLeftWidth:310,sidebarRightWidth:290,columnGap:32,articleMaxWidth:650,pageSize:12,listMode:'list-right',globalCoverDisplay:'hide',sidebarEnable:true,sidebarArrangement:'single',sidebarSide:'right'}};
+ const result=projection(draft,'home');
+ for(const key of ['pageWidthDual','pageWidthSingle','pageWidthSolo','sidebarLeftWidth','sidebarRightWidth','columnGap','articleMaxWidth','pageSize','listMode','globalCoverDisplay','sidebarEnable','sidebarArrangement','sidebarSide'])assert.equal(result.island[key],draft.island[key],key);
+ const fixture=islandFixture.replace('data-ij-paper="grid"','data-ij-paper="grid" data-ij-list="list-right" style="--ij-page-dual:1600px;--ij-article-limit:650px;"');
+ const parsed=parsePublicHTML(fixture,'/','home','dark',result,'desktop');
+ assert.ok(parsed.centerDocument.includes('data-ij-list="list-right"'));
+ assert.ok(parsed.centerDocument.includes('--ij-article-limit:650px'));
+ assert.ok(parsed.centerDocument.includes('html[data-ij-list="grid"] .ij-post-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}'));
+ assert.equal(draft.layout.pageSize,5);
+});

@@ -82,6 +82,10 @@ class DiaryListResponse(BaseModel):
     per_page: int
 
 
+class ManagedDiaryListResponse(DiaryListResponse):
+    counts: dict[str, int]
+
+
 class DiaryImageCreate(BaseModel):
     """日记图片创建模型"""
 

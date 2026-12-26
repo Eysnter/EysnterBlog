@@ -6,6 +6,11 @@
 export type Theme = 'dark' | 'light';
 
 const STORAGE_KEY = 'witchcat-theme';
+export const THEME_PREFERENCE_EVENT='eysnter-admin-local-theme-change';
+/** Current DOM value (which may be a temporary editor preview). */
+export function getAppliedTheme(): Theme {
+  return document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';
+}
 
 export function getTheme(): Theme {
   try {
@@ -30,6 +35,7 @@ export function setTheme(theme: Theme): void {
     /* 隐私模式下忽略写入失败 */
   }
   applyTheme(theme);
+  window.dispatchEvent(new CustomEvent<Theme>(THEME_PREFERENCE_EVENT,{detail:theme}));
 }
 
 export function toggleTheme(): Theme {

@@ -1,26 +1,36 @@
-# About Shirone
+# 你好，我是 Eysnter 🌸
 
-Welcome to the demo site of **Shirone** (白音) — an expressive, anime-inspired blog theme built on the **Material 3 Expressive (M3E)** design system.
+欢迎来到我的小站！这里是我在互联网给自己留的一间小屋。
 
-::github{repo="LyraVoid/Shirone"}
+我喜欢计算机，也喜欢二次元、音乐和那些让人心情变好的小东西。平时喜欢研究网站、折腾代码，偶尔写写学习笔记，记录一些生活里值得留下来的瞬间。
 
-## ✦ Design & Philosophy
+## 关于 Eysnter Blog
 
-Shirone aims to combine the warmth of expressive anime aesthetics with the rigor of modern web engineering:
+这个博客最初只是一个想放下自己的文字和收藏的地方。后来越折腾越多，从页面样式到后台管理，从文章编辑到组件搭配，再到不同主题，都慢慢变成了如今的模样。
 
-- **Dynamic Chromatic Spell**: Full dynamic HCT palette generation responding seamlessly to light/dark modes and user preferences with zero layout shifts.
-- **Seamless Shell Navigation**: Persistent application shell driven by Swup for continuous music playback, smooth page transitions, and preserved state.
-- **Rich Story Grimoire**: Markdown and MDX authoring with KaTeX math, Mermaid diagrams, interactive admonitions, expressive code blocks, and adaptive image galleries.
-- **Zero Extra Burden**: Optional integrations (comments, analytics, music widgets) load dynamically on demand — zero DOM footprint and zero bundle overhead when disabled.
+我希望它不仅是一份技术笔记，也是一座有温度的小岛。
 
-## ✦ Tech Stack
+在这里，你可以找到：
 
-- **Framework**: [Astro 7](https://astro.build/) & [Svelte 5](https://svelte.dev/) (Runes-driven islands)
-- **Styling**: [Tailwind CSS 4](https://tailwindcss.com/) & [Stylus](https://stylus-lang.com/)
-- **Design Standard**: [Material 3 Expressive](https://m3.material.io/)
-- **Typography**: Outfit & Yozai (悠哉圆体) with automated build-time subsetting
-- **Search Engine**: [Pagefind](https://pagefind.app/) offline full-text search
+- **文章**：记录编程学习、技术实践和日常感想。
+- **项目与技能**：整理做过的项目和正在学习的技术。
+- **友人帐与朋友圈**：认识更多有趣的站长，看看大家最近写了什么。
+- **音乐与收藏**：把喜欢的旋律和小美好留在这里。
 
-## ✦ Credits
+## 这个网站是怎么做出来的？
 
-- **Font**: [Yozai Font (悠哉字体)](https://github.com/lxgw/yozai-font) by [lxgw](https://github.com/lxgw)
+Eysnter Blog 使用 Astro、Svelte、React、FastAPI 和 MySQL 构建。前台提供现代清新的 Shirone 风格和温暖可爱的海岛手账风格，后台有独立的文章编辑器和页面组件工作台。
+
+它还在持续完善中。很多地方都是一边学、一边尝试、一边改出来的，难免有不够好的地方。如果你发现问题，欢迎告诉我。
+
+[GitHub · EysnterBlog](https://github.com/Eysnter/EysnterBlog)
+
+## 感谢
+
+博客在 Shirone 及其上游 Fuwari 的基础上持续改造，海岛风格也受到了 Animal Island UI 等开源项目的启发。感谢每一位分享代码、设计与创意的开发者。相关许可证和第三方素材说明保留在项目中。
+
+---
+
+愿你在忙碌的日子里，偶尔也能停下来，听一首喜欢的歌，看一点喜欢的东西。
+
+感谢你来到这里，祝你今天也有好心情！✨

@@ -9,7 +9,7 @@ type Props<V extends string>={kind:string;label:string;options:ReadonlyArray<Opt
 /** Local-only appearance choice. Parent decides whether this is a dialog draft or a page draft. */
 export function StyleChoices<V extends string>({kind,label,options,value,onChange,compact=false}:Props<V>){
   const uid=useId(),matched=options.some(o=>o.value===value);
-  const preview=useWidgetStudioPublicPreview('home',undefined,'desktop',kind==='profile'||kind==='brand');
+  const preview=useWidgetStudioPublicPreview('home',kind==='island-profile'?{theme:{siteTheme:'island-journal'}}:undefined,'desktop',kind==='profile'||kind==='island-profile'||kind==='brand');
   function onKey(e:KeyboardEvent<HTMLButtonElement>,i:number){
     const k=e.key;
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(k))return;

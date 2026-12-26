@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -16,6 +17,7 @@ export default function MDFiles() {
   const [files, setFiles] = useState<MDFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  useAdminPaginationScroll(page);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [advancedOpen,setAdvancedOpen]=useState(false);
@@ -81,7 +83,7 @@ export default function MDFiles() {
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(()=>{if(!preserveSelectionOnClamp.current){setSelectedIds([]);setFailedIds([]);setBatchKind(null)}preserveSelectionOnClamp.current=false;setMenuId(null);window.scrollTo({top:0,behavior:'auto'});},[page]);
+  useEffect(()=>{if(!preserveSelectionOnClamp.current){setSelectedIds([]);setFailedIds([]);setBatchKind(null)}preserveSelectionOnClamp.current=false;setMenuId(null);},[page]);
   useEffect(()=>{setPage(1);setSelectedIds([]);setFailedIds([]);setBatchKind(null);setMenuId(null)},[search,status,category,subcategory,tag,year,dateFrom,dateTo,pinned,sort]);
   useEffect(()=>{try{localStorage.setItem('article-list-view-v1',mode)}catch{}},[mode]);
   useEffect(()=>{
@@ -615,12 +617,12 @@ export default function MDFiles() {
                       <Link to={`/md-files/${file.id}/edit`} className="article-row-title-link">{file.title}</Link>
                     </h3>
                     <p className="wc-list-row-desc article-row-description">{file.description || '无描述'}</p>
-                    <div className="wc-list-row-meta" title={`${file.published||new Date(file.created_at).toLocaleDateString()} · ${file.word_count} 字 · ${[file.category,file.subcategory].filter(Boolean).join(' / ')||'未分类'} · ${file.is_public?'公开':'私有'}`}>
+                    <div className="wc-list-row-meta" title={`${file.published||new Date(file.created_at).toLocaleDateString()} · 保存记录 ${file.word_count} · ${[file.category,file.subcategory].filter(Boolean).join(' / ')||'未分类'} · ${file.is_public?'公开':'私有'}`}>
                       <span className={file.is_public ? 'wc-badge wc-badge-success' : 'wc-badge wc-badge-muted'} title={file.is_public?'已设为公开权限；实际前台显示还取决于日期和保护状态':file.published?'私有文章':'私有且未定发布日期的草稿'}>
                         {file.is_public ? <><Globe size={10} /> 已设公开</> : <><Lock size={10} /> {file.published?'私有':'草稿'}</>}
                       </span>
                       <span><Calendar size={12} /> {file.published || new Date(file.created_at).toLocaleDateString()}</span>
-                      <span><FileText size={12} /> {file.word_count} 字</span>
+                      <span title="旧文章保留原计数；新保存按正文非空白字符统计"><FileText size={12} /> 记录 {file.word_count}</span>
                       {file.category && (
                         <span title="一级分类 / 二级分类">
                           <FolderTree size={12} /> {file.category}{file.subcategory ? ` › ${file.subcategory}` : ''}

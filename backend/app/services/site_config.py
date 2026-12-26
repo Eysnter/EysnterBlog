@@ -42,13 +42,12 @@ class SiteConfigService:
         """获取单个站点配置"""
         return db.query(SiteConfigModel).filter(SiteConfigModel.id == config_id).first()
 
-    def get_active_site_config(self, db: Session) -> Optional[SiteConfigModel]:
-        """获取当前激活的站点配置"""
-        return (
-            db.query(SiteConfigModel)
-            .filter(SiteConfigModel.is_active.is_(True))
-            .first()
-        )
+    def get_active_site_config(self, db: Session, *, lock: bool = False) -> Optional[SiteConfigModel]:
+        """获取当前激活的站点配置；JSON 写入者在同一事务内锁定并刷新。"""
+        query = db.query(SiteConfigModel).filter(SiteConfigModel.is_active.is_(True))
+        if lock:
+            query = query.populate_existing().with_for_update()
+        return query.first()
 
     def get_all_site_configs(
         self, db: Session, skip: int = 0, limit: int = 100
@@ -80,6 +79,16 @@ class SiteConfigService:
         """更新站点配置"""
         # 如果设置为激活配置，需要将其他配置设为非激活
         update_data = obj_in.dict(exclude_unset=True)
+        if "appearance_settings" in update_data:
+            # The generic config editor does not own administrative UI preferences.
+            # Serialize its JSON write with the dedicated UI/style writers.
+            db_obj = db.query(SiteConfigModel).filter(SiteConfigModel.id == db_obj.id).populate_existing().with_for_update().one()
+            previous = db_obj.appearance_settings if isinstance(db_obj.appearance_settings, dict) else {}
+            incoming = update_data["appearance_settings"]
+            if isinstance(previous.get("adminUi"), dict):
+                incoming = dict(incoming) if isinstance(incoming, dict) else {}
+                incoming["adminUi"] = previous["adminUi"]
+                update_data["appearance_settings"] = incoming
         if update_data.get("is_active", False):
             db.query(SiteConfigModel).filter(
                 and_(

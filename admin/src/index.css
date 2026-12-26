@@ -48,7 +48,7 @@ body::before {
   z-index: -2;
   pointer-events: none;
   background-color: var(--bg-page);
-  background-image: var(--admin-bg-image, url('/images/bg.jpg'));
+  background-image: var(--admin-bg-image, none);
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;

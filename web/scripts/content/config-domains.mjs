@@ -159,12 +159,6 @@ export const CONFIG_DOMAINS = Object.freeze([
 		module: "@/types/llmsConfig",
 	},
 	{
-		key: "umami",
-		file: "umami",
-		type: "UmamiConfig",
-		module: "@/types/umamiConfig",
-	},
-	{
 		key: "about",
 		file: "about",
 		type: "AboutConfig",

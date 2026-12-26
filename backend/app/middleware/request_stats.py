@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.database import SessionLocal
 from app.core.unified_logging import get_logger
-from app.services.site_stats_service import record_request
+
 
 logger = get_logger(__name__)
 
@@ -149,9 +149,6 @@ class RequestStatsMiddleware(BaseHTTPMiddleware):
 
         # 获取来源
         referrer = request.headers.get("referer")
-
-        # 记录请求（用于基本统计）
-        record_request(client_ip, path, referrer)
 
         # 记录到数据库（入队，由单消费者线程批量写入）
         try:

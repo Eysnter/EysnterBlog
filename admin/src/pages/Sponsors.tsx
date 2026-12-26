@@ -87,7 +87,7 @@ export default function Sponsors() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">赞助鸣谢</h1>
-            <p className="wc-page-subtitle">维护支持页的鸣谢列表，前台仅展示「展示中」的记录。</p>
+            <p className="wc-page-subtitle">前台仅展示「展示中」的记录。</p>
           </div>
         </div>
         <div className="wc-page-actions">
@@ -131,7 +131,7 @@ export default function Sponsors() {
 
           <div className="wc-card wc-card-pad">
             {items.length === 0 ? (
-              <p className="sp-empty">还没有赞助记录，点右上角「新增鸣谢」添加第一条吧。</p>
+              <p className="sp-empty">暂无记录，点击「新增鸣谢」。</p>
             ) : (
               <div className="sp-table-wrap">
                 <table className="sp-table">

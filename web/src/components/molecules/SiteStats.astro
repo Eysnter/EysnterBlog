@@ -23,7 +23,7 @@ interface Props {
 const className = Astro.props.class;
 const style = Astro.props.style;
 
-const stats = {...await getSiteStats(),...(!Astro.isPrerendered ? (await articleIndex(Astro.request)).stats : {})};
+const stats = {...await getSiteStats(Astro.isPrerendered ? undefined : Astro.request),...(!Astro.isPrerendered ? (await articleIndex(Astro.request)).stats : {})};
 // 千位分隔固定 en-US：构建产物数值稳定，不随构建机 locale 漂移
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -48,7 +48,7 @@ const rows = [
 				{
 					icon: "material-symbols:forum-outline-rounded",
 					label: i18n(I18nKey.moments),
-					value: fmt(stats.moments),
+					value: stats.moments === null ? "—" : fmt(stats.moments),
 				},
 			]
 		: []),

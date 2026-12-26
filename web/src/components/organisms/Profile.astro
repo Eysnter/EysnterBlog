@@ -5,7 +5,6 @@ import Avatar from "@components/atoms/display/Avatar.svelte";
 import Card from "@components/atoms/display/Card.svelte";
 import Icon from "@components/atoms/display/Icon.svelte";
 import ProfileSocialIcon from "./ProfileSocialIcon.astro";
-import UmamiStats from "@components/organisms/UmamiStats.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { resolveImageAsset } from "@utils/asset-utils";
@@ -35,7 +34,7 @@ const cardStyle = appearance.sidebar.profileCardStyle;
 const refStats =
 	(cardStyle === "reference" || design)
 		? {
-				...(await getSiteStats().catch(() => ({ posts: 0, moments: 0, words: 0, categories: 0, tags: 0 }))),
+				...(await getSiteStats(Astro.isPrerendered ? undefined : Astro.request).catch(() => ({ posts: 0, moments: null, words: 0, categories: 0, tags: 0 }))),
 				...(!Astro.isPrerendered ? (await articleIndex(Astro.request).catch(() => ({ stats: {} }))).stats : {}),
 			}
 		: null;
@@ -126,12 +125,11 @@ if (typeof avatarAsset !== "string") {
 					<div class="m3-profile__ref-stats">
 						<span>{refStats.posts ?? 0} 文章</span>
 						<span aria-hidden="true">·</span>
-						<span>{refStats.moments ?? 0} 动态</span>
+						<span>{refStats.moments ?? "—"} 动态</span>
 						<span aria-hidden="true">·</span>
 						<span>{refRunningDays} 天</span>
 					</div>
 				)}
-				<UmamiStats variant="profile" />
 			</div>
 		</Card>
 	) : cardStyle === "witchcat" ? (
@@ -165,7 +163,6 @@ if (typeof avatarAsset !== "string") {
 						</a>
 					))}
 				</div>
-				<UmamiStats variant="profile" />
 			</div>
 		</Card>
 	) : cardStyle === "minimal" ? (
@@ -248,7 +245,6 @@ if (typeof avatarAsset !== "string") {
                 {config.links[0].name}
             </Button>}
         </div>
-        <UmamiStats variant="profile" />
     </div>
 	</Card>
 	)}

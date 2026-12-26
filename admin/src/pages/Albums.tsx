@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import AdminImage from '../components/AdminImage';
 import { requestError } from '../utils/requestError';
 import { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ export default function Albums() {
   const [albums, setAlbums] = useState<AlbumResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  useAdminPaginationScroll(page);
   const [total, setTotal] = useState(0);
   const limit = 20;
 
@@ -32,6 +34,7 @@ export default function Albums() {
       );
       const all = response?.albums ?? [];
       setTotal(all.length);
+      if (page > Math.max(1, Math.ceil(all.length / limit))) setPage(Math.max(1, Math.ceil(all.length / limit)));
       const skip = (page - 1) * limit;
       setAlbums(all.slice(skip, skip + limit));
     } catch (error) {
@@ -65,7 +68,7 @@ export default function Albums() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">相册</h1>
-            <p className="wc-page-subtitle">管理相册与照片，前台「我的相册」页展示公开相册。</p>
+            <p className="wc-page-subtitle">前台仅展示公开相册。</p>
           </div>
         </div>
         <div className="wc-page-actions">

@@ -6,7 +6,7 @@ function load(name,resolve=()=>{throw Error('unexpected dependency')}) {
  const src=ts.transpileModule(fs.readFileSync(require("node:path").resolve(__dirname,"..",name),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  new Function('exports','require',src)(exports,resolve);return exports;
 }
-const catalog=load('src/utils/page-widgets.ts');
+const catalog=load('src/utils/page-widgets.ts',name=>name==='./island-center-layout'?load('src/utils/island-center-layout.ts'):require(name));
 const instance=load('src/utils/card-instance-id.ts',id=>require(id));
 const css=load('src/utils/widget-card-bg.ts',id=>id==='@utils/appearance'?{rewritePublicAssetUrl:s=>s}:catalog);
 test('published identity stable, unique and opaque, rejecting invalid/missing IDs',()=>{

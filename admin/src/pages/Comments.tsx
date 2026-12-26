@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { publicBlogHref } from '../utils/publicBlogNavigation';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   CheckCircle2,
@@ -46,6 +47,18 @@ interface CommentCounts {
   posts: number;
 }
 
+type CommentStatus = 'all' | 'pending' | 'approved' | 'hidden';
+type CommentSource = 'all' | 'guestbook' | 'posts';
+interface CommentQuery {
+  status: CommentStatus;
+  source: CommentSource;
+  q: string;
+  page: number;
+  pageSize: number;
+}
+const defaultQuery: CommentQuery = { status: 'all', source: 'all', q: '', page: 1, pageSize: 20 };
+
+
 function authHeaders() {
   const token = getAuthToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -62,52 +75,84 @@ export default function Comments() {
     guestbook: 0,
     posts: 0,
   });
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'hidden'>('all');
   const [query, setQuery] = useState('');
+  const [request, setRequest] = useState<CommentQuery>(defaultQuery);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const sequence = useRef(0);
   const [replyTargetId, setReplyTargetId] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const load = async (st = statusFilter, q = query) => {
+  const updateRequest = (patch: Partial<CommentQuery>) => {
+    // Invalidate in-flight results immediately, even before effect cleanup.
+    sequence.current++;
     setLoading(true);
-    try {
-      const res = await axios.get('/api/v1/comments', {
-        params: { status: st, q: q.trim() || undefined },
-        headers: authHeaders(),
-      });
-      setItems(Array.isArray(res.data?.items) ? res.data.items : []);
-      if (res.data?.counts) setCounts(res.data.counts);
-    } catch {
-      toast.error('加载评论列表失败');
-    } finally {
-      setLoading(false);
-    }
+    setLoadError('');
+    setRequest(current => ({ ...current, ...patch }));
+  };
+
+  const refresh = () => updateRequest({});
+  const search = () => updateRequest({ q: query.trim(), page: 1 });
+  const reset = () => {
+    setQuery('');
+    updateRequest({ status: 'all', source: 'all', q: '', page: 1 });
   };
 
   useEffect(() => {
-    void load(statusFilter, query);
-  }, [statusFilter]);
+    const controller = new AbortController();
+    const id = ++sequence.current;
+    async function load() {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const res = await axios.get('/api/v1/comments', {
+          params: {
+            status: request.status, source: request.source, q: request.q || undefined,
+            page: request.page, page_size: request.pageSize,
+          },
+          headers: authHeaders(),
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || id !== sequence.current) return;
+        setItems(Array.isArray(res.data?.items) ? res.data.items : []);
+        if (res.data?.counts) setCounts(res.data.counts);
+        setPagination({
+          total: Number(res.data.total) || 0,
+          page: Number(res.data.page) || 1,
+          totalPages: Math.max(1, Number(res.data.total_pages) || 1),
+        });
+      } catch {
+        if (!controller.signal.aborted && id === sequence.current) setLoadError('加载评论失败，请重试。');
+      } finally {
+        if (!controller.signal.aborted && id === sequence.current) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [request]);
+
 
   const patchItem = async (id: number, patch: Record<string, unknown>, msg: string) => {
     try {
       await axios.patch(`/api/v1/comments/${id}`, patch, { headers: authHeaders() });
       toast.success(msg);
-      await load(statusFilter, query);
+      refresh();
     } catch {
       toast.error('操作失败');
     }
   };
 
   const handleReply = async (id: number) => {
-    if (!replyText.trim()) return;
+    if (submitting || !replyText.trim()) return;
     setSubmitting(true);
     try {
       await axios.post(`/api/v1/comments/${id}/reply`, { content: replyText.trim() }, { headers: authHeaders() });
       toast.success('已以站主身份回复');
       setReplyTargetId(null);
       setReplyText('');
-      await load(statusFilter, query);
+      refresh();
     } catch {
       toast.error('回复发送失败');
     } finally {
@@ -128,16 +173,16 @@ export default function Comments() {
     try {
       await axios.delete(`/api/v1/comments/${id}`, { headers: authHeaders() });
       toast.success('评论已删除');
-      await load(statusFilter, query);
+      refresh();
     } catch {
       toast.error('删除失败');
     }
   };
 
   const pageHref = (key: string) => {
-    if (key === 'guestbook') return 'http://127.0.0.1:13471/guestbook/';
-    if (key.startsWith('post:')) return `http://127.0.0.1:13471/posts/${key.slice(5)}/`;
-    return 'http://127.0.0.1:13471/';
+    if (key === 'guestbook') return publicBlogHref('/guestbook/');
+    if (key.startsWith('post:')) return publicBlogHref(`/posts/${encodeURIComponent(key.slice(5))}/`);
+    return publicBlogHref();
   };
 
   return (
@@ -148,10 +193,10 @@ export default function Comments() {
             <MessageSquare size={20} /> 评论与留言管理
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-            统一审核与管理全站文章评论及星光留言板，支持站主认证快捷回复、置顶精选与一键隐藏。
+            审核、回复与管理评论。
           </p>
         </div>
-        <a href="http://127.0.0.1:13471/guestbook/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
+        <a href={publicBlogHref('/guestbook/')} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
           <ExternalLink size={14} /> 查看留言板
         </a>
       </header>
@@ -182,33 +227,43 @@ export default function Comments() {
               <button
                 key={key}
                 type="button"
-                className={`wc-btn ${statusFilter === key ? 'wc-btn-primary' : 'wc-btn-secondary'}`}
-                onClick={() => setStatusFilter(key)}
+                className={`wc-btn ${request.status === key ? 'wc-btn-primary' : 'wc-btn-secondary'}`}
+                aria-pressed={request.status === key}
+                onClick={() => updateRequest({ status: key, page: 1 })}
               >
                 {label}
               </button>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-secondary)' }} />
-              <input
-                className="appearance-input"
-                style={{ paddingLeft: 30, width: 220 }}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') void load(statusFilter, query); }}
-                placeholder="搜索昵称或评论内容..."
-              />
-            </div>
-            <button type="button" className="wc-btn wc-btn-secondary" onClick={() => void load(statusFilter, query)}>
-              搜索
-            </button>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
+            <select className="appearance-input" aria-label="评论来源" value={request.source}
+              onChange={e => updateRequest({ source: e.target.value as CommentSource, page: 1 })}>
+              <option value="all">全部来源</option>
+              <option value="guestbook">留言板</option>
+              <option value="posts">文章评论</option>
+            </select>
+            <form style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}
+              onSubmit={e => { e.preventDefault(); search(); }}>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+                <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-secondary)' }} />
+                <input className="appearance-input" aria-label="搜索评论" maxLength={200}
+                  style={{ paddingLeft: 30, width: 'min(220px, 65vw)' }} value={query}
+                  onChange={e => setQuery(e.target.value)} placeholder="昵称或评论内容" />
+              </div>
+              <button type="submit" className="wc-btn wc-btn-secondary">搜索</button>
+              <button type="button" className="wc-btn wc-btn-secondary" onClick={reset}>重置</button>
+            </form>
           </div>
+
         </div>
 
         {loading ? (
           <p style={{ color: 'var(--text-secondary)' }}>加载中…</p>
+        ) : loadError ? (
+          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span>{loadError}</span>
+            <button type="button" className="wc-btn wc-btn-secondary" onClick={refresh}>重试</button>
+          </div>
         ) : items.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)', padding: '20px 0', textAlign: 'center' }}>当前筛选下暂无评论记录。</p>
         ) : (
@@ -315,6 +370,31 @@ export default function Comments() {
             ))}
           </div>
         )}
+        {!loadError && (
+          <nav aria-label="评论分页" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid var(--hairline)', paddingTop: 12 }}>
+            <span role="status" style={{ color: 'var(--text-secondary)', fontSize: 13 }}>
+              共 {pagination.total} 条 · 第 {pagination.page} / {pagination.totalPages} 页
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13 }}>
+                每页
+                <select className="appearance-input" aria-label="每页条数" value={request.pageSize}
+                  onChange={e => updateRequest({ pageSize: Number(e.target.value), page: 1 })}>
+                  {[20, 50, 100].map(size => <option key={size} value={size}>{size} 条</option>)}
+                </select>
+              </label>
+              <button type="button" className="wc-btn wc-btn-secondary" disabled={loading || pagination.page <= 1}
+                onClick={() => updateRequest({ page: 1 })}>首页</button>
+              <button type="button" className="wc-btn wc-btn-secondary" disabled={loading || pagination.page <= 1}
+                onClick={() => updateRequest({ page: pagination.page - 1 })}>上一页</button>
+              <button type="button" className="wc-btn wc-btn-secondary" disabled={loading || pagination.page >= pagination.totalPages}
+                onClick={() => updateRequest({ page: pagination.page + 1 })}>下一页</button>
+              <button type="button" className="wc-btn wc-btn-secondary" disabled={loading || pagination.page >= pagination.totalPages}
+                onClick={() => updateRequest({ page: pagination.totalPages })}>末页</button>
+            </div>
+          </nav>
+        )}
+
       </section>
     </div>
   );

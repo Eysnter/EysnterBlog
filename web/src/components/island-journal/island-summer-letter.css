@@ -1,0 +1,80 @@
+/* Summer postcard, independent of the existing glass and journal layouts. */
+.ij-wp-hero--summer-letter{box-sizing:border-box}.ij-wp-center.ij-wp-center--summer{width:min(100%,calc(100vw - 40px),760px)}
+.ij-summer-letter{
+ --sl-paper:#fff9e9;--sl-ink:#4b3929;--sl-muted:#765f4a;--sl-line:#ddc7a3;--sl-rule:#bba58a;
+ position:relative;width:100%;box-sizing:border-box;border-radius:18px;overflow:visible;
+ padding:clamp(17px,3vw,30px);background:var(--sl-paper);color:var(--sl-ink);
+ box-shadow:0 16px 40px #291e2545;text-align:left;isolation:isolate
+}
+.ij-summer-letter::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid transparent;background:repeating-linear-gradient(130deg,#edac96 0 12px,#fff8e8 12px 22px,#75b5b5 22px 34px,#fff8e8 34px 44px) border-box;mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);mask-composite:exclude;pointer-events:none}
+.ij-summer-letter__body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.87fr);align-items:center;gap:clamp(20px,3vw,34px)}
+.ij-summer-letter__message{min-width:0;display:grid;justify-items:start;gap:12px}
+.ij-summer-letter__identity{display:flex;align-items:center;gap:10px;max-width:100%;line-height:1.3}
+.ij-summer-letter__identity>div{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.ij-summer-letter__identity strong{font-size:13px;font-weight:800}
+.ij-summer-letter__identity small{font-size:11px;color:var(--sl-muted)}
+.ij-summer-letter__avatar{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border:1px solid var(--sl-line);border-radius:10px;background:#e9d7b2;display:grid;place-items:center}
+.ij-summer-letter .ij-summer-letter__title{margin:2px 0 0;font-size:clamp(27px,4vw,43px);line-height:1.15;letter-spacing:-.025em;font-weight:850;overflow-wrap:anywhere;color:var(--sl-ink)}
+.ij-summer-letter__bio{font-size:clamp(13px,1.8vw,15px);line-height:1.7;color:var(--sl-muted);justify-items:start;text-align:left;overflow-wrap:anywhere;max-width:100%}
+.ij-summer-letter__signature{display:flex;align-items:flex-start;gap:5px;min-width:0;padding-top:2px;color:var(--sl-muted);font-size:11px;line-height:1.5}
+.ij-summer-letter__signature svg{flex:none;margin-top:1px}.ij-summer-letter__signature span{min-width:0;overflow-wrap:anywhere}
+.ij-summer-letter__open{font:inherit;font-size:13px;font-weight:750;display:inline-flex;align-items:center;gap:10px;color:#fff8e9;background:#3c746d;border:0;border-radius:8px;padding:11px 14px;min-height:38px;transition:background .18s,transform .18s}
+.ij-summer-letter__open:hover{background:#2e5b56;transform:translateY(-2px)}
+.ij-summer-letter__picture{position:relative;min-width:0;padding:10px 10px 26px;background:#fffef7;transform:rotate(2deg);border:1px solid #e2ceb0;box-shadow:0 4px 12px #88704d28;border-radius:6px}
+.ij-summer-letter__sky{position:relative;isolation:isolate;aspect-ratio:4/3;border-radius:4px;overflow:hidden;background:#d1eced}
+.ij-summer-letter__sun{position:absolute;width:23%;aspect-ratio:1;top:10%;right:15%;border-radius:50%;background:#f5c975}
+.ij-summer-letter__cloud{position:absolute;top:22%;left:11%;width:37%;height:9%;border-radius:999px;background:#fff9e9;box-shadow:26px 12px 0 -3px #fff9e9}
+.ij-summer-letter__sea{position:absolute;inset:54% 0 0;background:repeating-linear-gradient(0deg,#5ba99e 0 15px,#85c6bc 15px 17px,#5ba99e 17px 35px)}
+.ij-summer-letter__shore{position:absolute;left:-12%;right:-12%;height:42%;bottom:-17%;border-radius:50% 50% 0 0;background:#f3d99b}
+.ij-summer-letter__sky>img{position:absolute;left:14%;bottom:5%;width:72%;height:76%;object-fit:contain;filter:drop-shadow(0 5px 6px #547b7144);transform-origin:50% 88%;transition:transform .35s ease}
+.ij-summer-letter__picture:hover .ij-summer-letter__sky>img{transform:rotate(-4deg) translateY(-4px)}
+.ij-summer-letter__sail{position:absolute;inset:35% 0 0;display:grid;place-items:center;color:#315a55}
+.ij-summer-letter__stamp{position:absolute;top:-9px;right:-5px;display:grid;place-items:center;gap:2px;background:#e7ae94;color:#65412c;font-size:7px;font-weight:800;letter-spacing:.12em;text-align:center;line-height:1;padding:7px 9px 6px;transform:rotate(9deg);outline:2px dotted #fff8e8;outline-offset:-4px;border:1px solid #b28262}
+.ij-summer-letter__postmark{position:absolute;bottom:12px;left:-6px;aspect-ratio:1;width:48px;display:grid;place-content:center;border:2px solid #667e78aa;border-radius:50%;text-align:center;font-size:7px;line-height:1.15;color:#557d70;transform:rotate(-16deg);font-weight:800;letter-spacing:.08em;pointer-events:none}
+.ij-summer-letter__caption{position:absolute;bottom:6px;right:12px;font-size:11px;color:#765f4a;letter-spacing:.15em;font-weight:800}
+.ij-summer-letter__ribbons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:23px;padding-top:18px;border-top:1px dashed var(--sl-rule)}
+.ij-summer-letter__ribbons>a{--sl-ribbon:#d9e9be;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:38px;padding:8px 5px 10px;color:#4b3929;background:var(--sl-ribbon);text-decoration:none;border-radius:6px 6px 2px 2px;font-size:12px;font-weight:800;line-height:1.25;text-align:center;transition:translate .2s,box-shadow .2s;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 3px),0 100%)}
+.ij-summer-letter__ribbons>a:nth-child(3n + 1){--sl-ribbon:#bddee1}
+.ij-summer-letter__ribbons>a:nth-child(3n + 2){--sl-ribbon:#f7d3be}
+.ij-summer-letter__ribbons>a svg{flex:none}
+.ij-summer-letter__ribbons>a span{overflow-wrap:anywhere;min-width:0}
+.ij-summer-letter__ribbons>a:hover,.ij-summer-letter__ribbons>a:focus-visible{translate:0 -4px;box-shadow:0 3px 0 #5e6c7344;filter:saturate(1.15)}
+.ij-summer-letter__socials{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:14px}
+.ij-summer-letter__socials a{display:grid;place-items:center;border:1px solid var(--sl-line);border-radius:8px;width:30px;height:30px;color:var(--sl-ink);transition:background .18s,translate .18s;background:transparent}
+.ij-summer-letter__socials a:hover{background:#bfe2d4;color:#294a45;translate:0 -2px}
+.ij-summer-letter :is(a,button):focus-visible{outline:2px solid #2b7e78;outline-offset:2px}
+html.dark .ij-summer-letter{--sl-paper:#303b37;--sl-ink:#fff1d9;--sl-muted:#d8c9ae;--sl-line:#776f5c;--sl-rule:#9b947c;box-shadow:0 16px 42px #0005}
+html.dark .ij-summer-letter__open{background:#9acbc0;color:#214c45}
+html.dark .ij-summer-letter__open:hover{background:#c1e7d8}
+@media(max-width:620px){
+ .ij-summer-letter__body{grid-template-columns:minmax(0,1fr);gap:17px}
+ .ij-summer-letter__message{gap:8px}
+ .ij-summer-letter__picture{width:min(100%,235px);justify-self:center}
+ .ij-summer-letter__sky{aspect-ratio:5/3}
+ .ij-summer-letter__ribbons{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:17px;padding-top:13px}
+ .ij-summer-letter__signature{font-size:11px}
+ .ij-summer-letter__identity small{font-size:12px}
+ .ij-summer-letter__socials{margin-top:12px}
+ .ij-summer-letter__ribbons>a{min-height:40px;font-size:12px}
+}
+@media(max-width:380px),(max-height:690px) and (max-width:620px){
+ .ij-summer-letter__body{grid-template-columns:minmax(0,1fr) minmax(0,115px);gap:8px}
+ .ij-summer-letter__picture{padding:6px 6px 22px}
+ .ij-summer-letter__sky{aspect-ratio:1}
+ .ij-summer-letter__stamp{padding:6px;top:-9px;right:-4px}
+ .ij-summer-letter__stamp svg{width:13px;height:13px}
+ .ij-summer-letter__postmark{display:none}
+ .ij-summer-letter__caption{font-size:9px;right:4px}
+ .ij-summer-letter__avatar{width:32px;height:32px;flex-basis:32px}
+ .ij-summer-letter .ij-summer-letter__title{font-size:24px}
+ .ij-summer-letter__open{padding:8px;font-size:11px;gap:3px}
+}
+@media(prefers-reduced-motion:reduce){.ij-summer-letter *{transition:none!important}.ij-summer-letter__picture:hover .ij-summer-letter__sky>img{transform:none}.ij-summer-letter__ribbons>a:hover{translate:none}}
+
+html[data-site-theme="island-journal"] body.ij-body .ij-summer-letter__ribbons>a{color:#4b3929}
+html[data-site-theme="island-journal"] body.ij-body .ij-summer-letter__ribbons>a:focus-visible{box-shadow:inset 0 0 0 2px #2b7e78;outline:none}
+html[data-site-theme="island-journal"] body.ij-body .ij-summer-letter__socials a{color:var(--sl-ink)}
+html[data-site-theme="island-journal"] body.ij-body .ij-summer-letter__socials a:hover{color:#294a45}
+/* Keep wallpaper tools and bottom scroll cue out of the postcard at short viewports. */
+@media(max-height:720px),(max-width:380px){.ij-wp-hero--summer-letter{padding-block-start:128px;padding-block-end:104px}}
+@media(max-height:720px) and (min-width:621px){.ij-wp-center.ij-wp-center--summer{width:min(100%,calc(100vw - 40px),660px)}.ij-summer-letter{padding:22px}.ij-summer-letter__picture{justify-self:center;width:min(100%,240px)}.ij-summer-letter__ribbons{margin-top:16px;padding-top:12px}}

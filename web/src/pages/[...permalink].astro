@@ -14,7 +14,6 @@ import ArticleDiscovery from "@components/organisms/ArticleDiscovery.astro";
 import ArticleShare from "@components/organisms/ArticleShare.svelte";
 import CommentSection from "@components/organisms/comment/CommentSection.astro";
 import EncryptedContent from "@components/organisms/EncryptedContent.astro";
-import UmamiStats from "@components/organisms/UmamiStats.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
@@ -62,10 +61,8 @@ import {
 	resolveArticleShareOptions,
 	resolveCommentOptions,
 	resolveLastUpdatedNoticeOptions,
-	resolveUmamiOptions,
 	seriesConfig,
 	siteConfig,
-	umamiConfig,
 } from "@/config";
 
 export async function getStaticPaths() {
@@ -200,7 +197,6 @@ const postLicense = resolveLicenseConfig(
 	entry.data.license,
 	profileConfig.name,
 );
-const umamiEnabled = Boolean(resolveUmamiOptions(umamiConfig)?.shareUrl);
 const authorAvatarUrl = shareOptions
 	? await resolveAsset(profileConfig.avatar ?? "")
 	: "";
@@ -263,11 +259,6 @@ const jsonLd = {
 					</div>
 					<div class="text-sm">{remarkPluginFrontmatter.minutes} {" " + i18n(remarkPluginFrontmatter.minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}</div>
 				</div>
-				{umamiEnabled && (
-					<div class="flex flex-row items-center">
-						<UmamiStats variant="meta" path={canonicalPostUrl} />
-					</div>
-				)}
 			</div>
 
 			<!-- title -->

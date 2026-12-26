@@ -314,15 +314,6 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 					c: unknown,
 				) => unknown;
 
-				const umamiModule = await loadConfigModule(
-					paths,
-					"umamiConfig",
-					registryRef,
-				);
-				const umamiConfig = umamiModule.umamiConfig as { shareUrl: string };
-				const resolveUmamiOptions = umamiModule.resolveUmamiOptions as (
-					c: unknown,
-				) => { shareUrl?: string } | null;
 
 				const musicWidgetEnabled = Boolean(
 					sidebarConfig?.enable &&
@@ -332,7 +323,6 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				);
 				const musicEnabled =
 					musicWidgetEnabled && resolveMusicOptions(musicConfig) !== null;
-				const umamiShareUrl = resolveUmamiOptions(umamiConfig)?.shareUrl;
 
 				// ── 2. Watch config files so the dev server restarts on edits ───
 				if (command === "dev" && existsSync(paths.configDir)) {
@@ -401,7 +391,6 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 								paths,
 								command,
 								{
-									umamiShareUrl,
 									base: siteConfig?.base ?? "/",
 								},
 								registryRef,
@@ -690,7 +679,6 @@ async function createBundledIntegrations(
 	paths: ResolvedShironesPaths,
 	command: ConfigCommand,
 	options: {
-		umamiShareUrl?: string;
 		/** 部署子路径，用于把 sitemap 的绝对 URL 映射回产物路径 */
 		base: string;
 	},
@@ -713,13 +701,6 @@ async function createBundledIntegrations(
 		import("@expressive-code/plugin-collapsible-sections"),
 		import("@expressive-code/plugin-line-numbers"),
 	]);
-	const oddmiscIntegration = options.umamiShareUrl
-		? (await import("oddmisc/astro")).oddmisc({
-				umami: {
-					shareUrl: options.umamiShareUrl,
-				},
-			})
-		: null;
 
 	const ecModule = await loadConfigModule(
 		paths,
@@ -759,7 +740,6 @@ async function createBundledIntegrations(
 	// the comment there for why they are a separate object.
 
 	return [
-		...(oddmiscIntegration ? [oddmiscIntegration] : []),
 		swup({ ...swupOptions, ...swupForwardOptions }),
 		expressiveCode({
 			// `themes` is built here rather than shared: it reads

@@ -1,3 +1,7 @@
+import { resetArticleScope } from '../utils/articleScopeReset';
+import { publicBlogHref } from '../utils/publicBlogNavigation';
+import {FontPreviewCard} from '../components/FontPreviewCard';
+import {IslandClockStyleControls} from '../components/IslandClockStyleControls';
 import { InspectorDefaultsProvider, InspectorDefault, useInspectorDefaults, WidgetCollapseDefault, defaultWidgetCount } from '../components/InspectorDefaults';
 import {AppearanceDraftGuard,useAppearanceConfirmation} from '../components/AppearanceSafeguard';
 import {useAppearanceHistory,equalAppearanceValue} from '../utils/useAppearanceHistory';
@@ -45,6 +49,7 @@ import { SiteSkinPresetSection, IslandThemeSettingsSection, CreativeAtmosphereSe
 import type { DashboardSectionPref } from '../components/WidgetStudioExtras';
 import {StyleChoices} from '../components/StyleChoices';
 import AppearanceLivePreview from '../components/AppearanceLivePreview';
+import QuickPersonalization from '../components/QuickPersonalization';
 import {ArticleStyleSample} from '../components/StyleThumbnail';
 import {
   DEFAULT_ISLAND_PAGE_WIDGETS,
@@ -1478,6 +1483,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   return <InspectorDefaultsProvider factory={DEFAULT_SETTINGS} current={settings} saved={parentDefaults?.saved??initial} setSettings={setSettings} confirm={parentDefaults?.confirm}><dialog ref={ref} className="widget-settings-dialog" aria-labelledby="widget-settings-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <header><h2 id="widget-settings-title">{meta.name}设置</h2><button type="button" autoFocus aria-label="关闭设置" className="pwm-mini-btn" onClick={onClose}>×</button></header>
     <div className="widget-settings-body">
+      {island&&id==='island-clock'&&selected&&<IslandClockStyleControls value={selected.clockStyle??'digital'} onChange={clockStyle=>setSettings(prev=>({...prev,islandPageWidgets:{...prev.islandPageWidgets,[scope]:{...prev.islandPageWidgets[scope],[col]:prev.islandPageWidgets[scope][col].map(item=>item.id===id?{...item,clockStyle}:item)}}}))}/>}
       {meta.collapsible && <label className="appearance-field">本页默认展示项数
         <input className="appearance-input" type="number" min={1} max={50} value={count} onChange={e=>setCount(e.target.value)} />
         <small>仅影响当前页面的这个组件，范围 1–50。</small></label>}{meta.collapsible&&<WidgetCollapseDefault scope={scope} id={id} theme={theme} current={n} onReset={()=>setCount(String(defaultWidgetCount(scope,id,theme)??5))}/> }
@@ -1699,7 +1705,7 @@ const draftOf=(settings:AppearanceSettings):AppearanceDraft=>({settings,desktopU
 export default function Appearance() {
   const [widgetTarget,setWidgetTarget] = useState<WidgetTarget|null>(null);
   const [themeScopeFilter, setThemeScopeFilter] = useState<ThemeScopeFilter>('all');
-  const [searchParams] = useSearchParams();
+  const [searchParams,setSearchParams] = useSearchParams();
   const activeTab: TabKey = resolveTabKey(searchParams.get('tab'));
   // On a phone, keep primary actions beside the title instead of wrapping
   // every desktop action to a new row. There is still one shared draft.
@@ -1717,6 +1723,10 @@ export default function Appearance() {
 
   const history=useAppearanceHistory<AppearanceDraft>(draftOf(DEFAULT_SETTINGS),{limit:60,groupWindowMs:800});
   const {settings,desktopUrlInput,mobileUrlInput}=history.value;
+  const requestedTheme=searchParams.get('theme');
+  const quickTheme:SiteThemeId=requestedTheme==='shirone'||requestedTheme==='island-journal'?requestedTheme:(settings.theme.siteTheme==='island-journal'?'island-journal':'shirone');
+  const isQuickTab=activeTab==='theme'||activeTab==='layout';
+  const chooseQuickTheme=(theme:SiteThemeId)=>setSearchParams(p=>{const next=new URLSearchParams(p);next.set('theme',theme);return next;},{replace:true});
   const savedSnapshot=history.baseline.settings;
   const latestDraft=useRef(history.value);latestDraft.current=history.value;
   const inputGroup=useInputEditGroup(history.breakGroup);
@@ -1754,7 +1764,7 @@ export default function Appearance() {
     if (!loading) void previewAdminCursor(settings.extras);
   }, [loading, settings.extras.cursorPreset, settings.extras.cursorSize, settings.extras.cursorCustomUrl]);
 
-  // 进入「字体与文章」时，预加载全部可选字体的样式表与本地 @font-face，使每张卡片都能真实预览字体
+  // Only selected external fonts and local faces are necessary for the live sample.
   useEffect(() => {
     const studioMode = activeTab === 'widgets';
     if (activeTab !== 'article' && !studioMode) return;
@@ -1769,8 +1779,15 @@ export default function Appearance() {
     const seenFaces = new Set<string>();
     const linksToLoad = new Set<string>();
 
+    const selectedFonts=[settings.fonts, settings.island.fonts];
+    const selectedOptions=selectedFonts.flatMap(fonts=>[
+      CJK_FONT_OPTIONS.find(o=>o.value===fonts.cjkPreset),
+      CJK_FONT_OPTIONS.find(o=>o.value===fonts.headingPreset),
+      LATIN_FONT_OPTIONS.find(o=>o.value===fonts.latinPreset),
+      MONO_FONT_OPTIONS.find(o=>o.value===fonts.monoPreset),
+    ]).filter(Boolean);
     for (const opt of ALL_FONT_OPTIONS) {
-      if (opt.stylesheet && !studioMode) linksToLoad.add(opt.stylesheet);
+      if (opt.stylesheet && !studioMode && selectedOptions.includes(opt)) linksToLoad.add(opt.stylesheet);
       if (opt.localUrl && !seenFaces.has(opt.localUrl)) {
         seenFaces.add(opt.localUrl);
         const fam = opt.family.split(',')[0].replace(/^"|"$/g, '').trim();
@@ -1788,6 +1805,15 @@ export default function Appearance() {
     for (const [preset, name, url] of customPairs) {
       if (preset === 'custom' && url.trim() && (!studioMode || studioLocalAsset(url))) {
         rules.push(`@font-face{font-family:"${CSS.escape(name)}";src:url("${CSS.escape(url.trim())}");font-display:swap;}`);
+      }
+    }
+    if (!studioMode) {
+      linksToLoad.add('/fonts/island-wenkai/lxgwwenkaiscreen.css');
+      for (const role of ['cjk','latin','mono'] as const) {
+        const f=settings.island.fonts;
+        if(f[`${role}Preset`]==='custom'&&f[`${role}CustomUrl`]?.trim()) {
+          rules.push(`@font-face{font-family:"IslandPreviewCustom${role}";src:url("${CSS.escape(f[`${role}CustomUrl`].trim())}");font-display:swap;}`);
+        }
       }
     }
     styleEl.textContent = rules.join('\n');
@@ -1811,6 +1837,8 @@ export default function Appearance() {
     settings.fonts.monoPreset,
     settings.fonts.monoCustomName,
     settings.fonts.monoCustomUrl,
+    settings.fonts.headingPreset,
+    settings.island.fonts,
   ]);
 
   const loadAppearance = async () => {
@@ -1837,7 +1865,7 @@ export default function Appearance() {
       // A stale tab must not silently replace another admin's newer configuration.
       const current=await axios.get('/api/v1/site-config/appearance',authConfig());
       const remote=mergeWithDefaults(current.data?.settings??current.data?.appearance_settings);
-      if(!equalAppearanceValue(remote,savedSnapshot)){
+      if(!equalAppearanceValue({...remote,adminUi:undefined},{...savedSnapshot,adminUi:undefined})){
         if(options?.pushSavedOnly){toast.info('服务器外观已改变，请刷新后推送最新版本');return;}
         const overwrite=await confirmation.request({title:'服务器上的外观已更新',message:'其他窗口保存了修改。继续将用提交时的草稿覆盖服务器版本；取消会保留你的草稿。',confirmText:'覆盖并保存',cancelText:'保留草稿',danger:true});
         if(!overwrite)return;
@@ -1847,6 +1875,7 @@ export default function Appearance() {
         {
           settings: nextSettings,
           reset_visitor_cache: Boolean(options?.resetVisitorCache),
+          preserve_admin_ui: true,
         },
         authConfig(),
       );
@@ -1929,31 +1958,32 @@ export default function Appearance() {
   /** 仅恢复当前板块默认（不影响其它板块配置） */
   const handleResetCurrentSection = async () => {
     if (activeTab === 'widgets') return; // Scoped page layout reset is owned by PageWidgetsManager.
-    const title = SECTION_META[activeTab].title;
-    if (!await confirmation.request({title:'恢复板块默认设置？',message:`只会修改「${title}」草稿，其他板块保持不变。你可以撤销，保存后才会生效。`,confirmText:'恢复默认'})) {
+    const articleScopeLabel = activeTab === 'article'
+      ? { all: '全部配置', shared: '双主题共用', shirone: '仅 Shirone', island: '仅海岛手账' }[themeScopeFilter]
+      : '';
+    const title = (isQuickTab?(quickTheme==='island-journal'?'海岛 · ':'原版 · '):'')+SECTION_META[activeTab].title
+      +(articleScopeLabel ? '（'+articleScopeLabel+'）' : '');
+    if (!await confirmation.request({title:'恢复板块默认设置？',message:`只会修改「${title}」草稿，其他主题作用域及板块保持不变。你可以撤销，保存后才会生效。`,confirmText:'恢复默认'})) {
       return;
     }
     let next: AppearanceSettings = settings;
     if (activeTab === 'theme') {
-      next = {
-        ...settings,
-        theme: { ...DEFAULT_SETTINGS.theme },
-        banner: { ...DEFAULT_SETTINGS.banner },
-      };
+      next = quickTheme==='island-journal'
+        ?{...settings,island:restoreIslandDecorDefaults(settings.island)}
+        :{...settings,theme:{...DEFAULT_SETTINGS.theme,siteTheme:settings.theme.siteTheme,siteThemeVersion:settings.theme.siteThemeVersion,allowVisitorSiteThemeSwitch:settings.theme.allowVisitorSiteThemeSwitch,defaultMode:settings.theme.defaultMode}};
     } else if (activeTab === 'layout') {
-      next = {
+      if(quickTheme==='island-journal'){
+        const keys=['pageWidthSingle','pageWidthDual','pageWidthSolo','sidebarLeftWidth','sidebarRightWidth','articleMaxWidth','columnGap','pageSize','listMode','globalCoverDisplay','showCategoryBar','sidebarEnable','sidebarArrangement','sidebarSide'] as const;
+        next={...settings,island:{...settings.island,...Object.fromEntries(keys.map(key=>[key,DEFAULT_ISLAND_SETTINGS[key]]))}};
+      }else next = {
         ...settings,
-        layout: { ...DEFAULT_SETTINGS.layout },
+        layout: { ...DEFAULT_SETTINGS.layout,centerCardBackgrounds:settings.layout.centerCardBackgrounds,cardBgPresets:settings.layout.cardBgPresets,dashboardSections:settings.layout.dashboardSections },
         sidebar: {
           ...settings.sidebar, enable: DEFAULT_SETTINGS.sidebar.enable, arrangement: DEFAULT_SETTINGS.sidebar.arrangement, side: DEFAULT_SETTINGS.sidebar.side,
         },
       };
     } else if (activeTab === 'article') {
-      next = {
-        ...settings,
-        fonts: { ...DEFAULT_SETTINGS.fonts },
-        article: { ...DEFAULT_SETTINGS.article },
-      };
+      next = resetArticleScope(settings, DEFAULT_SETTINGS, themeScopeFilter);
     } else if (activeTab === 'manage') {
       next = {
         ...settings,
@@ -2112,7 +2142,7 @@ export default function Appearance() {
     const currentUrl = settings.fonts[urlKey];
     const selectedOption=options.find(o=>o.value===currentPreset)??options[0];
     const fallbackFamily=role==="mono"?"ui-monospace, monospace":"system-ui, sans-serif";
-    const selectedFamily=currentPreset==="custom"?(currentUrl&&studioLocalAsset(currentUrl)?CSS.escape(currentName||({cjk:"PreviewCustomCJK",latin:"PreviewCustomLatin",mono:"PreviewCustomMono"}[role]))+", "+fallbackFamily:fallbackFamily):selectedOption.family;
+    const selectedFamily=currentPreset==="custom"?(currentUrl&&(activeTab!=="widgets"||studioLocalAsset(currentUrl))?CSS.escape(currentName||({cjk:"PreviewCustomCJK",latin:"PreviewCustomLatin",mono:"PreviewCustomMono"}[role]))+", "+fallbackFamily:fallbackFamily):selectedOption.family;
 
     return (
       <div className={embedded?"ws-font-role-section":"appearance-font-card"} key={role} style={embedded?{display:"flex",flexDirection:"column",gap:4}:undefined}>
@@ -2124,7 +2154,7 @@ export default function Appearance() {
         {embedded?<div className="ws-font-role">
 <label className="ws-field ws-ctx-choice"><span>{title}</span><select aria-label={title} value={currentPreset} onChange={e=>setSettings(p=>({...p,fonts:{...p.fonts,[presetKey]:e.target.value}}))}>{options.map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label>
 <div className="appearance-font-sample" data-selected-font-sample={role} style={{fontFamily:selectedFamily,fontSize:role==="mono"?"0.84rem":"0.96rem",overflowWrap:"anywhere",minHeight:0,padding:"6px 8px"}}>{currentPreset==="custom"?options[0].sample:selectedOption.sample}</div>
-{((currentPreset==="custom"&&currentUrl&&!studioLocalAsset(currentUrl))||(!selectedOption.localUrl&&selectedOption.stylesheet))&&<small>外部字体不联网加载；使用本机可用字形预览。</small>}</div>:<div className="appearance-font-grid">
+{(activeTab==="widgets"&&((currentPreset==="custom"&&currentUrl&&!studioLocalAsset(currentUrl))||(!selectedOption.localUrl&&selectedOption.stylesheet)))&&<small>外部字体不联网加载；使用本机可用字形预览。</small>}</div>:<div className="appearance-font-grid">
           {options.map((opt) => {
             const active = currentPreset === opt.value;
             return (
@@ -2226,6 +2256,25 @@ export default function Appearance() {
     );
   };
 
+  const islandPreviewFamily=(role:'cjk'|'latin'|'mono'|'heading')=>{
+    const fonts=settings.island.fonts;
+    const body='"LXGW WenKai Screen", "Microsoft YaHei", sans-serif';
+    const fallback=role==='mono'?'ui-monospace, SFMono-Regular, Consolas, monospace':body;
+    const value=fonts[`${role}Preset`];
+    if(value==='default'||value==='inherit')return fallback;
+    if(value==='custom'&&role!=='heading'){
+      const url=fonts[`${role}CustomUrl`], name=`IslandPreviewCustom${role}`;
+      if(url&&activeTab!=='widgets') return CSS.escape(name)+', '+fallback;
+      return fallback;
+    }
+    const options=role==='latin'?LATIN_FONT_OPTIONS:role==='mono'?MONO_FONT_OPTIONS:CJK_FONT_OPTIONS;
+    return options.find(opt=>opt.value===value)?.family||fallback;
+  };
+  const islandSans=()=>{
+    const named=(family:string)=>family.split(',').filter(x=>!/^(system-ui|ui-sans-serif|sans-serif|serif|inherit|monospace)$/i.test(x.trim())).join(',');
+    return [settings.island.fonts.latinPreset!=='default'?named(islandPreviewFamily('latin')):'',settings.island.fonts.cjkPreset!=='default'?named(islandPreviewFamily('cjk')):'','"LXGW WenKai Screen"','"Microsoft YaHei"','system-ui','sans-serif'].filter(Boolean).join(', ');
+  };
+  const previewFonts=(island=false)=>island?<FontPreviewCard theme="island-journal" fonts={settings.island.fonts} sansFamily={islandSans()} headingFamily={settings.island.fonts.headingPreset==='inherit'?islandSans():islandPreviewFamily('heading')} monoFamily={islandPreviewFamily('mono')}/>:<FontPreviewCard fonts={settings.fonts} sansFamily={resolvePreviewSansFamily()} headingFamily={resolvePreviewHeadingFamily()} monoFamily={resolvePreviewMonoFamily()}/>;
   // The advanced tabs and inspector render the exact same controls, including setters and normalization.
   function renderGroup(group:StudioGroup,embedded=false,palettePreview?:{primary?:string;ink?:string;muted?:string;soft?:string;surface?:string;page?:string}){
     if(embedded&&group==='palette')return <div className="ws-palette-compact">
@@ -2386,8 +2435,8 @@ export default function Appearance() {
               
               {embedded&&<InspectorDefault path="theme.spec" label={"Color Spec 调色规范"} choices={[{"value":"2025","label":"2025 (M3 Expressive 推荐)"},{"value":"2021","label":"2021 (经典 MD3)"}]}/>}
               </div>
-              <div className="appearance-field">
-                <label>默认明暗模式</label>
+              {!isQuickTab&&<div className="appearance-field">
+                <label>默认明暗模式（双主题共用）</label>
                 <select aria-label={"默认明暗模式"}
                   className="appearance-select"
                   value={settings.theme.defaultMode}
@@ -2407,7 +2456,7 @@ export default function Appearance() {
                 </select>
               
               {embedded&&<InspectorDefault path="theme.defaultMode" label={"默认明暗模式"} choices={[{"value":"auto","label":"跟随系统 (Auto)"},{"value":"light","label":"浅色模式 (Light)"},{"value":"dark","label":"深色模式 (Dark)"}]}/>}
-              </div>
+              </div>}
               {!embedded&&wallpaperModeField()}
             </div>
 
@@ -3289,7 +3338,7 @@ export default function Appearance() {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
               <h2 className="appearance-section-title" style={{ borderBottom: 'none', paddingBottom: 0 }}>
                 <Type size={18} />
-                {embedded?"标题、正文与代码字体":"标题字体、正文字体与代码块字体（点击卡片直接预览与选用）"}
+                字体选择
               </h2>
               <button
                 type="button"
@@ -3307,102 +3356,49 @@ export default function Appearance() {
                       latinPreset: 'zen-maru-gothic',
                     },
                   }));
-                  toast.info('已套用「全濑体粗标题 (24px·700) + 禅丸圆体清爽正文」组合，请查看底部预览并点击保存');
+                  toast.info('已应用推荐字体组合，请预览后保存');
                 }}
               >
                 <Sparkles size={15} />
-                套用推荐手写标题 + 圆体正文
+                推荐组合：手写标题 + 圆体
               </button>
             </div>
-            <p className="appearance-hint">
-              标题可独立指定全濑体等手写字体，正文搭配清爽圆体或无衬线字，兼顾视觉层次与长文阅读体验。
-            </p>
-
+            <div className={embedded?undefined:'appearance-font-workbench'}><div className={embedded?undefined:'appearance-font-controls'}>
             <div className={embedded?"ws-font-role-section":"appearance-font-card"}>
               <div className="appearance-field">
-                {!embedded&&<><label>独立标题字体 (Heading Font · 用于文章标题与卡片标题)</label>
-                <p className="appearance-hint">
-                  默认「跟随中文字体」；也可单独为标题指定「cjkFonts 全濑体」等手写/艺术字体，与正文形成高级层次对比。
-                </p></>}
-                {embedded?<div className="ws-font-role"><label className="ws-field ws-ctx-choice"><span>独立标题字体</span><select aria-label="独立标题字体" value={settings.fonts.headingPreset} onChange={e=>setSettings(p=>({...p,fonts:{...p.fonts,headingPreset:e.target.value}}))}><option value="inherit">跟随中文字体（默认）</option>{CJK_FONT_OPTIONS.filter(o=>o.value!=="custom"&&o.value!=="default").map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label><div className="appearance-font-sample" data-selected-font-sample="heading" style={{fontFamily:settings.fonts.headingPreset==="inherit"?resolvePreviewSansFamily():CJK_FONT_OPTIONS.find(o=>o.value===settings.fonts.headingPreset)?.family??resolvePreviewSansFamily(),fontWeight:settings.fonts.headingWeight,fontSynthesis:"weight style",overflowWrap:"anywhere",minHeight:0,padding:"6px 8px"}}>云函数和负载均衡 · MySQL 核心笔记</div></div>:<div className="appearance-font-grid">
-                  <button
-                    type="button"
-                    className={`appearance-font-option ${settings.fonts.headingPreset === 'inherit' ? 'active' : ''}`}
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        fonts: { ...settings.fonts, headingPreset: 'inherit' },
-                      })
-                    }
-                  >
-                    <div className="appearance-font-option-head">
-                      <span className="appearance-font-option-name">跟随中文字体（默认）</span>
-                      <span className="appearance-font-option-tag">统一风格</span>
-                    </div>
-                    <div
-                      className="appearance-font-sample"
-                      style={{ fontFamily: resolvePreviewSansFamily(), fontWeight: settings.fonts.headingWeight }}
-                    >
-                      云函数和负载均衡 · MySQL 核心笔记
-                    </div>
-                  </button>
-                  {CJK_FONT_OPTIONS.filter((o) => o.value !== 'custom' && o.value !== 'default').map((opt) => (
-                    <button
-                      key={`heading-${opt.value}`}
-                      type="button"
-                      className={`appearance-font-option ${settings.fonts.headingPreset === opt.value ? 'active' : ''}`}
-                      onClick={() =>
-                        setSettings({
-                          ...settings,
-                          fonts: { ...settings.fonts, headingPreset: opt.value },
-                        })
-                      }
-                    >
-                      <div className="appearance-font-option-head">
-                        <span className="appearance-font-option-name">{opt.label}</span>
-                        <span className="appearance-font-option-tag">{opt.tag}</span>
-                      </div>
-                      <div
-                        className="appearance-font-sample"
-                        style={{ fontFamily: opt.family, fontWeight: settings.fonts.headingWeight, fontSynthesis: 'weight style' }}
-                      >
-                        云函数和负载均衡 · MySQL 核心笔记
-                      </div>
-                    </button>
-                  ))}
-                </div>}
-              
-              {embedded&&<InspectorDefault path="fonts.headingPreset" label={"独立标题字体"} choices={[{value:"inherit",label:"跟随中文字体（默认）"},...CJK_FONT_OPTIONS]}/>}
+{<div className="ws-font-role"><label className="ws-field ws-ctx-choice"><span>独立标题字体</span><select aria-label="独立标题字体" value={settings.fonts.headingPreset} onChange={e=>setSettings(p=>({...p,fonts:{...p.fonts,headingPreset:e.target.value}}))}><option value="inherit">跟随中文字体（默认）</option>{CJK_FONT_OPTIONS.filter(o=>o.value!=="custom"&&o.value!=="default").map(opt=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label><div className="appearance-font-sample" data-selected-font-sample="heading" style={{fontFamily:settings.fonts.headingPreset==="inherit"?resolvePreviewSansFamily():CJK_FONT_OPTIONS.find(o=>o.value===settings.fonts.headingPreset)?.family??resolvePreviewSansFamily(),fontWeight:settings.fonts.headingWeight,fontSynthesis:"weight style",overflowWrap:"anywhere",minHeight:0,padding:"6px 8px"}}>在平凡日子里寻找一点快乐</div></div>}
+              {<InspectorDefault path="fonts.headingPreset" label={"独立标题字体"} choices={[{value:"inherit",label:"跟随中文字体（默认）"},...CJK_FONT_OPTIONS]}/>}
               </div>
             </div>
 
             {renderFontRole(
               'cjk',
-              '中文字体 (CJK · 正文主体)',
-              '每张卡片均已按对应字体实时渲染，点击即可选中并可在底部综合预览区查看混排效果',
-              CJK_FONT_OPTIONS, embedded,
+              '中文正文字体',
+              '用于中文正文。',
+              CJK_FONT_OPTIONS, true,
             )}
             {renderFontRole(
               'latin',
-              '英文字体与数字 (Latin)',
-              '优先渲染正文中的英文字母、标点与数字，与中文字体自动混排',
-              LATIN_FONT_OPTIONS, embedded,
+              '英文与数字字体',
+              '用于英文、标点和数字。',
+              LATIN_FONT_OPTIONS, true,
             )}
             {renderFontRole(
               'mono',
-              '代码块等宽字体 (Monospace)',
-              '用于 Markdown 行内代码、Expressive Code 代码块与终端输出',
-              MONO_FONT_OPTIONS, embedded,
+              '代码字体',
+              '用于行内代码与代码块。',
+              MONO_FONT_OPTIONS, true,
             )}
+            {!embedded&&renderGroup('typeScale',true)}</div>{!embedded&&previewFonts()}</div>
           </section>
     );
     case 'typeScale': return (
           <section className="wc-card appearance-section">
-            <h2 className="appearance-section-title">标题粗细、字号、行高与综合排版预览</h2>
+            <h2 className="appearance-section-title">字号与行高</h2>
             <div className="appearance-grid-2">
               <div className="appearance-field">
-                <label>标题字重 (Heading Weight · 全濑体推荐 700 粗体)</label>
-                <select aria-label={"标题字重 (Heading Weight · 全濑体推荐 700 粗体)"}
+                <label>标题字重</label>
+                <select aria-label={"标题字重"}
                   className="appearance-select"
                   value={settings.fonts.headingWeight}
                   onChange={(e) =>
@@ -3520,40 +3516,7 @@ export default function Appearance() {
               </div>
             </div>
 
-            <div
-              className="appearance-font-preview"
-              style={{
-                fontFamily: resolvePreviewSansFamily(),
-                fontSize: `${settings.fonts.baseFontSize}px`,
-                lineHeight: settings.fonts.articleLineHeight,
-                fontSynthesis: 'weight style',
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: resolvePreviewHeadingFamily(),
-                  fontWeight: settings.fonts.headingWeight,
-                  fontSize: `${settings.fonts.cardTitleSize}px`,
-                  lineHeight: 1.35,
-                  marginBottom: '0.5rem',
-                  fontSynthesis: 'weight style',
-                }}
-              >
-                云函数和负载均衡 · MySQL 知识点和命令
-              </div>
-              <p style={{ margin: 0 }}>
-                这是一段中英文混排示例：Shirone 与 Eysnter 深度融合，支持 MySQL 实时保存与 SSR 立即生效，
-                数字 0123456789 与 Material 3 Expressive 视觉层级保持清晰通透。
-              </p>
-              <pre
-                style={{
-                  fontSize: `${settings.fonts.codeFontSize}px`,
-                  fontFamily: resolvePreviewMonoFamily(),
-                }}
-              >
-                <code>{`const blog = { theme: "Shirone M3E", hue: ${settings.theme.hue}, liveReload: true };\nconsole.log("Hello, Eysnter Blog!");`}</code>
-              </pre>
-            </div>
+            {!embedded&&previewFonts()}
           </section>
     );
     case 'contents': return (
@@ -3810,7 +3773,7 @@ export default function Appearance() {
               <HistoryButtons {...historyControls}/>
               {isDirty&&<button type="button" className="wc-btn wc-btn-secondary" onClick={()=>{if(compactHeaderMenu.current)compactHeaderMenu.current.open=false;void handleDiscard()}} disabled={saving}><Undo2 size={14}/> 放弃修改</button>}
               <AppearanceLivePreview settings={settings} triggerLabel="实站预览"/>
-              <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
+              <a href={publicBlogHref()} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
             </div>
           </details>
         </div>:<div className="wc-page-actions">
@@ -3821,15 +3784,15 @@ export default function Appearance() {
                 {isDirty?'有未保存修改':'已保存'}
               </span>
               {isDirty&&<button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard} disabled={saving}><Undo2 size={14}/> 放弃</button>}
-              <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
+              <a href={publicBlogHref()} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" title="打开已保存的博客前台"><ExternalLink size={14}/> 查看前台</a>
             </>
           ) : (
             <button type="button" className="wc-btn wc-btn-secondary" onClick={handleResetCurrentSection}
               title="仅重置当前板块，不影响其它设置"><RotateCcw size={15}/> 恢复本板块默认</button>
           )}
-          <AppearanceLivePreview settings={settings} triggerLabel={activeTab==='widgets'?'实站预览':'实时预览'}/>
+          {!isQuickTab&&<AppearanceLivePreview settings={settings} triggerLabel={activeTab==='widgets'?'实站预览':'实时预览'}/>}
           {activeTab!=='widgets'&&(
-            <a href="http://127.0.0.1:13471/" target="_blank" rel="noopener noreferrer"
+            <a href={publicBlogHref()} target="_blank" rel="noopener noreferrer"
               className="wc-btn wc-btn-secondary" style={{textDecoration:'none'}}>
               <ExternalLink size={15}/> 查看已保存前台
             </a>
@@ -3842,7 +3805,7 @@ export default function Appearance() {
         </div>}
       </header>
 
-      {activeTab !== 'widgets' && (
+      {!isQuickTab&&activeTab !== 'widgets' && (
         <div
           style={{
             display: 'flex',
@@ -3895,32 +3858,15 @@ export default function Appearance() {
         </div>
       )}
 
-      {/* 1. 配色与背景 */}
-      {activeTab === 'theme' && (
-        <>
-          <ScopeBlock scope="shared" filter={themeScopeFilter}><SiteSkinPresetSection settings={settings} setSettings={setSettings} /></ScopeBlock>
-          <ScopeBlock scope="island" filter={themeScopeFilter}><IslandThemeSettingsSection settings={settings} setSettings={setSettings} /></ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('palette')}</ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('texture')}</ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('banner')}</ScopeBlock>
-        </>
-      )}
-
-      {/* 2. 页面与列表布局 */}
-      {activeTab === 'layout' && (
-        <>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('geometry')}</ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('cardDetails')}</ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('feed')}</ScopeBlock>
-          <ScopeBlock scope="island" filter={themeScopeFilter}><IslandLayoutControls settings={settings} setSettings={setSettings}/><IslandFeedControls settings={settings} setSettings={setSettings}/><IslandArticleWidthControl settings={settings} setSettings={setSettings}/></ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('sides')}</ScopeBlock>
-        </>
-      )}
-
-      {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
+      {isQuickTab&&<QuickPersonalization settings={settings} setSettings={setSettings} theme={quickTheme} tab={activeTab as 'theme'|'layout'} onThemeChange={chooseQuickTheme}
+        details={activeTab==='theme'
+          ?quickTheme==='island-journal'?<IslandThemeSettingsSection settings={settings} setSettings={setSettings}/>:<>{renderGroup('palette')}{renderGroup('texture')}</>
+          :quickTheme==='island-journal'?<><IslandLayoutControls settings={settings} setSettings={setSettings}/><IslandFeedControls settings={settings} setSettings={setSettings}/><IslandArticleWidthControl settings={settings} setSettings={setSettings}/></>:<>{renderGroup('geometry')}{renderGroup('cardDetails')}{renderGroup('feed')}{renderGroup('sides')}</>}
+        sharedDetails={activeTab==='theme'?<><SiteSkinPresetSection section="shared" settings={settings} setSettings={setSettings}/>{renderGroup('banner')}<SiteSkinPresetSection section="presets" settings={settings} setSettings={setSettings}/></>:undefined}/>}
+            {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
       {activeTab === 'widgets' && (
         <section className="appearance-widget-shell">
-          <PageWidgetsManager
+          <PageWidgetsManager key={requestedTheme||'default'} initialTheme={requestedTheme==='island-journal'||requestedTheme==='shirone'?requestedTheme:undefined}
             fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
             onConfigure={(id,scope,col,theme)=>setWidgetTarget({id,scope,col,theme})}
             value={settings.pageWidgets}
@@ -4015,8 +3961,8 @@ export default function Appearance() {
         <>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('entry')}</ScopeBlock>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('families')}</ScopeBlock>
-          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('typeScale')}</ScopeBlock>
-          <ScopeBlock scope="island" filter={themeScopeFilter}><section className="wc-card appearance-section"><h2 className="appearance-section-title">海岛字体与阅读排版</h2><IslandTypographyControls settings={settings} setSettings={setSettings} context="theme" options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS}}/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="home"/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="post"/></section></ScopeBlock>
+
+          <ScopeBlock scope="island" filter={themeScopeFilter}><section className="wc-card appearance-section"><h2 className="appearance-section-title">海岛字体与阅读排版</h2><div className="appearance-font-workbench"><div className="appearance-font-controls"><IslandTypographyControls settings={settings} setSettings={setSettings} context="theme" options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS}}/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="home"/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="post"/></div>{previewFonts(true)}</div></section></ScopeBlock>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('contents')}</ScopeBlock>
           <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('code')}</ScopeBlock>
           <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('reading')}</ScopeBlock>
@@ -4580,7 +4526,7 @@ export default function Appearance() {
           <span className="wc-floating-savebar-dot" />
           <span className="wc-floating-savebar-text">当前页面有未保存修改</span>
           <div className="wc-floating-savebar-actions">
-            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard}>
+            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard} disabled={saving}>
               <Undo2 size={14} /> 放弃
             </button>
             <button

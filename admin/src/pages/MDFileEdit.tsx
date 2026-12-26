@@ -26,6 +26,7 @@ import { sourceLineAtPosition } from '../utils/articleEditorLineMap';
 import ArticleMarkdownSourceEditor, { type ArticleSourceHandle } from '../components/ArticleMarkdownSourceEditor';
 import ArticleSourceOutline from '../components/ArticleSourceOutline';
 import { formatArticleMarkdown } from '../utils/articleEditorFormatter';
+import {articleReadingStats} from '../utils/articleReadingStats';
 import './MDFileEdit.css';
 import './ArticleDraft.css';
 import './ArticleWorkbench.css';
@@ -755,8 +756,8 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   useEffect(()=>{if(protectedArticle&&revisionDialogOpen)clearRevisionDialog()},[protectedArticle,revisionDialogOpen]);
   useEffect(()=>()=>{revisionsRequest.current++},[]);
 
-  const wordCount = formData.content.trim().length;
-  const readTimeMin = Math.max(1, Math.ceil(wordCount / 350));
+  const {characters:wordCount,minutes:readTimeMin}=useMemo(()=>articleReadingStats(formData.content),[formData.content]);
+
 
   return (
     <div ref={workbench} className={`wc-page md-file-edit-page article-workbench${immersiveFallback?' aw-fallback-fullscreen':''}`} data-article-workbench data-fullscreen={fullscreen} data-view-mode={effectiveMode}>
@@ -777,10 +778,10 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
 
         <div className="wc-page-actions md-header-right">
           <div className="md-stats-pills">
-            <span className="md-stat-pill" title="文章字数">
-              {wordCount} 字
+            <span className="md-stat-pill" title="正文源字符（不含空白，包含 Markdown 语法及代码）" data-article-source-count={wordCount}>
+              {wordCount} 字符
             </span>
-            <span className="md-stat-pill" title="预计阅读时长">
+            <span className="md-stat-pill" title="预计阅读时长，按每分钟 250 字符估算" data-article-read-minutes={readTimeMin}>
               约 {readTimeMin} 分钟
             </span>
 

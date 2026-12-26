@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Card, Input, Modal, NoData, Tag, Title, type CardProps } from "animal-island-ui";
+import { Button, Card, Input, NoData, Tag, Title, type CardProps } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { openIslandPhotoGallery } from "./island-photo-gallery";
 import { decryptProtectedContent } from "@utils/password-protection";
 import type { AlbumGroup, AlbumIndexItem, AlbumPhoto } from "@/types/album";
 import type { ProtectedPayload } from "@/types/protectedContent";
@@ -107,12 +108,7 @@ export const IslandAlbumsIndexView: React.FC<{
 };
 
 export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }) => {
-	const [mounted, setMounted] = useState(false);
-	const [activePhoto, setActivePhoto] = useState<{ src: string; title?: string; description?: string } | null>(null);
 
-	useEffect(() => {
-		setMounted(true);
-	}, []);
 
 	return (
 		<div style={{ display: "grid", gap: 20 }}>
@@ -156,7 +152,18 @@ export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }
 							type="button"
 							className="ij-polaroid"
 							style={{ textAlign: "left", cursor: "zoom-in" }}
-							onClick={() => setActivePhoto({ src: photo.src, title: photo.title || photo.alt, description: photo.description })}
+							aria-label={photo.title || photo.alt || `查看照片 ${idx + 1}`}
+							onClick={(event) => {
+								void openIslandPhotoGallery(
+									album.photos.map((entry) => ({
+										src: entry.src,
+										thumbnail: entry.thumbnail,
+										caption: [entry.title || entry.alt, entry.description, entry.location, entry.date].filter(Boolean).join(" · "),
+									})),
+									idx,
+									event.currentTarget,
+								);
+							}}
 						>
 							<img
 								src={photo.thumbnail || photo.src}
@@ -178,29 +185,6 @@ export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }
 				</div>
 			)}
 
-			{mounted && (
-				<Modal
-					open={Boolean(activePhoto)}
-					width={820}
-					title={activePhoto?.title || "照片预览"}
-					footer={null}
-					onClose={() => setActivePhoto(null)}
-				>
-					{activePhoto && (
-						<div style={{ display: "grid", gap: 10 }}>
-							<img
-								src={activePhoto.src}
-								alt={activePhoto.title || ""}
-								referrerPolicy="no-referrer"
-								style={{ width: "100%", maxHeight: "72vh", objectFit: "contain", borderRadius: 14, display: "block" }}
-							/>
-							{activePhoto.description && (
-								<p style={{ margin: 0, fontSize: 13.5, color: "var(--ij-ink-soft)" }}>{activePhoto.description}</p>
-							)}
-						</div>
-					)}
-				</Modal>
-			)}
 		</div>
 	);
 };

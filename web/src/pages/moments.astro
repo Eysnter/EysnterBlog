@@ -122,7 +122,7 @@ const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 				date: String(m.published || "").replace("T", " ").slice(0, 16),
 				html: m.html || "",
 				markdown: m.markdown || "",
-				images: Array.isArray(m.images) ? m.images.map((img) => img.src).filter(Boolean) : [],
+				images: Array.isArray(m.images) ? m.images.filter((img) => Boolean(img.src)) : [],
 				tags: Array.isArray(m.tags) ? m.tags : [],
 				location: m.location || "",
 				mood: m.mood || "",

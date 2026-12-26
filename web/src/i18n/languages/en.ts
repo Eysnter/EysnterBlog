@@ -23,6 +23,9 @@ export const en: Translation = {
 	[Key.archiveGroupCategory]: "By Category",
 	[Key.archiveGroupTag]: "By Tag",
 	[Key.search]: "Search",
+	[Key.searchLoading]: "Searching…",
+	[Key.searchNoResults]: "No matching articles",
+	[Key.searchUnavailable]: "Search is unavailable. Please try again.",
 	[Key.clear]: "Clear",
 
 	[Key.friends]: "Friends",

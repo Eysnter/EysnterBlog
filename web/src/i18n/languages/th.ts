@@ -23,6 +23,9 @@ export const th: Translation = {
 	[Key.archiveGroupCategory]: "ตามหมวดหมู่",
 	[Key.archiveGroupTag]: "ตามแท็ก",
 	[Key.search]: "ค้นหา",
+	[Key.searchLoading]: "กำลังค้นหา…",
+	[Key.searchNoResults]: "ไม่พบบทความที่ตรงกัน",
+	[Key.searchUnavailable]: "ค้นหาไม่ได้ โปรดลองอีกครั้ง",
 	[Key.clear]: "ล้าง",
 
 	[Key.friends]: "เพื่อน",

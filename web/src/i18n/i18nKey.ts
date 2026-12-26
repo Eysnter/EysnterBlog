@@ -24,6 +24,9 @@ enum I18nKey {
 	archiveGroupCategory = "archiveGroupCategory",
 	archiveGroupTag = "archiveGroupTag",
 	search = "search",
+	searchLoading = "searchLoading",
+	searchNoResults = "searchNoResults",
+	searchUnavailable = "searchUnavailable",
 	clear = "clear",
 
 	friends = "friends",

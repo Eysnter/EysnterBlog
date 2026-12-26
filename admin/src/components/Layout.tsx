@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import CommandPalette from './CommandPalette';
 import CozyShell from './CozyShell';
+import PaperIslandShell from './PaperIslandShell';
 import { getCurrentUser } from '../utils/auth';
-import { getTheme, setTheme, type Theme } from '../utils/theme';
+import { getTheme,getAppliedTheme,setTheme,THEME_PREFERENCE_EVENT,type Theme } from '../utils/theme';
 import { ADMIN_UI_STYLE_EVENT, getCachedAdminUiStyle, type AdminUiStyle } from '../utils/adminUiStyle';
 import type { User as UserModel } from '../services/models/User';
 
@@ -21,10 +22,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     const onStyleChange = (ev: Event) => {
       const detail = (ev as CustomEvent<AdminUiStyle>).detail;
       if (detail) setUiStyle(detail);
-      setThemeState(getTheme());
+      setThemeState(getAppliedTheme());
     };
     window.addEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
-    return () => window.removeEventListener(ADMIN_UI_STYLE_EVENT, onStyleChange);
+    const onThemeChange=()=>setThemeState(getAppliedTheme());
+    window.addEventListener(THEME_PREFERENCE_EVENT,onThemeChange);
+    return () => {window.removeEventListener(ADMIN_UI_STYLE_EVENT,onStyleChange);window.removeEventListener(THEME_PREFERENCE_EVENT,onThemeChange)};
   }, []);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,11 +46,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     setThemeState(next);
   };
 
+  const Shell = uiStyle.layoutMode === 'paper-island' ? PaperIslandShell : CozyShell;
   return <>
-    <CozyShell uiStyle={uiStyle} theme={theme} onToggleTheme={handleToggleTheme}
+    <Shell uiStyle={uiStyle} theme={theme} onToggleTheme={handleToggleTheme}
       onOpenCmd={() => setCmdOpen(true)} user={user} workbenchRoute={workbenchRoute}>
       {children}
-    </CozyShell>
+    </Shell>
     <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} isSuperuser={!!user?.is_superuser} />
   </>;
 }

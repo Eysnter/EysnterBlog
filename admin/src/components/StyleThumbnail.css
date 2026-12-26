@@ -94,3 +94,80 @@
  .style-thumbnail .pf-mini-stats>span{font-size:8px;letter-spacing:-.03em}
  .style-thumbnail .pf-mini-stats>span+span::before{content:none}
 }
+
+/* Native Island variants: actual public avatar, paper card, washi tape and pill links. */
+.sc-art:has(>.st-kind-island-profile){flex:1;overflow:visible}
+.style-thumbnail.style-thumbnail.st-kind-island-profile{container-type:inline-size;display:grid;place-items:center;align-self:stretch;min-height:0;height:auto;padding:7px 5px;border:1px solid #e4dac5;border-radius:8px;background:#f6f3e7;background-image:radial-gradient(#dfd4bb 0.8px,transparent 0.8px);background-size:10px 10px}
+.style-thumbnail .pf-mini--island{--mini-ink:#794f27;--mini-muted:#94846c;--mini-accent:#15988a;--mini-paper:#fcfaf2;position:relative;border:1px solid #e4dac5;border-radius:12px;background:#fcfaf2;padding-top:10px;box-shadow:0 3px 8px #794f2712}
+.style-thumbnail .pf-mini--island::before{content:'';position:absolute;top:-4px;left:35%;width:30%;height:7px;transform:rotate(-3deg);border-radius:2px;background:#a1dec7b3}
+.style-thumbnail .pf-mini--island .pf-mini-avatar{padding:3px;border:1px solid #e4dac5;background:#fffaf0;border-radius:10px}
+.style-thumbnail .pf-mini--island.pf-mini--reference .pf-mini-avatar{width:100%;height:auto;aspect-ratio:1}
+.style-thumbnail .pf-mini--island.pf-mini--witchcat .pf-mini-avatar,.style-thumbnail .pf-mini--island.pf-mini--minimal .pf-mini-avatar{border-radius:50%}
+.style-thumbnail .pf-mini--island .pf-mini-links>span{width:auto;height:auto;font-size:7px;padding:2px 4px;color:#794f27;background:#fffaf0;border:1px solid #e4dac5;border-radius:999px;white-space:nowrap}
+.style-thumbnail .pf-mini--island .pf-mini-stats{border-top:none;padding-top:2px;gap:2px}
+.style-thumbnail .pf-mini--island .pf-mini-stats>span{padding:2px 4px;border-radius:999px;background:#d5f3e9;color:#13766b}
+.style-thumbnail .pf-mini--island .pf-mini-stats>span+span::before{content:none}
+
+.style-thumbnail .pf-mini--island .pf-mini-links>span{--mini-social:#299e8d;display:grid;place-items:center;width:17px;height:17px;padding:0;border-radius:6px;background:color-mix(in srgb,var(--mini-social) 12%,#fcfaf2);border:1px solid color-mix(in srgb,var(--mini-social) 24%,#e4dac5);color:var(--mini-social)}
+.style-thumbnail .pf-mini--island .pf-mini-links>span[data-mini-social-brand="bilibili"]{--mini-social:#dc6592}
+.style-thumbnail .pf-mini--island .pf-mini-links>span[data-mini-social-brand="pixiv"]{--mini-social:#168cc7}
+.style-thumbnail .pf-mini--island .pf-mini-links>span[data-mini-social-brand="github"],.style-thumbnail .pf-mini--island .pf-mini-links>span[data-mini-social-brand="x-twitter"]{--mini-social:#776184}
+.style-thumbnail .pf-mini--island .pf-mini-links>span[data-mini-social-brand="twitter"]{--mini-social:#269fb9}
+.style-thumbnail .pf-mini--island .pf-mini-links svg{width:11px;height:11px;display:block}
+
+/* Island preview follows the frontend's paper palette and real card geometry;
+   it is still inert, so no visitor script or asset request can run here. */
+.style-thumbnail.style-thumbnail.st-native-island{--st-accent:#269f9d;--st-tint:#d5f2ed;--st-ink:#794f27;--st-surface:#fcfaf2;--st-muted:#94846c;--st-canvas:#f6f3e7;background:#f6f3e7;background-image:radial-gradient(#dcccaf .7px,transparent .7px);background-size:10px 10px;border:1px solid #e4dac5;color:var(--st-ink)}
+.st-native-island .st-lines>i{background:#ccbda4}.st-native-island .st-lines{gap:2px}.st-native-island .st-lines>i{height:2px}
+.st-native-island .st-cover-art{background:linear-gradient(135deg,#d0e9dc,#acd7ce 42%,#bdddbd);height:100%;width:100%}
+.st-native-island .st-cover-art>i:nth-child(2){background:#99c9b4}.st-native-island .st-cover-art>i:nth-child(3){background:#6ea995}
+.style-thumbnail .st-island-list{width:min(100%,190px);display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.style-thumbnail .st-island-list.st-island-grid{grid-template-columns:repeat(2,minmax(0,1fr));height:100%}
+.style-thumbnail .st-island-post{display:flex;flex-direction:column;gap:3px;padding:4px;min-width:0;overflow:hidden;border:1px solid #d8c9aa;border-radius:7px;background:#fff8e2;background-image:radial-gradient(#e8d296 .65px,transparent .65px);background-size:7px 7px;box-shadow:0 1px 3px #794f2714}
+.style-thumbnail .st-island-post-alt{background:#e5f7f2;background-image:radial-gradient(#aeddd2 .65px,transparent .65px);background-size:7px 7px;border-color:#c5dfd5}
+.style-thumbnail .st-island-cover{display:block;overflow:hidden;flex:none;height:25px;width:100%;border-radius:4px;border:1px solid #fff6e0}
+.style-thumbnail .st-island-copy{min-width:0;display:grid;align-content:start;gap:3px}
+.style-thumbnail .st-island-copy b{font-size:9px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#794f27}
+.style-thumbnail .st-island-meta,.style-thumbnail .st-island-footer{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;color:#8b785d;white-space:nowrap;font-size:6px}
+.style-thumbnail .st-island-meta span,.style-thumbnail .st-island-footer span{font-size:6px}
+.style-thumbnail .st-island-meta i,.style-thumbnail .st-island-footer i{padding:1px 3px;font-size:6px;border-radius:99px;background:#d5f0e9;color:#187d73}
+.style-thumbnail .st-island-footer i{background:#f9e9b4;color:#986b27}
+.style-thumbnail .st-island-list-top>.st-island-post,.style-thumbnail .st-island-list-right>.st-island-post{height:34px;padding:3px 4px;gap:2px}
+.style-thumbnail .st-island-list-top .st-island-cover{height:9px}
+.style-thumbnail .st-island-list-top .st-island-copy,.style-thumbnail .st-island-list-right .st-island-copy{gap:2px}
+.style-thumbnail .st-island-list-top .st-island-footer,.style-thumbnail .st-island-list-top .st-lines,.style-thumbnail .st-island-list-right .st-island-footer{display:none}
+.style-thumbnail .st-island-post-right{flex-direction:row-reverse;align-items:stretch}
+.style-thumbnail .st-island-post-right .st-island-cover{width:37%;height:auto}
+.style-thumbnail .st-island-post-right .st-island-copy{flex:1}
+.style-thumbnail .st-island-page{display:grid;grid-template-rows:12px 1fr;gap:4px;width:min(100%,174px);height:70px}
+.style-thumbnail .st-island-nav{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ddcfb3;background:#fcfaf2;border-radius:99px}
+.style-thumbnail .st-island-nav i{width:7px;height:7px;border-radius:50%;background:#a1dec7}
+.style-thumbnail .st-island-nav b{height:3px;width:12%;border-radius:3px;background:#c6ae86}
+.style-thumbnail .st-island-columns{display:flex;gap:4px;min-height:0}
+.style-thumbnail .st-island-side{display:grid;align-content:start;grid-template-rows:21px 11px 11px;gap:3px;flex:0 0 22%;min-width:0}
+.style-thumbnail .st-island-side i,.style-thumbnail .st-island-main>i{display:block;border-radius:4px;background:#e4f5ef;border:1px solid #c5dfd5}
+.style-thumbnail .st-island-side i:nth-child(2){background:#f5e6ca;border-color:#e6d4b3}
+.style-thumbnail .st-island-side i:nth-child(3){background:#f5deec;border-color:#ecd0df}
+.style-thumbnail .st-island-side .st-island-side-profile{display:grid;place-items:center;background:#fcf8e9;border-color:#dfd1b1}
+.style-thumbnail .st-island-side-profile::before{content:'';display:block;width:12px;height:12px;border-radius:50%;border:1px solid #c6b9a2;background:#d1e5dd}
+.style-thumbnail .st-island-main{display:grid;grid-template-rows:11px 1fr 8px;flex:1;gap:3px;min-width:0;min-height:0}
+.style-thumbnail .st-island-main>span:nth-child(2){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;border:1px solid #e4dac5;border-radius:4px;background:#fcfaf2}
+.style-thumbnail .st-island-main>.st-lines{background:#fcfaf2;padding:2px;border-radius:3px}
+.style-thumbnail.st-island-composed{height:auto;min-height:150px;padding:10px}
+.style-thumbnail.st-island-composed .st-island-list{width:100%;gap:7px}
+.style-thumbnail.st-island-composed .st-island-post{min-height:65px;padding:7px;gap:5px;height:auto}
+.style-thumbnail.st-island-composed .st-island-cover{height:38px}
+.style-thumbnail.st-island-composed .st-island-post-right .st-island-cover{height:auto}
+.style-thumbnail.st-island-composed .st-island-copy b{font-size:11px}
+.style-thumbnail.st-island-composed .st-island-list-top .st-island-footer,.style-thumbnail.st-island-composed .st-island-list-top .st-lines,.style-thumbnail.st-island-composed .st-island-list-right .st-island-footer{display:flex}
+.style-thumbnail.st-island-composed .st-island-list-top .st-lines{display:grid}
+.style-thumbnail.st-island-composed .st-island-list-top .st-island-cover{height:38px}
+/* Keep compact grid samples entirely inside the 86px option tile. */
+.style-thumbnail:not(.st-island-composed) .st-island-grid .st-island-cover{height:17px}
+.style-thumbnail:not(.st-island-composed) .st-island-grid .st-island-copy{gap:2px}
+.style-thumbnail .st-island-meta,.style-thumbnail .st-island-footer{line-height:1.15}
+
+.style-thumbnail .st-island-meta-sample{width:min(100%,160px);gap:3px;padding:5px}
+.style-thumbnail .st-island-info-line{display:flex;flex-wrap:wrap;gap:2px 3px;color:#8b785d;font-size:6px;line-height:1.2}
+.style-thumbnail .st-island-info-pills>span{background:#d5f0e9;color:#187d73;border-radius:3px;padding:2px}
+.style-thumbnail .st-island-info-line:not(.st-island-info-pills)>span+span::before{content:'· ';color:#ac9977}

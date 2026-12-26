@@ -107,7 +107,7 @@ async function sameSnapshot(expected){await poll(async()=>JSON.stringify(await s
 async function enableOriginalStyle(value){await selectWidget('profile');await inspector.locator('[data-style-kind="profile"][data-style-value="'+value+'"]').click();}
 const leave=()=>page.getByRole('dialog',{name:'离开外观编辑器？'});
 async function approveIfPrompt(){const d=page.locator('dialog[open][data-appearance-confirmation]');await d.waitFor({state:'visible',timeout:20000});if(await d.isVisible()){const approve=d.getByRole('button').filter({hasText:/确认|恢复|复制|放弃/}).last();await approve.click();}}
-async function clickDashboard(){const link=page.locator('a.sidebar-menu-item[href="/dashboard"]');await wait(link);await link.click();}
+async function clickDashboard(){const link=page.locator('a[href="/dashboard"]');await wait(link);await link.click();}
 async function keepEditing(){await wait(leave());await leave().getByRole('button',{name:'继续编辑',exact:true}).click();await leave().waitFor({state:'hidden'});}
 
 try{

@@ -45,7 +45,7 @@ export default function Archives() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">MD 文件归档</h1>
-            <p className="wc-page-subtitle">查看与管理已归档的 Markdown 文件，点击进入详情</p>
+            <p className="wc-page-subtitle">查看归档 Markdown 文件</p>
           </div>
         </div>
       </div>

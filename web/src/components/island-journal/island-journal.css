@@ -214,6 +214,54 @@ html[data-site-theme="island-journal"] body.ij-body a {
 	text-decoration: none;
 }
 
+/* Widget page shortcuts: the theme's base anchor reset otherwise wins over
+ * the component-specific link selectors. Leave the card dimensions intact. */
+html[data-site-theme="island-journal"] body.ij-body :is(
+  .ij-widget-head a[href], .ij-widget-jump[href], .ij-friend-link[href],
+  .ij-music-link[href], .ij-journal-stats-link[href],
+  .ij-metric-ribbon a[href], .ij-rhythm-compact__foot a[href]
+) {
+  color: var(--on-primary-container);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  border-radius: 5px;
+  white-space: nowrap;
+  transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-site-theme="island-journal"] body.ij-body :is(
+  .ij-widget-head a[href], .ij-widget-jump[href], .ij-friend-link[href],
+  .ij-music-link[href], .ij-journal-stats-link[href],
+  .ij-metric-ribbon a[href], .ij-rhythm-compact__foot a[href]
+):is(:hover, :focus-visible) {
+  color: var(--on-primary-container);
+  background-color: var(--primary-container);
+  box-shadow: 0 0 0 3px var(--primary-container);
+  text-decoration-style: solid;
+}
+
+html[data-site-theme="island-journal"] body.ij-body :is(
+  .ij-widget-head a[href], .ij-widget-jump[href], .ij-friend-link[href],
+  .ij-music-link[href], .ij-journal-stats-link[href],
+  .ij-metric-ribbon a[href], .ij-rhythm-compact__foot a[href]
+):focus-visible {
+  outline: 2px solid var(--ij-mint);
+  outline-offset: 4px;
+}
+
+html[data-site-theme="island-journal"] body.ij-body .ij-widget-card :is(a.ij-rank-bars__name[href], a.ij-cat-item[href]):is(:hover, :focus-visible) {
+  color: var(--on-primary-container);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="island-journal"] body.ij-body :is(.ij-widget-head a[href], .ij-widget-jump[href], .ij-friend-link[href], .ij-music-link[href], .ij-journal-stats-link[href], .ij-metric-ribbon a[href], .ij-rhythm-compact__foot a[href]) {
+    transition: none;
+  }
+}
 /* Dark mode overrides for animal-island-ui surfaces with fixed light hexes */
 html[data-site-theme="island-journal"].dark .ij-body [class*="animal-card-"],
 html[data-site-theme="island-journal"].dark .ij-body [class*="animal-pattern-"] {
@@ -322,7 +370,7 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 	position: sticky;
 	top: 12px;
 	z-index: 60;
-	max-width: 1360px;
+	max-width: var(--ij-page-dual, 1360px);
 	margin: 12px auto 0;
 	padding: 0 16px;
 }
@@ -508,24 +556,24 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
  * 3-Column Island Journal Stage
  * ============================================================ */
 .ij-stage {
-	max-width: 1360px;
+	max-width: var(--ij-page-dual, 1360px);
 	margin: 22px auto 0;
 	padding: 0 16px 40px;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 22px;
+	gap: var(--ij-column-gap, 22px);
 	align-items: start;
 }
 
 @media (min-width: 1024px) {
 	.ij-stage {
-		grid-template-columns: 268px minmax(0, 1fr);
+		grid-template-columns: min(var(--ij-side-left, 268px), 42%) minmax(0, 1fr);
 	}
 }
 
 @media (min-width: 1280px) {
 	.ij-stage {
-		grid-template-columns: 268px minmax(0, 1fr) 276px;
+		grid-template-columns: min(var(--ij-side-left, 268px), 28%) minmax(0, 1fr) min(var(--ij-side-right, 276px), 28%);
 	}
 }
 
@@ -1382,24 +1430,28 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 }
 
 .ij-social-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding: 6px 12px;
-	border-radius: 999px;
-	background: var(--ij-paper);
-	border: 1.5px solid var(--ij-border);
-	font-size: 12px;
-	font-weight: 700;
-	color: var(--ij-ink);
-	transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+ --ij-social-brand:#299e8d;
+ display:inline-flex; align-items:center; justify-content:center;
+ width:38px; height:38px; flex:0 0 38px; padding:0;
+ border-radius:13px; border:1.5px solid color-mix(in srgb,var(--ij-social-brand) 28%,var(--ij-border));
+ background:color-mix(in srgb,var(--ij-social-brand) 12%,var(--ij-paper));
+ color:color-mix(in srgb,var(--ij-social-brand) 82%,var(--ij-ink-strong)) !important;
+ box-shadow:0 2px 0 color-mix(in srgb,var(--ij-social-brand) 13%,var(--ij-border));
+ transition:border-color .16s ease,transform .16s ease,background .16s ease,box-shadow .16s ease;
 }
-
-.ij-social-btn:hover {
-	border-color: var(--ij-mint);
-	background: var(--ij-mint-soft);
-	transform: translateY(-1px);
-}
+.ij-social-btn[data-social-brand="bilibili"] { --ij-social-brand:#dc6592; }
+.ij-social-btn[data-social-brand="pixiv"] { --ij-social-brand:#168cc7; }
+.ij-social-btn[data-social-brand="github"], .ij-social-btn[data-social-brand="x-twitter"] { --ij-social-brand:#776184; }
+.ij-social-btn[data-social-brand="twitter"], .ij-social-btn[data-social-brand="telegram"], .ij-social-btn[data-social-brand="qq"] { --ij-social-brand:#269fb9; }
+.ij-social-btn[data-social-brand="weixin"] { --ij-social-brand:#3c9f59; }
+.ij-social-btn[data-social-brand="youtube"], .ij-social-btn[data-social-brand="weibo"] { --ij-social-brand:#d9655b; }
+.ij-social-btn[data-social-brand="discord"] { --ij-social-brand:#777ecf; }
+.ij-social-btn[data-social-brand="zhihu"], .ij-social-btn[data-social-brand="steam"] { --ij-social-brand:#5282bf; }
+.ij-social-btn .ij-social-glyph { flex:none; display:block; }
+.ij-social-btn:hover { border-color:var(--ij-social-brand); background:color-mix(in srgb,var(--ij-social-brand) 21%,var(--ij-paper)); transform:translateY(-2px); box-shadow:0 3px 0 color-mix(in srgb,var(--ij-social-brand) 20%,var(--ij-border)); }
+.ij-social-btn:active { transform:translateY(0); box-shadow:none; }
+.ij-social-btn:focus-visible { outline:2px solid var(--ij-social-brand); outline-offset:3px; }
+html[data-site-theme="island-journal"].dark .ij-social-btn { color:color-mix(in srgb,var(--ij-social-brand) 67%,var(--ij-ink-strong)) !important; background:color-mix(in srgb,var(--ij-social-brand) 18%,var(--ij-paper)); }
 
 /* ============================================================
  * NookPhone App Grid (Inside Drawer)
@@ -1435,6 +1487,7 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
  * Article Detail Quiet Warm Paper Prose
  * ============================================================ */
 .ij-article-sheet {
+  width: min(100%, var(--ij-article-limit, 100%)); margin-inline:auto;
 	padding: 26px 24px 32px !important;
 	border-radius: 26px !important;
 	background: var(--ij-paper) !important;
@@ -1605,7 +1658,7 @@ html[data-site-theme="island-journal"][data-show-line-numbers="false"] .expressi
 }
 
 .ij-footer-bar {
-	max-width: 1360px;
+	max-width: var(--ij-page-dual, 1360px);
 	margin: 0 auto 14px;
 	padding: 0 88px 0 16px;
 	display: flex;
@@ -1807,21 +1860,21 @@ html[data-site-theme="island-journal"][data-ij-paper="plain"] body.ij-body {
  * ============================================================ */
 
 /* Float header cleanly above hero wallpaper; restore warm paper pill on scroll */
-html[data-site-theme="island-journal"][data-ij-wallpaper="aemeath-hero"] .ij-header-shell,
-html[data-site-theme="island-journal"][data-ij-wallpaper="journal-hero"] .ij-header-shell,
-html[data-site-theme="island-journal"][data-ij-wallpaper="banner-waves"] .ij-header-shell {
+html[data-site-theme="island-journal"][data-ij-wallpaper="aemeath-hero"]:not([data-ij-nav-position="content"]) .ij-header-shell,
+html[data-site-theme="island-journal"][data-ij-wallpaper="journal-hero"]:not([data-ij-nav-position="content"]) .ij-header-shell,
+html[data-site-theme="island-journal"][data-ij-wallpaper="banner-waves"]:not([data-ij-nav-position="content"]) .ij-header-shell {
 	position: fixed;
 	top: 12px;
 	left: 50%;
 	transform: translateX(-50%);
-	width: min(100%, 1360px);
+	width: min(100%, var(--ij-page-dual, 1360px));
 	margin: 0;
 	z-index: 65;
 }
 
-html[data-site-theme="island-journal"][data-ij-wallpaper="aemeath-hero"]:not(.ij-hero-scrolled) .ij-header-bar,
-html[data-site-theme="island-journal"][data-ij-wallpaper="journal-hero"]:not(.ij-hero-scrolled) .ij-header-bar,
-html[data-site-theme="island-journal"][data-ij-wallpaper="banner-waves"]:not(.ij-hero-scrolled) .ij-header-bar {
+html[data-site-theme="island-journal"][data-ij-wallpaper="aemeath-hero"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar,
+html[data-site-theme="island-journal"][data-ij-wallpaper="journal-hero"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar,
+html[data-site-theme="island-journal"][data-ij-wallpaper="banner-waves"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar {
 	background: rgba(255, 253, 246, 0.62);
 	border-color: rgba(255, 250, 240, 0.56);
 	box-shadow: 0 10px 28px rgba(24, 18, 12, 0.14);
@@ -1829,9 +1882,9 @@ html[data-site-theme="island-journal"][data-ij-wallpaper="banner-waves"]:not(.ij
 	-webkit-backdrop-filter: blur(14px) saturate(1.25);
 }
 
-html[data-site-theme="island-journal"].dark[data-ij-wallpaper="aemeath-hero"]:not(.ij-hero-scrolled) .ij-header-bar,
-html[data-site-theme="island-journal"].dark[data-ij-wallpaper="journal-hero"]:not(.ij-hero-scrolled) .ij-header-bar,
-html[data-site-theme="island-journal"].dark[data-ij-wallpaper="banner-waves"]:not(.ij-hero-scrolled) .ij-header-bar {
+html[data-site-theme="island-journal"].dark[data-ij-wallpaper="aemeath-hero"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar,
+html[data-site-theme="island-journal"].dark[data-ij-wallpaper="journal-hero"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar,
+html[data-site-theme="island-journal"].dark[data-ij-wallpaper="banner-waves"]:not([data-ij-nav-position="content"]):not(.ij-hero-scrolled) .ij-header-bar {
 	background: rgba(28, 25, 20, 0.56);
 	border-color: rgba(255, 244, 224, 0.22);
 }
@@ -2622,30 +2675,32 @@ html[data-site-theme="island-journal"][data-ij-card-mode="dashed"] .ij-body [cla
 /* ============================================================
  * Empty Sidebar Auto-Collapse Layout Modifiers
  * ============================================================ */
+.ij-stage.ij-stage--single {max-width:var(--ij-page-solo, 960px);}
+.ij-stage.ij-stage--no-left,.ij-stage.ij-stage--no-right {max-width:var(--ij-page-single,1120px);}
 @media (min-width: 1024px) {
 	.ij-stage.ij-stage--no-left {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.ij-stage.ij-stage--no-right {
-		grid-template-columns: 268px minmax(0, 1fr);
+		grid-template-columns: min(var(--ij-side-left, 268px), 42%) minmax(0, 1fr);
 	}
 	.ij-stage.ij-stage--single {
-		max-width: 960px;
+		max-width: var(--ij-page-solo, 960px);
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
 @media (min-width: 1280px) {
 	.ij-stage.ij-stage--no-left {
-		max-width: 1120px;
-		grid-template-columns: minmax(0, 1fr) 276px;
+		max-width: var(--ij-page-single, 1120px);
+		grid-template-columns: minmax(0, 1fr) min(var(--ij-side-right, 276px), 42%);
 	}
 	.ij-stage.ij-stage--no-right {
-		max-width: 1120px;
-		grid-template-columns: 268px minmax(0, 1fr);
+		max-width: var(--ij-page-single, 1120px);
+		grid-template-columns: min(var(--ij-side-left, 268px), 42%) minmax(0, 1fr);
 	}
 	.ij-stage.ij-stage--single {
-		max-width: 960px;
+		max-width: var(--ij-page-solo, 960px);
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
@@ -4707,3 +4762,7 @@ html[data-site-theme="island-journal"][data-appearance-preview] .mascot-root {
 .ij-profile-card--minimal .ij-profile-name { font-size:15px; margin-bottom:3px; }
 .ij-profile-card--minimal .ij-profile-bio { margin:0; font-size:12px; }
 .ij-profile-card--minimal .ij-social-row { grid-column:1/-1; justify-content:flex-start; margin-top:0; padding-top:9px; border-top:1.5px dashed var(--ij-border); }
+
+/* Optional journal-style navigation between the hero and content. */
+html[data-site-theme="island-journal"][data-ij-nav-position="content"] .ij-header-shell { margin-top: 20px; }
+html[data-site-theme="island-journal"][data-ij-nav-position="content"] .ij-header-bar { border-radius: 8px; background: var(--ij-paper); }

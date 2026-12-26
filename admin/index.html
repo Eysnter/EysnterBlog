@@ -7,6 +7,10 @@
     <!-- 主题防闪烁：渲染前恢复用户选择的主题（浅色为默认）与色相 -->
     <script>
       try {
+        var adminStyle = JSON.parse(localStorage.getItem('eysnter-admin-ui-style-v1') || '{}');
+        document.documentElement.dataset.adminMode = 'cozy';
+        document.documentElement.dataset.adminStyle = adminStyle.layoutMode === 'paper-island' ? 'paper-island' : 'cozy';
+        document.documentElement.dataset.adminBgMode = adminStyle.bgMode === 'custom' || adminStyle.bgMode === 'gradient' ? adminStyle.bgMode : 'default';
         if (localStorage.getItem('witchcat-theme') === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark');
         }

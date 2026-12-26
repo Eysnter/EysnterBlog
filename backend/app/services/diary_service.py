@@ -153,6 +153,22 @@ class DiaryService:
 
         return query.order_by(Diary.created_at.desc()).offset(skip).limit(limit).all()
 
+    def get_managed_diaries(self, db: Session, user_id: int, visibility: str, skip: int, limit: int):
+        """Owner-scoped management listing; global pin order precedes pagination."""
+        owned = db.query(Diary).filter(Diary.user_id == user_id)
+        total = owned.count()
+        public = owned.filter(Diary.is_public.is_(True)).count()
+        counts = {"all": total, "public": public, "private": total - public}
+        query = owned
+        if visibility == "public":
+            query = query.filter(Diary.is_public.is_(True))
+        elif visibility == "private":
+            query = query.filter(Diary.is_public.is_not(True))
+        diaries = (query.options(selectinload(Diary.images))
+                   .order_by(Diary.pinned.is_(True).desc(), Diary.created_at.desc(), Diary.id.desc())
+                   .offset(skip).limit(limit).all())
+        return diaries, counts
+
     def count_diaries(
         self,
         db: Session,

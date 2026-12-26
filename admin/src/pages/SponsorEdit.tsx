@@ -106,7 +106,7 @@ export default function SponsorEdit() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">{isEdit ? '编辑赞助鸣谢' : '新增赞助鸣谢'}</h1>
-            <p className="wc-page-subtitle">记录一位支持者，保存后出现在博客支持页的鸣谢列表。</p>
+            <p className="wc-page-subtitle">保存后加入博客鸣谢列表。</p>
           </div>
         </div>
         <div className="wc-page-actions">

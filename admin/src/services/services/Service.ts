@@ -27,7 +27,6 @@ import type { Body_upload_site_icon_api_v1_site_config__config_id__upload_icon_p
 import type { BusinessMetrics } from '../models/BusinessMetrics';
 import type { DatabasePerformanceMetrics } from '../models/DatabasePerformanceMetrics';
 import type { DatabasePoolStatus } from '../models/DatabasePoolStatus';
-import type { DetailedStatsResponse } from '../models/DetailedStatsResponse';
 import type { DiaryCreate } from '../models/DiaryCreate';
 import type { DiaryImageResponse } from '../models/DiaryImageResponse';
 import type { DiaryListResponse } from '../models/DiaryListResponse';
@@ -3686,27 +3685,6 @@ export class Service {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/v1/site-stats/',
-        });
-    }
-    /**
-     * Get Detailed Stats
-     * 获取详细统计信息（仅超级管理员）。
-     * @param period 统计周期: 7days, 30days, 90days
-     * @returns DetailedStatsResponse Successful Response
-     * @throws ApiError
-     */
-    public static getDetailedStatsApiV1SiteStatsDetailedGet(
-        period: string = '7days',
-    ): CancelablePromise<DetailedStatsResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/site-stats/detailed',
-            query: {
-                'period': period,
-            },
-            errors: {
-                422: `Validation Error`,
-            },
         });
     }
     /**

@@ -23,6 +23,9 @@ export const ko: Translation = {
 	[Key.archiveGroupCategory]: "분류별",
 	[Key.archiveGroupTag]: "태그별",
 	[Key.search]: "검색",
+	[Key.searchLoading]: "검색 중…",
+	[Key.searchNoResults]: "일치하는 글이 없습니다",
+	[Key.searchUnavailable]: "검색할 수 없습니다. 다시 시도해 주세요.",
 	[Key.clear]: "지우기",
 
 	[Key.friends]: "친구",

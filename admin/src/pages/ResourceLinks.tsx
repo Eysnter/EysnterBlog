@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import { requestError } from '../utils/requestError';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,7 @@ export default function ResourceLinks() {
   const [links, setLinks] = useState<ResourceLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  useAdminPaginationScroll(page);
   const [total, setTotal] = useState(0);
   const [categories, setCategories] = useState<ResourceLinkCategoryStats[]>([]);
   const [tags, setTags] = useState<ResourceLinkTagStats[]>([]);
@@ -36,6 +38,7 @@ export default function ResourceLinks() {
 
       const allLinksData = Array.isArray(response) ? response : [];
       setTotal(allLinksData.length);
+      if (page > Math.max(1, Math.ceil(allLinksData.length / limit))) setPage(Math.max(1, Math.ceil(allLinksData.length / limit)));
 
       // 前端分页
       const skip = (page - 1) * limit;

@@ -21,8 +21,8 @@ const groups=[{slot:"top",className:"ij-col-flow"},{slot:"sticky",className:"ij-
   const widgetHeadings=item.id==="toc"?headings:[];
   return (
    <div class:list={["ij-widget-host",!native&&"ij-shared-widget"]}
-     data-design-widget={design&&item.id!=="island-clock"?item.id:undefined}
-     data-design-island-clock={design&&item.id==="island-clock"?"true":undefined}
+     data-design-widget={design?item.id:undefined}
+
      data-island-widget={item.id}
      data-island-slot={slot}
      data-design-profile-posts={design&&item.id==="profile"?data.stats.posts:undefined}
@@ -100,4 +100,13 @@ function bindIslandWidgetHostSettings(){
 }
 bindIslandWidgetHostSettings();
 document.addEventListener("astro:page-load",bindIslandWidgetHostSettings);
+// This theme replaces the whole Island shell with Swup, not Astro routing.
+let boundWidgetSwup: typeof window.swup;
+function bindIslandWidgetSwup(){
+ if(!window.swup || boundWidgetSwup===window.swup)return;
+ boundWidgetSwup=window.swup;
+ boundWidgetSwup.hooks.on("page:view",bindIslandWidgetHostSettings);
+}
+bindIslandWidgetSwup();
+document.addEventListener("swup:enable",()=>queueMicrotask(bindIslandWidgetSwup));
 </script>

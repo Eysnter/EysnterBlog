@@ -8,9 +8,7 @@ import bcrypt
 from jose import jwt
 
 from app.core.config import settings
-from app.core.unified_logging import get_logger
 
-logger = get_logger(__name__)
 
 # bcrypt 限制密码最大 72 字节。
 # 使用 HMAC-SHA256 预处理：将任意长度密码归约为固定 64 字节的摘要，
@@ -35,7 +33,8 @@ def _prehash_password_binary_compat(password: str) -> bytes:
 
 
 def create_access_token(
-    subject: Union[str, Any], expires_delta: Optional[timedelta] = None
+    subject: Union[str, Any], expires_delta: Optional[timedelta] = None,
+    *, user_id: Optional[int] = None, refresh_jti: Optional[str] = None,
 ) -> str:
     """创建访问令牌"""
     if expires_delta:
@@ -45,6 +44,8 @@ def create_access_token(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     to_encode = {"exp": expire, "sub": str(subject), "type": "access"}
+    if user_id is not None and refresh_jti:
+        to_encode.update({"uid": user_id, "sid": refresh_jti})
     encoded_jwt = jwt.encode(
         to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM
     )
@@ -70,6 +71,14 @@ def create_refresh_token(
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
+def is_current_password_hash(plain_password: str, hashed_password: str) -> bool:
+    """Check the current HMAC+bcrypt format without rehashing a valid password."""
+    try:
+        return bcrypt.checkpw(_prehash_password(plain_password), hashed_password.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     验证密码（兼容旧哈希格式）。
@@ -77,13 +86,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     先用新算法（HMAC 预处理）验证；若失败，再用旧算法（截断到72字节）验证。
     这样既支持新密码，也兼容历史遗留的旧格式哈希。
     """
-    prehashed = _prehash_password(plain_password)
-    try:
-        # bcrypt 在 checkpw 中接受 bytes 类型密码
-        if bcrypt.checkpw(prehashed, hashed_password.encode("utf-8")):
-            return True
-    except (ValueError, TypeError) as e:
-        logger.warning(f"密码验证失败（新算法）：哈希格式异常 - {e}")
+    if is_current_password_hash(plain_password, hashed_password):
+        return True
 
     # Older releases passed raw digest bytes to bcrypt. Retain compatibility,
     # except when the digest contains NUL (bcrypt 3.x rejected those hashes).

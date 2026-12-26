@@ -68,6 +68,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { path: '/visitors', label: '访客分析', icon: Globe2, superuserOnly: true, matchPrefixes: ['/visitors'] },
       { path: '/live-logs', label: '实时日志', icon: Radio, superuserOnly: true },
       { path: '/profile', label: '个人资料', icon: User },
+      { path: '/account-security', label: '账号与安全', icon: Shield },
     ],
   },
   {

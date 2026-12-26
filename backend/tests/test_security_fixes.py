@@ -172,8 +172,9 @@ class TestPasswordHashCompat:
         result = AuthService.authenticate(mock_db, "testuser", password)
 
         assert result is not None
-        # 新哈希再次哈希后结果不同（因为 salt 随机），所以 commit 仍会被调用
-        # 但关键是验证成功，且新哈希能通过新算法验证
+        # Modern hashes no longer cause redundant salted rehashing on every login.
+        assert not mock_db.commit.called
+        assert mock_user.hashed_password == new_hash
         from app.core.security import verify_password
 
         assert verify_password(password, mock_user.hashed_password) is True

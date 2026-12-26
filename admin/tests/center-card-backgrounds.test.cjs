@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const ts=require('typescript'),fs=require('node:fs');
-function load(name){const exports={};new Function('exports',ts.transpileModule(fs.readFileSync(name,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(exports);return exports}
+function load(name){const exports={};new Function('require','exports',ts.transpileModule(fs.readFileSync(name,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(id=>id==='./islandCenterLayout'?load('src/utils/islandCenterLayout.ts'):require(id),exports);return exports}
 test('central card registry has distinct metric card identities',()=>{
  const c=load('src/utils/pageWidgetsCatalog.ts');
  const ids=c.CENTER_CARD_CATALOG.filter(x=>x.scope==='dashboard').map(x=>x.id);

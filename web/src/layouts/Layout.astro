@@ -3,7 +3,6 @@ import { Font } from "astro:assets";
 import Snackbar from "@components/atoms/overlay/Snackbar.svelte";
 import ConfigCarrier from "@components/system/ConfigCarrier.astro";
 import AmbientParticles from "@components/system/AmbientParticles.astro";
-import UmamiRuntime from "@components/system/UmamiRuntime.astro";
 import {
 	buildAppearanceCss,
 	buildLiveSidebarConfig,
@@ -26,9 +25,7 @@ import {
 	expressiveCodeConfig,
 	profileConfig,
 	resolvedFontOptions,
-	resolveUmamiOptions,
 	siteConfig,
-	umamiConfig,
 } from "@/config";
 import type { SidebarPage } from "@/types/sidebarConfig";
 import {
@@ -135,10 +132,6 @@ const defaultTexturePreset = appearance.theme.texturePreset;
 const defaultTextureOpacity = appearance.theme.textureOpacity;
 const textureEnabled = appearance.theme.textureEnable;
 const textureStylesheetHref = await getShellStylesheetHref("textures");
-// Native collection replaces, rather than combines with, the optional legacy
-// external Umami integration. Explicit legacy configuration remains intact.
-const umamiOptions = liveProfile?.visitAnalytics?.enabled === true || activeAppearancePreview()
- ? null : resolveUmamiOptions(umamiConfig);
 
 const hasDesktopBanner =
 	appearance.banner.desktopImages.length > 0 ||
@@ -181,6 +174,12 @@ const resolvedPageWidth = resolvePageWidth(
 );
 const liveAppearanceCss = buildAppearanceCss(appearance, resolvedPageWidth);
 const adminPreview = activeAppearancePreview();
+const cursorFirstFrame = !adminPreview ? ({
+	chunyun: "/cursors/chunyun/default-0.png",
+	"doll-classic": "/cursors/doll-classic.png",
+	"doll-angel": "/cursors/doll-angel-v2.png",
+	"doll-sakura": "/cursors/doll-sakura.png",
+} as Record<string, string>)[appearance.extras.cursorPreset] : undefined;
 const compactWallpaper = defaultWallpaperMode === "overlay" || (defaultWallpaperMode === "fullscreen" && fullscreenLayout === "hero");
 const previewBannerVisible = Boolean(adminPreview && defaultWallpaperMode !== "none" && (adminPreview.viewport === "mobile" ? (compactWallpaper ? (hasMobileBanner || hasDesktopBanner) : initialPage === "home" && (hasMobileBanner || (defaultWallpaperMode==="fullscreen" && hasDesktopBanner))) : hasDesktopBanner));
 const previewHasHeader = previewBannerVisible && (defaultWallpaperMode==="banner" || (defaultWallpaperMode==="fullscreen" && (fullscreenLayout==="classic" || initialPage==="home")));
@@ -188,8 +187,18 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 ---
 
 <!DOCTYPE html>
-<html lang={siteLang} class:list={["bg-[var(--page-bg)] transition text-[14px] md:text-[16px]", {dark:adminPreview?.mode==="dark", "motion-reduced":Boolean(adminPreview)}]} data-appearance-preview={adminPreview ? "true" : undefined} data-appearance-preview-purpose={adminPreview?.purpose} data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkTheme : lightTheme) : undefined} data-wallpaper-mode={defaultWallpaperMode} data-fullscreen-layout={fullscreenLayout} data-fullscreen-blur-ramp={String(appearance.theme.fullscreenBlurRampEnable)} data-texture-preset={adminPreview && textureEnabled ? defaultTexturePreset : undefined} style={wallpaperVariables+";"+previewHtmlStyle}>
+<html data-cursor-bootstrap={cursorFirstFrame ? appearance.extras.cursorPreset : undefined} lang={siteLang} class:list={["bg-[var(--page-bg)] transition text-[14px] md:text-[16px]", {dark:adminPreview?.mode==="dark", "motion-reduced":Boolean(adminPreview)}]} data-appearance-preview={adminPreview ? "true" : undefined} data-appearance-preview-purpose={adminPreview?.purpose} data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkTheme : lightTheme) : undefined} data-wallpaper-mode={defaultWallpaperMode} data-fullscreen-layout={fullscreenLayout} data-fullscreen-blur-ramp={String(appearance.theme.fullscreenBlurRampEnable)} data-texture-preset={adminPreview && textureEnabled ? defaultTexturePreset : undefined} style={wallpaperVariables+";"+previewHtmlStyle}>
 	<head>
+		{cursorFirstFrame && <link rel="preload" as="image" href={cursorFirstFrame} />}
+		{cursorFirstFrame && <style is:inline>
+			@media (hover: hover) and (pointer: fine) {
+				html[data-cursor-bootstrap="chunyun"] { --cursor-first-frame: url("/cursors/chunyun/default-0.png") 0 0, auto; }
+				html[data-cursor-bootstrap="doll-classic"] { --cursor-first-frame: url("/cursors/doll-classic.png") 2 2, auto; }
+				html[data-cursor-bootstrap="doll-angel"] { --cursor-first-frame: url("/cursors/doll-angel-v2.png") 2 2, auto; }
+				html[data-cursor-bootstrap="doll-sakura"] { --cursor-first-frame: url("/cursors/doll-sakura.png") 2 2, auto; }
+				html[data-cursor-bootstrap], html[data-cursor-bootstrap] body, html[data-cursor-bootstrap] body * { cursor: var(--cursor-first-frame, auto) !important; }
+			}
+		</style>}
 		<style is:inline>@layer properties, theme, base, components, utilities;</style>
         {adminPreview && <style is:inline>html[data-appearance-preview] *, html[data-appearance-preview] *::before, html[data-appearance-preview] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}html[data-appearance-preview] .onload-animation {opacity:1!important;transform:none!important}html[data-appearance-preview] #eysnter-langcore-mascot,html[data-appearance-preview] #floating-controls,html[data-appearance-preview] .mascot-root{display:none!important}html[data-appearance-preview] img{cursor:default!important}</style>}
 
@@ -232,9 +241,6 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 		))}
 		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
 		{liveAppearanceCss && <style is:inline set:html={liveAppearanceCss}></style>}
-		{umamiOptions?.websiteId && umamiOptions.scriptUrl && (
-			<script is:inline async src={umamiOptions.scriptUrl} data-website-id={umamiOptions.websiteId} data-auto-track="true"></script>
-		)}
 				{favicons.map(favicon => (
 			<link rel="icon"
 				href={favicon.src.startsWith('/') ? url(favicon.src) : favicon.src}
@@ -349,8 +355,7 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 		data-banner-has-mobile={String(hasMobileBanner)}
 	>
 		<ConfigCarrier appearance={appearance}></ConfigCarrier>
-		{appearance.extras.cursorPreset !== "default" && <script is:inline type="module" src="/cursors/chunyun/runtime.mjs?v=3"></script>}
-		{umamiOptions?.shareUrl && <UmamiRuntime />}
+		{appearance.extras.cursorPreset !== "default" && <script is:inline type="module" src="/cursors/chunyun/runtime.mjs?v=4"></script>}
 		{textureEnabled && (
 			<div
 				id="m3e-texture-canvas"

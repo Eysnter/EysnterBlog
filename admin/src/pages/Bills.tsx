@@ -1,3 +1,4 @@
+import { publicBlogHref } from '../utils/publicBlogNavigation';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Receipt, Plus, Pencil, Trash2, Check, X, ExternalLink } from 'lucide-react';
@@ -158,7 +159,7 @@ export default function Bills() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a href="http://127.0.0.1:13471/bills/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
+          <a href={publicBlogHref('/bills/')} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
             <ExternalLink size={14} /> 查看前台
           </a>
           <button type="button" className="wc-btn wc-btn-primary" onClick={openCreate}>

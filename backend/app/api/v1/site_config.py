@@ -113,7 +113,7 @@ def save_appearance_settings(
     from sqlalchemy.orm.attributes import flag_modified
     from app.models.site_config import SiteConfig as SiteConfigModel
 
-    config = site_config_service.get_active_site_config(db)
+    config = site_config_service.get_active_site_config(db, lock=True)
     if not config:
         config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
         db.add(config)
@@ -124,11 +124,18 @@ def save_appearance_settings(
     elif isinstance(payload.get("appearance_settings"), dict):
         settings_data = payload["appearance_settings"]
     else:
-        settings_data = {k: v for k, v in payload.items() if k != "reset_visitor_cache"}
+        settings_data = {k: v for k, v in payload.items() if k not in {"reset_visitor_cache", "preserve_admin_ui"}}
     reset_visitor_cache = bool(payload.get("reset_visitor_cache", False))
     prev = config.appearance_settings if isinstance(config.appearance_settings, dict) else {}
     prev_ver = int(prev.get("version") or 1)
     next_settings = dict(settings_data)
+    # Updated frontend saves explicitly leave the independent backend style
+    # untouched. Legacy clients can still explicitly supply adminUi as before.
+    if payload.get("preserve_admin_ui") is True or "adminUi" not in next_settings:
+        if isinstance(prev.get("adminUi"), dict):
+            next_settings["adminUi"] = prev["adminUi"]
+        elif payload.get("preserve_admin_ui") is True:
+            next_settings.pop("adminUi", None)
     if "admin" not in next_settings and isinstance(prev.get("admin"), dict):
         next_settings["admin"] = prev["admin"]
     next_settings["version"] = (prev_ver + 1) if reset_visitor_cache else max(1, int(next_settings.get("version") or prev_ver))
@@ -144,6 +151,68 @@ def save_appearance_settings(
     }
 
 
+_ADMIN_UI_ENUMS = {
+    "layoutMode": {"cozy", "paper-island"}, "cozyPalette": {"peach", "latte", "mint"},
+    "cozyNavStyle": {"notebook", "dock"}, "bgMode": {"default", "custom", "gradient"},
+    "cardRadius": {"compact", "standard", "soft"},
+    "islandPosition": {"top-right", "top-center", "hidden"},
+    "contentMaxWidth": {"standard", "wide", "full"},
+    "density": {"comfortable", "compact"}, "defaultTheme": {"follow", "light", "dark"},
+}
+_ADMIN_UI_RANGES = {
+    "bgOverlayOpacity": (0, 85), "bgBlur": (0, 24), "cardOpacity": (50, 98),
+    "cardBlur": (0, 24), "defaultHue": (0, 360),
+}
+_ADMIN_UI_FLAGS = {"bgDrift", "sidebarDefaultExpanded"}
+
+
+def _validate_admin_ui_patch(payload: Dict[str, Any]) -> dict:
+    patch = payload.get("patch")
+    if not isinstance(patch, dict) or not patch or set(payload) != {"patch"}:
+        raise HTTPException(status_code=422, detail="后台样式修改无效")
+    for key, value in patch.items():
+        valid = False
+        if key in _ADMIN_UI_ENUMS:
+            valid = isinstance(value, str) and value in _ADMIN_UI_ENUMS[key]
+        elif key in _ADMIN_UI_RANGES:
+            low, high = _ADMIN_UI_RANGES[key]
+            valid = (key == "defaultHue" and value is None) or (type(value) is int and low <= value <= high)
+        elif key in _ADMIN_UI_FLAGS:
+            valid = type(value) is bool
+        elif key == "bgCustomUrl":
+            valid = isinstance(value, str) and len(value) <= 2048 and not any(ord(c)<32 or 127<=ord(c)<=159 for c in value)
+        if not valid:
+            raise HTTPException(status_code=422, detail="后台样式字段无效")
+    return patch
+
+
+@router.put("/admin-ui", response_model=dict)
+def save_admin_ui_style(
+    payload: Dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """Atomically merge only selected administrative UI fields (never frontend appearance)."""
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.models.site_config import SiteConfig as SiteConfigModel
+
+    patch = _validate_admin_ui_patch(payload)
+    config = site_config_service.get_active_site_config(db, lock=True)
+    if not config:
+        config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
+        db.add(config)
+        db.flush()
+    current = dict(config.appearance_settings) if isinstance(config.appearance_settings, dict) else {}
+    admin_ui = dict(current["adminUi"]) if isinstance(current.get("adminUi"), dict) else {}
+    admin_ui.update(patch)
+    current["adminUi"] = admin_ui
+    config.appearance_settings = current
+    flag_modified(config, "appearance_settings")
+    db.commit()
+    db.refresh(config)
+    return {"config_id": config.id, "adminUi": admin_ui}
+
+
 @router.put("/admin-branding", response_model=dict)
 def save_admin_branding(
     payload: Dict[str, Any] = Body(...),
@@ -154,7 +223,7 @@ def save_admin_branding(
     from sqlalchemy.orm.attributes import flag_modified
     from app.models.site_config import SiteConfig as SiteConfigModel
 
-    config = site_config_service.get_active_site_config(db)
+    config = site_config_service.get_active_site_config(db, lock=True)
     if not config:
         config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
         db.add(config)

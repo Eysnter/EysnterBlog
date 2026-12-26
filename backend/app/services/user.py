@@ -1,9 +1,10 @@
 from typing import Any, List, Optional
 
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BadRequestException, NotFoundException
+from app.core.exceptions import BadRequestException, NotFoundException, ResourceConflictException
 from app.core.security import get_password_hash
 from app.models.about_page import AboutPage
 from app.models.album import Album
@@ -15,6 +16,8 @@ from app.models.text import Text
 from app.models.timeline import Timeline
 from app.models.user import User
 from app.schemas.user import UserCreate, UserUpdate
+from app.services.auth import AuthService
+from app.services.account_security import validate_username, validate_new_password
 
 
 class UserService:
@@ -70,18 +73,24 @@ class UserService:
     @staticmethod
     def update_user(db: Session, user_id: int, user_update: UserUpdate) -> User:
         """更新用户"""
-        db_user = UserService.get_user(db, user_id)
+        db_user = db.query(User).filter(User.id == user_id).populate_existing().with_for_update().first()
+        if not db_user:
+            raise NotFoundException(f"用户 {user_id} 不存在")
 
-        update_data = user_update.dict(exclude_unset=True)
+        update_data = user_update.model_dump(exclude_unset=True)
+        revoke_sessions = False
 
         # 如果更新密码，需要哈希处理
         # 注意：前端在“不改密码”时可能把 password 字段传成 null/空串，此时跳过。
         password = update_data.pop("password", None)
         if password:
-            update_data["hashed_password"] = get_password_hash(password)
+            update_data["hashed_password"] = get_password_hash(validate_new_password(password))
+            revoke_sessions = True
 
         # 检查用户名和邮箱唯一性
-        if "username" in update_data:
+        if "username" in update_data and update_data["username"] != db_user.username:
+            validate_username(update_data["username"])
+            revoke_sessions = True
             existing_user = UserService.get_user_by_username(
                 db, update_data["username"]
             )
@@ -93,10 +102,18 @@ class UserService:
             if existing_user and existing_user.id != user_id:
                 raise BadRequestException("邮箱已存在")
 
+        if "is_active" in update_data and update_data["is_active"] != db_user.is_active:
+            revoke_sessions = True
         for field, value in update_data.items():
             setattr(db_user, field, value)
 
-        db.commit()
+        try:
+            if revoke_sessions:
+                AuthService.revoke_all_sessions(db, db_user.id)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise ResourceConflictException("用户名或邮箱已被使用") from None
         db.refresh(db_user)
         return db_user
 

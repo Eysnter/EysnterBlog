@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import axios from 'axios';
 import {
   Image as ImageIcon,
@@ -13,15 +13,9 @@ import {
 } from 'lucide-react';
 import { getAuthToken } from '../config/api';
 import { useToast } from '../components/useToast';
-import { HUE_PRESETS, getHue, setHue } from '../utils/hue';
-import { getTheme, setTheme } from '../utils/theme';
+import { HUE_PRESETS } from '../utils/hue';
+import { connectAdminStyleEditor, getAdminStyleEditorSnapshot, subscribeAdminStyleEditor, isAdminStyleDirty, previewAdminStyle, previewAdminTheme, previewAdminHue, discardAdminStyleDraft, resetAdminStyleDraft, saveAdminStyleDraft, saveImmediateAdminStyle } from '../utils/adminStyleEditor';
 import {
-  ADMIN_UI_STYLE_EVENT,
-  DEFAULT_ADMIN_UI_STYLE,
-  applyAdminUiStyle,
-  fetchAdminUiStyleFromServer,
-  getCachedAdminUiStyle,
-  saveAdminUiStyleToServer,
   type AdminBgMode,
   type AdminCardRadius,
   type AdminContentWidth,
@@ -32,111 +26,29 @@ import {
 } from '../utils/adminUiStyle';
 import AdminFontSettings from '../components/AdminFontSettings';
 import { PaletteSwatchDot } from '../components/CozyIcons';
+import { PaperStyleSample } from '../components/PaperIslandPrimitives';
 import './AdminStyle.css';
 
 export default function AdminStyle() {
-  const [style, setStyle] = useState<AdminUiStyle>(getCachedAdminUiStyle);
-  const [savedSnapshot, setSavedSnapshot] = useState<AdminUiStyle>(getCachedAdminUiStyle);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [liveTheme, setLiveTheme] = useState<'light' | 'dark'>(getTheme);
-  const [liveHue, setLiveHue] = useState<number>(getHue);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const internalUpdateRef = useRef(false);
-  const toast = useToast();
+  const editing=useSyncExternalStore(subscribeAdminStyleEditor,getAdminStyleEditorSnapshot,getAdminStyleEditorSnapshot);
+  const {draft:style,loading,saving,draftTheme:liveTheme,draftHue:liveHue}=editing;
+  const [uploading,setUploading]=useState(false);
+  const fileRef=useRef<HTMLInputElement>(null);
+  const toast=useToast();
+  const isDirty=isAdminStyleDirty(editing);
+  useEffect(connectAdminStyleEditor,[]);
 
-  useEffect(() => {
-    const onExternalStyle = (ev: Event) => {
-      if (internalUpdateRef.current) return;
-      const detail = (ev as CustomEvent<AdminUiStyle>).detail;
-      if (!detail) return;
-      setStyle(detail);
-      setSavedSnapshot(detail);
-    };
-    window.addEventListener(ADMIN_UI_STYLE_EVENT, onExternalStyle);
-    return () => window.removeEventListener(ADMIN_UI_STYLE_EVENT, onExternalStyle);
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    fetchAdminUiStyleFromServer()
-      .then((serverStyle) => {
-        if (!alive) return;
-        setStyle(serverStyle);
-        setSavedSnapshot(serverStyle);
-        applyAdminUiStyle(serverStyle, { persistLocal: true });
-      })
-      .catch(() => {
-        // 保持本地缓存
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const isDirty = useMemo(
-    () => JSON.stringify(style) !== JSON.stringify(savedSnapshot),
-    [style, savedSnapshot],
-  );
-
-  // 色板与导航位置立即应用并保存。
   const updateModeImmediately = async (patch: Partial<AdminUiStyle>, label: string) => {
-    const next = { ...style, ...patch };
-    const saveTask = saveAdminUiStyleToServer(next);
-    setStyle(next);
-    setSavedSnapshot(next);
-    internalUpdateRef.current = true;
-    applyAdminUiStyle(next, { persistLocal: true });
-    internalUpdateRef.current = false;
-    try {
-      const saved = await saveTask;
-      setStyle(saved);
-      setSavedSnapshot(saved);
-      toast.success(label);
-    } catch {
-      toast.error('同步到服务器失败，当前已在本地生效');
-    }
+    try{if(await saveImmediateAdminStyle(patch))toast.success(label)}
+    catch{toast.error('切换未保存，已保留当前草稿')}
   };
-
-  // 任何项变动都实时预览（不写入 localStorage，保存后正式持久化）
-  const updateStyle = (patch: Partial<AdminUiStyle>) => {
-    const next = { ...style, ...patch };
-    setStyle(next);
-    internalUpdateRef.current = true;
-    applyAdminUiStyle(next, { persistLocal: false });
-    internalUpdateRef.current = false;
+  const updateStyle=previewAdminStyle;
+  const handleSave=async()=>{
+    try{if(await saveAdminStyleDraft())toast.success('后台样式已保存并生效')}
+    catch{toast.error('保存失败，草稿已保留')}
   };
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const saved = await saveAdminUiStyleToServer(style);
-      setStyle(saved);
-      setSavedSnapshot(saved);
-      toast.success('后台样式已保存并生效');
-    } catch {
-      toast.error('保存失败，请检查后端连接');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDiscard = () => {
-    setStyle(savedSnapshot);
-    applyAdminUiStyle(savedSnapshot, { persistLocal: true });
-    toast.info('已放弃未保存修改');
-  };
-
-  const handleReset = () => {
-    const next = { ...DEFAULT_ADMIN_UI_STYLE };
-    setStyle(next);
-    applyAdminUiStyle(next, { persistLocal: false });
-    toast.info('已恢复默认预览，点击保存后写入数据库');
-  };
+  const handleDiscard=()=>{discardAdminStyleDraft();toast.info('已放弃未保存修改')};
+  const handleReset=()=>{resetAdminStyleDraft();toast.info('已恢复默认预览，点击保存后生效')};
 
   const handleUploadWallpaper = async (file: File) => {
     setUploading(true);
@@ -162,19 +74,8 @@ export default function AdminStyle() {
     }
   };
 
-  const handleApplyThemeNow = (mode: 'follow' | 'light' | 'dark') => {
-    updateStyle({ defaultTheme: mode });
-    if (mode === 'light' || mode === 'dark') {
-      setTheme(mode);
-      setLiveTheme(mode);
-    }
-  };
-
-  const handleApplyHueNow = (hueValue: number) => {
-    setHue(hueValue);
-    setLiveHue(hueValue);
-    updateStyle({ defaultHue: hueValue });
-  };
+  const handleApplyThemeNow=previewAdminTheme;
+  const handleApplyHueNow=previewAdminHue;
 
   if (loading) {
     return (
@@ -184,7 +85,7 @@ export default function AdminStyle() {
             <span className="wc-accent-bar" />
             <div>
               <h1 className="wc-page-title">后台样式</h1>
-              <p className="wc-page-subtitle">控制后台壁纸、毛玻璃、配色与布局</p>
+              <p className="wc-page-subtitle">选择后台工作室、字体和外观</p>
             </div>
           </div>
         </header>
@@ -203,18 +104,18 @@ export default function AdminStyle() {
           <span className="wc-accent-bar" />
           <div>
             <h1 className="wc-page-title">后台样式</h1>
-            <p className="wc-page-subtitle">实时预览后台壁纸、毛玻璃、配色与布局</p>
+            <p className="wc-page-subtitle">即时预览 · 保存后应用</p>
           </div>
         </div>
         <div className="wc-page-actions">
-          <button type="button" className="wc-btn wc-btn-secondary" onClick={handleReset}>
+          <button type="button" className="wc-btn wc-btn-secondary" onClick={handleReset} disabled={saving||uploading}>
             <RotateCcw size={14} /> 恢复默认
           </button>
           <button
             type="button"
             className="wc-btn wc-btn-primary"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving||uploading||!isDirty}
           >
             {saving ? <Loader2 size={14} className="wc-spinner" /> : <Save size={14} />}
             {saving ? '保存中...' : '保存样式'}
@@ -222,12 +123,23 @@ export default function AdminStyle() {
         </div>
       </header>
 
-      {/* 0. 双形态后台外壳与 Cozy 手账皮肤（置顶显示） */}
-      <section className="wc-card admin-style-card" style={{ marginBottom: 16 }}>
+      <fieldset className="admin-style-form-scope" disabled={saving||uploading}>
+      <section className="wc-card admin-style-card">
+        <h2 className="admin-style-card-title"><Sparkles size={17}/> 后台工作室</h2>
+        <div className="paper-style-choice-grid">
+          {([{mode:'cozy', name:'Cozy Studio', text:'原柔彩手账 · 顶部导航与 Dock'}, {mode:'paper-island',name:'纸岛工作室',text:'新活页目录 · 双工作台快捷入口'}] as const).map(option =>
+            <button type="button" key={option.mode} className="paper-style-choice" aria-pressed={style.layoutMode===option.mode} onClick={()=>{if(style.layoutMode!==option.mode) void updateModeImmediately({layoutMode:option.mode},'后台工作室已切换')}}>
+              <PaperStyleSample paper={option.mode==='paper-island'}/>
+              <strong>{option.name}</strong><small>{option.text}</small>
+            </button>)}
+        </div>
+      </section>
+      {/* Cozy 独立导航偏好，仅 Cozy Studio 适用 */}
+      {style.layoutMode === 'cozy' && <section className="wc-card admin-style-card" style={{ marginBottom: 16 }}>
         <h2 className="admin-style-card-title">
           <Sparkles size={17} /> Cozy 手账工作台
         </h2>
-        <p className="admin-style-hint">在同一套手账工作台中自定义柔彩色板和导航位置。</p>
+        <p className="admin-style-hint">工作室、色板与导航切换立即保存；其余调整只预览。</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 14 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>
@@ -277,7 +189,7 @@ export default function AdminStyle() {
               </div>
             </div>
           </div>
-      </section>
+      </section>}
 
       <AdminFontSettings />
 
@@ -291,7 +203,7 @@ export default function AdminStyle() {
           <div className="admin-style-seg" role="radiogroup" aria-label="背景模式">
             {(
               [
-                { value: 'default', label: '主题柔光' },
+                { value: 'default', label: '无壁纸' },
                 { value: 'custom', label: '自定义壁纸' },
                 { value: 'gradient', label: '纯色渐变' },
               ] as { value: AdminBgMode; label: string }[]
@@ -339,6 +251,7 @@ export default function AdminStyle() {
             </div>
           )}
 
+          {style.bgMode === 'custom' && <>
           <div className="admin-style-slider-row">
             <div className="admin-style-slider-head">
               <span>背景遮罩浓度</span>
@@ -381,15 +294,16 @@ export default function AdminStyle() {
               className={`admin-style-switch ${style.bgDrift ? 'on' : ''}`}
               onClick={() => updateStyle({ bgDrift: !style.bgDrift })}
             />
-          </label>
+          </label></>}
         </section>
 
         {/* 2. 毛玻璃与卡片 */}
         <section className="wc-card admin-style-card">
           <h2 className="admin-style-card-title">
-            <Sparkles size={17} /> 毛玻璃与卡片质感
+            <Sparkles size={17} /> {style.layoutMode === 'paper-island' ? '纸张与卡片' : '毛玻璃与卡片质感'}
           </h2>
 
+          {(style.layoutMode === 'cozy' || style.bgMode !== 'default') && <>
           <div className="admin-style-slider-row">
             <div className="admin-style-slider-head">
               <span>卡片不透明度</span>
@@ -403,7 +317,7 @@ export default function AdminStyle() {
               value={style.cardOpacity}
               onChange={(e) => updateStyle({ cardOpacity: Number(e.target.value) })}
             />
-            <span className="admin-style-hint">数值越高文字越清晰，建议 80%–92%</span>
+            <span className="admin-style-hint">建议 80%–92%，越高越清晰</span>
           </div>
 
           <div className="admin-style-slider-row">
@@ -421,6 +335,7 @@ export default function AdminStyle() {
             />
           </div>
 
+          </>}
           <div className="admin-style-field">
             <label>卡片圆角风格</label>
             <div className="admin-style-seg">
@@ -472,7 +387,7 @@ export default function AdminStyle() {
             </div>
           </div>
 
-          <div className="admin-style-field">
+          {style.layoutMode === 'cozy' && <div className="admin-style-field">
             <label>主题色相（当前：{liveHue}°）</label>
             <div className="admin-style-hue-presets">
               {HUE_PRESETS.map((preset) => (
@@ -498,10 +413,10 @@ export default function AdminStyle() {
               onChange={(e) => handleApplyHueNow(Number(e.target.value))}
               className="admin-style-hue-bar"
             />
-          </div>
+          </div>}
         </section>
 
-        {/* 4. 布局与悬浮球 */}
+        {/* 4. 布局与显示密度 */}
         <section className="wc-card admin-style-card">
           <h2 className="admin-style-card-title">
             <LayoutIcon size={17} /> 布局与显示密度
@@ -552,20 +467,21 @@ export default function AdminStyle() {
         </section>
       </div>
 
+      </fieldset>
       {/* 底部浮动未保存提醒条 */}
       {isDirty && (
         <div className="wc-floating-savebar" role="status" aria-live="polite">
           <span className="wc-floating-savebar-dot" />
           <span className="wc-floating-savebar-text">后台样式有未保存修改（当前为实时预览）</span>
           <div className="wc-floating-savebar-actions">
-            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard}>
+            <button type="button" className="wc-btn wc-btn-secondary" onClick={handleDiscard} disabled={saving||uploading}>
               <Undo2 size={14} /> 放弃
             </button>
             <button
               type="button"
               className="wc-btn wc-btn-primary"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving||uploading||!isDirty}
             >
               {saving ? <Loader2 size={14} className="wc-spinner" /> : <Save size={14} />}
               {saving ? '保存中...' : '保存样式'}

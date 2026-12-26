@@ -226,7 +226,7 @@ export function resolveNavIconName(pageKey?: string, url?: string, name?: string
 	const k = (pageKey || "").toLowerCase();
 	if (k && k in ICON_MAP) return k as IslandIconName;
 	const u = (url || "").toLowerCase();
-	if (u === "/" || u === "") return "home";
+	if (u === "/") return "home";
 	if (u.includes("/archive")) return "archive";
 	if (u.includes("/friends")) return "friends";
 	if (u.includes("/circle")) return "circle";

@@ -76,7 +76,7 @@ export default function Profile() {
             <span className="wc-accent-bar" />
             <div>
               <h1 className="wc-page-title">个人资料</h1>
-              <p className="wc-page-subtitle">查看账户信息并编辑你的资料。</p>
+              <p className="wc-page-subtitle">账户信息与个人资料</p>
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Send, Globe, Lock, Edit3, Trash2, RefreshCw, ImagePlus, Pin, PinOff, MapPin, Smile, X, Upload, Download } from 'lucide-react';
 import { Service } from '../services';
@@ -7,6 +7,7 @@ import type { DiaryResponse } from '../services/models/DiaryResponse';
 import { API_BASE_URL, getAuthToken } from '../config/api';
 import MediaUploadModal from '../components/MediaUploadModal';
 import AdminImage from '../components/AdminImage';
+import './Moments.css';
 
 const SHIRONE_MOOD_PRESETS = [
   { label: '无心情图标', value: '' },
@@ -20,6 +21,28 @@ const SHIRONE_MOOD_PRESETS = [
 ];
 
 type GalleryImage = { src: string; alt?: string };
+type Visibility = 'all' | 'public' | 'private';
+type MomentCounts = Record<Visibility, number>;
+type ManagedMoments = { diaries: DiaryResponse[]; total: number; counts: MomentCounts };
+const PAGE_SIZE = 20;
+const EMPTY_COUNTS: MomentCounts = { all: 0, public: 0, private: 0 };
+
+function MomentPager({page, total, loading, onPage, label}: {page:number; total:number; loading:boolean; onPage:(page:number)=>void; label:string}) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  return <nav className="moments-pager wc-pagination-wrap" data-moments-pager aria-label={label}>
+    <span className="wc-pagination-total">共 {total} 条 · {page} / {pages} 页</span>
+    <div className="wc-pagination">
+      <button type="button" className="wc-pagination-btn" disabled={loading || page===1} onClick={()=>onPage(1)}>首页</button>
+      <button type="button" className="wc-pagination-btn" disabled={loading || page===1} onClick={()=>onPage(page-1)}>上一页</button>
+      <button type="button" className="wc-pagination-btn" disabled={loading || page>=pages} onClick={()=>onPage(page+1)}>下一页</button>
+      <button type="button" className="wc-pagination-btn" disabled={loading || page>=pages} onClick={()=>onPage(pages)}>末页</button>
+      <form className="moments-jump" onSubmit={e=>{e.preventDefault();const value=Number(new FormData(e.currentTarget).get('page'));if(Number.isSafeInteger(value)&&value>=1&&value<=pages)onPage(value)}}>
+        <input key={page} type="number" name="page" aria-label="跳转页码" min={1} max={pages} defaultValue={page} disabled={loading}/>
+        <button type="submit" className="wc-pagination-btn" disabled={loading}>跳转</button>
+      </form>
+    </div>
+  </nav>;
+}
 
 export default function Moments() {
   const [notice, setNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -27,9 +50,29 @@ export default function Moments() {
     setNotice({ text, type });
   }, []);
   const [items, setItems] = useState<DiaryResponse[]>([]);
-  const [filterScope, setFilterScope] = useState<'all' | 'public' | 'private'>('all');
+  const [params, setParams] = useSearchParams();
+  const rawFilter = params.get('visibility');
+  const filterScope: Visibility = rawFilter==='public'||rawFilter==='private' ? rawFilter : 'all';
+  const rawPage=Number(params.get('page')||1);
+  const page=Number.isSafeInteger(rawPage)&&rawPage>0&&rawPage<=Math.floor(Number.MAX_SAFE_INTEGER/PAGE_SIZE) ? rawPage : 1;
+  const [counts, setCounts] = useState<MomentCounts>(EMPTY_COUNTS);
+  const [total, setTotal] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const listRef=useRef<HTMLDivElement>(null);
+  const lastScrolled=useRef('1:all');
+  const [loadedKey,setLoadedKey]=useState('');
+  const changeView=useCallback((nextPage:number,visibility:Visibility)=>{
+    setParams(prev=>{ const next=new URLSearchParams(prev);if(nextPage===1)next.delete('page');else next.set('page',String(nextPage));if(visibility==='all')next.delete('visibility');else next.set('visibility',visibility);return next },{replace:true});
+  },[setParams]);
+  const refreshMoments=()=>setReload(n=>n+1);
+  const newestMoments=()=>{changeView(1,'all');refreshMoments();};
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [pendingMutation,setPendingMutation]=useState<number|null>(null);
+  const mutationBusy=useRef(false);
+  const startMutation=(id:number)=>{if(mutationBusy.current)return false;mutationBusy.current=true;setPendingMutation(id);return true;};
+  const finishMutation=()=>{mutationBusy.current=false;setPendingMutation(null);};
 
   const [content, setContent] = useState('');
   const [location, setLocation] = useState('');
@@ -67,7 +110,7 @@ export default function Moments() {
       }
       if (ok > 0) {
         showToast(`成功导入 ${ok} 条动态${fail > 0 ? `（失败 ${fail} 条）` : ''}，刷新前台即可生效`, 'success');
-        await loadMoments();
+        newestMoments();
       } else {
         showToast('上传动态文件失败，请确认文件为 UTF-8 的 .md 或 .mdx 格式且正文非空', 'error');
       }
@@ -100,25 +143,37 @@ export default function Moments() {
     }
   };
 
-  const loadMoments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await Service.getDiariesApiV1DiariesGet(0, 80, false);
-      const list = [...(res.diaries || [])].sort((a, b) => {
-        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      setItems(list);
-    } catch {
-      showToast('加载动态列表失败', 'error');
-    } finally {
+  useEffect(()=>{
+    const abort=new AbortController();
+    let live=true;
+    setLoading(true);setLoadFailed(false);
+    const token=getAuthToken();
+    axios.get<ManagedMoments>(`${API_BASE_URL}/api/v1/diaries/manage`,{
+      signal:abort.signal,withCredentials:true,
+      headers:token?{Authorization:`Bearer ${token}`}:undefined,
+      params:{skip:(page-1)*PAGE_SIZE,limit:PAGE_SIZE,visibility:filterScope},
+    }).then(({data})=>{
+      if(!live)return;
+      setCounts(data.counts);setTotal(data.total);
+      const last=Math.max(1,Math.ceil(data.total/PAGE_SIZE));
+      if(page>last){changeView(last,filterScope);return;}
+      setItems(data.diaries);
+      setLoadedKey(page+':'+filterScope);
       setLoading(false);
-    }
-  }, [showToast]);
+    }).catch(()=>{
+      if(!live)return;
+      setItems([]);setLoadFailed(true);setLoading(false);showToast('加载动态列表失败','error');
+    });
+    return ()=>{live=false;abort.abort();};
+  },[page,filterScope,reload,changeView,showToast]);
 
-  useEffect(() => {
-    loadMoments();
-  }, [loadMoments]);
+  useEffect(()=>{
+    const key=`${page}:${filterScope}`;
+    if(loading||loadedKey!==key||lastScrolled.current===key)return;
+    lastScrolled.current=key;
+    listRef.current?.scrollIntoView({block:'start',behavior:'instant'});
+  },[page,filterScope,loading,loadedKey]);
+
 
   const handleUploadFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -186,7 +241,7 @@ export default function Moments() {
       setGallery([]);
       setIsPublic(true);
       showToast('动态已按 Shirone 规范发布，前台动态页刷新即生效', 'success');
-      await loadMoments();
+      newestMoments();
     } catch {
       showToast('发布动态失败', 'error');
     } finally {
@@ -195,47 +250,46 @@ export default function Moments() {
   };
 
   const handleTogglePin = async (item: DiaryResponse) => {
+    if(!startMutation(item.id))return;
     try {
       await Service.updateDiaryApiV1DiariesDiaryIdPut(item.id, {
         pinned: !item.pinned,
       });
       showToast(item.pinned ? '已取消置顶' : '已置顶到动态页最上方', 'success');
-      await loadMoments();
+      refreshMoments();
     } catch {
       showToast('切换置顶失败', 'error');
-    }
+    } finally { finishMutation(); }
   };
 
   const handleTogglePublic = async (item: DiaryResponse) => {
+    if(!startMutation(item.id))return;
     try {
       await Service.updateDiaryApiV1DiariesDiaryIdPut(item.id, {
         is_public: !item.is_public,
       });
       showToast(item.is_public ? '已设为私密（前台隐藏）' : '已公开发布到动态页', 'success');
-      await loadMoments();
+      refreshMoments();
     } catch {
       showToast('切换可见性失败', 'error');
-    }
+    } finally { finishMutation(); }
   };
 
   const handleDelete = async (id: number) => {
     if (!window.confirm('确认删除这条动态？删除后无法恢复。')) return;
+    if(!startMutation(id))return;
     try {
       await Service.deleteDiaryApiV1DiariesDiaryIdDelete(id);
       showToast('动态已删除', 'success');
-      await loadMoments();
+      refreshMoments();
     } catch {
       showToast('删除动态失败', 'error');
-    }
+    } finally { finishMutation(); }
   };
 
-  const publicCount = items.filter((i) => i.is_public).length;
-  const privateCount = items.length - publicCount;
-  const filteredItems = items.filter((i) => {
-    if (filterScope === 'public') return Boolean(i.is_public);
-    if (filterScope === 'private') return !i.is_public;
-    return true;
-  });
+  const publicCount = counts.public;
+  const privateCount = counts.private;
+  const pager = (label:string) => <MomentPager page={page} total={total} loading={loading} onPage={n=>changeView(n,filterScope)} label={label}/>;
 
   return (
     <div className="wc-page">
@@ -243,7 +297,7 @@ export default function Moments() {
         <div>
           <h1 className="wc-page-title">日记管理</h1>
           <p className="wc-page-subtitle">
-            统一管理前台「动态 · 日记」（/moments/）与私密日记：共 {items.length} 条（公开动态 {publicCount} 条 · 私密日记 {privateCount} 条）
+            统一管理前台「动态 · 日记」（/moments/）与私密日记：共 {counts.all} 条（公开动态 {publicCount} 条 · 私密日记 {privateCount} 条）
           </p>
         </div>
         <div className="wc-header-actions">
@@ -264,7 +318,7 @@ export default function Moments() {
             <Upload size={15} />
             {uploadingMd ? '上传中...' : '上传 MD / MDX'}
           </button>
-          <button type="button" className="wc-btn wc-btn-secondary" onClick={loadMoments} disabled={loading}>
+          <button type="button" className="wc-btn wc-btn-secondary" onClick={refreshMoments} disabled={loading}>
             <RefreshCw size={15} />
             刷新
           </button>
@@ -311,7 +365,7 @@ export default function Moments() {
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="随手记录碎碎念、截图或折腾日志... 支持标准 Markdown 及 :::note、:::file-tree、||剧透|| 等进阶语法"
+            placeholder="记录日常…支持 Markdown、:::note、:::file-tree、||剧透|| 等"
             required
           />
         </div>
@@ -446,11 +500,11 @@ export default function Moments() {
       </form>
 
       {/* 动态列表 */}
-      <div className="wc-card" style={{ padding: '1.25rem' }}>
+      <div className="wc-card moments-list" ref={listRef} style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
           {(
             [
-              ['all', `全部 (${items.length})`],
+              ['all', `全部 (${counts.all})`],
               ['public', `公开动态 (${publicCount})`],
               ['private', `私密日记 (${privateCount})`],
             ] as const
@@ -459,23 +513,30 @@ export default function Moments() {
               key={key}
               type="button"
               className={`wc-btn wc-btn-sm ${filterScope === key ? 'wc-btn-primary' : 'wc-btn-secondary'}`}
-              onClick={() => setFilterScope(key)}
+              aria-pressed={filterScope===key} onClick={() => changeView(1,key)}
             >
               {label}
             </button>
           ))}
         </div>
+        {!loadFailed&&total>0&&pager("列表上方分页")}
         {loading ? (
           <p className="wc-muted">加载中...</p>
-        ) : filteredItems.length === 0 ? (
+        ) : loadFailed ? (<div role="alert" className="wc-muted">列表加载失败。 <button type="button" className="wc-btn wc-btn-secondary" onClick={refreshMoments}>重试</button></div>) : items.length === 0 ? (
           <p className="wc-muted">当前筛选下暂无记录。</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {filteredItems.map((item) => {
-              const gal = Array.isArray(item.gallery_images) ? item.gallery_images : [];
+            {items.map((item) => {
+              const gallery = (Array.isArray(item.gallery_images) ? item.gallery_images : []).filter(img => img?.src);
+              const legacyImages = (item.images || []).filter(img => img.image_url)
+                .map(img => ({src: img.image_url, alt: img.original_filename}));
+              const inlineImages = legacyImages.length || gallery.length ? [] :
+                Array.from((item.content || '').matchAll(/!\[([^\]]*)\]\(([^)]+)\)|\[image\]\(([^)]+)\)/gi),
+                  m => ({src: m[2] || m[3], alt: m[1] || '日记图片'}));
+              const gal = [...new Map([...inlineImages, ...legacyImages, ...gallery].map(img => [img.src, img])).values()];
               return (
                 <div
-                  key={item.id}
+                  key={item.id} data-moment-id={item.id} aria-busy={pendingMutation===item.id}
                   style={{
                     padding: '1rem',
                     borderRadius: '0.85rem',
@@ -533,14 +594,14 @@ export default function Moments() {
                       <button
                         type="button"
                         className="wc-btn wc-btn-secondary wc-btn-sm"
-                        onClick={() => handleTogglePin(item)}
+                        disabled={pendingMutation!==null} onClick={() => handleTogglePin(item)}
                       >
                         {item.pinned ? <><PinOff size={13} /> 取消置顶</> : <><Pin size={13} /> 置顶</>}
                       </button>
                       <button
                         type="button"
                         className="wc-btn wc-btn-secondary wc-btn-sm"
-                        onClick={() => handleTogglePublic(item)}
+                        disabled={pendingMutation!==null} onClick={() => handleTogglePublic(item)}
                       >
                         {item.is_public ? <><Lock size={13} /> 设私密</> : <><Globe size={13} /> 公开</>}
                       </button>
@@ -557,13 +618,14 @@ export default function Moments() {
                       <button
                         type="button"
                         className="wc-btn wc-btn-danger wc-btn-sm"
-                        onClick={() => handleDelete(item.id)}
+                        disabled={pendingMutation!==null} onClick={() => handleDelete(item.id)}
                       >
                         <Trash2 size={13} /> 删除
                       </button>
                     </div>
                   </div>
-                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{item.content}</p>
+                  {item.title?.trim() && item.title.trim() !== item.content?.trim().split(/\r?\n/)[0] && <strong style={{overflowWrap:"anywhere"}}>{item.title}</strong>}
+                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.6 }}>{item.content}</p>
                   {gal.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.2rem' }}>
                       {gal.map((img, idx) => (
@@ -624,6 +686,7 @@ export default function Moments() {
             })}
           </div>
         )}
+      {!loadFailed&&total>0&&pager("列表下方分页")}
       </div>
     </div>
   );

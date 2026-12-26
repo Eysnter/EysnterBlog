@@ -94,6 +94,7 @@ test('article save waits for the current route, retry and in-flight write', asyn
     '../utils/articleTemplates': {},
     '../services/articleRevisionsApi': {},
     '../utils/articleTableEditor': {},
+    '../utils/articleReadingStats': load('src/utils/articleReadingStats.ts'),
     '../utils/articleEditorFormatter': { formatArticleMarkdown: (value,selection) => ({value,...selection}) },
     '../services/aiApi': {},
     '../utils/frontmatter': fm,
@@ -163,7 +164,7 @@ test('filtered pages reset selection and only selected IDs are posted', async (t
     promise.cancel = () => {}
     return promise
   }
-  const lists = load('src/services/managedLists.ts', { './core/request': { request }, './core/OpenAPI': {} })
+  const lists = load('src/services/managedLists.ts', { './core/request': { request }, './core/OpenAPI': {}, '../utils/useAdminPaginationScroll': load('src/utils/useAdminPaginationScroll.ts') })
   const List = load('src/pages/AnimeWatchlist.tsx', {
     'react-router-dom': { Link: 'span' },
     '../components/ManagedList': load('src/components/ManagedList.tsx'),
@@ -244,3 +245,20 @@ test('link editor keeps stored image source, normalizes a cleared category and a
   await click('保存')
   assert.equal(changes[1].data.image_type, 'external')
 })
+
+
+test('pagination scrolls the active admin shell rather than only the window', async () => {
+  const {useAdminPaginationScroll}=load('src/utils/useAdminPaginationScroll.ts');
+  function Paginator({page}) { useAdminPaginationScroll(page); return null; }
+  for (const className of ['cozy-main','paper-main']) {
+    const main=document.createElement('main');
+    main.className=className;
+    document.body.appendChild(main);
+    const root=createRoot(main);
+    await act(async()=>root.render(createElement(Paginator,{page:1})));
+    main.scrollTop=280;
+    await act(async()=>root.render(createElement(Paginator,{page:2})));
+    assert.equal(main.scrollTop,0);
+    await act(async()=>root.unmount()); main.remove();
+  }
+});

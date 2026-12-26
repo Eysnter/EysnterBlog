@@ -1,3 +1,4 @@
+import { publicBlogHref } from '../utils/publicBlogNavigation';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { History, Pin, Plus, Pencil, Trash2, Check, X, Sparkles, ExternalLink } from 'lucide-react';
@@ -134,7 +135,7 @@ export default function Changelogs() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a href="http://127.0.0.1:13471/changelog/" target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
+          <a href={publicBlogHref('/changelog/')} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
             <ExternalLink size={14} /> 查看前台
           </a>
           <button type="button" className="wc-btn wc-btn-primary" onClick={openCreate}>

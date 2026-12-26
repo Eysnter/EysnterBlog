@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Card } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { translateIsland, type IslandLanguage } from "./island-locale";
 
 export interface IslandCalendarPostEvent {
 	title: string;
@@ -12,6 +13,7 @@ interface IslandWritingCalendarProps {
 	events: IslandCalendarPostEvent[];
 	title?: string;
 	isPreview?: boolean;
+	initialLanguage?: IslandLanguage;
 }
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -104,7 +106,13 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 	events,
 	title,
 	isPreview = false,
+	initialLanguage = "zh-CN",
 }) => {
+	const language=initialLanguage;const t=(text:string)=>translateIsland(text,language);
+	const ymLabel=(year:number,month:number)=>language==="en"?new Intl.DateTimeFormat("en",{month:"short",year:"numeric"}).format(new Date(year,month,1)):`${year}年${month+1}月`;
+	const monthLabel=(month:number)=>language==="en"?new Intl.DateTimeFormat("en",{month:"short"}).format(new Date(2026,month,1)):`${month+1}月`;
+	const weekdays=language==="en"?WEEKDAYS.map((_,i)=>new Intl.DateTimeFormat("en",{weekday:"short"}).format(new Date(2023,0,1+i))):language==="ja"?["日","月","火","水","木","金","土"]:WEEKDAYS;
+
 	const initialToday = useMemo(() => getLocalToday(), []);
 	const [today, setToday] = useState(initialToday);
 	const [viewYear, setViewYear] = useState(initialToday.year);
@@ -208,31 +216,31 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 			<div className="ij-widget-head">
 				<span className="ij-widget-head-title">
 					<IslandIcon name="calendar" size={18} />
-					<span>{title || "创作日历"}</span>
+					<span>{title || t("创作日历")}</span>
 				</span>
 				{monthPosts.length > 0 ? (
-					<span className="ij-cal-head-badge ij-cal-head-badge--active">本月 {monthPosts.length} 篇</span>
+					<span className="ij-cal-head-badge ij-cal-head-badge--active">{t("本月 {count} 篇").replace("{count}",String(monthPosts.length))}</span>
 				) : latestActive ? (
 					<button
 						type="button"
 						className="ij-cal-head-badge ij-cal-head-badge--jump"
 						onClick={() => jumpToActiveMonth(latestActive.ym, latestActive.latestDate)}
-						title={`跳转到最近更新月份 ${latestActive.ym}`}
+						title={t("跳转到最近更新月份 {date}").replace("{date}",latestActive.ym)}
 					>
-						共 {events.length} 篇
+						{t("共 {count} 篇").replace("{count}",String(events.length))}
 					</button>
 				) : (
-					<span className="ij-cal-head-badge">0 篇</span>
+					<span className="ij-cal-head-badge">{t("0 篇")}</span>
 				)}
 			</div>
 
-			<div className="ij-cal-nav" role="toolbar" aria-label="日历月份切换">
+			<div className="ij-cal-nav" role="toolbar" aria-label={t("日历月份切换")}>
 				<button
 					type="button"
 					className="ij-cal-nav-btn"
 					onClick={() => (pickerOpen ? setPickerYear((y) => y - 1) : navigateToMonth(viewYear, viewMonth - 1))}
-					aria-label={pickerOpen ? "上一年" : "上个月"}
-					title={pickerOpen ? "上一年" : "上个月"}
+					aria-label={t(pickerOpen ? "上一年" : "上个月")}
+					title={t(pickerOpen ? "上一年" : "上个月")}
 				>
 					‹
 				</button>
@@ -244,17 +252,17 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 						setPickerOpen((v) => !v);
 					}}
 					aria-expanded={pickerOpen}
-					title="点击快速选择年月"
+					title={t("点击快速选择年月")}
 				>
-					<span>{pickerOpen ? `${pickerYear}年` : `${viewYear}年${viewMonth + 1}月`}</span>
+					<span>{pickerOpen ? (language==="en"?String(pickerYear):`${pickerYear}年`) : ymLabel(viewYear,viewMonth)}</span>
 					<span className="ij-cal-caret" aria-hidden="true">▾</span>
 				</button>
 				<button
 					type="button"
 					className="ij-cal-nav-btn"
 					onClick={() => (pickerOpen ? setPickerYear((y) => y + 1) : navigateToMonth(viewYear, viewMonth + 1))}
-					aria-label={pickerOpen ? "下一年" : "下个月"}
-					title={pickerOpen ? "下一年" : "下个月"}
+					aria-label={t(pickerOpen ? "下一年" : "下个月")}
+					title={t(pickerOpen ? "下一年" : "下个月")}
 				>
 					›
 				</button>
@@ -262,15 +270,15 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 					type="button"
 					className={`ij-cal-today-btn ${isAtToday ? "is-current" : ""}`}
 					onClick={handleJumpToday}
-					title={`回到今天 (${today.key})`}
+					title={t("回到今天 ({date})").replace("{date}",today.key)}
 				>
-					今天
+					{t("今天")}
 				</button>
 			</div>
 
 			<div className="ij-cal-sheet">
 				{pickerOpen ? (
-					<div className="ij-cal-picker" role="grid" aria-label={`${pickerYear}年月份快速选择`}>
+					<div className="ij-cal-picker" role="grid" aria-label={t("{year}年月份快速选择").replace("{year}",String(pickerYear))}>
 						{Array.from({ length: 12 }, (_, mIdx) => {
 							const ym = formatYm(pickerYear, mIdx);
 							const count = byMonth.get(ym)?.length || 0;
@@ -290,7 +298,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 										.join(" ")}
 									onClick={() => navigateToMonth(pickerYear, mIdx)}
 								>
-									<span className="ij-cal-month-tile__name">{mIdx + 1}月</span>
+									<span className="ij-cal-month-tile__name">{monthLabel(mIdx)}</span>
 									{count > 0 && <span className="ij-cal-month-tile__cnt">{count}</span>}
 								</button>
 							);
@@ -299,13 +307,13 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 				) : (
 					<>
 						<div className="ij-cal-weekdays" aria-hidden="true">
-							{WEEKDAYS.map((w, idx) => (
+							{weekdays.map((w, idx) => (
 								<span key={w} className={idx === 0 || idx === 6 ? "is-weekend" : ""}>
 									{w}
 								</span>
 							))}
 						</div>
-						<div className="ij-cal-grid" role="grid" aria-label={`${viewYear}年${viewMonth + 1}月创作日历`}>
+						<div className="ij-cal-grid" role="grid" aria-label={t("{date}创作日历").replace("{date}",ymLabel(viewYear,viewMonth))}>
 							{cells.map((cell) => {
 								const dayPosts = byDate.get(cell.key) || [];
 								const count = dayPosts.length;
@@ -314,10 +322,10 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 								const dotCount = Math.min(3, count);
 								const tip =
 									count > 0
-										? `${cell.key} · ${count} 篇文章：${dayPosts
+										? `${cell.key} · ${t("{count} 篇文章：").replace("{count}",String(count))}${dayPosts
 												.slice(0, 3)
 												.map((p) => p.title)
-												.join(" / ")}${count > 3 ? " 等" : ""}`
+												.join(" / ")}${count > 3 ? t(" 等") : ""}`
 										: cell.key;
 
 								return (
@@ -367,7 +375,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 						<>
 							<div className="ij-cal-footer-head">
 								<strong>{selectedInCurrentMonth}</strong>
-								<span className="ij-cal-footer-pill">{selectedPosts.length} 篇创作</span>
+								<span className="ij-cal-footer-pill">{t("{count} 篇创作").replace("{count}",String(selectedPosts.length))}</span>
 							</div>
 							<div className="ij-cal-post-list">
 								{selectedPosts.map((p, idx) => (
@@ -388,11 +396,11 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 						<>
 							<div className="ij-cal-footer-head">
 								<strong>{selectedInCurrentMonth}</strong>
-								<span className="ij-cal-footer-note">暂无文章</span>
+								<span className="ij-cal-footer-note">{t("暂无文章")}</span>
 							</div>
 							{monthPosts.length > 0 ? (
 								<div className="ij-cal-month-hint">
-									<div className="ij-cal-sub-label">本月创作（点击查看）</div>
+									<div className="ij-cal-sub-label">{t("本月创作（点击查看）")}</div>
 									<div className="ij-cal-post-list">
 										{monthPosts.slice(0, 3).map((p, idx) => (
 											<a
@@ -404,7 +412,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 													setSelectedDate(p.date.slice(0, 10));
 												}}
 											>
-												<span className="ij-cal-day-tag">{p.date.slice(8, 10)}日</span>
+												<span className="ij-cal-day-tag">{p.date.slice(8,10)}{language==="en"?"":"日"}</span>
 												<span className="ij-cal-post-title">{p.title}</span>
 											</a>
 										))}
@@ -412,7 +420,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 								</div>
 							) : activeMonths.length > 0 ? (
 								<div className="ij-cal-month-hint">
-									<div className="ij-cal-sub-label">本月暂无文章 · 跳转到活跃月份</div>
+									<div className="ij-cal-sub-label">{t("本月暂无文章 · 跳转到活跃月份")}</div>
 									<div className="ij-cal-jump-chips">
 										{activeMonths.slice(0, 4).map((m) => (
 											<button
@@ -428,15 +436,15 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 									</div>
 								</div>
 							) : (
-								<div className="ij-cal-empty-note">还没有发布过文章，适合写下第一篇日记。</div>
+								<div className="ij-cal-empty-note">{t("还没有发布过文章，适合写下第一篇日记。")}</div>
 							)}
 						</>
 					)
 				) : (
 					<>
 						<div className="ij-cal-footer-head">
-							<strong>{viewYear}年{viewMonth + 1}月</strong>
-							<span className="ij-cal-footer-note">本月暂无记录</span>
+							<strong>{ymLabel(viewYear,viewMonth)}</strong>
+							<span className="ij-cal-footer-note">{t("本月暂无记录")}</span>
 						</div>
 						{activeMonths.length > 0 && (
 							<div className="ij-cal-jump-chips">

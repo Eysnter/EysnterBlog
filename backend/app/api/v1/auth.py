@@ -1,20 +1,23 @@
+import json
 from datetime import datetime
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, oauth2_scheme
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import SlidingWindowRateLimiter, client_ip
-from app.core.security import create_access_token, decode_token
+from app.core.security import decode_token
 from app.core.unified_logging import get_logger
 from app.schemas.token import Token, TokenRefreshRequest
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.services.auth import AuthService
+from app.services.account_security import parse_account_change
 from app.services.user import UserService
 
 logger = get_logger(__name__)
@@ -28,6 +31,8 @@ _login_ip_limiter = SlidingWindowRateLimiter(max_events=30, window_seconds=300)
 _register_limiter = SlidingWindowRateLimiter(max_events=5, window_seconds=3600)
 # 刷新令牌防滥用：同一 IP 5 分钟内最多 60 次（正常前端仅在访问令牌过期时刷新）
 _refresh_limiter = SlidingWindowRateLimiter(max_events=60, window_seconds=300)
+# Reauthentication checks are limited per account, not supplied username or IP alone.
+_account_change_limiter = SlidingWindowRateLimiter(max_events=10, window_seconds=300)
 
 REFRESH_COOKIE_NAME = "witchcat_refresh"
 REFRESH_COOKIE_PATH = f"{settings.API_V1_STR}/auth"
@@ -86,6 +91,41 @@ def login_for_access_token(
     )
     _set_refresh_cookie(response, result["refresh_token"], persistent=persistent)
     return {"access_token": result["access_token"], "token_type": result["token_type"]}
+
+
+@router.patch("/account")
+async def change_own_account(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: Any = Depends(get_current_active_user),
+    access_token: str = Depends(oauth2_scheme),
+) -> dict[str, bool]:
+    """Modify only the authenticated account after verifying the current password."""
+    if not _account_change_limiter.allow(str(current_user.id)):
+        raise HTTPException(status_code=429, detail="操作过于频繁，请稍后再试")
+    # Do not use automatic body validation for secret-bearing data: errors must
+    # never contain Pydantic's raw input values. Cap streamed size before decoding.
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(status_code=415, detail="请求须为 JSON")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 8192:
+            raise HTTPException(status_code=413, detail="请求内容过长")
+        raw.extend(chunk)
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeError):
+        raise HTTPException(status_code=422, detail="请求格式无效") from None
+    current, username, password = parse_account_change(data)
+    payload = decode_token(access_token)
+    await run_in_threadpool(
+        AuthService.change_credentials, db, current_user.id,
+        payload.get("sid") if payload else None, current, username, password
+    )
+    _clear_refresh_cookie(response)
+    response.headers["Cache-Control"] = "no-store"
+    return {"reauthenticate": True}
 
 
 @router.post("/register", response_model=UserSchema)
@@ -158,7 +198,7 @@ def refresh_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = AuthService.get_user_by_username(db, username=username)
+    user = AuthService.get_user_by_username(db, username=username, lock=True)
     # 刷新时重新校验用户状态：被禁用/删除的账号在刷新环节即失效
     if user is None or not user.is_active:
         raise HTTPException(
@@ -181,11 +221,12 @@ def refresh_access_token(
     refresh_session.revoked_at = datetime.utcnow()
     persistent = bool(payload.get("persistent"))
     new_refresh_token = AuthService.issue_refresh_token(db, user, persistent=persistent)
+    access_token = AuthService.issue_access_token(user, new_refresh_token)
     db.commit()
     _set_refresh_cookie(response, new_refresh_token, persistent=persistent)
 
     return {
-        "access_token": create_access_token(subject=user.username),
+        "access_token": access_token,
         "token_type": "bearer",
     }
 

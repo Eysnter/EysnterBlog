@@ -13,6 +13,18 @@ from app.services.user import UserService
 router = APIRouter()
 
 
+def _verified_self_profile_update(current_user: User, update: UserUpdate) -> UserUpdate:
+    if (update.password or
+        ("username" in update.model_fields_set and update.username != current_user.username) or
+        ("is_active" in update.model_fields_set and update.is_active != current_user.is_active)):
+        raise HTTPException(status_code=403, detail="请在账号安全页面验证当前密码后修改登录凭据")
+    # Strip even unchanged credential fields so an in-flight profile request
+    # cannot restore stale values after a concurrent credential change.
+    return UserUpdate.model_validate(update.model_dump(
+        exclude_unset=True, exclude={"username", "password", "is_active"}
+    ))
+
+
 @router.get("/me", response_model=UserSchema)
 def read_user_me(
     current_user: User = Depends(get_current_active_user),
@@ -28,6 +40,7 @@ def update_user_me(
     current_user: User = Depends(get_current_active_user),
 ) -> Any:
     """更新当前用户信息"""
+    user_update = _verified_self_profile_update(current_user, user_update)
     return UserService.update_user(db, current_user.id, user_update)
 
 
@@ -83,6 +96,8 @@ def update_user(
             status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
         )
 
+    if current_user.id == user_id:
+        user_update = _verified_self_profile_update(current_user, user_update)
     return UserService.update_user(db, user_id, user_update)
 
 

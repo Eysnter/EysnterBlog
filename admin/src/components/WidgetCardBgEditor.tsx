@@ -156,7 +156,7 @@ export default function WidgetCardBgEditor({ value, dark = false, onChange, cent
 
       {mode === 'default' && (
         <p className="wbg-note">
-          {central?'保留组件原始插画及底色。':'当前跟随全局卡片底色。'} 可独立设置纯色、渐变、纹理或柔雾插画。
+          {central?'使用组件原样。':'跟随全局底色。'}
         </p>
       )}
 

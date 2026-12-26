@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Drawer, Input, Modal, NoData, Tag } from "animal-island-ui";
 import { IslandIcon, resolveNavIconName } from "./IslandIcon";
 import type { IslandNavItem, IslandPostSummary } from "./types";
+import { IslandDisplaySettings, type IslandDisplayTab, type IslandWallpaperOption } from "./IslandDisplaySettings";
+import type { IslandIntroOptions } from "./island-intro-options";
+import type { IslandDisplayPrefs } from "./island-display-prefs";
+import { translateIsland, translateIslandNav, useIslandLanguage, type IslandLanguage } from "./island-locale";
 
 interface IslandHeaderProps {
 	siteName: string;
@@ -10,9 +14,14 @@ interface IslandHeaderProps {
 	navLinks: IslandNavItem[];
 	searchablePosts: IslandPostSummary[];
 	allowThemeSwitch?: boolean;
+	allowDisplaySettings?: boolean;
 	siteThemeVersion?: number;
 	lightCodeTheme?: string;
 	darkCodeTheme?: string;
+	displayDefaults?: IslandDisplayPrefs;
+	wallpaperOptions?: IslandWallpaperOption[];
+	introOptions?: IslandIntroOptions;
+	initialLanguage?: IslandLanguage;
 }
 
 const NOOK_APPS: { name: string; url: string; icon: ReturnType<typeof resolveNavIconName>; tint: string }[] = [
@@ -40,10 +49,17 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	navLinks,
 	searchablePosts,
 	allowThemeSwitch = true,
+	allowDisplaySettings = true,
 	siteThemeVersion = 1,
 	lightCodeTheme = "github-light",
 	darkCodeTheme = "github-dark",
+	displayDefaults,
+	wallpaperOptions,
+	introOptions,
+	initialLanguage = "zh-CN",
 }) => {
+	const language = useIslandLanguage(initialLanguage);
+	const t = (text: string) => translateIsland(text, language);
 	const [openMenu, setOpenMenu] = useState<string | null>(null);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [drawerOpen, setDrawerOpen] = useState(false);
@@ -51,9 +67,21 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	const [isDark, setIsDark] = useState(false);
 	const [mounted, setMounted] = useState(false);
 	const navRef = useRef<HTMLDivElement>(null);
+	const settingsButtonRef = useRef<HTMLButtonElement>(null);
+	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [settingsTab, setSettingsTab] = useState<IslandDisplayTab>("appearance");
+	const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
 	useEffect(() => {
 		setMounted(true);
+		try {
+			const reopen = sessionStorage.getItem("eysnter-island-reopen-display");
+			if (allowDisplaySettings && (reopen === "appearance" || reopen === "wallpaper" || reopen === "preferences")) {
+				sessionStorage.removeItem("eysnter-island-reopen-display");
+				setSettingsTab(reopen);
+				setSettingsOpen(true);
+			}
+		} catch {}
 		setIsDark(document.documentElement.classList.contains("dark"));
 		const onKeyDown = (e: KeyboardEvent) => {
 			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -76,6 +104,17 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 			document.removeEventListener("mousedown", onClickOutside);
 		};
 	}, []);
+
+	// React closes (and unmounts) these links before Swup's delegated click arrives.
+	const followMenuLink = (event: React.MouseEvent<HTMLAnchorElement>, close: () => void) => {
+		const anchor = event.currentTarget;
+		const swup = window.swup;
+		if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && swup && !anchor.hasAttribute("download") && !swup.shouldIgnoreVisit(anchor.href, { el: anchor, event: event.nativeEvent })) {
+			event.preventDefault();
+			swup.navigate(anchor.href, { animate: false });
+		}
+		close();
+	};
 
 	const toggleDark = () => {
 		const next = !isDark;
@@ -132,7 +171,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						<span>{siteName}</span>
 					</a>
 
-					<nav className="ij-nav-desktop" aria-label="海岛手账主导航">
+					<nav className="ij-nav-desktop" aria-label={t("海岛手账主导航")}>
 						{navLinks.map((item) => {
 							const iconName = resolveNavIconName(item.pageKey, item.url, item.name);
 							if (item.children && item.children.length > 0) {
@@ -147,7 +186,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 											onClick={() => setOpenMenu(expanded ? null : item.name)}
 										>
 											<IslandIcon name={iconName} size={17} />
-											<span>{item.name}</span>
+											<span>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>
 											<IslandIcon name="chevron-down" size={14} />
 										</button>
 										{expanded && (
@@ -160,13 +199,13 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 														rel={child.external ? "noopener noreferrer" : undefined}
 														className="ij-nav-dropdown-item"
 														role="menuitem"
-														onClick={() => setOpenMenu(null)}
+														onClick={(event) => followMenuLink(event, () => setOpenMenu(null))}
 													>
 														<IslandIcon
 															name={resolveNavIconName(child.pageKey, child.url, child.name)}
 															size={16}
 														/>
-														<span>{child.name}</span>
+														<span>{translateIslandNav(child.name,language,child.pageKey,child.url)}</span>
 													</a>
 												))}
 											</div>
@@ -183,7 +222,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 									className={`ij-nav-pill${isPathActive(item.url) ? " is-active" : ""}`}
 								>
 									<IslandIcon name={iconName} size={17} />
-									<span>{item.name}</span>
+									<span>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>
 								</a>
 							);
 						})}
@@ -193,42 +232,50 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						<button
 							type="button"
 							className="ij-icon-pill"
-							aria-label="站内搜索"
-							title="站内搜索 (Ctrl+K)"
+							aria-label={t("站内搜索")}
+							title={t("站内搜索 (Ctrl+K)")}
 							onClick={() => setSearchOpen(true)}
 						>
 							<IslandIcon name="search" size={17} />
-							<span className="ij-icon-pill--label">搜索</span>
+							<span className="ij-icon-pill--label">{t("搜索")}</span>
 						</button>
 
 						<button
 							type="button"
 							className="ij-icon-pill"
-							aria-label={isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式"}
-							title={isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式"}
+							aria-label={t(isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式")}
+							title={t(isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式")}
 							onClick={toggleDark}
 						>
 							<IslandIcon name={isDark ? "sun" : "moon"} size={17} />
 						</button>
 
-						{allowThemeSwitch && (
-							<button
-								type="button"
-								id="ij-switch-shirone"
-								className="ij-icon-pill"
-								title="切换回样式一（Shirone 原版风）"
-								onClick={switchToShirone}
-							>
-								<IslandIcon name="palette" size={17} />
-								<span className="ij-icon-pill--label">Shirone</span>
+						{allowDisplaySettings ? (
+						<button
+							ref={settingsButtonRef}
+							type="button"
+							id="ij-display-settings-switch"
+							className="ij-icon-pill"
+							aria-label={t("外观设置")}
+							title={t("外观设置")}
+							aria-expanded={settingsOpen}
+							aria-haspopup="dialog"
+							aria-controls={settingsOpen ? "ij-display-settings-panel" : undefined}
+							onClick={() => { setOpenMenu(null); setSettingsTab("appearance"); setSettingsOpen(prev => !prev); }}
+						>
+							<IslandIcon name="palette" size={17} />
+						</button>
+						) : allowThemeSwitch ? (
+							<button type="button" className="ij-icon-pill" id="ij-switch-shirone" title={t("切换回 Shirone 风格")} onClick={switchToShirone}>
+								<IslandIcon name="palette" size={17} /><span className="ij-icon-pill--label">Shirone</span>
 							</button>
-						)}
+						) : null}
 
 						<button
 							type="button"
 							className="ij-icon-pill"
-							aria-label="打开岛屿便携导航"
-							title="岛屿便携导航"
+							aria-label={t("打开岛屿便携导航")}
+							title={t("岛屿便携导航")}
 							onClick={() => setDrawerOpen(true)}
 						>
 							<IslandIcon name="menu" size={17} />
@@ -236,6 +283,8 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 					</div>
 				</div>
 			</header>
+
+			{mounted && allowDisplaySettings && <IslandDisplaySettings open={settingsOpen} anchorRef={settingsButtonRef} onClose={closeSettings} onSwitchShirone={allowThemeSwitch ? switchToShirone : undefined} defaults={displayDefaults} wallpaperOptions={wallpaperOptions} introOptions={introOptions} avatar={avatar} initialTab={settingsTab} initialLanguage={initialLanguage} />}
 
 			{mounted && (
 				<Modal
@@ -246,7 +295,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 				title={
 					<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
 						<IslandIcon name="search" size={20} />
-						<span>在海岛手账中检索文章</span>
+						<span>{t("在海岛手账中检索文章")}</span>
 					</span>
 				}
 				footer={null}
@@ -256,7 +305,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 					<Input
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder="输入标题、摘要、分类或标签关键词..."
+						placeholder={t("输入标题、摘要、分类或标签关键词...")}
 						allowClear
 						onClear={() => setQuery("")}
 						prefix={<IslandIcon name="search" size={16} />}
@@ -267,8 +316,8 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 							<NoData
 								variant="search"
 								size="small"
-								title="没有翻到相关手账页"
-								description="换个关键词试试吧"
+								title={t("没有翻到相关手账页")}
+								description={t("换个关键词试试吧")}
 							/>
 						) : (
 							filteredPosts.map((post) => (
@@ -284,7 +333,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 										background: "var(--ij-paper-warm)",
 										transition: "border-color 0.16s ease",
 									}}
-									onClick={() => setSearchOpen(false)}
+									onClick={(event) => followMenuLink(event, () => setSearchOpen(false))}
 								>
 									<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
 										<strong style={{ fontSize: 14, color: "var(--ij-ink-strong)" }}>{post.title}</strong>
@@ -324,14 +373,14 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 				title={
 					<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
 						<IslandIcon name="sailboat" size={20} />
-						<span>岛屿便携手册</span>
+						<span>{t("岛屿便携手册")}</span>
 					</span>
 				}
 				onClose={() => setDrawerOpen(false)}
 			>
 				<div style={{ display: "grid", gap: 16 }}>
 					<p style={{ margin: 0, fontSize: 13, color: "var(--ij-ink-soft)" }}>
-						快速前往博客各个功能角落，或一键切换页面风格与明暗主题。
+						{t("快速前往博客各个功能角落，或一键切换页面风格与明暗主题。")}
 					</p>
 
 					<div className="ij-nook-grid">
@@ -340,7 +389,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 								key={app.url}
 								href={app.url}
 								className="ij-nook-app"
-								onClick={() => setDrawerOpen(false)}
+								onClick={(event) => followMenuLink(event, () => setDrawerOpen(false))}
 							>
 								<span
 									style={{
@@ -355,18 +404,18 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 								>
 									<IslandIcon name={app.icon} size={22} />
 								</span>
-								<span>{app.name}</span>
+								<span>{t(app.name)}</span>
 							</a>
 						))}
 					</div>
 
 					<div style={{ display: "flex", gap: 10, flexWrap: "wrap", paddingTop: 6 }}>
 						<Button type="default" size="small" onClick={toggleDark} icon={<IslandIcon name={isDark ? "sun" : "moon"} size={15} />}>
-							{isDark ? "切换日间暖纸" : "切换暗夜木炭"}
+							{t(isDark ? "切换日间暖纸" : "切换暗夜木炭")}
 						</Button>
 						{allowThemeSwitch && (
 							<Button type="primary" size="small" onClick={switchToShirone} icon={<IslandIcon name="palette" size={15} />}>
-								切回 Shirone 风格
+								{t("切回 Shirone 风格")}
 							</Button>
 						)}
 					</div>

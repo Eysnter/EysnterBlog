@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Avatar, Button, Card, Divider, Input, Modal, NoData, Notification, Tag, Title, type CardProps, type TagColor } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
+import "./island-friend-widgets.css";
 
 export interface IslandFriendCardItem {
 	id: number;
@@ -29,6 +31,9 @@ interface IslandFriendsViewProps {
 	friends: IslandFriendCardItem[];
 	allTags: string[];
 	siteCard: IslandSiteCardPayload;
+	initialView?: string;
+	initialTag?: string;
+	centerItems?: readonly IslandCenterModuleItem[];
 }
 
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = [
@@ -45,10 +50,12 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 	friends,
 	allTags,
 	siteCard,
+	initialView = "all", initialTag = "", centerItems,
 }) => {
 	const [mounted, setMounted] = useState(false);
 	const [search, setSearch] = useState("");
-	const [activeTag, setActiveTag] = useState("");
+	const [activeTag, setActiveTag] = useState(allTags.includes(initialTag)?initialTag:"");
+	const [activeView,setActiveView]=useState(["recommended","rss","unsubscribed"].includes(initialView)?initialView:"all");
 	const [applyOpen, setApplyOpen] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
@@ -74,6 +81,10 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 		const q = search.trim().toLowerCase();
 		return friends.filter((f) => {
 			if (activeTag && !f.tags.includes(activeTag)) return false;
+			const hasRss=f.rss_status==="ok"||Boolean(f.rss_url);
+			if(activeView==="recommended"&&!f.is_recommended)return false;
+			if(activeView==="rss"&&!hasRss)return false;
+			if(activeView==="unsubscribed"&&hasRss)return false;
 			if (!q) return true;
 			return (
 				f.name.toLowerCase().includes(q) ||
@@ -82,7 +93,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 				f.tags.some((t) => t.toLowerCase().includes(q))
 			);
 		});
-	}, [friends, activeTag, search]);
+	}, [friends, activeTag, search, activeView]);
 
 	const copySiteInfo = async (fmt: "text" | "yaml" | "json") => {
 		const content =
@@ -168,9 +179,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 		}
 	};
 
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			{/* Torn-paper Hero */}
+	const orderedModules: Record<string, React.ReactNode> = {
+		"center-friends-hero": (<>{/* Torn-paper Hero */}
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
 				<div className="ij-torn-card" data-center-card="friends-hero" style={{ padding: "22px 24px" }}>
@@ -197,9 +207,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 					</div>
 				</div>
 				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			{/* Site Card Copy + Status Check */}
+			</div></>),
+		"center-friends-site-card": (<>{/* Site Card Copy + Status Check */}
 			<Card pattern="app-yellow" className="ij-widget-card">
 				<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
 					<span className="ij-widget-head-title" style={{ fontSize: 14, fontWeight: 800 }}>
@@ -223,10 +232,9 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 					<div><strong>简介：</strong>{siteCard.desc}</div>
 					<div><strong>RSS：</strong>{siteCard.rss}</div>
 				</div>
-			</Card>
-
-			{/* Search & Tag Filter */}
-			<div data-center-card="friends-filter" style={{ display: "grid", gap: 10 }}>
+			</Card></>),
+		"center-friends-filter": (<>{/* Search & Tag Filter */}
+			<div id="ij-friend-results" data-center-card="friends-filter" style={{ display: "grid", gap: 10 }}>
 				<div className="ij-comment-inputs">
 					<Input
 						value={search}
@@ -236,6 +244,9 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 						onClear={() => setSearch("")}
 						prefix={<IslandIcon name="search" size={16} />}
 					/>
+				</div>
+				<div className="ij-source-filter-group">
+					{[["all","全部"],["recommended","推荐"],["rss","已订阅"],["unsubscribed","待订阅"]].map(([key,label])=><button className="ij-source-filter" key={key} type="button" aria-pressed={activeView===key} onClick={()=>setActiveView(key)}>{label}</button>)}
 				</div>
 				{allTags.length > 0 && (
 					<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
@@ -260,9 +271,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 						))}
 					</div>
 				)}
-			</div>
-
-			{/* Friend Cards 2-Column Grid */}
+			</div></>),
+		"center-friends-list": (<>{/* Friend Cards 2-Column Grid */}
 			<Title variant="ribbon" size="small" color="app-teal">
 				同行伙伴 ({filtered.length})
 			</Title>
@@ -328,9 +338,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 						</a>
 					))}
 				</div>
-			)}
-
-			<Divider type="dashed-brown" />
+			)}</>),
+		"center-friends-apply": (<><Divider type="dashed-brown" />
 
 			{/* Application Status Lookup */}
 			<Card pattern="default" className="ij-widget-card" data-center-card="friends-apply">
@@ -357,8 +366,13 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 						{statusMsg}
 					</div>
 				)}
-			</Card>
-
+			</Card></>),
+	};
+	return (
+		<div style={{ display: "grid", gap: 20 }}>
+			{orderIslandCenterModules(centerItems, Object.keys(orderedModules)).map(id=>(
+				<div key={id} data-island-center-module={id} style={{display:"contents"}}>{orderedModules[id]}</div>
+			))}
 			{mounted && (
 				<Modal
 					open={applyOpen}

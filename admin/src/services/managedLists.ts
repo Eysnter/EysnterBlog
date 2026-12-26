@@ -1,3 +1,4 @@
+import { useAdminPaginationScroll } from '../utils/useAdminPaginationScroll';
 import { useEffect, useState } from 'react';
 import { request } from './core/request';
 import { OpenAPI } from './core/OpenAPI';
@@ -8,6 +9,7 @@ type Query = { availability: string; tags?: string; filter?: string };
 export function useManagedPage<T>(url: string, { availability, tags, filter }: Query) {
   const limit = 20;
   const [page, setPage] = useState(1);
+  useAdminPaginationScroll(page);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; items: T[]; total: number; error?: string }>();
   const key = JSON.stringify([url, page, availability, tags, filter, revision]);

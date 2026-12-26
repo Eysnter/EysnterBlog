@@ -239,3 +239,6 @@
   );
   cursor: pointer;
 }
+
+.admin-style-form-scope{border:0;padding:0;margin:0;min-inline-size:0;display:grid;gap:16px}
+.admin-style-form-scope:disabled{opacity:1}

@@ -16,6 +16,7 @@ export interface SearchResultItem {
 
 let {
 	results = [],
+	statusMessage = "",
 	query = $bindable(""),
 	placeholder = "",
 	hideInputOnDesktop = false,
@@ -23,6 +24,7 @@ let {
 	class: className = "",
 }: {
 	results?: SearchResultItem[];
+	statusMessage?: string;
 	query?: string;
 	placeholder?: string;
 	hideInputOnDesktop?: boolean;
@@ -41,6 +43,7 @@ let {
 			<input type="search" bind:value={query} {placeholder} aria-label={placeholder} />
 		</div>
 	{/if}
+	{#if statusMessage && results.length === 0}<p class="m3-blog-searchpanel__status" role="status" aria-live="polite">{statusMessage}</p>{/if}
 	{#each results as item, i (i)}
 		<a class="m3-blog-searchpanel__item" href={item.url}>
 			<span class="m3-blog-searchpanel__title">
@@ -103,6 +106,12 @@ let {
 		&--hide-desktop
 			@media (min-width: bp-lg)
 				display: none
+
+	&__status
+		margin: 0
+		padding: var(--m3e-space-3) var(--m3e-space-3)
+		color: var(--on-surface-variant)
+		font: var(--m3e-type-body-small)
 
 	/* 结果项：标题（hover primary + 箭头）+ 摘要（<mark> 高亮） */
 	&__item

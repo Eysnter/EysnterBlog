@@ -1,3 +1,4 @@
+import {normalizeIslandCenterItems,type IslandCenterItem} from './islandCenterLayout';
 export type PageWidgetScope =
   | 'default'
   | 'home'
@@ -16,6 +17,7 @@ export type PageWidgetId =
   | 'weather'
   | 'quote'
   | 'time-progress'
+  | 'island-clock'
   | 'greeting-card'
   | 'recent-comments'
   | 'categories'
@@ -325,6 +327,7 @@ export function sanitizeWidgetCardBg(raw: unknown): WidgetCardBg | undefined {
   return out;
 }
 
+export type IslandWidgetClockStyle='digital'|'analog'|'flip'|'lcd';
 export interface PageWidgetItem {
   id: PageWidgetId;
   slot: 'top' | 'sticky';
@@ -335,11 +338,14 @@ export interface PageWidgetItem {
   defaultCollapsed?: boolean;
   surfaceStyle?: WidgetSurfaceStyle;
   chartTooltipMode?: ChartTooltipMode;
+  clockStyle?: IslandWidgetClockStyle;
 }
 
 export interface PageWidgetLayout {
   left: PageWidgetItem[];
   right: PageWidgetItem[];
+  center?: IslandCenterItem[];
+  clockPlacementVersion?:1;
 }
 
 export type PageWidgetsConfig = Record<PageWidgetScope, PageWidgetLayout>;
@@ -355,6 +361,7 @@ export interface WidgetCatalogEntry {
   defaultCollapseAfter?: number;
   /** Genuine data-context constraint; category denotes the card's origin only. */
   onlyScopes?: PageWidgetScope[];
+  islandOnly?:boolean;
 }
 
 export interface PageScopeMeta {
@@ -370,66 +377,67 @@ export const PAGE_SCOPE_LIST: PageScopeMeta[] = [
     key: 'default',
     label: '全站默认',
     routeHint: '归档 / 动态 / 相册 / 追番 / 关于等',
-    desc: '普通页面的基准左右侧栏模板，未单独覆写的常规页面均继承此处配置',
+    desc: '普通页面侧栏默认模板（未单独设置时继承）',
     hasDedicated: false,
   },
   {
     key: 'home',
     label: '主页',
     routeHint: '/',
-    desc: '博客首页的左右侧栏组件编排，可与文章页及其他页面完全区分',
+    desc: '首页独立侧栏',
     hasDedicated: false,
   },
   {
     key: 'post',
     label: '文章详情页',
     routeHint: '/posts/*',
-    desc: '阅读单篇博客文章时的左右侧栏配置，支持挂载 6 级折叠「文章目录」',
+    desc: '文章侧栏与 6 级目录',
     hasDedicated: true,
   },
   {
     key: 'friends',
     label: '友人账',
     routeHint: '/friends/',
-    desc: '友人账独立三栏页面，支持编排本站名片、申请须知、友圈速览等专属组件及通用组件',
+    desc: '友人账侧栏与专属组件',
     hasDedicated: true,
   },
   {
     key: 'circle',
     label: '朋友圈',
     routeHint: '/circle/',
-    desc: '朋友圈独立三栏页面，支持编排友圈统计、好友筛选、活跃榜等专属组件及通用组件',
+    desc: '朋友圈侧栏与专属组件',
     hasDedicated: true,
   },
   {
     key: 'music',
     label: '音乐馆',
     routeHint: '/music/',
-    desc: '音乐馆独立三栏页面，支持编排黑胶唱片机、音乐概览、流派分类、歌单速览等组件',
+    desc: '音乐馆侧栏、唱片机与歌单',
     hasDedicated: true,
   },
   {
     key: 'skills',
     label: '技能展示',
     routeHint: '/skills/',
-    desc: '技能脑图独立三栏页面，支持编排技能统计、熟练度条、学习概览、项目关联环等组件',
+    desc: '技能侧栏、统计与项目关联',
     hasDedicated: true,
   },
   {
     key: 'dashboard',
     label: '站点仪表盘',
     routeHint: '/dashboard/',
-    desc: '站点仪表盘独立三栏页面，支持编排运行状态、内容概览和七种独立统计卡片，均可跨页使用',
+    desc: '仪表盘侧栏与跨页统计卡',
     hasDedicated: true,
   },
 ];
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   // ==================== 全站通用组件 ====================
+  {id:'island-clock',name:'岛屿时刻',desc:'实时时钟与日期，可选择四种样式',category:'global',categoryLabel:'海岛通用',iconKey:'clock',islandOnly:true},
   {
     id: 'profile',
     name: '个人资料卡',
-    desc: '展示站长头像、昵称、个性签名与社交外链图标（添加后可在组件设置中切换风格）',
+    desc: '头像、签名、社交链接；可换样式',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'user',
@@ -437,7 +445,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'announcement',
     name: '站点公告',
-    desc: '展示网站配置里填写的 Markdown 公告，支持多行排版与重要通知提示',
+    desc: '多行 Markdown 站点公告',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'megaphone',
@@ -445,7 +453,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music',
     name: '迷你音乐播放器',
-    desc: '紧凑型侧栏歌单播放器与迷你旋转唱片，访客切页不中断背景音乐',
+    desc: '侧栏播放器 · 跨页续播',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'music',
@@ -453,7 +461,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'categories',
     name: '文章分类',
-    desc: '展示站点文章分类及各分类篇数，可自定义默认折叠展示条数',
+    desc: '文章分类与篇数；可设展示数',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'folder',
@@ -463,7 +471,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'series',
     name: '文章系列',
-    desc: '展示连载专栏列表，便于读者按系列连续阅读长篇教程',
+    desc: '按系列阅读连载文章',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'book',
@@ -473,7 +481,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'tags',
     name: '标签云',
-    desc: '聚合展示全站热门文章标签，支持自定义展示上限与点击快速筛选',
+    desc: '热门标签 · 展示数及筛选',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'tag',
@@ -483,18 +491,18 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'stats',
     name: '站点统计',
-    desc: '自动汇总文章总数、动态数、总字数及站点累计运行天数',
+    desc: '文章、字数、动态与运行天数',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'bar-chart',
   },
   {
-    id: 'visit-stats', name: '访问统计', desc: '近30日浏览量、匿名访客估计、会话及平均停留；仅公开统计开启时显示数据', category: 'global', categoryLabel: '全站通用', iconKey: 'bar-chart',
+    id: 'visit-stats', name: '访问统计', desc: '近 30 日访问统计；需开启公开统计', category: 'global', categoryLabel: '全站通用', iconKey: 'bar-chart',
   },
   {
     id: 'calendar',
     name: '月度文章日历',
-    desc: '以月历高亮标记发文日期，点击有文日期直接展开当日文章列表',
+    desc: '月历标记发文；点击查看文章',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'calendar',
@@ -502,7 +510,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'latest-moments',
     name: '最新动态',
-    desc: '展示最新公开日记/动态摘录与置顶标记，可配置显示条数并一键直达动态页',
+    desc: '最新公开动态与置顶；可设展示数',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'moments',
@@ -512,7 +520,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'weather',
     name: '天气预报',
-    desc: '自动定位访客城市展示实时气温与高低温，展开查看风力、湿度、空气质量与日出日落',
+    desc: '访客城市天气及气象详情',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'weather',
@@ -520,7 +528,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'quote',
     name: '今日一言',
-    desc: '每日精选一句文艺名言，支持点击随机切换',
+    desc: '每日一句 · 点击切换',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'quote',
@@ -528,7 +536,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'time-progress',
     name: '时光刻度',
-    desc: '今日/本周/本月/今年流光进度条 + 建站生命刻度，直观感知时间流动',
+    desc: '日、周、月、年与建站进度',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'clock',
@@ -536,7 +544,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'greeting-card',
     name: '星语问候',
-    desc: '随昼夜时段、二十四节气与站点纪念日自动变幻氛围的动态问候卡片',
+    desc: '随时段、节气、纪念日变化',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'quote',
@@ -544,7 +552,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'recent-comments',
     name: '最新评论',
-    desc: '实时展示全站最新文章评论与留言板动态，支持配置显示条数',
+    desc: '最新评论及留言；可设展示数',
     category: 'global',
     categoryLabel: '全站通用',
     iconKey: 'moments',
@@ -554,7 +562,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'toc',
     name: '文章目录 (TOC)',
-    desc: '支持 6 级折叠大纲与阅读进度指示条，仅在文章详情页生效',
+    desc: '6 级折叠目录与阅读进度（仅文章页）',
     category: 'post',
     categoryLabel: '源自文章页',
     iconKey: 'list',
@@ -565,7 +573,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-site-card',
     name: '本站友链名片',
-    desc: '展示本站头像/名称/简介/URL/RSS，支持文本、YAML、JSON 三格式一键复制',
+    desc: '友链名片 · 文本、YAML、JSON 复制',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'id-card',
@@ -573,7 +581,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-rules',
     name: '友链申请须知',
-    desc: '可折叠的互链要求与 RSS 自动收录说明，引导访客规范提交申请',
+    desc: '互链要求及 RSS 收录说明',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'book-open',
@@ -581,7 +589,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-stats',
     name: '友人账概览与漫游',
-    desc: '统计好友数、RSS 订阅数与友圈文章数，内置「随机漫游友站」和「前往朋友圈」按钮',
+    desc: '友链数量、RSS 及友圈入口',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'compass',
@@ -589,7 +597,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-rss-mini',
     name: '友圈最新动态速览',
-    desc: '滚动展示最新 8 篇友链 RSS 聚合文章，点击直达原文或进入完整朋友圈',
+    desc: '最新 RSS 动态 · 原文与友圈入口',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'rss',
@@ -597,7 +605,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-status',
     name: '申请进度查询',
-    desc: '在友人账查询友链申请进度；跨页使用时前往申请查询入口',
+    desc: '查询友链申请进度',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'search',
@@ -605,7 +613,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'friend-tags',
     name: '友链标签云',
-    desc: '汇总友链标签，在友人账内联动筛选，跨页使用时前往友人账',
+    desc: '友链标签 · 筛选入口',
     category: 'friends',
     categoryLabel: '源自友人账',
     iconKey: 'tags',
@@ -615,7 +623,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'circle-stats',
     name: '友圈数据概览',
-    desc: '2x2 指标卡展示收录文章、订阅友链、近 7 日更新、友人总数及最近抓取时间',
+    desc: '文章、订阅、近 7 日更新与抓取时间',
     category: 'circle',
     categoryLabel: '源自朋友圈',
     iconKey: 'pie-chart',
@@ -623,7 +631,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'circle-sources',
     name: '按好友筛选',
-    desc: '列出订阅友链及篇数，在朋友圈内联动筛选，跨页时前往朋友圈',
+    desc: 'RSS 订阅好友与篇数 · 筛选',
     category: 'circle',
     categoryLabel: '源自朋友圈',
     iconKey: 'users',
@@ -631,7 +639,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'circle-rank',
     name: '近期活跃博主榜',
-    desc: '按最近发文时间排行活跃好友，在朋友圈内联动筛选，跨页时前往朋友圈',
+    desc: '近期发文好友排行 · 筛选',
     category: 'circle',
     categoryLabel: '源自朋友圈',
     iconKey: 'flame',
@@ -639,7 +647,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'circle-unsub',
     name: 'RSS 收录说明与入口',
-    desc: '说明自动探测机制、展示待配置 RSS 的友链列表并提供快速申请加入按钮',
+    desc: 'RSS 待配置列表与申请入口',
     category: 'circle',
     categoryLabel: '源自朋友圈',
     iconKey: 'radio',
@@ -649,7 +657,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music-overview',
     name: '音乐概览统计',
-    desc: '展示公开歌单数、曲目总数、累计播放次数与收藏数 4 宫格概览',
+    desc: '公开歌单、曲目与收藏统计',
     category: 'music',
     categoryLabel: '源自音乐馆',
     iconKey: 'disc',
@@ -657,7 +665,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music-player',
     name: '黑胶唱片机',
-    desc: 'WitchCat 风格旋转黑胶唱盘、金属唱臂、自定义细进度条与切歌控制面板',
+    desc: '主题播放器 · 进度、音量与切歌',
     category: 'music',
     categoryLabel: '源自音乐馆',
     iconKey: 'play-circle',
@@ -665,7 +673,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music-categories',
     name: '音乐分类分布',
-    desc: '按流行、ACG、摇滚、电子等流派展示曲目占比进度条',
+    desc: '流派分类与曲目占比',
     category: 'music',
     categoryLabel: '源自音乐馆',
     iconKey: 'bar-chart',
@@ -673,7 +681,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music-playlists',
     name: '歌单速览切换',
-    desc: '紧凑展示歌单封面与曲数，在音乐馆内切换歌单，跨页时前往对应歌单',
+    desc: '歌单封面、曲数及切换入口',
     category: 'music',
     categoryLabel: '源自音乐馆',
     iconKey: 'list-music',
@@ -681,7 +689,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'music-recent',
     name: '最近歌曲速播',
-    desc: '展示精选/最近 5 首歌曲，在音乐馆内切歌，跨页时前往对应歌曲',
+    desc: '精选/近期曲目及播放入口',
     category: 'music',
     categoryLabel: '源自音乐馆',
     iconKey: 'clock',
@@ -691,7 +699,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'skill-summary',
     name: '技能统计双卡',
-    desc: '高亮展示总技能数量与平均学习经验（年）两项核心指标',
+    desc: '技能数量与平均经验',
     category: 'skills',
     categoryLabel: '源自技能页',
     iconKey: 'brain',
@@ -699,7 +707,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'skill-levels',
     name: '熟练度等级分布',
-    desc: '按专家、高级、中级、初级展示各项技能熟练度分布进度条',
+    desc: '技能熟练度分布',
     category: 'skills',
     categoryLabel: '源自技能页',
     iconKey: 'award',
@@ -707,7 +715,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'skill-learning',
     name: '学习概览卡',
-    desc: '汇总累计学习总天数以及持续投入时间最长的王牌技能',
+    desc: '累计学习天数与投入最多的技能',
     category: 'skills',
     categoryLabel: '源自技能页',
     iconKey: 'calendar',
@@ -715,7 +723,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'skill-categories',
     name: '技能分类快捷导航',
-    desc: '展示技能分类计数，在技能页展开对应脑图分支，跨页时前往对应分类',
+    desc: '技能分类计数与筛选',
     category: 'skills',
     categoryLabel: '源自技能页',
     iconKey: 'layers',
@@ -723,7 +731,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'skill-projects',
     name: '项目关联环形图',
-    desc: '可视化展示技能与公开项目的覆盖率环形图及关联项目总数',
+    desc: '技能覆盖率与关联项目数',
     category: 'skills',
     categoryLabel: '源自技能页',
     iconKey: 'git-branch',
@@ -733,7 +741,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'dash-status',
     name: '站点运行状态',
-    desc: '展示服务在线状态、自启动累计运行时长以及公开文章与动态数量',
+    desc: '在线状态、运行时长及内容数',
     category: 'dashboard',
     categoryLabel: '源自仪表盘',
     iconKey: 'activity',
@@ -741,7 +749,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'dash-content',
     name: '内容数量概览',
-    desc: '汇总文章、相册、照片与动态/日记 4 类内容资产计数',
+    desc: '文章、相册、照片与动态统计',
     category: 'dashboard',
     categoryLabel: '源自仪表盘',
     iconKey: 'database',
@@ -749,7 +757,7 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {
     id: 'dash-today',
     name: '今日流量速览',
-    desc: '展示今日浏览量与匿名日访客估计',
+    desc: '今日浏览量与匿名访客估算',
     category: 'dashboard',
     categoryLabel: '源自仪表盘',
     iconKey: 'trending-up',
@@ -759,9 +767,9 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   {id:'dash-popular',name:'热门内容',desc:'热门公开页面与文章排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'book',collapsible:true,defaultCollapseAfter:4},
   {id:'dash-sources',name:'访问来源',desc:'公开来源域名排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'link',collapsible:true,defaultCollapseAfter:4},
   {id:'dash-devices',name:'设备分布',desc:'手机、电脑和平板浏览量构成',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'monitor',collapsible:true,defaultCollapseAfter:4},
-  {id:'dash-browsers',name:'浏览器偏好',desc:'交互式圆环展示访客浏览器浏览量分布',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:4},
-  {id:'dash-regions',name:'访客地域分布',desc:'中国轮廓地图 + TOP 访客地域匿名聚合排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:5},
-  {id:'dash-rhythm',name:'创作更新节奏',desc:'展示最近更新频率、连续活跃天数与累计创作产出',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'activity'},
+  {id:'dash-browsers',name:'浏览器偏好',desc:'访客浏览器分布',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:4},
+  {id:'dash-regions',name:'访客地域分布',desc:'匿名访客地域聚合排行',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'globe',collapsible:true,defaultCollapseAfter:5},
+  {id:'dash-rhythm',name:'创作更新节奏',desc:'更新频率、活跃天数与累计产出',category:'dashboard',categoryLabel:'源自仪表盘',iconKey:'activity'},
 ];
 
 export const WIDGET_CATALOG_MAP: Record<PageWidgetId, WidgetCatalogEntry> =
@@ -880,6 +888,8 @@ export function clonePageWidgets(src: PageWidgetsConfig = DEFAULT_PAGE_WIDGETS):
         ...(item.cardBg ? { cardBg: { ...item.cardBg } } : {}),
         ...(item.visibility ? { visibility: { ...item.visibility } } : {}),
       })),
+      ...(src[scope]?.center?{center:src[scope].center.map(item=>({...item,...(item.cardBg?{cardBg:{...item.cardBg}}:{}),...(item.visibility?{visibility:{...item.visibility}}:{})}))}:{}),
+      ...(src[scope]?.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
       right: (src[scope]?.right || []).map((item) => ({
         ...item,
         ...(item.cardBg ? { cardBg: { ...item.cardBg } } : {}),
@@ -893,8 +903,10 @@ export function clonePageWidgets(src: PageWidgetsConfig = DEFAULT_PAGE_WIDGETS):
 export function getAvailableWidgetsForScope(
   scope: PageWidgetScope,
   customWidgets: readonly CustomWidgetDef[] = [],
+  theme:'shirone'|'island-journal'='shirone',
 ): WidgetCatalogEntry[] {
   const builtins = WIDGET_CATALOG.filter((entry) => {
+    if(entry.islandOnly&&theme!=='island-journal')return false;
     if (!entry.onlyScopes) return true;
     return entry.onlyScopes.includes(scope);
   });
@@ -912,7 +924,7 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
   {
     id: 'anime-full',
     name: '二次元星愿全装',
-    desc: '双栏满载：资料卡 + 星语问候 + 时光刻度 + 音乐 + 节气日历 + 最新动态，部分卡片自带柔雾插画背景',
+    desc: '双侧栏丰富组件，部分含插画背景',
     build: () => {
       const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
       cfg.home = {
@@ -937,7 +949,7 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
   {
     id: 'focus-reading',
     name: '极简专注阅读',
-    desc: '主页留白清爽、文章页仅保留目录与简介，减少视觉干扰',
+    desc: '首页清爽；文章页仅目录与简介',
     build: () => {
       const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
       cfg.home = {
@@ -960,7 +972,7 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
   {
     id: 'factory-balanced',
     name: '标准均衡双栏',
-    desc: '回到系统默认均衡排布，不附带自定义卡片背景',
+    desc: '恢复均衡默认布局，无自定义背景',
     build: () => clonePageWidgets(DEFAULT_PAGE_WIDGETS),
   },
 ];
@@ -988,7 +1000,7 @@ export function normalizeAdminPageWidgets(
         if (!w.enable) continue;
         if (w.type === 'toc' && !forPost) continue;
         if (forPost && !w.showOnPost) continue;
-        if (!(w.type in WIDGET_CATALOG_MAP)) continue;
+        if (!(w.type in WIDGET_CATALOG_MAP)||w.type==='island-clock') continue;
         const target = w.column === 'secondary' ? secondaryKey : primaryKey;
         layout[target].push({
           id: w.type as PageWidgetId,
@@ -1291,7 +1303,7 @@ export function findDuplicateSideBackgrounds(layout:PageWidgetLayout,backgrounds
 }
 export function clearSideBackgrounds(layout:PageWidgetLayout,ids:readonly PageWidgetId[]):PageWidgetLayout{
   const selected=new Set(ids);const clean=(items:PageWidgetItem[])=>items.map(item=>{if(!selected.has(item.id))return item;const result={...item};delete result.cardBg;return result});
-  return {left:clean(layout.left),right:clean(layout.right)};
+  return {...layout,left:clean(layout.left),right:clean(layout.right)};
 }
 export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
   default: {
@@ -1388,15 +1400,26 @@ export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
   },
 };
 
-export function normalizeAdminIslandPageWidgets(raw: unknown): PageWidgetsConfig {
+export function normalizeIslandClockStyle(value:unknown):IslandWidgetClockStyle|undefined{return value==='digital'||value==='analog'||value==='flip'||value==='lcd'?value:undefined;}
+type LegacyIslandClock={showHudClock?:unknown;clockStyle?:unknown};
+function migrateIslandClock(layout:PageWidgetLayout,legacy:LegacyIslandClock={}):PageWidgetLayout{
+ const fallback=layout.clockPlacementVersion===1?'digital' as const:normalizeIslandClockStyle(legacy.clockStyle)||'digital';
+ const normalize=(items:PageWidgetItem[])=>items.map(item=>item.id==='island-clock'?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
+ const left=normalize(layout.left),right=normalize(layout.right);
+ if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right].some(x=>x.id==='island-clock'))right.unshift({id:'island-clock',slot:'top',clockStyle:fallback});
+ return {...layout,left,right,clockPlacementVersion:1};
+}
+for(const {key} of PAGE_SCOPE_LIST)DEFAULT_ISLAND_PAGE_WIDGETS[key]=migrateIslandClock(DEFAULT_ISLAND_PAGE_WIDGETS[key]);
+export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={}): PageWidgetsConfig {
   const result = clonePageWidgets(DEFAULT_ISLAND_PAGE_WIDGETS);
+  for(const {key} of PAGE_SCOPE_LIST){const layout=result[key];result[key]=migrateIslandClock({...layout,clockPlacementVersion:undefined,left:layout.left.filter(x=>x.id!=='island-clock'),right:layout.right.filter(x=>x.id!=='island-clock')},legacy);}
   if (!raw || typeof raw !== 'object') return result;
   const obj = raw as Record<string, unknown>;
   for (const meta of PAGE_SCOPE_LIST) {
     const scope = meta.key;
     const rawScope = obj[scope];
     if (!rawScope || typeof rawScope !== 'object') continue;
-    const allowed = new Set(getAvailableWidgetsForScope(scope).map((w) => w.id));
+    const allowed = new Set(getAvailableWidgetsForScope(scope,[],'island-journal').map((w) => w.id));
     const seen = new Set<string>();
     const cleanList = (arr: unknown): PageWidgetItem[] => {
       if (!Array.isArray(arr)) return [];
@@ -1420,15 +1443,21 @@ export function normalizeAdminIslandPageWidgets(raw: unknown): PageWidgetsConfig
           next.customTitle = rec.customTitle.trim().slice(0, 40);
         }
         if (rec.defaultCollapsed === true) next.defaultCollapsed = true;
+        if(id==='island-clock'){const clockStyle=normalizeIslandClockStyle(rec.clockStyle);if(clockStyle)next.clockStyle=clockStyle;}
+        const cardBg=sanitizeWidgetCardBg(rec.cardBg);if(cardBg)next.cardBg=cardBg;
+        if(rec.surfaceStyle==='glass'||rec.surfaceStyle==='borderless'||rec.surfaceStyle==='flat')next.surfaceStyle=rec.surfaceStyle;
+        if(rec.chartTooltipMode==='docked'||rec.chartTooltipMode==='floating'||rec.chartTooltipMode==='corner'||rec.chartTooltipMode==='smart')next.chartTooltipMode=rec.chartTooltipMode;
         out.push(next);
       }
       return out;
     };
     const sObj = rawScope as Record<string, unknown>;
-    result[scope] = {
+    result[scope] = migrateIslandClock({
       left: cleanList(sObj.left),
       right: cleanList(sObj.right),
-    };
+      ...(sObj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+      ...(Array.isArray(sObj.center)?{center:normalizeIslandCenterItems(sObj.center,scope,seen,(entry,id)=>({id,slot:entry.slot==='sticky'?'sticky':'top',...(typeof entry.customTitle==='string'?{customTitle:entry.customTitle.trim().slice(0,40)}:{}),...(sanitizeWidgetCardBg(entry.cardBg)?{cardBg:sanitizeWidgetCardBg(entry.cardBg)}:{}),...(sanitizeWidgetVisibility(entry.visibility)?{visibility:sanitizeWidgetVisibility(entry.visibility)}:{}),...(typeof entry.collapseAfter==='number'&&Number.isFinite(entry.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(entry.collapseAfter)))}:{}),...(entry.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(entry.surfaceStyle==='glass'||entry.surfaceStyle==='borderless'||entry.surfaceStyle==='flat'?{surfaceStyle:entry.surfaceStyle}:{}),...(entry.chartTooltipMode==='docked'||entry.chartTooltipMode==='floating'||entry.chartTooltipMode==='corner'||entry.chartTooltipMode==='smart'?{chartTooltipMode:entry.chartTooltipMode}:{})}))}:{}),
+    },legacy);
   }
   return result;
 }

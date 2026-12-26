@@ -72,8 +72,3 @@ export {
 } from "./siteConfig";
 export { skillsConfig } from "./skillsConfig";
 export { timelineConfig } from "./timelineConfig";
-export {
-	type ResolvedUmamiOptions,
-	resolveUmamiOptions,
-	umamiConfig,
-} from "./umamiConfig";

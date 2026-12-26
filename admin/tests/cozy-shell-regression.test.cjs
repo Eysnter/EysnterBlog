@@ -18,8 +18,11 @@ test('legacy classic preference always migrates to cozy without losing palette, 
   assert.equal(style.density,'compact');
   assert.equal(style.cozyNavStyle,'dock');
 });
-test('single cozy shell and dashboard, no legacy UI switch',()=>{
-  assert.doesNotMatch(read('src/components/Layout.tsx'), /<Sidebar\b|<TopIsland\b|layoutMode ===/);
+test('Paper Island is separately selectable; retired classic layout stays removed',()=>{
+  const {normalizeAdminUiStyle}=load('src/utils/adminUiStyle.ts');
+  assert.equal(normalizeAdminUiStyle({layoutMode:'paper-island'}).layoutMode,'paper-island');
+  assert.match(read('src/components/Layout.tsx'), /PaperIslandShell/);
+  assert.doesNotMatch(read('src/components/Layout.tsx'), /<Sidebar\b|<TopIsland\b/);
   assert.doesNotMatch(read('src/pages/Dashboard.tsx'), /ClassicDashboard|layoutMode ===/);
   assert.doesNotMatch(read('src/components/CozyShell.tsx'), /handleSwitchClassic|切回经典|切换经典/);
   assert.doesNotMatch(read('src/pages/AdminStyle.tsx'), /经典纯色版|sidebarDefaultExpanded|islandPosition/);

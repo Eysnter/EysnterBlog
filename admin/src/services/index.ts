@@ -41,7 +41,6 @@ export type { Body_upload_site_icon_api_v1_site_config__config_id__upload_icon_p
 export type { BusinessMetrics } from './models/BusinessMetrics';
 export type { DatabasePerformanceMetrics } from './models/DatabasePerformanceMetrics';
 export type { DatabasePoolStatus } from './models/DatabasePoolStatus';
-export type { DetailedStatsResponse } from './models/DetailedStatsResponse';
 export type { DiaryCreate } from './models/DiaryCreate';
 export type { DiaryImageInfo } from './models/DiaryImageInfo';
 export type { DiaryImageResponse } from './models/DiaryImageResponse';

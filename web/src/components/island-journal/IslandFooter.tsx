@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { BackTop, Footer } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { translateIsland, useIslandLanguage, type IslandLanguage } from "./island-locale";
 
 interface IslandFooterProps {
 	siteName: string;
 	days: number;
 	allowThemeSwitch?: boolean;
 	siteThemeVersion?: number;
+	initialLanguage?: IslandLanguage;
 }
 
 export const IslandFooter: React.FC<IslandFooterProps> = ({
@@ -14,7 +16,10 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 	days,
 	allowThemeSwitch = true,
 	siteThemeVersion = 1,
+	initialLanguage = "zh-CN",
 }) => {
+	const language = useIslandLanguage(initialLanguage);
+	const t = (text:string) => translateIsland(text,language);
 	const [mounted, setMounted] = useState(false);
 	useEffect(() => {
 		setMounted(true);
@@ -35,13 +40,13 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 			<div className="ij-footer-bar">
 				<span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}>
 					<IslandIcon name="sailboat" size={17} />
-					<span>{siteName} 已在温暖海岛上稳定航行 {days} 天</span>
+					<span>{t("{siteName} 已在温暖海岛上稳定航行 {days} 天").replace("{siteName}",siteName).replace("{days}",String(days))}</span>
 				</span>
 				<div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", fontWeight: 700 }}>
-					<a href="/rss/">RSS 订阅</a>
-					<a href="/guestbook/">留言板</a>
-					<a href="/dashboard/">站点仪表盘</a>
-					<a href="/friends/">友人账</a>
+					<a href="/rss/">{t("RSS 订阅")}</a>
+					<a href="/guestbook/">{t("留言板")}</a>
+					<a href="/dashboard/">{t("站点仪表盘")}</a>
+					<a href="/friends/">{t("友人账")}</a>
 					{allowThemeSwitch && (
 						<button
 							type="button"
@@ -56,12 +61,12 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 								fontWeight: 800,
 							}}
 						>
-							切回 Shirone 风格
+							{t("切回 Shirone 风格")}
 						</button>
 					)}
 				</div>
 			</div>
-			<Footer text={`${siteName} · Island Journal Edition · Powered by Astro & animal-island-ui`} />
+			<Footer text={`${siteName} · ${t("Island Journal Edition")} · Powered by Astro & animal-island-ui`} />
 			{mounted && <BackTop visibilityHeight={320} />}
 		</div>
 	);

@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Avatar, Card, Input, Modal, NoData, Pagination, Tag, Title, type CardProps } from "animal-island-ui";
+import React, { useMemo, useState } from "react";
+import { Avatar, Card, Input, NoData, Pagination, Tag, Title, type CardProps } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { openIslandPhotoGallery } from "./island-photo-gallery";
+import type { MomentImage } from "@utils/content-utils";
 
 export interface IslandMomentItem {
 	id: string | number;
 	date: string;
 	html: string;
 	markdown?: string;
-	images?: string[];
+	images?: MomentImage[];
 	tags?: string[];
 	location?: string;
 	mood?: string;
@@ -39,15 +41,10 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 	authorAvatar,
 	moments,
 }) => {
-	const [mounted, setMounted] = useState(false);
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
-	const [previewImg, setPreviewImg] = useState<string | null>(null);
 	const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
-	useEffect(() => {
-		setMounted(true);
-	}, []);
 
 	const filtered = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -165,7 +162,7 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 										}}
 									>
 										{item.images.map((img, i) => {
-											const key = `${item.id}-${i}-${img}`;
+											const key = `${item.id}-${i}-${img.src}`;
 											const broken = Boolean(failedImgs[key]);
 											if (broken) {
 												return (
@@ -183,11 +180,19 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 													type="button"
 													className="ij-polaroid"
 													style={{ padding: 6, cursor: "zoom-in", textAlign: "left" }}
-													onClick={() => setPreviewImg(img)}
+													aria-label={img.alt || `查看日记配图 ${i + 1}`}
+											onClick={(event) => {
+												const photos = item.images ?? [];
+												void openIslandPhotoGallery(
+													photos.map((photo) => ({ src: photo.src, caption: photo.alt, thumbnail: photo.thumbnailSrc })),
+													i,
+													event.currentTarget,
+												);
+											}}
 												>
 													<img
-														src={img}
-														alt={`日记配图 ${i + 1}`}
+														src={img.thumbnailSrc || img.src}
+														alt={img.alt || `日记配图 ${i + 1}`}
 														loading="lazy"
 														referrerPolicy="no-referrer"
 														onError={() => setFailedImgs((prev) => ({ ...prev, [key]: true }))}
@@ -224,24 +229,6 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 				</div>
 			)}
 
-			{mounted && (
-				<Modal
-					open={Boolean(previewImg)}
-					width={760}
-					title="日记原图预览"
-					footer={null}
-					onClose={() => setPreviewImg(null)}
-				>
-					{previewImg && (
-						<img
-							src={previewImg}
-							alt="日记配图预览"
-							referrerPolicy="no-referrer"
-							style={{ width: "100%", maxHeight: "72vh", objectFit: "contain", borderRadius: 14, display: "block" }}
-						/>
-					)}
-				</Modal>
-			)}
 		</div>
 	);
 };

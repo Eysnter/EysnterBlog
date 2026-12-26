@@ -4,7 +4,7 @@ import SearchPanel from "@components/atoms/blog/SearchPanel.svelte";
 import SearchBar from "@components/molecules/SearchBar.svelte";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import Icon from "@iconify/svelte";
+
 
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
@@ -14,6 +14,11 @@ let keywordMobile = "";
 let desktopResults: SearchResult[] = [];
 let mobileResults: SearchResult[] = [];
 let desktopPanel = false;
+type SearchStatus = "idle" | "loading" | "empty" | "error";
+let desktopStatus: SearchStatus = "idle";
+let mobileStatus: SearchStatus = "idle";
+const statusText = (status: SearchStatus) => status === "loading" ? i18n(I18nKey.searchLoading) : status === "empty" ? i18n(I18nKey.searchNoResults) : status === "error" ? i18n(I18nKey.searchUnavailable) : "";
+$: panelStatus = statusText(desktopPanel ? desktopStatus : mobileStatus);
 const searchTokens = { desktop: 0, mobile: 0 };
 
 let initialized = false;
@@ -45,10 +50,10 @@ const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 	const surface = isDesktop ? "desktop" : "mobile";
 	const token = ++searchTokens[surface];
+	keyword = keyword.trim();
 	if (!keyword) {
 		setPanelVisibility(false, isDesktop);
-		if (isDesktop) desktopResults = [];
-		else mobileResults = [];
+		if (isDesktop) { desktopResults = []; desktopStatus = "idle"; } else { mobileResults = []; mobileStatus = "idle"; }
 		return;
 	}
 
@@ -56,6 +61,8 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 		return;
 	}
 
+	if (isDesktop) { desktopResults = []; desktopStatus = "loading"; } else { mobileResults = []; mobileStatus = "loading"; }
+	setPanelVisibility(true, isDesktop);
 	try {
 		await new Promise(resolve=>setTimeout(resolve,180));
 		if(token!==searchTokens[surface]) return;
@@ -63,15 +70,13 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 		if(!response.ok) throw new Error("Search unavailable");
 		const searchResults:SearchResult[]=await response.json();
 		if (token !== searchTokens[surface]) return;
-		if (isDesktop) desktopResults = searchResults;
-		else mobileResults = searchResults;
-		setPanelVisibility(searchResults.length > 0, isDesktop);
+		if (isDesktop) { desktopResults = searchResults; desktopStatus = searchResults.length ? "idle" : "empty"; } else { mobileResults = searchResults; mobileStatus = searchResults.length ? "idle" : "empty"; }
+		setPanelVisibility(true, isDesktop);
 	} catch (error) {
 		if (token !== searchTokens[surface]) return;
 		console.error("Search error:", error);
-		if (isDesktop) desktopResults = [];
-		else mobileResults = [];
-		setPanelVisibility(false, isDesktop);
+		if (isDesktop) { desktopResults = []; desktopStatus = "error"; } else { mobileResults = []; mobileStatus = "error"; }
+		setPanelVisibility(true, isDesktop);
 	}
 };
 
@@ -113,7 +118,8 @@ $: if (initialized) {
     name="search-desktop"
     placeholder={i18n(I18nKey.search)}
     onfocus={() => search(keywordDesktop, true)}
-    oncollapse={() => setPanelVisibility(false, true)}
+    panelId="search-panel"
+    oncollapse={() => { searchTokens.desktop++; setPanelVisibility(false, true); }}
 />
 
 <!-- toggle btn for phone/tablet view -->
@@ -133,6 +139,7 @@ $: if (initialized) {
     class="float-panel float-panel-closed absolute md:w-[30rem] top-20 left-4 md:left-[unset] right-4"
     bind:query={keywordMobile}
     results={panelResults}
+    statusMessage={panelStatus}
     placeholder={i18n(I18nKey.search)}
     hideInputOnDesktop
 />

@@ -31,11 +31,11 @@ export function AnalyticsSiteManager({sites,current,onRefresh,disabled=false}:{s
   finally{lock.current=false;setBusy(false)}
  }
  return <section className="vp-card vp-management" aria-label="站点管理">
-  <header><h2><Settings2 size={17}/> 统计站点</h2><p>每个站点数据独立。仅部署配置明确允许的 HTTPS 来源可以加入，新增站点不会自动采集数据。</p></header>
+  <header><h2><Settings2 size={17}/> 统计站点</h2><p>站点数据独立。仅可添加部署配置允许的 HTTPS 来源；新增不自动采集。</p></header>
   <div className="vp-table-scroll"><table><thead><tr><th>站点</th><th>来源</th><th>状态</th></tr></thead><tbody>{sites.map(site=><tr key={site.id}><th scope="row">{site.name}{site.id===current?'（当前）':''}</th><td>{site.origin}</td><td>{!site.active?'停用':site.enabled?'采集启用':'未启用采集'}</td></tr>)}</tbody></table></div>
   {selected&&<div className="vp-form-row"><label>当前站点名称<input value={rename} className="wc-input" maxLength={80} onChange={e=>setRename(e.target.value)} disabled={disabled||busy}/></label><button type="button" className="wc-btn wc-btn-secondary" disabled={disabled||busy||!rename.trim()||rename.trim()===selected.name} onClick={()=>setConfirm('rename')}>修改名称</button><button type="button" className="wc-btn wc-btn-secondary" disabled={disabled||busy||selected.id===1} onClick={()=>setConfirm('toggle')}>{selected.active?'停用站点':'恢复站点'}</button>{selected.id===1&&<small>默认站点来源与激活状态不可修改。</small>}</div>}
   <div className="vp-form-row"><label>新站点名称<input className="wc-input" maxLength={80} value={name} onChange={e=>setName(e.target.value)} disabled={disabled||busy}/></label><label>HTTPS 来源<input className="wc-input" placeholder="https://example.invalid" value={origin} onChange={e=>setOrigin(e.target.value)} disabled={disabled||busy}/></label><button className="wc-btn wc-btn-primary" type="button" disabled={disabled||busy||!name.trim()||!validOrigin()} onClick={()=>setConfirm('create')}><Plus size={15}/> 添加站点</button></div>
-  {disabled&&<p className="vp-note">请先保存或取消当前站点尚未生效的统计设置。</p>}
+  {disabled&&<p className="vp-note">请先保存或取消未生效设置。</p>}
   {error&&<p role="alert" className="vp-error-text">{error}</p>}
   <ConfirmModal isOpen={confirm!==null} title="确认站点设置" message={confirm==='create'?'确认添加站点？默认关闭采集，实际来源必须经服务器授权。':confirm==='rename'?'确认修改当前站点名称？':'确认变更当前站点激活状态？不删除统计数据。'} confirmText="确认保存" onCancel={()=>setConfirm(null)} onConfirm={()=>void apply()}/>
  </section>
@@ -74,8 +74,8 @@ export function AnalyticsEventsPanel({siteId,days,enabled}:{siteId:number;days:V
   finally{setBusy(false);lock.current=false}
  }
  return <div className="vp-advanced-grid">
-  {!enabled&&<div className="vp-state-banner">采集当前关闭；可以配置未来使用的事件及漏斗，但不会自动启用统计。</div>}
-  <section className="vp-card" aria-label="事件白名单"><header><h2>事件白名单</h2><p>只记录预先允许的事件键，不上传任意点击文字、表单内容或访客标识。每行一个键。</p></header>
+  {!enabled&&<div className="vp-state-banner">采集已关闭，可配置事件与漏斗，不会自动开启。</div>}
+  <section className="vp-card" aria-label="事件白名单"><header><h2>事件白名单</h2><p>仅记录白名单事件键，不上传点击文字、表单或访客标识。每行一键。</p></header>
    <ResourceState loading={keys.loading} error={keys.error} retry={keys.reload}/>
    {keys.data&&<><label className="vp-control-label">允许的事件键<textarea className="wc-input vp-key-input" value={keyDraft} maxLength={4000} disabled={busy} placeholder="article_read&#10;download_click" onChange={e=>setKeyDraft(e.target.value)}/></label><div className="vp-form-row"><button type="button" className="wc-btn wc-btn-secondary" disabled={busy||parsed.includes('article_open')} onClick={()=>setKeyDraft(v=>[...parseKeys(v),'article_open'].join('\n'))}>文章卡片打开</button><button type="button" className="wc-btn wc-btn-secondary" disabled={busy||parsed.includes('copy_post_link')} onClick={()=>setKeyDraft(v=>[...parseKeys(v),'copy_post_link'].join('\n'))}>复制文章链接</button></div><p className="vp-note">示例事件仅在手动加入并保存白名单后启用。</p><div className="vp-form-row"><span className="vp-note">{parsed.length} 项；最多 32 项，每项 1–40 字符：小写字母开头，仅限小写字母、数字、下划线、短横线</span><button className="wc-btn wc-btn-primary" disabled={busy||!validKeys||parsed.join('\n')===keys.data.join('\n')} onClick={()=>setConfirm('keys')}>保存事件白名单</button></div></>}
   </section>
@@ -83,7 +83,7 @@ export function AnalyticsEventsPanel({siteId,days,enabled}:{siteId:number;days:V
    <ResourceState loading={events.loading} error={events.error} retry={events.reload} empty={events.data?.length===0}/>
    {!!events.data?.length&&<div className="vp-table-scroll"><table><thead><tr><th>事件键</th><th>次数</th><th>会话</th></tr></thead><tbody>{events.data.map(e=><tr key={e.key}><th scope="row">{e.key}</th><td>{format(e.count)}</td><td>{format(e.sessions)}</td></tr>)}</tbody></table></div>}
   </section>
-  <section className="vp-card vp-funnels" aria-label="漏斗配置"><header><h2>转化漏斗</h2><p>按匿名会话内的有序步骤统计，2–8 个经服务器确认的公开路径（以 / 结尾）或白名单事件。删除配置不删除访问数据。</p></header>
+  <section className="vp-card vp-funnels" aria-label="漏斗配置"><header><h2>转化漏斗</h2><p>匿名会话按序统计 2–8 个步骤：已验证公开路径（以 / 结尾）或白名单事件。删除配置保留访问数据。</p></header>
    <ResourceState loading={funnels.loading} error={funnels.error} retry={funnels.reload} empty={funnels.data?.length===0}/>
    {funnels.data?.map(f=><div className="vp-funnel-row" key={f.id}><button type="button" className="wc-btn wc-btn-ghost" aria-pressed={reportId===f.id} onClick={()=>setReportId(f.id)}>{f.name} · {f.steps.length} 步</button><button className="wc-btn wc-btn-secondary" disabled={busy} onClick={()=>{setEditId(f.id);setDraft({name:f.name,steps:f.steps.map(s=>({...s}))})}}>编辑漏斗</button><button className="wc-btn wc-btn-ghost" disabled={busy} aria-label={'删除漏斗 '+f.name} onClick={()=>{setDeleteId(f.id);setConfirm('delete')}}><Trash2 size={16}/></button></div>)}
    <div className="vp-funnel-editor"><h3>{editId===null?'新建漏斗':'编辑漏斗'}</h3><label className="vp-control-label">漏斗名称<input className="wc-input" maxLength={80} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))}/></label>
@@ -100,7 +100,7 @@ export function AnalyticsEventsPanel({siteId,days,enabled}:{siteId:number;days:V
 }
 export function AnalyticsPerformancePanel({siteId,days,enabled}:{siteId:number;days:VisitAnalyticsDays;enabled:boolean}){
  const metrics=useResource<VisitVitals[]>(signal=>enabled?readVisitPerformance(siteId,days,signal):Promise.resolve([]),[siteId,days,enabled]);
- return <section className="vp-card" aria-label="性能统计"><header><h2>性能指标</h2><p>单独自愿开启的浏览器性能采样。P50 为中位数，P75 是 75% 样本不超过的值。</p></header>
+ return <section className="vp-card" aria-label="性能统计"><header><h2>性能指标</h2><p>可选性能采样。P50 为中位数；P75 表示 75% 样本不超过该值。</p></header>
  {!enabled?<p className="vp-advanced-state">性能采样未启用。可在站点管理中明确开启。</p>:<ResourceState loading={metrics.loading} error={metrics.error} retry={metrics.reload} empty={metrics.data?.length===0}/>}
  {enabled&&!!metrics.data?.length&&<div className="vp-table-scroll"><table><thead><tr><th>指标</th><th>样本数</th><th>P50</th><th>P75</th></tr></thead><tbody>{metrics.data.map(m=>{const unit=m.key==='CLS'?'':' ms',value=(v:number|null)=>v===null?'—':format(v)+unit;return <tr key={m.key}><th scope="row">{m.key}</th><td>{format(m.count)}</td><td>{m.count>0?value(m.p50):'—'}</td><td>{m.count>0?value(m.p75):'—'}</td></tr>})}</tbody></table></div>}
  </section>
