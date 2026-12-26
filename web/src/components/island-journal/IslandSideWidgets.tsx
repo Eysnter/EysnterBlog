@@ -2,20 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Avatar,
 	Button,
-	Calendar,
 	Card,
 	CountUp,
 	NoData,
 	Progress,
 	Tag,
 	Time,
-	type CalendarColor,
-	type CalendarEvent,
 	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import { IslandChartModeProvider } from "./IslandDataVisuals";
 import { renderIslandDedicatedWidget } from "./IslandDedicatedWidgets";
+import { IslandWritingCalendar } from "./IslandWritingCalendar";
 import type { IslandCustomWidget, IslandMusicTrack, IslandSidebarData, IslandWidgetPlacement } from "./types";
 
 const NOOK_TAG_COLORS: TagColor[] = [
@@ -29,8 +27,6 @@ const NOOK_TAG_COLORS: TagColor[] = [
 	"warm-peach-pink",
 	"brown",
 ];
-
-const CALENDAR_COLORS: CalendarColor[] = ["teal", "amber", "coral", "green", "purple"];
 
 const ISLAND_QUOTES = [
 	{ text: "独学而无友，则孤陋而寡闻。", from: "《礼记·学记》" },
@@ -348,7 +344,6 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 	isPostPage = false,
 	isPreview = false,
 }) => {
-	const [selectedDate, setSelectedDate] = useState<string>("");
 	const [mounted, setMounted] = useState(false);
 	const [activeSlug, setActiveSlug] = useState<string>(headings[0]?.slug || "");
 
@@ -378,20 +373,6 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 		targets.forEach((el) => observer.observe(el));
 		return () => observer.disconnect();
 	}, [item.id, isPostPage, headings]);
-
-	const calendarEvents = useMemo<CalendarEvent[]>(() => {
-		return data.calendarEvents.map((ev, idx) => ({
-			title: ev.title,
-			start: ev.date,
-			color: CALENDAR_COLORS[idx % CALENDAR_COLORS.length],
-			showTime: false,
-		}));
-	}, [data.calendarEvents]);
-
-	const postsOnSelectedDate = useMemo(() => {
-		if (!selectedDate) return [];
-		return data.calendarEvents.filter((ev) => ev.date === selectedDate);
-	}, [selectedDate, data.calendarEvents]);
 
 	const customMap = useMemo(() => {
 		const m = new Map<string, IslandCustomWidget>();
@@ -696,52 +677,12 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 
 			case "calendar":
 				return (
-					<Card key={id} pattern="default" className="ij-widget-card ij-compact-calendar">
-						<div className="ij-widget-head">
-							<span className="ij-widget-head-title">
-								<IslandIcon name="calendar" size={18} />
-								<span>{title || "创作日历"}</span>
-							</span>
-						</div>
-						{mounted || isPreview ? (
-							<Calendar
-								events={calendarEvents}
-								showEventTime={false}
-								onChange={(date) => setSelectedDate(date)}
-								aria-label="博客创作日历"
-							/>
-						) : isPreview ? (
-							<div style={{ display: "grid", gap: 6, padding: "8px 4px", fontSize: 12.5, color: "var(--ij-ink-soft)" }}>
-								<div style={{ fontWeight: 800, color: "var(--ij-ink-strong)" }}>近期创作记录 ({data.calendarEvents.length} 篇)</div>
-								{data.calendarEvents.slice(0, 3).map((ev) => (
-									<div key={ev.url} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-										<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</span>
-										<span style={{ flexShrink: 0 }}>{ev.date}</span>
-									</div>
-								))}
-							</div>
-						) : (
-							<div style={{ minHeight: 220 }} />
-						)}
-						{selectedDate && (
-							<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1.5px dashed var(--ij-border)", fontSize: 12 }}>
-								<div style={{ fontWeight: 800, marginBottom: 4, color: "var(--ij-ink-strong)" }}>
-									{selectedDate} 的记录
-								</div>
-								{postsOnSelectedDate.length === 0 ? (
-									<div style={{ color: "var(--ij-ink-soft)" }}>这一天没有发布文章，适合写点新日记。</div>
-								) : (
-									<div style={{ display: "grid", gap: 4 }}>
-										{postsOnSelectedDate.map((p) => (
-											<a key={p.url} href={p.url} style={{ color: "var(--ij-mint)", fontWeight: 700, textDecoration: "underline" }}>
-												{p.title}
-											</a>
-										))}
-									</div>
-								)}
-							</div>
-						)}
-					</Card>
+					<IslandWritingCalendar
+						key={id}
+						events={data.calendarEvents}
+						title={title}
+						isPreview={isPreview}
+					/>
 				);
 
 			case "latest-moments":

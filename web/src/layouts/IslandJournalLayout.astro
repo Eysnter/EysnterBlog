@@ -561,11 +561,17 @@ const sidebarData: IslandSidebarData = {
 		.sort((a, b) => b.count - a.count)
 		.map((t) => ({ name: t.name, count: t.count, url: getTagUrl(t.name) })),
 	series: seriesItems,
-	calendarEvents: design ? [3,8,16,24].filter(day=>day<new Date().getDate()).map((day,i)=>({title:"示例文章 "+(i+1),date:new Date(new Date().getFullYear(),new Date().getMonth(),day,12).toISOString().slice(0,10),url:"/posts/design-preview-markdown/"})) : posts.slice(0, 60).map((p) => ({
-		title: p.title,
-		date: p.published.slice(0, 10),
-		url: `/posts/${p.slug}/`,
-	})),
+	calendarEvents: design
+		? [3, 8, 16, 24].map((day, i) => ({
+				title: `示例文章 ${i + 1}`,
+				date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+				url: "/posts/design-preview-markdown/",
+			}))
+		: posts.map((p) => ({
+				title: p.title,
+				date: p.published.slice(0, 10),
+				url: `/posts/${p.slug}/`,
+			})),
 	recentComments,
 	latestMoments,
 	musicTracks,

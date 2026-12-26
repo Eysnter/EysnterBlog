@@ -874,44 +874,457 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 	margin-top: 2px;
 }
 
-.ij-compact-calendar [class*="animal-header-"] {
-	gap: 2px !important;
-	margin-bottom: 6px !important;
+/* Bespoke Island Writing Calendar (zero-overflow compact planner) */
+.ij-cal-head-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--ij-ink-soft);
+	background: color-mix(in srgb, var(--ij-paper) 75%, transparent);
+	border: 1px solid var(--ij-border);
+	white-space: nowrap;
 }
 
-.ij-compact-calendar [class*="animal-monthLabel-"] {
-	padding: 3px 8px !important;
-	font-size: 12.5px !important;
-	white-space: nowrap !important;
-	gap: 4px !important;
+.ij-cal-head-badge--active {
+	color: var(--ij-mint);
+	background: color-mix(in srgb, var(--ij-mint) 14%, var(--ij-surface));
+	border-color: color-mix(in srgb, var(--ij-mint) 36%, transparent);
 }
 
-.ij-compact-calendar [class*="animal-todayBtn-"] {
-	padding: 3px 6px !important;
-	font-size: 11.5px !important;
-	white-space: nowrap !important;
+.ij-cal-head-badge--jump {
+	cursor: pointer;
+	transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.ij-compact-calendar [class*="animal-navBtn-"] {
-	width: 22px !important;
-	height: 22px !important;
+.ij-cal-head-badge--jump:hover {
+	color: var(--ij-mint);
+	border-color: color-mix(in srgb, var(--ij-mint) 55%, transparent);
+	transform: translateY(-1px);
 }
 
-.ij-compact-calendar [class*="animal-cell-"] {
-	height: 34px !important;
-	padding: 2px !important;
+.ij-cal-nav {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 8px;
 }
 
-.ij-compact-calendar [class*="animal-body-"] {
-	padding: 6px !important;
+.ij-cal-nav-btn {
+	flex: 0 0 26px;
+	height: 26px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--ij-border);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-surface) 88%, transparent);
+	color: var(--ij-ink-strong);
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1;
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.ij-compact-calendar [class*="animal-dayNumber-"] {
-	width: 24px !important;
-	height: 24px !important;
-	line-height: 24px !important;
-	font-size: 12px !important;
-	margin: 0 auto;
+.ij-cal-nav-btn:hover {
+	background: color-mix(in srgb, var(--ij-mint) 14%, var(--ij-surface));
+	border-color: color-mix(in srgb, var(--ij-mint) 48%, transparent);
+	color: var(--ij-mint);
+}
+
+.ij-cal-month-btn {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 28px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 0 10px;
+	border: 1px solid var(--ij-border);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-surface) 92%, transparent);
+	color: var(--ij-ink-strong);
+	font-size: 12.5px;
+	font-weight: 800;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ij-cal-month-btn:hover,
+.ij-cal-month-btn.is-open {
+	border-color: color-mix(in srgb, var(--ij-mint) 55%, transparent);
+	background: color-mix(in srgb, var(--ij-mint) 10%, var(--ij-surface));
+}
+
+.ij-cal-caret {
+	font-size: 10px;
+	opacity: 0.7;
+	transition: transform 0.16s ease;
+}
+
+.ij-cal-month-btn.is-open .ij-cal-caret {
+	transform: rotate(180deg);
+}
+
+.ij-cal-today-btn {
+	flex: 0 0 auto;
+	height: 26px;
+	padding: 0 9px;
+	border: 1px solid color-mix(in srgb, var(--ij-mint) 36%, var(--ij-border));
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-mint) 12%, var(--ij-surface));
+	color: var(--ij-mint);
+	font-size: 11.5px;
+	font-weight: 800;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.ij-cal-today-btn:hover {
+	background: color-mix(in srgb, var(--ij-mint) 22%, var(--ij-surface));
+}
+
+.ij-cal-today-btn.is-current {
+	opacity: 0.55;
+}
+
+.ij-cal-sheet {
+	padding: 8px 6px 7px;
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--ij-surface) 92%, transparent);
+	border: 1.5px solid color-mix(in srgb, var(--ij-border) 90%, transparent);
+	overflow: hidden;
+}
+
+.ij-cal-weekdays {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	margin-bottom: 4px;
+	text-align: center;
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--ij-ink-soft);
+}
+
+.ij-cal-weekdays .is-weekend {
+	color: #d97757;
+}
+
+.ij-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 2px;
+}
+
+.ij-cal-cell {
+	position: relative;
+	height: 34px;
+	width: 100%;
+	min-width: 0;
+	padding: 2px 1px;
+	border: 1.5px solid transparent;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--ij-ink-strong);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	overflow: hidden;
+	cursor: pointer;
+	transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.ij-cal-cell:hover {
+	background: color-mix(in srgb, var(--ij-mint) 12%, transparent);
+}
+
+.ij-cal-cell.is-outside {
+	opacity: 0.36;
+}
+
+.ij-cal-cell.is-outside:hover {
+	opacity: 0.72;
+}
+
+.ij-cal-cell.has-posts {
+	background: color-mix(in srgb, var(--ij-mint) 14%, transparent);
+	font-weight: 800;
+}
+
+.ij-cal-cell.is-busy {
+	background: color-mix(in srgb, var(--ij-amber) 18%, transparent);
+}
+
+.ij-cal-cell.is-today {
+	border: 1.5px dashed color-mix(in srgb, var(--ij-mint) 78%, transparent);
+}
+
+.ij-cal-cell.is-selected {
+	background: var(--ij-mint) !important;
+	border-color: var(--ij-mint) !important;
+	color: #ffffff !important;
+	box-shadow: 0 3px 10px color-mix(in srgb, var(--ij-mint) 34%, transparent);
+}
+
+.ij-cal-num {
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.1;
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-cal-cell.has-posts .ij-cal-num,
+.ij-cal-cell.is-selected .ij-cal-num {
+	font-weight: 800;
+}
+
+.ij-cal-dots {
+	height: 5px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	line-height: 1;
+}
+
+.ij-cal-dot {
+	width: 4px;
+	height: 4px;
+	border-radius: 999px;
+	display: block;
+}
+
+.ij-cal-cell.is-selected .ij-cal-dot {
+	background: rgba(255, 255, 255, 0.92) !important;
+}
+
+.ij-cal-plus {
+	font-size: 8px;
+	font-weight: 900;
+	line-height: 1;
+	color: var(--ij-ink-soft);
+}
+
+.ij-cal-cell.is-selected .ij-cal-plus {
+	color: #ffffff;
+}
+
+.ij-cal-picker {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+	padding: 4px 2px;
+}
+
+.ij-cal-month-tile {
+	height: 44px;
+	padding: 4px 6px;
+	border-radius: 12px;
+	border: 1.5px solid transparent;
+	background: color-mix(in srgb, var(--ij-paper) 65%, transparent);
+	color: var(--ij-ink-strong);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	font-size: 12.5px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.ij-cal-month-tile:hover {
+	border-color: color-mix(in srgb, var(--ij-mint) 55%, transparent);
+	transform: translateY(-1px);
+}
+
+.ij-cal-month-tile.has-posts {
+	background: color-mix(in srgb, var(--ij-mint) 14%, transparent);
+}
+
+.ij-cal-month-tile.is-today {
+	border-style: dashed;
+	border-color: color-mix(in srgb, var(--ij-mint) 68%, transparent);
+}
+
+.ij-cal-month-tile.is-selected {
+	background: var(--ij-mint);
+	border-color: var(--ij-mint);
+	color: #ffffff;
+}
+
+.ij-cal-month-tile__cnt {
+	font-size: 10px;
+	font-weight: 800;
+	padding: 1px 5px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-mint) 20%, var(--ij-surface));
+	color: var(--ij-mint);
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-cal-month-tile.is-selected .ij-cal-month-tile__cnt {
+	background: rgba(255, 255, 255, 0.26);
+	color: #ffffff;
+}
+
+.ij-cal-footer {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1.5px dashed var(--ij-border);
+	font-size: 12px;
+}
+
+.ij-cal-footer-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 6px;
+	color: var(--ij-ink-strong);
+}
+
+.ij-cal-footer-head strong {
+	font-size: 12.5px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-cal-footer-pill {
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--ij-mint);
+	background: color-mix(in srgb, var(--ij-mint) 14%, var(--ij-surface));
+}
+
+.ij-cal-footer-note {
+	font-size: 11.5px;
+	color: var(--ij-ink-soft);
+}
+
+.ij-cal-sub-label {
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--ij-ink-soft);
+	margin-bottom: 5px;
+}
+
+.ij-cal-post-list {
+	display: grid;
+	gap: 5px;
+	max-height: 156px;
+	overflow-y: auto;
+}
+
+.ij-cal-post-item {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 6px 8px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--ij-surface) 88%, transparent);
+	border: 1px solid var(--ij-border);
+	color: var(--ij-ink-strong);
+	text-decoration: none;
+	transition: border-color 0.14s ease, transform 0.14s ease, color 0.14s ease;
+}
+
+.ij-cal-post-item:hover {
+	border-color: color-mix(in srgb, var(--ij-mint) 60%, transparent);
+	color: var(--ij-mint);
+	transform: translateX(2px);
+}
+
+.ij-cal-post-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	flex: 0 0 auto;
+}
+
+.ij-cal-day-tag {
+	flex: 0 0 auto;
+	padding: 1px 5px;
+	border-radius: 6px;
+	font-size: 10.5px;
+	font-weight: 800;
+	color: var(--ij-mint);
+	background: color-mix(in srgb, var(--ij-mint) 13%, transparent);
+	font-variant-numeric: tabular-nums;
+}
+
+.ij-cal-post-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.35;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ij-cal-post-go {
+	flex: 0 0 auto;
+	font-size: 14px;
+	font-weight: 800;
+	opacity: 0.45;
+}
+
+.ij-cal-post-item:hover .ij-cal-post-go {
+	opacity: 1;
+}
+
+.ij-cal-jump-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.ij-cal-jump-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--ij-border);
+	background: color-mix(in srgb, var(--ij-surface) 90%, transparent);
+	color: var(--ij-ink-strong);
+	font-size: 11px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.ij-cal-jump-chip:hover {
+	border-color: color-mix(in srgb, var(--ij-mint) 55%, transparent);
+	background: color-mix(in srgb, var(--ij-mint) 12%, var(--ij-surface));
+	color: var(--ij-mint);
+}
+
+.ij-cal-jump-chip b {
+	font-size: 10px;
+	padding: 0 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--ij-mint) 16%, transparent);
+	color: var(--ij-mint);
+}
+
+.ij-cal-empty-note {
+	font-size: 11.5px;
+	color: var(--ij-ink-soft);
+	line-height: 1.5;
 }
 
 .ij-tag-cloud {
