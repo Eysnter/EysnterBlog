@@ -1273,6 +1273,17 @@ export function centerCardBaseId(raw:unknown): CenterCardId|undefined {
   const match=key.match(INSTANCE_RE);
   return match?match[1] as CenterCardId:undefined;
 }
+export function centerBackgroundSource(backgrounds:CenterCardBackgrounds, selected:CenterCardSelectionId|null, dark:boolean):CenterCardKey|undefined {
+  const base=centerCardBaseId(selected);
+  if(!selected||!base)return undefined;
+  for(const id of selected===base?[base]:[selected,base]){
+    const night:CenterCardKey=`${id}:dark`;
+    if(dark&&backgrounds[night])return night;
+    if(backgrounds[id])return id;
+  }
+  return undefined;
+}
+
 export function isCenterCardSelection(raw:unknown):raw is CenterCardSelectionId {
   return typeof raw==='string'&&!raw.endsWith(':dark')&&!!centerCardBaseId(raw);
 }

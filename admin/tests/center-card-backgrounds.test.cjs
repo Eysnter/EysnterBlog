@@ -2,6 +2,19 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const ts=require('typescript'),fs=require('node:fs');
 function load(name){const exports={};new Function('require','exports',ts.transpileModule(fs.readFileSync(name,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(id=>id==='./islandCenterLayout'?load('src/utils/islandCenterLayout.ts'):require(id),exports);return exports}
+test('background source follows the same instance and theme priority as the public page',()=>{
+ const {centerBackgroundSource}=load('src/utils/pageWidgetsCatalog.ts');
+ const base='home-post-card', id=base+'--0123456789abcdef01234567';
+ const bg={};
+ assert.equal(centerBackgroundSource(bg,id,true),undefined);
+ for(const source of [base,base+':dark',id,id+':dark']){
+   bg[source]={mode:'default'};
+   assert.equal(centerBackgroundSource(bg,id,true),source);
+ }
+ assert.equal(centerBackgroundSource(bg,id,false),id);
+ assert.equal(centerBackgroundSource(bg,base,true),base+':dark');
+ assert.equal(centerBackgroundSource(bg,null,true),undefined);
+});
 test('central card registry has distinct metric card identities',()=>{
  const c=load('src/utils/pageWidgetsCatalog.ts');
  const ids=c.CENTER_CARD_CATALOG.filter(x=>x.scope==='dashboard').map(x=>x.id);
