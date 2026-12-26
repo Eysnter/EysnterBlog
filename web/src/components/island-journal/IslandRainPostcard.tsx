@@ -57,11 +57,11 @@ const POSTCARD_NAV = [
 ];
 
 const RIBBON_THEMES = [
-	{ cloth: "#faabb7", thread: "#af5266", accent: "#733048", tilt: "-4deg", drop: "1px", emblem: "ij-rb-heart", burst: "♡" },
-	{ cloth: "#ffdb86", thread: "#c18739", accent: "#824912", tilt: "2.5deg", drop: "5px", emblem: "ij-rb-star", burst: "✦" },
-	{ cloth: "#96dec0", thread: "#449677", accent: "#155748", tilt: "-1deg", drop: "2px", emblem: "ij-rb-flower", burst: "✿" },
-	{ cloth: "#9ccefc", thread: "#558fc2", accent: "#244f83", tilt: "3.2deg", drop: "6px", emblem: "ij-rb-shine", burst: "✧" },
-	{ cloth: "#cfb6f0", thread: "#9063bd", accent: "#563875", tilt: "-2.2deg", drop: "1px", emblem: "ij-rb-heart", burst: "♡" },
+	{ cloth: "#faabb7", thread: "#af5266", accent: "#733048", tilt: "-4deg", drop: "0.1cqw", emblem: "ij-rb-heart", burst: "♡", peek: "/images/eysnter-hero/chibi-witch.webp" },
+	{ cloth: "#ffdb86", thread: "#c18739", accent: "#824912", tilt: "2.5deg", drop: "0.95cqw", emblem: "ij-rb-star", burst: "✦", peek: "/images/eysnter-hero/chibi-coder.webp" },
+	{ cloth: "#96dec0", thread: "#449677", accent: "#155748", tilt: "-1deg", drop: "0.38cqw", emblem: "ij-rb-flower", burst: "✿", peek: "/images/eysnter-hero/chibi-reader.webp" },
+	{ cloth: "#9ccefc", thread: "#558fc2", accent: "#244f83", tilt: "3.2deg", drop: "1.15cqw", emblem: "ij-rb-shine", burst: "✧", peek: "/images/eysnter-hero/chibi-music.webp" },
+	{ cloth: "#cfb6f0", thread: "#9063bd", accent: "#563875", tilt: "-2.2deg", drop: "0.16cqw", emblem: "ij-rb-heart", burst: "♡", peek: "/images/eysnter-hero/chibi-cat.webp" },
 ];
 
 const FALLBACK_RIBBONS: IslandWallpaperSocialLink[] = [
@@ -101,9 +101,7 @@ function renderRibbonGlyph(soc: IslandWallpaperSocialLink) {
 
 export const IslandRainPostcard: React.FC<Props> = ({
 	siteName,
-	profileName,
 	heading,
-	avatar,
 	typedText,
 	longestLine,
 	typing,
@@ -125,11 +123,9 @@ export const IslandRainPostcard: React.FC<Props> = ({
 
 	const shortNote = useMemo(() => {
 		const raw = (noteText || "").trim();
-		if (!raw || raw.length > 14) return "岁岁有风 ♡";
+		if (!raw || raw.length > 12) return "星海漫游 ♡";
 		return raw.includes("♡") || raw.includes("✦") ? raw : `${raw} ♡`;
 	}, [noteText]);
-
-	const signatureLabel = (profileName || "").trim() || siteName;
 
 	return (
 		<article className="ij-rain-postcard" data-hero-card-style="rain-postcard">
@@ -181,165 +177,47 @@ export const IslandRainPostcard: React.FC<Props> = ({
 				</defs>
 			</svg>
 
-			{/* Stacked Paper Backing Layers */}
-			<span className="ij-rain-postcard__sheet ij-rain-postcard__sheet--back" aria-hidden="true" />
-			<span className="ij-rain-postcard__sheet ij-rain-postcard__sheet--mid" aria-hidden="true" />
+			{/* Original Eysnter Watercolor Postcard Illustration (1536x1024 Transparent WebP) */}
+			<h1 className="ij-rain-postcard__art">
+				<img
+					src="/images/eysnter-hero/eysnter-postcard.webp"
+					width={1536}
+					height={1024}
+					alt={heading || siteName}
+					draggable={false}
+					fetchPriority="high"
+				/>
+			</h1>
 
-			{/* Main Stitched Dotted Cream Postcard Surface */}
-			<div className="ij-rain-postcard__card">
-				<span className="ij-rain-postcard__stitch" aria-hidden="true" />
+			{/* Dynamic Handwritten Note Overlaid Cleanly Inside the Illustrated Peach Sticky Note */}
+			<span className="ij-rain-postcard__sticky-label" aria-hidden="true">
+				{shortNote}
+			</span>
 
-				{/* Top-Center Blue Gingham Check Washi Tape */}
-				<span className="ij-rain-postcard__tape" aria-hidden="true" />
-
-				{/* Top-Left Peeking Island Sticker */}
-				{showStickers && (
-					<div className="ij-rain-postcard__peek" aria-hidden="true">
-						<img src="/images/island-stickers/coffee-welcome.webp" alt="" draggable={false} decoding="async" />
-						<svg className="ij-rain-postcard__peek-sparks" viewBox="0 0 36 32" fill="none">
-							<path d="M5 10 L14 4" stroke="#f5c657" strokeWidth="3.2" strokeLinecap="round" />
-							<path d="M12 18 L24 14" stroke="#f5c657" strokeWidth="3.2" strokeLinecap="round" />
-							<path d="M14 26 L23 26" stroke="#f5c657" strokeWidth="3" strokeLinecap="round" />
-						</svg>
-					</div>
-				)}
-
-				{/* Top-Right Dusty-Blue Postmark Cancellation Stamp */}
-				<svg className="ij-rain-postcard__postmark" viewBox="0 0 132 68" fill="none" aria-hidden="true">
-					<g stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" opacity=".68">
-						<path d="M4 22 Q16 15 28 22 T52 22" />
-						<path d="M2 30 Q14 23 26 30 T50 30" />
-						<path d="M4 38 Q16 31 28 38 T52 38" />
-						<path d="M6 46 Q18 39 30 46 T54 46" />
-					</g>
-					<g transform="translate(94 34)" stroke="currentColor">
-						<circle r="27" strokeWidth="1.7" opacity=".78" />
-						<circle r="22.5" strokeWidth="1.2" strokeDasharray="3.2 2.8" opacity=".62" />
-						<path d="M0 14 V-3 M0 8 Q-7 5 -9 0 M0 5 Q7 2 9 -3" strokeWidth="1.4" strokeLinecap="round" opacity=".76" />
-						<circle cx="-4.5" cy="-6" r="4" fill="currentColor" fillOpacity=".35" strokeWidth="1.1" />
-						<circle cx="4.5" cy="-6" r="4" fill="currentColor" fillOpacity=".35" strokeWidth="1.1" />
-						<circle cx="0" cy="-11" r="4" fill="currentColor" fillOpacity=".4" strokeWidth="1.1" />
-						<circle cx="0" cy="-4" r="3.5" fill="currentColor" fillOpacity=".45" strokeWidth="1.1" />
-					</g>
-				</svg>
-
-				{/* Signature & Avatar Mini Line */}
-				<div className="ij-rain-postcard__sig">
-					{avatar ? (
-						<img className="ij-rain-postcard__mini-avatar" src={avatar} alt="" referrerPolicy="no-referrer" />
-					) : showStickers ? (
-						<img className="ij-rain-postcard__mini-avatar" src="/images/island-stickers/writing-book.webp" alt="" />
-					) : null}
-					<span className="ij-rain-postcard__sig-name">{signatureLabel}</span>
-				</div>
-
-				{/* Expressive Calligraphy-Inspired Display Title + Watercolor Wave + Raindrops */}
-				<div className="ij-rain-postcard__title-wrap">
-					<h1 className="ij-rain-postcard__title">{heading}</h1>
-					<svg className="ij-rain-postcard__drops" viewBox="0 0 36 46" fill="none" aria-hidden="true">
-						<path
-							d="M21 6 C21 6 31 20 31 27 C31 33 26.5 37 21 37 C15.5 37 11 33 11 27 C11 20 21 6 21 6 Z"
-							fill="rgba(147, 197, 245, 0.36)"
-							stroke="#5d8fc9"
-							strokeWidth="1.9"
-						/>
-						<path d="M17 24 C16.5 27.5 18 30.5 20.5 31.5" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" />
-						<circle cx="8" cy="39" r="3.4" fill="rgba(147, 197, 245, 0.34)" stroke="#6998cf" strokeWidth="1.6" />
-					</svg>
-				</div>
-				<svg className="ij-rain-postcard__wave-brush" viewBox="0 0 220 18" fill="none" aria-hidden="true">
-					<path
-						d="M8 12 C42 4, 78 16, 114 9 C146 3, 180 14, 212 8"
-						stroke="#72a2de"
-						strokeWidth="5.2"
-						strokeLinecap="round"
-						opacity=".72"
-					/>
-					<path
-						d="M16 11 C48 5, 84 14, 118 8 C150 4, 180 12, 206 7.5"
-						stroke="#cde2fb"
-						strokeWidth="2.2"
-						strokeLinecap="round"
-						opacity=".85"
-					/>
-				</svg>
-
-				{/* Subtitle Flanked by Hairline Rules */}
-				<p className="ij-rain-postcard__subtitle">
-					<span className="ij-rain-postcard__rule" aria-hidden="true" />
-					<span className="ij-wp-typed-stack">
-						<span className="ij-wp-typed-ghost" aria-hidden="true">{longestLine}</span>
-						<span className="ij-wp-typed-live">
-							{typedText}
-							{typing && <i className="ij-wp-cursor" aria-hidden="true" />}
-						</span>
+			{/* Live Typewriter Subtitle Aligned in the Reserved Dotted-Paper Blank Area */}
+			<p className="ij-rain-postcard__subtitle">
+				<span className="ij-rain-postcard__rule" aria-hidden="true" />
+				<span className="ij-wp-typed-stack">
+					<span className="ij-wp-typed-ghost" aria-hidden="true">{longestLine}</span>
+					<span className="ij-wp-typed-live">
+						{typedText}
+						{typing && <i className="ij-wp-cursor" aria-hidden="true" />}
 					</span>
-					<span className="ij-rain-postcard__rule" aria-hidden="true" />
-				</p>
+				</span>
+				<span className="ij-rain-postcard__rule" aria-hidden="true" />
+			</p>
 
-				{/* 4-Column Sketchy Icon Navigation */}
-				<nav className="ij-rain-postcard__nav" aria-label={t("首页快捷导航")}>
-					{POSTCARD_NAV.map((item) => (
-						<a key={item.href} href={item.href}>
-							{item.icon}
-							<span>{t(item.label)}</span>
-						</a>
-					))}
-				</nav>
+			{/* 4-Column Sketchy Icon Navigation */}
+			<nav className="ij-rain-postcard__nav" aria-label={t("首页快捷导航")}>
+				{POSTCARD_NAV.map((item) => (
+					<a key={item.href} href={item.href}>
+						{item.icon}
+						<span>{t(item.label)}</span>
+					</a>
+				))}
+			</nav>
 
-				{/* Bottom-Left Hydrangea Floral Cluster */}
-				<svg className="ij-rain-postcard__hydrangea" viewBox="0 0 130 124" fill="none" aria-hidden="true">
-					<g opacity=".92">
-						<path d="M24 106 C20 82 26 54 16 28" stroke="#85a670" strokeWidth="2.2" strokeLinecap="round" />
-						<path d="M18 48 C4 42 4 28 18 26 C23 35 23 44 18 48Z" fill="#a8c38a" stroke="#76955d" strokeWidth="1.2" />
-						<path d="M24 38 C32 24 44 24 42 36 C36 42 29 42 24 38Z" fill="#bad19c" stroke="#76955d" strokeWidth="1.2" />
-						<path d="M20 92 C4 86 2 72 16 68 C24 76 26 85 20 92Z" fill="#9bb87c" stroke="#6d8c55" strokeWidth="1.2" />
-						<path d="M62 96 C78 88 94 94 96 108 C82 112 68 106 62 96Z" fill="#98b67b" stroke="#6b8a53" strokeWidth="1.2" />
-						<g transform="translate(52 76)">
-							{[
-								{ x: -16, y: -12, r: 10, c: "#a5b8ee" },
-								{ x: 2, y: -18, r: 10.5, c: "#93a9e8" },
-								{ x: 18, y: -8, r: 9.5, c: "#b2c2f2" },
-								{ x: -20, y: 6, r: 10, c: "#8fa5e4" },
-								{ x: -2, y: 2, r: 11, c: "#b7c7f5" },
-								{ x: 16, y: 10, r: 10, c: "#9cb0ea" },
-								{ x: -6, y: 18, r: 9.5, c: "#a9bbf0" },
-							].map((b, i) => (
-								<g key={i} transform={`translate(${b.x} ${b.y})`}>
-									<ellipse cy="-5.2" rx="4.4" ry="5.5" fill={b.c} stroke="#6d83c6" strokeWidth=".9" />
-									<ellipse cy="5.2" rx="4.4" ry="5.5" fill={b.c} stroke="#6d83c6" strokeWidth=".9" />
-									<ellipse cx="-5.2" rx="5.5" ry="4.4" fill={b.c} stroke="#6d83c6" strokeWidth=".9" />
-									<ellipse cx="5.2" rx="5.5" ry="4.4" fill={b.c} stroke="#6d83c6" strokeWidth=".9" />
-									<circle r="2.2" fill="#f7f0c8" />
-								</g>
-							))}
-						</g>
-						<path d="M107 95 C107 95 113 103 113 107 C113 110.5 110.3 113 107 113 C103.7 113 101 110.5 101 107 C101 103 107 95 107 95Z" fill="#b4ccf8" stroke="#6c8bc7" strokeWidth="1.2" />
-					</g>
-				</svg>
-
-				{/* Bottom-Right Botanical Olive Sprig */}
-				<svg className="ij-rain-postcard__sprig" viewBox="0 0 88 94" fill="none" aria-hidden="true">
-					<path d="M24 88 C36 62 46 38 66 12" stroke="#7d9a7b" strokeWidth="1.8" strokeLinecap="round" />
-					<path d="M36 66 C22 60 20 46 34 44 C41 51 41 60 36 66Z" fill="#b3cab0" opacity=".82" />
-					<path d="M44 50 C58 46 68 54 62 66 C52 66 45 59 44 50Z" fill="#a4bfa1" opacity=".82" />
-					<path d="M49 39 C36 32 36 18 48 18 C55 24 55 33 49 39Z" fill="#bcd2b9" opacity=".82" />
-					<path d="M58 27 C70 22 80 28 75 40 C66 40 59 34 58 27Z" fill="#a9c3a6" opacity=".82" />
-				</svg>
-
-				{/* Bottom-Right Tilted Butter-Yellow Sticky Note */}
-				<div className="ij-rain-postcard__note" aria-hidden="true">
-					<span className="ij-rain-postcard__note-tape" />
-					<span className="ij-rain-postcard__note-text">{shortNote}</span>
-					<svg className="ij-rain-postcard__note-sprout" viewBox="0 0 42 18" fill="none">
-						<path d="M4 14 Q18 13 32 6" stroke="#6f9458" strokeWidth="1.7" strokeLinecap="round" />
-						<path d="M18 11 C14 5 18 2 24 5 C24 9 21 11 18 11Z" fill="#a2c482" stroke="#6f9458" strokeWidth="1.1" />
-						<path d="M28 8 C31 2 38 2 38 7 C35 10 31 10 28 8Z" fill="#b4d297" stroke="#6f9458" strokeWidth="1.1" />
-					</svg>
-				</div>
-			</div>
-
-			{/* 5 Live Stitched Swallowtail Pastel Fabric Bookmarks */}
+			{/* 5 Live Stitched Swallowtail Pastel Fabric Bookmarks with Peeking Original Chibis */}
 			<div className="ij-rain-ribbons" role="group" aria-label={`${siteName} 社交与快捷书签`}>
 				{ribbons.map((soc, idx) => {
 					const th = RIBBON_THEMES[idx % RIBBON_THEMES.length];
@@ -384,6 +262,11 @@ export const IslandRainPostcard: React.FC<Props> = ({
 										<circle r="29" fill="none" stroke="var(--thread)" opacity=".86" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="3.2 4.1" />
 									</g>
 								</svg>
+								{showStickers && (
+									<span className="ij-rain-ribbon__peek">
+										<img src={th.peek} alt="" draggable={false} decoding="async" />
+									</span>
+								)}
 								<span className="ij-rain-ribbon__seal">{renderRibbonGlyph(soc)}</span>
 								<span className="ij-rain-ribbon__word">{soc.name}</span>
 							</span>

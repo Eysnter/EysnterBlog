@@ -204,8 +204,8 @@ const initialMode:NonNullable<IslandDisplayPrefs["wallpaperMode"]> = referencePa
 const displayDefaults:IslandDisplayPrefs={cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:referencePack?true:appearance.banner.carouselEnable,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
 const visitorDisplay={...displayDefaults,...(!adminPreview&&islandCfg.allowVisitorDisplaySettings!==false?parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value):{})};
 const wpStyle = visitorDisplay.wallpaperMode==="none"?"none":visitorDisplay.wallpaperMode==="overlay"?"glass-overlay":visitorDisplay.wallpaperMode==="banner"?"banner-waves":islandCfg.wallpaperStyle==="journal-hero"?"journal-hero":"aemeath-hero";
-// Original Eysnter animal artwork is independent of the private wallpaper/intro pack.
-const referenceDecor={left:"/images/island-stickers/skills-coding.webp",right:"/images/island-stickers/friends-buddies.webp",avatarBadge:"/images/island-stickers/coffee-welcome.webp"};
+// Original Eysnter starlight-sakura chibi artwork for hero decor.
+const referenceDecor={left:"/images/eysnter-hero/chibi-witch.webp",right:"/images/eysnter-hero/chibi-camera.webp",avatarBadge:"/images/eysnter-hero/chibi-cat.webp"};
 const showGlassOverlay = !design && wpStyle === "glass-overlay";
 const showHomeHero =
 	!design &&

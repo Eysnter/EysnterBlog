@@ -60,12 +60,12 @@ interface HeroStickerSpec {
 }
 
 const HERO_STICKERS: HeroStickerSpec[] = [
-	{ key: "balloon", src: "/images/island-stickers/visitor-balloon.webp", label: "气球兔", x: "11%", y: "24%", rot: -6, size: 86, mobileShow: true },
-	{ key: "voyage", src: "/images/island-stickers/voyage-balloon.webp", label: "热气球旅人", x: "83%", y: "22%", rot: 5, size: 92, mobileShow: true },
-	{ key: "book", src: "/images/island-stickers/writing-book.webp", label: "手账阅读", x: "14%", y: "74%", rot: -4, size: 82 },
-	{ key: "music", src: "/images/island-stickers/music-hedgehog.webp", label: "听歌小刺猬", x: "82%", y: "72%", rot: 6, size: 84 },
-	{ key: "star", src: "/images/island-stickers/night-star.webp", label: "星夜小猫", x: "23%", y: "82%", rot: 4, size: 70 },
-	{ key: "friends", src: "/images/island-stickers/friends-buddies.webp", label: "岛屿伙伴", x: "72%", y: "81%", rot: -5, size: 76 },
+	{ key: "witch", src: "/images/eysnter-hero/chibi-witch.webp", label: "星光小魔女", x: "11%", y: "86%", rot: -4, size: 104, mobileShow: true },
+	{ key: "coder", src: "/images/eysnter-hero/chibi-coder.webp", label: "码字小可爱", x: "21%", y: "87%", rot: 3, size: 108, mobileShow: true },
+	{ key: "reader", src: "/images/eysnter-hero/chibi-reader.webp", label: "手账读者", x: "31%", y: "87%", rot: -3, size: 102 },
+	{ key: "music", src: "/images/eysnter-hero/chibi-music.webp", label: "听歌少女", x: "69%", y: "87%", rot: 4, size: 102 },
+	{ key: "camera", src: "/images/eysnter-hero/chibi-camera.webp", label: "拍立得旅人", x: "79%", y: "87%", rot: -3, size: 104, mobileShow: true },
+	{ key: "cat", src: "/images/eysnter-hero/chibi-cat.webp", label: "星海咖啡猫", x: "89%", y: "86%", rot: 4, size: 104, mobileShow: true },
 ];
 
 const QUICK_LINKS = [
@@ -615,9 +615,9 @@ export const IslandWallpaperHero: React.FC<IslandWallpaperHeroProps> = ({
 								key={st.key}
 								className={`ij-wp-sticker${st.mobileShow ? " is-mobile-visible" : ""}`}
 								style={{
-									left: hasReference ? (isMobile ? `${[9, 30, 70, 91][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : st.x) : mode === "aemeath-hero" ? (isMobile ? (index === 0 ? "12%" : "88%") : `${[14, 24, 34, 66, 76, 86][index]}%`) : st.x,
-									top: hasReference ? (isMobile ? "91%" : st.y) : mode === "aemeath-hero" ? (isMobile ? "82%" : "86%") : st.y,
-									width: hasReference ? `min(${st.size}px, ${st.size / 19.2}vw, ${st.size / 9.12}vh)` : mode === "aemeath-hero" ? `clamp(${st.size}px, 8vw, 150px)` : st.size,
+									left: hasReference ? (isMobile ? `${[9, 30, 70, 91][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : st.x) : mode === "aemeath-hero" ? (isMobile ? `${[11, 31, 69, 89][stickers.filter(s => s.mobileShow).findIndex(s => s.key === st.key)] ?? 50}%` : `${[11, 21, 31, 69, 79, 89][index]}%`) : st.x,
+									top: hasReference ? (isMobile ? "91%" : st.y) : mode === "aemeath-hero" ? (isMobile ? "86%" : "86%") : st.y,
+									width: hasReference ? `min(${st.size}px, ${st.size / 19.2}vw, ${st.size / 9.12}vh)` : mode === "aemeath-hero" ? `clamp(72px, 7.6vw, ${st.size + 18}px)` : st.size,
 									["--ij-sticker-delay" as string]: `${570 + index * 55}ms`,
 									transform: `translate(-50%, -50%) translate3d(${off.dx}px, ${off.dy}px, 0) rotate(${st.rot}deg)`,
 								}}

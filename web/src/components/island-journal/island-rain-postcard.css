@@ -1,32 +1,33 @@
 /* ============================================================
- * Island Rain Postcard (听雨手账明信片扉页卡 + 5 条抽拉布艺燕尾书签)
+ * Original Eysnter Starlight-Sakura Postcard + 5 Live Fabric Bookmarks
+ * Uses cqw container scaling so live HTML overlays stay locked to the
+ * 1536x1024 transparent watercolor postcard at every screen width.
  * ============================================================ */
 
 .ij-wp-center--rain-postcard {
-	width: min(94vw, 620px);
-	padding-bottom: 64px;
+	width: min(94vw, 740px);
+	padding-bottom: 58px;
 }
 
 .ij-rain-postcard {
 	--ij-pc-ease: cubic-bezier(0.19, 1, 0.28, 1);
 	--ij-pc-settle: cubic-bezier(0.22, 1.5, 0.4, 1);
-	--ij-pc-ink: #173153;
-	--ij-pc-muted: #4b617a;
-	--ij-pc-paper: #faf4e6;
-	--ij-pc-border: #d9c9ad;
-	--ij-pc-stitch: #c5b08e;
+	--ij-pc-ink: #1e2d4d;
+	--ij-pc-muted: #4b5d78;
 	position: relative;
-	width: min(92vw, 592px);
+	width: min(92vw, 680px, 74vh);
+	aspect-ratio: 3 / 2;
 	margin: 0 auto;
+	container-type: inline-size;
 	isolation: isolate;
 	color: var(--ij-pc-ink);
-	animation: ij-pc-unfold 0.88s var(--ij-pc-ease) backwards;
+	animation: ij-pc-unfold 0.9s var(--ij-pc-ease) backwards;
 }
 
 @keyframes ij-pc-unfold {
 	0% {
 		opacity: 0;
-		transform: translate(-10px, 26px) rotate(-2.4deg) scale(0.96);
+		transform: translate(-12px, 28px) rotate(-2.5deg) scale(0.96);
 	}
 	70% {
 		opacity: 1;
@@ -44,238 +45,92 @@
 	pointer-events: none;
 }
 
-/* Stacked Paper Backing Sheets */
-.ij-rain-postcard__sheet {
+/* 1536x1024 Transparent Watercolor Postcard Art Layer */
+.ij-rain-postcard__art {
 	position: absolute;
 	inset: 0;
-	border-radius: 22px;
-	pointer-events: none;
-}
-
-.ij-rain-postcard__sheet--back {
-	z-index: -2;
-	background: #e5d7be;
-	border: 1px solid #cdbca0;
-	transform: translate(-9px, 7px) rotate(-1.9deg);
-	box-shadow: 0 22px 46px rgba(18, 28, 42, 0.34);
-}
-
-.ij-rain-postcard__sheet--mid {
-	z-index: -1;
-	background: #efe4ce;
-	border: 1px solid #d5c5a9;
-	transform: translate(-3px, -5px) rotate(-0.9deg);
-	box-shadow: 0 10px 26px rgba(18, 28, 42, 0.2);
-}
-
-/* Main Cream Dotted Stitched Postcard */
-.ij-rain-postcard__card {
-	position: relative;
-	z-index: 2;
-	padding: 34px 36px 28px;
-	border-radius: 22px;
-	text-align: center;
-	background-color: var(--ij-pc-paper);
-	background-image:
-		radial-gradient(circle, rgba(164, 140, 108, 0.22) 1px, transparent 1.1px),
-		radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.72), transparent 65%);
-	background-size: 14px 14px, 100% 100%;
-	border: 1.5px solid var(--ij-pc-border);
-	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.85),
-		0 16px 38px rgba(18, 28, 42, 0.26);
-	overflow: visible;
-}
-
-.ij-rain-postcard__stitch {
-	position: absolute;
-	inset: 9px;
-	border-radius: 15px;
-	border: 1.5px dashed var(--ij-pc-stitch);
-	pointer-events: none;
-}
-
-/* Top-Center Blue Gingham Check Washi Tape */
-.ij-rain-postcard__tape {
-	position: absolute;
-	top: -17px;
-	left: 50%;
-	transform: translateX(-50%) rotate(-1.5deg);
-	width: 136px;
-	height: 30px;
-	z-index: 6;
-	background-color: #9cb9eb;
-	background-image:
-		repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.56) 0 10px, transparent 10px 20px),
-		repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.52) 0 10px, transparent 10px 20px),
-		repeating-linear-gradient(90deg, rgba(94, 134, 206, 0.34) 0 10px, transparent 10px 20px);
-	clip-path: polygon(
-		2% 4%, 98% 0%, 100% 24%, 97% 50%, 100% 78%, 97% 100%,
-		3% 98%, 0% 74%, 3% 48%, 0% 22%
-	);
-	box-shadow: 0 4px 10px rgba(24, 38, 62, 0.22);
-	pointer-events: none;
-}
-
-/* Top-Left Peeking Cute Sticker */
-.ij-rain-postcard__peek {
-	position: absolute;
-	left: 16px;
-	top: -46px;
-	width: 96px;
-	z-index: 7;
-	pointer-events: none;
-	filter:
-		drop-shadow(2px 0 0 #fffdf9)
-		drop-shadow(-2px 0 0 #fffdf9)
-		drop-shadow(0 2px 0 #fffdf9)
-		drop-shadow(0 -2px 0 #fffdf9)
-		drop-shadow(0 8px 14px rgba(18, 28, 42, 0.24));
-	transform: rotate(-5deg);
-}
-
-.ij-rain-postcard__peek img {
-	width: 100%;
-	height: auto;
-	display: block;
-}
-
-.ij-rain-postcard__peek-sparks {
-	position: absolute;
-	right: -18px;
-	top: 10px;
-	width: 28px;
-	height: 26px;
-}
-
-/* Top-Right Circular Postmark Cancellation Stamp */
-.ij-rain-postcard__postmark {
-	position: absolute;
-	right: 18px;
-	top: 14px;
-	width: 120px;
-	height: 62px;
-	color: #6b8dc5;
-	opacity: 0.72;
-	transform: rotate(3deg);
-	pointer-events: none;
-}
-
-/* Signature Line */
-.ij-rain-postcard__sig {
-	position: relative;
-	z-index: 3;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	margin-top: 4px;
-	margin-bottom: 2px;
-}
-
-.ij-rain-postcard__mini-avatar {
-	width: 34px;
-	height: 34px;
-	border-radius: 50%;
-	object-fit: cover;
-	border: 2px solid #fffdf8;
-	box-shadow: 0 3px 8px rgba(28, 42, 64, 0.16);
-}
-
-.ij-rain-postcard__sig-name {
-	position: relative;
-	font-size: 16px;
-	font-weight: 800;
-	font-style: italic;
-	letter-spacing: 0.04em;
-	color: var(--ij-pc-ink);
-	padding-bottom: 3px;
-}
-
-.ij-rain-postcard__sig-name::after {
-	content: "";
-	position: absolute;
-	left: -2px;
-	right: -4px;
-	bottom: 0;
-	height: 2px;
-	border-radius: 999px;
-	background: linear-gradient(90deg, var(--ij-pc-ink), rgba(90, 134, 198, 0.6));
-	transform: rotate(-3deg);
-}
-
-/* Expressive Display Title + Water Droplets + Brush Wave */
-.ij-rain-postcard__title-wrap {
-	position: relative;
-	z-index: 3;
-	display: inline-flex;
-	align-items: flex-end;
-	justify-content: center;
-	gap: 6px;
-	max-width: 100%;
-	margin-top: 2px;
-}
-
-.ij-rain-postcard__title {
 	margin: 0;
-	font-family: "LXGW WenKai Screen", "Yozai-Medium", "KaiTi", "STKaiti", "Songti SC", "Nunito", serif;
-	font-size: clamp(34px, 5.8vw, 54px);
-	font-weight: 900;
-	line-height: 1.14;
-	letter-spacing: 0.08em;
-	color: var(--ij-pc-ink);
-	text-shadow: 0 2px 0 rgba(255, 255, 255, 0.72);
+	z-index: 1;
+	filter: drop-shadow(0 14px 26px rgba(18, 26, 44, 0.34));
 }
 
-.ij-rain-postcard__drops {
-	width: 28px;
-	height: 36px;
-	flex: 0 0 auto;
-	margin-bottom: -4px;
-}
-
-.ij-rain-postcard__wave-brush {
+.ij-rain-postcard__art img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
 	display: block;
-	width: min(210px, 54%);
-	height: 15px;
-	margin: 0 auto 12px;
+	user-select: none;
+	pointer-events: none;
 }
 
-/* Subtitle Flanked by Hairline Rules */
-.ij-rain-postcard__subtitle {
-	position: relative;
+/* Subtle nocturnal warmth tint in dark mode so the cream paper stays harmonious */
+html.dark .ij-rain-postcard__art img {
+	filter: brightness(0.92) contrast(1.03);
+}
+
+/* Dynamic Handwritten Signature Aligned on the Peach Sticky Note (bottom-right) */
+.ij-rain-postcard__sticky-label {
+	position: absolute;
+	left: 76.2%;
+	top: 72.2%;
 	z-index: 3;
-	margin: 0 auto;
+	width: 12.6cqw;
+	transform: translate(-50%, -50%) rotate(7deg);
+	text-align: center;
+	font-family: "LXGW WenKai Screen", "Yozai-Medium", "KaiTi", cursive, serif;
+	font-size: 2.05cqw;
+	font-weight: 800;
+	line-height: 1.2;
+	color: #5b4030;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	pointer-events: none;
+}
+
+/* Subtitle Flanked by Hairline Rules in the Reserved Dotted-Paper Blank Area */
+.ij-rain-postcard__subtitle {
+	position: absolute;
+	left: 48.5%;
+	top: 58.2%;
+	z-index: 3;
+	margin: 0;
+	max-width: 66cqw;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
-	max-width: 92%;
-	font-size: clamp(13px, 1.9vw, 15.5px);
+	gap: 1.8cqw;
+	transform: translate(-50%, 0) rotate(-1.6deg);
+	font-size: 2.45cqw;
 	font-weight: 600;
-	letter-spacing: 0.08em;
+	line-height: 1.3;
+	letter-spacing: 0.08cqw;
 	color: var(--ij-pc-muted);
+	white-space: nowrap;
 }
 
 .ij-rain-postcard__rule {
-	flex: 0 0 22px;
-	height: 1.5px;
+	flex: 0 0 3.4cqw;
+	height: 1.2px;
 	border-radius: 999px;
-	background: #6f849e;
-	opacity: 0.75;
+	background: #6f809c;
+	opacity: 0.72;
 }
 
-/* 4-Column Sketchy Icon Navigation (exact rainzt.cn physics) */
+/* 4-Column Sketchy Icon Navigation (cqw scaled to postcard width) */
 .ij-rain-postcard__nav {
-	--step: 84px;
+	--step: 10.8cqw;
 	--pos: 0;
-	position: relative;
+	position: absolute;
+	left: 48.8%;
+	top: 66.8%;
 	z-index: 3;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	margin-top: 16px;
+	transform: translate(-50%, 0) rotate(-1.6deg);
 	isolation: isolate;
+	pointer-events: auto;
 }
 
 .ij-rain-postcard__nav::before {
@@ -284,9 +139,9 @@
 	z-index: -1;
 	inset: 0 auto 0 0;
 	width: var(--step);
-	border-radius: 14px;
+	border-radius: 1.8cqw;
 	opacity: 0;
-	background: radial-gradient(ellipse, rgba(132, 178, 232, 0.24), transparent 74%);
+	background: radial-gradient(ellipse, rgba(240, 166, 190, 0.34), transparent 74%);
 	transform: translateX(calc(var(--pos) * 100%));
 	transition: transform 0.42s var(--ij-pc-ease), opacity 0.24s ease;
 }
@@ -303,13 +158,14 @@
 	width: var(--step);
 	display: grid;
 	justify-items: center;
-	gap: 5px;
-	padding: 8px 4px;
-	border-radius: 12px;
+	gap: 0.65cqw;
+	padding: 0.85cqw 0;
+	border-radius: 1.4cqw;
 	color: var(--ij-pc-ink) !important;
-	font-size: 14px;
+	font-size: 2.38cqw;
 	font-weight: 700;
 	text-decoration: none;
+	white-space: nowrap;
 	transition: color 0.24s ease, transform 0.35s var(--ij-pc-settle);
 }
 
@@ -319,13 +175,13 @@
 	left: 0;
 	top: 22%;
 	width: 1px;
-	height: 56%;
-	background: linear-gradient(transparent, rgba(51, 77, 105, 0.42), transparent);
+	height: 54%;
+	background: linear-gradient(transparent, rgba(72, 86, 114, 0.38), transparent);
 }
 
 .ij-rain-postcard__nav svg {
-	width: 22px;
-	height: 22px;
+	width: 3.4cqw;
+	height: 3.4cqw;
 	transform-origin: 50% 80%;
 	transition: transform 0.52s var(--ij-pc-settle);
 }
@@ -338,26 +194,26 @@
 .ij-rain-postcard__nav a span::after {
 	content: "";
 	position: absolute;
-	inset: auto -10% -3px;
+	inset: auto -10% -0.35cqw;
 	height: 36%;
 	z-index: -1;
 	border-radius: 55% 32% 65% 35%;
-	background: rgba(124, 174, 232, 0.38);
+	background: rgba(130, 213, 187, 0.48);
 	transform: rotate(-3deg) scaleX(0);
 	transform-origin: left;
 	transition: transform 0.3s var(--ij-pc-ease);
 }
 
 .ij-rain-postcard__nav a:is(:hover, :focus-visible) {
-	color: #275b98 !important;
+	color: #2f5b8f !important;
 }
 
 .ij-rain-postcard__nav a:is(:hover, :focus-visible) svg {
-	transform: translateY(-4px) rotate(-9deg) scale(1.18);
+	transform: translateY(-0.65cqw) rotate(-9deg) scale(1.18);
 }
 
 .ij-rain-postcard__nav a:is(:hover, :focus-visible) span {
-	transform: translateY(-1px);
+	transform: translateY(-0.15cqw);
 }
 
 .ij-rain-postcard__nav a:is(:hover, :focus-visible) span::after {
@@ -368,96 +224,33 @@
 	transform: scale(0.92);
 }
 
-/* Corner Botanical Accents */
-.ij-rain-postcard__hydrangea {
-	position: absolute;
-	left: -8px;
-	bottom: 6px;
-	width: 114px;
-	height: 108px;
-	z-index: 2;
-	pointer-events: none;
-}
-
-.ij-rain-postcard__sprig {
-	position: absolute;
-	right: 36px;
-	bottom: 54px;
-	width: 72px;
-	height: 76px;
-	z-index: 2;
-	pointer-events: none;
-}
-
-/* Bottom-Right Tilted Butter-Yellow Sticky Note */
-.ij-rain-postcard__note {
-	position: absolute;
-	right: -12px;
-	bottom: -14px;
-	z-index: 6;
-	min-width: 112px;
-	max-width: 152px;
-	padding: 15px 14px 10px;
-	background: linear-gradient(155deg, #fff4ad 0%, #f9e686 100%);
-	color: #362e1e;
-	border-radius: 4px 6px 5px 4px;
-	box-shadow: 0 8px 18px rgba(20, 28, 42, 0.24);
-	transform: rotate(-8deg);
-	text-align: center;
-	pointer-events: none;
-}
-
-.ij-rain-postcard__note-tape {
-	position: absolute;
-	top: -8px;
-	left: 50%;
-	transform: translateX(-50%) rotate(2deg);
-	width: 34px;
-	height: 14px;
-	background: rgba(164, 198, 146, 0.72);
-	border-radius: 2px;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-.ij-rain-postcard__note-text {
-	display: block;
-	font-family: "LXGW WenKai Screen", "Yozai-Medium", "KaiTi", cursive, serif;
-	font-size: 14.5px;
-	font-weight: 800;
-	line-height: 1.3;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.ij-rain-postcard__note-sprout {
-	display: block;
-	width: 36px;
-	height: 14px;
-	margin: 2px 0 0 auto;
-}
-
 /* ============================================================
- * 5 Live Stitched Swallowtail Fabric Bookmarks (rainzt.cn craft)
+ * 5 Live Stitched Swallowtail Fabric Bookmarks (Hanging at Bottom)
  * ============================================================ */
 .ij-rain-ribbons {
-	position: relative;
-	z-index: 1;
+	position: absolute;
+	left: 50%;
+	top: 88.2%;
+	z-index: 0;
 	display: flex;
 	align-items: flex-start;
 	justify-content: center;
-	gap: 10px;
-	margin-top: -18px;
-	transform: rotate(-0.8deg);
+	gap: 1.55cqw;
+	transform: translateX(-50%) rotate(-1.5deg);
+	white-space: nowrap;
 	pointer-events: auto;
 }
 
+.ij-rain-postcard:has(.ij-rain-ribbon:is(:hover, :focus-visible, :active)) {
+	z-index: 8;
+}
+
 .ij-rain-ribbon {
-	--pull: 26px;
+	--pull: 6.4cqw;
 	position: relative;
 	display: block;
-	width: 50px;
-	height: calc(82px + var(--drop, 0px));
+	width: 7.9cqw;
+	height: calc(13cqw + var(--drop, 0cqw));
 	padding: 0;
 	border: none;
 	background: transparent;
@@ -471,7 +264,7 @@
 @keyframes ij-rb-fall {
 	0% {
 		opacity: 0;
-		transform: translateY(-56%) rotate(-6deg);
+		transform: translateY(-58%) rotate(-6deg);
 	}
 	60% {
 		opacity: 1;
@@ -483,12 +276,18 @@
 	}
 }
 
+.ij-rain-ribbon::after {
+	content: "";
+	position: absolute;
+	inset: 0 -0.6cqw -0.4cqw;
+}
+
 .ij-rain-ribbon::before {
 	content: "";
 	position: absolute;
 	inset: 0 0 auto;
-	height: 22px;
-	background: linear-gradient(rgba(48, 28, 32, 0.45) 12%, rgba(34, 20, 18, 0.2) 48%, transparent);
+	height: 3.6cqw;
+	background: linear-gradient(rgba(48, 28, 32, 0.48) 14%, rgba(34, 20, 18, 0.22) 48%, transparent);
 	mix-blend-mode: multiply;
 	z-index: 1;
 	rotate: var(--tilt, 0deg);
@@ -505,7 +304,7 @@
 	color: var(--accent);
 	transform-origin: 50% 42%;
 	rotate: var(--tilt, 0deg);
-	transition: translate 0.52s var(--ij-pc-settle), rotate 0.52s var(--ij-pc-settle);
+	transition: translate 0.54s var(--ij-pc-settle), rotate 0.54s var(--ij-pc-settle);
 	pointer-events: none;
 }
 
@@ -514,12 +313,37 @@
 	width: 100%;
 	height: 100%;
 	overflow: visible;
-	filter: drop-shadow(1px 3px 3px rgba(20, 34, 54, 0.34));
+	filter: drop-shadow(0.16cqw 0.4cqw 0.26cqw rgba(20, 34, 54, 0.36));
 }
 
 .ij-rain-ribbon__embroidery {
 	filter: drop-shadow(0 1.4px 0 var(--thread));
 	transition: opacity 0.22s ease;
+}
+
+/* Peeking Original Eysnter Chibi Doll inside the Pulled Ribbon */
+.ij-rain-ribbon__peek {
+	position: absolute;
+	left: 4%;
+	width: 92%;
+	aspect-ratio: 1;
+	top: 15.5%;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 0 0 34% 34%;
+	transform-origin: center bottom;
+	opacity: 0;
+	transform: translateY(-16%) scale(0.7);
+	transition: opacity 0.2s ease, transform 0.26s ease, rotate 0.4s var(--ij-pc-settle);
+}
+
+.ij-rain-ribbon__peek img {
+	width: 112%;
+	height: 112%;
+	object-fit: cover;
+	object-position: center top;
+	display: block;
 }
 
 .ij-rain-ribbon__seal {
@@ -546,7 +370,7 @@
 	top: 79.8%;
 	left: 50%;
 	transform: translate(-50%, -40%) scale(0.8);
-	font-size: 10.5px;
+	font-size: 1.88cqw;
 	font-weight: 800;
 	line-height: 1;
 	color: var(--accent);
@@ -560,65 +384,73 @@
 	z-index: 3;
 }
 
+.ij-rain-ribbon:is(:hover, :focus-visible, :active)::after {
+	bottom: calc(-1 * var(--pull) - 1cqw);
+}
+
 .ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__tail {
 	translate: 0 var(--pull);
 	rotate: 0deg;
 }
 
+.ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__peek {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.16s 0.03s, transform 0.56s var(--ij-pc-settle) 0.04s, rotate 0.4s var(--ij-pc-settle);
+}
+
 .ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__word {
 	opacity: 1;
 	transform: translate(-50%, -50%) scale(1);
-	transition-delay: 70ms;
+	transition-delay: 75ms;
 }
 
 .ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__embroidery {
 	opacity: 0;
 }
 
-/* Neighbor sway physics when hovering a bookmark */
 .ij-rain-ribbon:has(+ .ij-rain-ribbon:is(:hover, :focus-visible)) {
-	rotate: 3deg;
-	translate: 0 3px;
+	rotate: 2.8deg;
+	translate: 0 0.5cqw;
 }
 
 .ij-rain-ribbon:is(:hover, :focus-visible) + .ij-rain-ribbon {
-	rotate: -3deg;
-	translate: 0 3px;
+	rotate: -2.8deg;
+	translate: 0 0.5cqw;
 }
 
-/* Press heart/star burst */
 .ij-rain-ribbon__burst {
 	position: absolute;
 	left: 50%;
-	bottom: -10px;
+	bottom: -2cqw;
 	pointer-events: none;
 }
 
 .ij-rain-ribbon__burst i {
 	position: absolute;
 	font-style: normal;
-	font-size: 14px;
+	font-size: 2.3cqw;
 	font-weight: 700;
 	color: #fff6c2;
 	text-shadow: 0 0 4px var(--accent);
 	opacity: 0;
-	translate: -24px -26px;
+	translate: -6.4cqw -6.8cqw;
 	rotate: 36deg;
 	transition: opacity 0.6s ease, translate 0.65s ease, rotate 0.65s ease;
 }
 
 .ij-rain-ribbon__burst i:nth-child(2) {
-	translate: 18px -32px;
+	translate: 4.6cqw -8.6cqw;
 	color: #ffffff;
 }
 
 .ij-rain-ribbon__burst i:nth-child(3) {
-	translate: 22px -12px;
-	font-size: 11px;
+	translate: 5.4cqw -3cqw;
+	font-size: 1.65cqw;
 }
 
 .ij-rain-ribbon:active .ij-rain-ribbon__tail {
-	translate: 0 calc(var(--pull) + 5px);
+	translate: 0 calc(var(--pull) + 0.9cqw);
 	transition-duration: 0.12s;
 }
 
@@ -626,95 +458,44 @@
 	scale: 0.88;
 }
 
+.ij-rain-ribbon:active .ij-rain-ribbon__peek {
+	rotate: -8deg;
+}
+
 .ij-rain-ribbon:active .ij-rain-ribbon__burst i {
 	opacity: 1;
-	translate: 0 -8px;
+	translate: 0 -2cqw;
 	rotate: 0deg;
 	transition: none;
 }
 
-/* Dark Mode Harmony */
-html.dark .ij-rain-postcard {
-	--ij-pc-ink: #eef2f7;
-	--ij-pc-muted: #b6c5d6;
-	--ij-pc-paper: #27303b;
-	--ij-pc-border: #4d5c6e;
-	--ij-pc-stitch: rgba(212, 193, 158, 0.45);
-}
-
-html.dark .ij-rain-postcard__sheet--back {
-	background: #1d242d;
-	border-color: #394656;
-}
-
-html.dark .ij-rain-postcard__sheet--mid {
-	background: #222a34;
-	border-color: #425163;
-}
-
-html.dark .ij-rain-postcard__card {
-	background-image:
-		radial-gradient(circle, rgba(210, 224, 240, 0.11) 1px, transparent 1.1px),
-		radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06), transparent 65%);
-}
-
-html.dark .ij-rain-postcard__title {
-	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-}
-
-html.dark .ij-rain-postcard__nav a:is(:hover, :focus-visible) {
-	color: #93c5fd !important;
-}
-
-html.dark .ij-rain-postcard__note {
-	background: linear-gradient(155deg, #e5d285 0%, #cfb765 100%);
-	color: #241e12;
-}
-
-@media (max-width: 640px) {
-	.ij-rain-postcard__card {
-		padding: 30px 18px 24px;
+@media (max-aspect-ratio: 4/5) {
+	.ij-rain-postcard {
+		width: min(96vw, 560px);
 	}
-	.ij-rain-postcard__peek {
-		width: 72px;
-		top: -34px;
-		left: 10px;
-	}
-	.ij-rain-postcard__postmark {
-		width: 84px;
-		height: 44px;
-		right: 10px;
-		top: 10px;
-	}
-	.ij-rain-postcard__hydrangea {
-		width: 78px;
-		height: 74px;
-		opacity: 0.72;
-	}
-	.ij-rain-postcard__sprig {
-		display: none;
-	}
-	.ij-rain-postcard__note {
-		right: -4px;
-		bottom: -16px;
-		min-width: 90px;
-		padding: 11px 10px 7px;
-	}
-	.ij-rain-postcard__note-text {
-		font-size: 12.5px;
+	.ij-rain-postcard__subtitle {
+		font-size: 2.95cqw;
 	}
 	.ij-rain-postcard__nav {
-		--step: 68px;
+		--step: 11.4cqw;
 	}
 	.ij-rain-postcard__nav a {
-		font-size: 12.5px;
+		font-size: 2.85cqw;
+	}
+	.ij-rain-postcard__nav svg {
+		width: 4.1cqw;
+		height: 4.1cqw;
 	}
 	.ij-rain-ribbons {
-		gap: 7px;
+		gap: 1.1cqw;
 	}
 	.ij-rain-ribbon {
-		width: 44px;
-		height: calc(74px + var(--drop, 0px));
+		width: 9.4cqw;
+		height: calc(15.2cqw + var(--drop, 0cqw));
+		--pull: 7.8cqw;
+	}
+	.ij-rain-ribbon__word {
+		font-size: 2.4cqw;
 	}
 }
 
@@ -744,7 +525,7 @@ html.dark .ij-rain-postcard__note {
 	left: 38%;
 	width: 24%;
 	height: 5px;
-	background: repeating-linear-gradient(90deg, #8eb0e6 0 3px, #fff 3px 6px);
+	background: repeating-linear-gradient(90deg, #8ec9b9 0 3px, #fff 3px 6px);
 	border-radius: 1px;
 }
 
