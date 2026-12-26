@@ -52,6 +52,19 @@
 .ij-friend-card-link {display:block;text-decoration:none!important;color:inherit;min-width:0;}
 .ij-friend-entry.ij-post-card { background-color:var(--ij-paper,#f8f5eb); }
 .ij-friend-entry-inner {display:flex;flex-direction:column;gap:9px;}
+.ij-friend-stamp {
+	display:grid;
+	flex:none;
+	padding:7px;
+	background:var(--ij-paper-warm);
+	outline:1px dashed var(--ij-border-strong);
+	outline-offset:-4px;
+	mask:
+		linear-gradient(currentColor 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat,
+		radial-gradient(circle,transparent 1.6px,currentColor 1.9px) -3px -3px / 6px 6px;
+}
+.ij-friend-entry .ij-friend-entry-inner {flex:1;min-width:0;}
+.ij-friend-entry .ij-friend-entry-footer {margin-top:auto;}
 .ij-friend-entry-head{display:flex;align-items:center;gap:10px;min-width:0;}
 .ij-friend-entry-id{display:grid;flex:1;min-width:0;gap:3px;}
 .ij-friend-entry-id strong{color:var(--ij-ink-strong);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:750;font-size:15px;}

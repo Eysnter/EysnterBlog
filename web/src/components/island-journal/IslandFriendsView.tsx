@@ -313,7 +313,9 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
                               data-center-card="friends-card" data-center-card-instance={friend.centerCardInstance}>
                                 <div className="ij-friend-entry-inner">
                                     <div className="ij-friend-entry-head">
-                                        <Avatar size={50} src={friend.avatar||undefined} alt={friend.name}>{friend.name.slice(0,1)}</Avatar>
+                                        <span className="ij-friend-stamp" aria-hidden="true">
+                                            <Avatar size={44} src={friend.avatar||undefined} alt="">{friend.name.slice(0,1)}</Avatar>
+                                        </span>
                                         <div className="ij-friend-entry-id">
                                             <strong>{friend.name}</strong>
                                             <small>{friend.url.replace(/^https?:\/\//,"")}</small>
