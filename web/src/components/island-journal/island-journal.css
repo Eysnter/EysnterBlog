@@ -1552,6 +1552,12 @@ html[data-site-theme="island-journal"].dark .ij-social-btn { color:color-mix(in 
 /* ============================================================
  * NookPhone App Grid (Inside Drawer)
  * ============================================================ */
+html[data-site-theme="island-journal"].dark .ij-nook-drawer > [class*="animal-header-"] {
+	background: var(--ij-paper);
+	color: var(--ij-ink);
+	border-color: var(--ij-border);
+}
+
 .ij-nook-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1572,6 +1578,21 @@ html[data-site-theme="island-journal"].dark .ij-social-btn { color:color-mix(in 
 	font-weight: 800;
 	color: var(--ij-ink-strong);
 	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.ij-nook-app[aria-current="page"] {
+	background: var(--ij-mint-soft);
+	border-color: var(--ij-mint);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.ij-nook-app:focus-visible {
+	outline: 2px solid var(--ij-ink);
+	outline-offset: 2px;
+}
+@media (max-width: 480px) {
+	.ij-nook-grid { gap: 8px; }
+	.ij-nook-app { padding: 8px 4px; gap: 4px; }
 }
 
 .ij-nook-app:hover {

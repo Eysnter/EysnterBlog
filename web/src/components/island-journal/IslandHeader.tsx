@@ -281,6 +281,8 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						<button
 							type="button"
 							className="ij-icon-pill"
+							aria-haspopup="dialog"
+							aria-expanded={drawerOpen}
 							aria-label={t("打开岛屿便携导航")}
 							title={t("岛屿便携导航")}
 							onClick={() => setDrawerOpen(true)}
@@ -373,6 +375,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 
 			{mounted && (
 			<Drawer
+				className="ij-nook-drawer"
 				open={drawerOpen}
 				placement="right"
 				width={360}
@@ -397,6 +400,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 								href={app.url}
 								data-no-swup={isStandaloneChatHref(app.url)?"true":undefined}
 								className="ij-nook-app"
+								aria-current={isPathActive(app.url) ? "page" : undefined}
 								onClick={(event) => followMenuLink(event, () => setDrawerOpen(false))}
 							>
 								<span
