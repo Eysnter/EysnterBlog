@@ -48,7 +48,7 @@ export function IslandArticleCard({ post, index, instanceId, settings = DEFAULT_
   );
 
   return (
-    <Card pattern={CARD_PATTERNS[index % CARD_PATTERNS.length]} hoverable
+    <Card pattern={native ? CARD_PATTERNS[index % CARD_PATTERNS.length] : "default"} hoverable
       className={`ij-post-card ij-post-card--meta-${metaStyle} ij-post-card--density-${settings.postCardDensity}` + (post.image ? " ij-post-card--has-cover" : "")}
       style={islandArticleCardVariables(settings) as CSSProperties}
       data-center-card="home-post-card" data-center-card-instance={instanceId}
@@ -79,7 +79,7 @@ export function IslandArticleCard({ post, index, instanceId, settings = DEFAULT_
       {(tags.length > 0 || (native && stats) || (bottom && hasMetadata)) && (
         <div className={"ij-post-footer" + (bottom ? " ij-post-footer--bottom" : "")}>
           {tags.length > 0 && <div className="ij-post-chips">{tags.map((tag,tIdx)=>
-            <a key={tag} href={`/tags/?tag=${encodeURIComponent(tag)}`}><Tag size="small" variant="outlined" color={TAG_COLORS[(index+tIdx)%TAG_COLORS.length]}>#{tag}</Tag></a>
+            <a key={tag} href={`/tags/?tag=${encodeURIComponent(tag)}`}>{native ? <Tag size="small" variant="outlined" color={TAG_COLORS[(index+tIdx)%TAG_COLORS.length]}>#{tag}</Tag> : `#${tag}`}</a>
           )}</div>}
           {native && readDetails && <span className="ij-post-stats">{readDetails}</span>}
           {bottom && compactDetails}
