@@ -1,0 +1,56 @@
+.ij-archive-rows {
+	container-type: inline-size;
+	margin: 0;
+	padding: 0 0 0 6px;
+	list-style: none;
+}
+.ij-archive-rows li {
+	position: relative;
+	padding-inline-start: 14px;
+	border-inline-start: 1px solid var(--ij-border);
+}
+.ij-archive-rows li::before {
+	content: "";
+	position: absolute;
+	inset: 20px auto auto -5px;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--ij-mint);
+	box-shadow: 0 0 0 3px var(--ij-paper);
+}
+.ij-archive-rows a {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 6px 12px;
+	padding: 12px 8px;
+	border-bottom: 1px dashed var(--ij-border);
+	color: var(--ij-ink-strong);
+	overflow-wrap: anywhere;
+}
+.ij-archive-rows a:is(:hover, :focus-visible) {
+	background: var(--ij-paper);
+}
+.ij-archive-rows time {
+	font-variant-numeric: tabular-nums;
+	font-size: 13px;
+	color: var(--ij-ink-soft);
+}
+.ij-archive-rows strong {
+	font-size: 15px;
+	line-height: 1.6;
+	justify-self: start;
+}
+.ij-archive-rows a > span {
+	max-width: 12ch;
+	padding: 3px 8px;
+	border-radius: 12px;
+	color: var(--ij-ink);
+	background: var(--ij-mint-soft);
+	font-size: 12px;
+}
+@container (max-width: 460px) {
+	.ij-archive-rows a { grid-template-columns: 1fr auto; }
+	.ij-archive-rows strong { grid-column: 1 / -1; grid-row: 2; }
+}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Card, Input, NoData, Tabs, Tag, Title } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import "./island-archive.css";
 
 export interface IslandArchivePost {
 	slug: string;
@@ -102,46 +103,24 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 		return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
 	}, [filteredPosts]);
 
-	const renderPostRows = (list: IslandArchivePost[]) => {
+	const renderPostRows = (list: IslandArchivePost[], byYear = false) => {
 		if (list.length === 0) {
 			return <NoData variant="search" size="small" title="没有符合条件的手账文章" />;
 		}
 		return (
-			<div style={{ display: "grid", gap: 8 }}>
+			<ol className="ij-archive-rows">
 				{list.map((p) => (
-					<a
-						key={p.slug}
-						href={p.url}
-						style={{
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "space-between",
-							gap: 12,
-							padding: "10px 14px",
-							borderRadius: 16,
-							border: "1.5px solid var(--ij-border)",
-							background: "var(--ij-paper)",
-							transition: "transform 0.16s ease, border-color 0.16s ease",
-						}}
-					>
-						<div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-							<span style={{ fontSize: 12, fontWeight: 800, color: "var(--ij-mint)", fontVariantNumeric: "tabular-nums" }}>
-								{(p.published || "").slice(5, 10) || p.published}
-							</span>
-							<strong style={{ fontSize: 14.5, color: "var(--ij-ink-strong)" }} className="ij-marker-link">
-								{p.title}
-							</strong>
-						</div>
-						<div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-							{p.category && (
-								<Tag size="small" variant="soft" color="app-teal">
-									{p.category}
-								</Tag>
-							)}
-						</div>
-					</a>
+					<li key={p.slug}>
+						<a href={p.url}>
+							<time dateTime={p.published || undefined}>
+								{(byYear ? p.published?.slice(5, 10) : p.published?.slice(0, 10)) || p.published || "—"}
+							</time>
+							<strong className="ij-marker-link">{p.title}</strong>
+							{p.category && <span>{p.category}</span>}
+						</a>
+					</li>
 				))}
-			</div>
+			</ol>
 		);
 	};
 
@@ -169,7 +148,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 										{list.length} 篇
 									</Tag>
 								</div>
-								{renderPostRows(list)}
+								{renderPostRows(list, true)}
 							</Card>
 						))
 					)}
