@@ -90,7 +90,7 @@ export function IslandStatsWidget({ title, t, language, stats }: { title?: strin
    {key:"words",value:stats.words,label:"累计字数",icon:"feather",href:"/dashboard/",accent:"amber"},
    {key:"tags",value:stats.tags,label:"手账标签",icon:"tags",href:"/tags/",accent:"rose"}
  ];
- return <Card pattern="app-yellow" className="ij-widget-card ij-journal-stats">
+ return <Card pattern="default" className="ij-widget-card ij-journal-stats">
    <div className="ij-widget-head">
      <span className="ij-widget-head-title"><IslandIcon name="sunflower" size={18}/><span>{title||t("海岛日志统计")}</span></span>
      <a href="/dashboard/" className="ij-journal-stats-link">{t("仪表盘")} <span aria-hidden="true">›</span></a>
