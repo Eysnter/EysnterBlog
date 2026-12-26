@@ -24,7 +24,8 @@ export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope
 
 export type SiteThemeId = "shirone" | "island-journal";
 export type IslandAccentId = "mint" | "peach" | "amber" | "matcha" | "lavender";
-export type IslandPaperPattern = "dots" | "grid" | "sprinkles" | "plain";
+export type IslandPaperPattern = "dots" | "grid" | "grain" | "lined" | "cross" | "sprinkles" | "plain";
+export type IslandWallpaperStyle = "aemeath-hero" | "journal-hero" | "banner-waves" | "glass-overlay" | "none";
 export type IslandCardPatternMode = "colorful" | "cream" | "dashed";
 export type IslandCursorStyle = "system" | "island-default" | "island-raindrop";
 export type IslandChartTooltipMode = "docked" | "floating" | "corner" | "smart";
@@ -32,6 +33,13 @@ export type IslandChartTooltipMode = "docked" | "floating" | "corner" | "smart";
 export interface IslandThemeSettings {
 	accent: IslandAccentId;
 	paperPattern: IslandPaperPattern;
+	wallpaperStyle: IslandWallpaperStyle;
+	wallpaperWaves: boolean;
+	wallpaperStickers: boolean;
+	wallpaperScrollZoom: boolean;
+	wallpaperDim: number;
+	wallpaperGlassBlur: number;
+	wallpaperGlassOpacity: number;
 	cardPatternMode: IslandCardPatternMode;
 	showWashiTape: boolean;
 	showTornEdge: boolean;
@@ -40,6 +48,7 @@ export interface IslandThemeSettings {
 	showHomeCarousel: boolean;
 	collapseEmptySidebars: boolean;
 	cursor: IslandCursorStyle;
+	profileCardStyle: ProfileCardStyle;
 	chartTooltipMode: IslandChartTooltipMode;
 }
 
@@ -308,6 +317,13 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 	island: {
 		accent: "mint",
 		paperPattern: "dots",
+		wallpaperStyle: "aemeath-hero",
+		wallpaperWaves: true,
+		wallpaperStickers: true,
+		wallpaperScrollZoom: true,
+		wallpaperDim: 0.24,
+		wallpaperGlassBlur: 12,
+		wallpaperGlassOpacity: 0.82,
 		cardPatternMode: "colorful",
 		showWashiTape: true,
 		showTornEdge: true,
@@ -315,7 +331,8 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showHudClock: true,
 		showHomeCarousel: true,
 		collapseEmptySidebars: false,
-		cursor: "system",
+		cursor: "island-default",
+		profileCardStyle: "witchcat",
 		chartTooltipMode: "docked",
 	},
 	banner: {
@@ -604,9 +621,18 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			accent: (["mint", "peach", "amber", "matcha", "lavender"].includes(asStr(isl.accent))
 				? asStr(isl.accent)
 				: DEFAULT_APPEARANCE.island.accent) as IslandAccentId,
-			paperPattern: (["dots", "grid", "sprinkles", "plain"].includes(asStr(isl.paperPattern))
+			paperPattern: (["dots", "grid", "grain", "lined", "cross", "sprinkles", "plain"].includes(asStr(isl.paperPattern))
 				? asStr(isl.paperPattern)
 				: DEFAULT_APPEARANCE.island.paperPattern) as IslandPaperPattern,
+			wallpaperStyle: (["aemeath-hero", "journal-hero", "banner-waves", "glass-overlay", "none"].includes(asStr(isl.wallpaperStyle))
+				? asStr(isl.wallpaperStyle)
+				: DEFAULT_APPEARANCE.island.wallpaperStyle) as IslandWallpaperStyle,
+			wallpaperWaves: asBool(isl.wallpaperWaves, DEFAULT_APPEARANCE.island.wallpaperWaves),
+			wallpaperStickers: asBool(isl.wallpaperStickers, DEFAULT_APPEARANCE.island.wallpaperStickers),
+			wallpaperScrollZoom: asBool(isl.wallpaperScrollZoom, DEFAULT_APPEARANCE.island.wallpaperScrollZoom),
+			wallpaperDim: clamp(isl.wallpaperDim, 0, 0.72, DEFAULT_APPEARANCE.island.wallpaperDim),
+			wallpaperGlassBlur: Math.round(clamp(isl.wallpaperGlassBlur, 0, 28, DEFAULT_APPEARANCE.island.wallpaperGlassBlur)),
+			wallpaperGlassOpacity: clamp(isl.wallpaperGlassOpacity, 0.35, 0.96, DEFAULT_APPEARANCE.island.wallpaperGlassOpacity),
 			cardPatternMode: (["colorful", "cream", "dashed"].includes(asStr(isl.cardPatternMode))
 				? asStr(isl.cardPatternMode)
 				: DEFAULT_APPEARANCE.island.cardPatternMode) as IslandCardPatternMode,
@@ -619,6 +645,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
 				? asStr(isl.cursor)
 				: DEFAULT_APPEARANCE.island.cursor) as IslandCursorStyle,
+			profileCardStyle: (["shirone", "reference", "witchcat", "minimal"].includes(asStr(isl.profileCardStyle)) ? asStr(isl.profileCardStyle) : DEFAULT_APPEARANCE.island.profileCardStyle) as ProfileCardStyle,
 			chartTooltipMode: (["docked", "floating", "corner", "smart"].includes(asStr(isl.chartTooltipMode))
 				? asStr(isl.chartTooltipMode)
 				: DEFAULT_APPEARANCE.island.chartTooltipMode) as IslandChartTooltipMode,

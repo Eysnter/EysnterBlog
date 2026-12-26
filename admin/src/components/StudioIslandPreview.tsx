@@ -6,6 +6,7 @@ import {
   type IslandCursorStyle,
   type IslandPaperPattern,
   type IslandThemeSettings,
+  type IslandWallpaperStyle,
 } from '../pages/Appearance';
 const ACCENT_ITEMS: { id: IslandAccentId; name: string; swatch: string }[] = [
   { id: 'mint', name: '薄荷青', swatch: '#19c8b9' },
@@ -62,10 +63,24 @@ export function StudioIslandInspector({
       </div>
 
       <label className="ws-field">
+        海岛壁纸样式
+        <select value={cur.wallpaperStyle || 'aemeath-hero'} onChange={(e) => patch({ wallpaperStyle: e.target.value as IslandWallpaperStyle })}>
+          <option value="aemeath-hero">Aemeath 全屏波浪扉页</option>
+          <option value="journal-hero">手账风滚出虚化扉页</option>
+          <option value="banner-waves">Aemeath 顶部横幅波浪</option>
+          <option value="glass-overlay">Aemeath 全屏毛玻璃漫透</option>
+          <option value="none">纯手账底纸（无照片壁纸）</option>
+        </select>
+      </label>
+
+      <label className="ws-field">
         手账底纸纹理
         <select value={cur.paperPattern} onChange={(e) => patch({ paperPattern: e.target.value as IslandPaperPattern })}>
           <option value="dots">点阵手账纸</option>
-          <option value="grid">方格笔记本</option>
+          <option value="grid">方格笔记本（手帐风）</option>
+          <option value="grain">原纸细纹（手帐风）</option>
+          <option value="lined">信纸横线（手帐风）</option>
+          <option value="cross">手账十字格（手帐风）</option>
           <option value="sprinkles">彩色糖屑</option>
           <option value="plain">纯净暖白</option>
         </select>

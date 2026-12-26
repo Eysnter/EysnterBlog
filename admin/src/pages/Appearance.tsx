@@ -127,7 +127,8 @@ interface SidebarWidgetConfig {
 }
 
 export type IslandAccentId = 'mint' | 'peach' | 'amber' | 'matcha' | 'lavender';
-export type IslandPaperPattern = 'dots' | 'grid' | 'sprinkles' | 'plain';
+export type IslandPaperPattern = 'dots' | 'grid' | 'grain' | 'lined' | 'cross' | 'sprinkles' | 'plain';
+export type IslandWallpaperStyle = 'aemeath-hero' | 'journal-hero' | 'banner-waves' | 'glass-overlay' | 'none';
 export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
 export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
 export type IslandChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
@@ -135,6 +136,13 @@ export type IslandChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
 export interface IslandThemeSettings {
   accent: IslandAccentId;
   paperPattern: IslandPaperPattern;
+  wallpaperStyle: IslandWallpaperStyle;
+  wallpaperWaves: boolean;
+  wallpaperStickers: boolean;
+  wallpaperScrollZoom: boolean;
+  wallpaperDim: number;
+  wallpaperGlassBlur: number;
+  wallpaperGlassOpacity: number;
   cardPatternMode: IslandCardPatternMode;
   showWashiTape: boolean;
   showTornEdge: boolean;
@@ -143,12 +151,20 @@ export interface IslandThemeSettings {
   showHomeCarousel: boolean;
   collapseEmptySidebars: boolean;
   cursor: IslandCursorStyle;
+  profileCardStyle: ProfileCardStyle;
   chartTooltipMode: IslandChartTooltipMode;
 }
 
 export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   accent: 'mint',
   paperPattern: 'dots',
+  wallpaperStyle: 'aemeath-hero',
+  wallpaperWaves: true,
+  wallpaperStickers: true,
+  wallpaperScrollZoom: true,
+  wallpaperDim: 0.24,
+  wallpaperGlassBlur: 12,
+  wallpaperGlassOpacity: 0.82,
   cardPatternMode: 'colorful',
   showWashiTape: true,
   showTornEdge: true,
@@ -156,7 +172,8 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   showHudClock: true,
   showHomeCarousel: true,
   collapseEmptySidebars: false,
-  cursor: 'system',
+  cursor: 'island-default',
+  profileCardStyle: 'witchcat',
   chartTooltipMode: 'docked',
 };
 
@@ -626,6 +643,13 @@ const PROFILE_CARD_STYLE_OPTIONS: { value: ProfileCardStyle; label: string; desc
   { value: 'reference', label: '统计大图卡', desc: '全宽头像 + 方圆角社交钮 + 底部统计行' },
   { value: 'witchcat', label: '圆形头像卡', desc: '居中渐变环圆头像 + 柔和社交小钮' },
   { value: 'minimal', label: '极简横向卡', desc: '左头像右简介，节省侧栏高度' },
+];
+
+const ISLAND_PROFILE_CARD_STYLE_OPTIONS: { value: ProfileCardStyle; label: string; desc: string }[] = [
+  { value: 'shirone', label: '标准大图卡', desc: '手账相框、方形大头像和社交贴纸' },
+  { value: 'reference', label: '统计大图卡', desc: '宽幅手账相框和文章、标签、运行天数' },
+  { value: 'witchcat', label: '圆形头像卡', desc: '原海岛圆头像、文章与运行徽章' },
+  { value: 'minimal', label: '极简横向卡', desc: '圆头像左侧、简介右侧、社交贴纸下方' },
 ];
 
 const TAG_CHIP_STYLE_OPTIONS: { value: TagChipStyle; label: string; desc: string }[] = [
@@ -1107,7 +1131,8 @@ function SwitchRow({
 }
 
 
-type WidgetTarget = { id: PageWidgetId; col: 'left' | 'right'; scope: PageWidgetScope };
+type SiteThemeId = "shirone" | "island-journal";
+type WidgetTarget = { id: PageWidgetId; col: 'left' | 'right'; scope: PageWidgetScope; theme?: SiteThemeId };
 function TocFields({settings,setSettings}: {settings: AppearanceSettings; setSettings: React.Dispatch<React.SetStateAction<AppearanceSettings>>}) {
   return <>
             <div className="appearance-field">
@@ -1337,6 +1362,12 @@ function TocFields({settings,setSettings}: {settings: AppearanceSettings; setSet
             </div></>;
 }
 
+function ProfileCardStyleFields({settings,setSettings,theme,compact=false}:{settings:AppearanceSettings;setSettings:React.Dispatch<React.SetStateAction<AppearanceSettings>>;theme:SiteThemeId;compact?:boolean}) {
+  const island=theme==='island-journal';
+  const options=island?ISLAND_PROFILE_CARD_STYLE_OPTIONS:PROFILE_CARD_STYLE_OPTIONS;
+  return <><StyleChoices compact={compact} kind={island?'island-profile':'profile'} label={island?'海岛资料卡样式':'侧边栏个人资料卡样式'} options={options} value={island?settings.island.profileCardStyle:settings.sidebar.profileCardStyle} onChange={v=>setSettings(p=>island?({...p,island:{...p.island,profileCardStyle:v}}):({...p,sidebar:{...p.sidebar,profileCardStyle:v}}))}/><InspectorDefault path={island?'island.profileCardStyle':'sidebar.profileCardStyle'} label="资料卡样式" choices={options}/></>;
+}
+
 function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   target: WidgetTarget; initial: AppearanceSettings; onApply: (s: AppearanceSettings) => void; onClose: () => void;
 }) {
@@ -1371,7 +1402,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
       {['profile','tags','announcement','toc'].includes(id) && <p className="appearance-hint">以下为共享设置，使用该组件的页面会同步更新。</p>}
       {id==='profile' && <>            <div className="appearance-field">
               <label>侧边栏个人资料卡样式</label>
-              <StyleChoices kind="profile" label="侧边栏个人资料卡样式" options={PROFILE_CARD_STYLE_OPTIONS} value={settings.sidebar.profileCardStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,profileCardStyle:v}}))}/><InspectorDefault path="sidebar.profileCardStyle" label="侧边栏个人资料卡样式" choices={PROFILE_CARD_STYLE_OPTIONS}/>
+              <ProfileCardStyleFields settings={settings} setSettings={setSettings} theme={target.theme??settings.theme.siteTheme??"shirone"}/>
             </div>
             <div className="appearance-field">
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
@@ -3808,7 +3839,7 @@ export default function Appearance() {
         <section className="appearance-widget-shell">
           <PageWidgetsManager
             fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
-            onConfigure={(id,scope,col)=>setWidgetTarget({id,scope,col})}
+            onConfigure={(id,scope,col,theme)=>setWidgetTarget({id,scope,col,theme})}
             value={settings.pageWidgets}
             islandValue={settings.islandPageWidgets}
             onIslandChange={(nextIslandPageWidgets) =>
@@ -3856,9 +3887,9 @@ export default function Appearance() {
             renderContext={(context,scope,palettePreview)=><StudioContextControls context={context} scope={scope} settings={settings} setSettings={setSettings}
               options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS,style:M3_STYLES,texture:TEXTURE_PRESETS}}
               renderGroup={group=>renderGroup(group,true,palettePreview)}/>}
-            renderQuick={id=>{
+            renderQuick={(id,theme)=>{
               const shared=(label:string,control:React.ReactNode)=><><h5>跨页共享</h5><label className="ws-field">{label}{control}</label></>;
-              if(id==='profile')return <><h5>跨页共享</h5><div className="ws-field"><span>资料卡样式</span><StyleChoices compact kind="profile" label="侧边栏个人资料卡样式" options={PROFILE_CARD_STYLE_OPTIONS} value={settings.sidebar.profileCardStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,profileCardStyle:v}}))}/><InspectorDefault path="sidebar.profileCardStyle" label="资料卡样式" choices={PROFILE_CARD_STYLE_OPTIONS}/></div></>;
+              if(id==='profile')return <><h5>{theme==='island-journal'?'海岛主题 · 跨页共享':'原版主题 · 跨页共享'}</h5><div className="ws-field"><span>资料卡样式</span><ProfileCardStyleFields compact settings={settings} setSettings={setSettings} theme={theme}/></div></>;
               if(id==='tags')return <><h5>跨页共享</h5><div className="ws-field"><span>标签外观</span><StyleChoices compact kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="标签外观" choices={TAG_CHIP_STYLE_OPTIONS}/></div><label className="ws-field">标签排序<select value={settings.sidebar.tagSortMode} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagSortMode:e.target.value as TagSortMode}}))}>{TAG_SORT_MODE_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label><InspectorDefault path="sidebar.tagSortMode" label="标签排序" choices={TAG_SORT_MODE_OPTIONS}/></>;
               if(id==='announcement')return <>{shared('公告关闭按钮',<select value={settings.sidebar.announcementClosable?'show':'hide'} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,announcementClosable:e.target.value==='show'}}))}><option value="show">允许访客关闭</option><option value="hide">不允许关闭</option></select>)}<InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>;
               if(id==='toc')return <><h5>跨页共享</h5><div className="ws-field"><span>目录样式</span><StyleChoices compact kind="toc" label="目录风格模式" options={TOC_STYLE_OPTIONS} value={settings.article.tocStyle} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocStyle:v}}))}/><InspectorDefault path="article.tocStyle" label="目录样式" choices={TOC_STYLE_OPTIONS}/></div></>;
@@ -3983,7 +4014,7 @@ export default function Appearance() {
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <Sparkles size={18} />
-              可爱鼠标光标样式（选择即应用到后台）
+              Shirone 与后台光标（海岛主题独立配置）
             </h2>
             <div className="appearance-cursor-grid">
               {CURSOR_PRESET_OPTIONS.map((opt) => { return (

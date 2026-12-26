@@ -1,6 +1,7 @@
 ---
 import "@components/island-journal/island-journal.css";
 import { IslandHeader } from "@components/island-journal/IslandHeader";
+import { IslandWallpaperHero } from "@components/island-journal/IslandWallpaperHero";
 import type { IslandHeading } from "@components/island-journal/IslandSideWidgets";
 import IslandWidgetColumn from "@components/island-journal/IslandWidgetColumn.astro";
 import { resolveIslandSidebarPlan } from "@components/island-journal/island-sidebar-plan";
@@ -141,6 +142,55 @@ const canonicalUrl = new URL(canonical ?? Astro.url.pathname, Astro.site ?? Astr
 const candidateOgImage = ogImage || siteConfig.ogImage || appearance.banner.desktopImages[0] || "";
 const resolvedOgImage = candidateOgImage ? await resolveAsset(candidateOgImage).catch(() => candidateOgImage) : "";
 const absoluteOgImage = resolvedOgImage ? toAbsoluteUrl(resolvedOgImage, canonicalUrl) : "";
+
+const normalizeBannerList = (value: unknown): string[] => {
+	if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+	if (Array.isArray(value)) return value.filter((x): x is string => typeof x === "string" && x.trim().length > 0);
+	if (value && typeof value === "object") {
+		const rec = value as Record<string, unknown>;
+		return normalizeBannerList(rec.light ?? rec.dark);
+	}
+	return [];
+};
+const rawDesktopWallpapers =
+	appearance.banner.desktopImages.length > 0
+		? appearance.banner.desktopImages
+		: normalizeBannerList(siteConfig.banner.src.desktop);
+const rawMobileWallpapers =
+	appearance.banner.mobileImages.length > 0
+		? appearance.banner.mobileImages
+		: normalizeBannerList(siteConfig.banner.src.mobile);
+const resolveWallpaperList = async (list: string[]): Promise<string[]> => {
+	const out: string[] = [];
+	for (const raw of list) {
+		const trimmed = String(raw || "").trim();
+		if (!trimmed) continue;
+		const resolved = await resolveImageAsset(trimmed).catch(() => trimmed);
+		const finalSrc = typeof resolved === "string" ? (resolved.startsWith("/") ? url(resolved) : resolved) : resolved.src;
+		if (finalSrc) out.push(finalSrc);
+	}
+	return out;
+};
+const [resolvedDesktopWallpapers, resolvedMobileWallpapers] = await Promise.all([
+	resolveWallpaperList(rawDesktopWallpapers),
+	resolveWallpaperList(rawMobileWallpapers),
+]);
+const isHomePage = pageScope === "home" || Astro.url.pathname === "/" || Astro.url.pathname === "/1/";
+const wpStyle = islandCfg.wallpaperStyle || "aemeath-hero";
+const showGlassOverlay = !design && wpStyle === "glass-overlay";
+const showHomeHero =
+	!design &&
+	isHomePage &&
+	(wpStyle === "aemeath-hero" || wpStyle === "journal-hero" || wpStyle === "banner-waves");
+const activeWallpaperMode = showHomeHero || showGlassOverlay ? wpStyle : "none";
+const wallpaperSubtitles =
+	appearance.banner.homeSubtitles.length > 0
+		? appearance.banner.homeSubtitles
+		: Array.isArray(siteConfig.banner.homeText.subtitle)
+			? siteConfig.banner.homeText.subtitle
+			: siteConfig.banner.homeText.subtitle
+				? [siteConfig.banner.homeText.subtitle]
+				: [siteBio];
 
 const resolvedLinks = resolveNavBarLinks(navBarConfig.links);
 const navLinks: IslandNavItem[] = resolvedLinks.map((l) => ({
@@ -540,6 +590,7 @@ if (needAnalytics) {
 
 const sidebarData: IslandSidebarData = {
 	profile: {
+		cardStyle: islandCfg.profileCardStyle,
 		siteName,
 		bio: siteBio,
 		avatar: avatarSrc,
@@ -601,9 +652,9 @@ const externalFontLinks = getExternalFontLinks(appearance.fonts);
 const islandTypographyCss = buildIslandTypographyCss(appearance.fonts);
 const cursorClasses =
 	!adminPreview && islandCfg.cursor === "island-raindrop"
-		? ["animal-cursor", "animal-cursor--scoped", "animal-cursor--raindrop"]
+		? ["animal-cursor", "animal-cursor--force", "animal-cursor--raindrop"]
 		: !adminPreview && islandCfg.cursor === "island-default"
-			? ["animal-cursor", "animal-cursor--scoped"]
+			? ["animal-cursor", "animal-cursor--force"]
 			: [];
 ---
 
@@ -618,13 +669,21 @@ const cursorClasses =
 	data-show-line-numbers={showLineNumbers ? "true" : "false"}
 	data-ij-accent={islandCfg.accent}
 	data-ij-paper={islandCfg.paperPattern}
+	data-ij-wallpaper={activeWallpaperMode}
 	data-ij-card-mode={islandCfg.cardPatternMode}
 	data-ij-tape={String(islandCfg.showWashiTape)}
 	data-ij-torn={String(islandCfg.showTornEdge)}
 	data-ij-marker={String(islandCfg.showHighlighter)}
 	data-ij-cursor={islandCfg.cursor}
+	style={showGlassOverlay ? `--ij-glass-opacity: ${islandCfg.wallpaperGlassOpacity};` : undefined}
 >
 	<head>
+		<!-- First-paint cursor: mirror Animal Island UI's native SVG before external CSS loads. -->
+		<style is:inline>
+			html[data-ij-cursor="island-default"]:not([data-appearance-preview]) { --ij-early-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M8.5 7.9L9.7 21.1Q10.0 23.8 11.6 21.6L13.1 19.8Q13.8 18.8 14.4 19.9L17.0 24.7Q17.8 26.1 19.2 25.3L19.6 25.1Q21.0 24.3 20.2 22.9L17.6 18.1Q17.0 17.1 18.2 17.0L20.5 16.7Q23.3 16.5 21.1 14.8L10.6 6.7Q8.2 4.8 8.5 7.9Z' fill='%23fff7e6' stroke='%23794f27' stroke-width='2.75' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") 8 5, default; }
+			html[data-ij-cursor="island-raindrop"]:not([data-appearance-preview]) { --ij-early-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 6s-9 12-9 16a9 9 0 0 0 18 0c0-4-9-16-9-16z' fill='%2374ccff' stroke='%232e86ab' stroke-width='1.5'/%3E%3Cellipse cx='12.5' cy='19' rx='2' ry='3.2' fill='%23dff4ff' transform='rotate(-18 12.5 19)'/%3E%3C/svg%3E") 16 6, default; }
+			html[data-ij-cursor^="island-"]:not([data-appearance-preview]), html[data-ij-cursor^="island-"]:not([data-appearance-preview]) body, html[data-ij-cursor^="island-"]:not([data-appearance-preview]) body * { cursor: var(--ij-early-cursor, auto) !important; }
+		</style>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{pageTitle}</title>
@@ -645,7 +704,7 @@ const cursorClasses =
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
 		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
 		{islandTypographyCss && <style is:inline set:html={islandTypographyCss} />}
-		{centerCss && <style is:inline set:html={"html[data-site-theme=\"island-journal\"] #swup-container{--card-bg:var(--ij-paper)}"+centerCss} />}
+		{centerCss && <style is:inline data-swup-optional set:html={"html[data-site-theme=\"island-journal\"] #swup-container{--card-bg:var(--ij-paper)}"+centerCss} />}
 		{customCss && <style is:inline set:html={customCss} />}
 		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
 			(function () {
@@ -664,6 +723,7 @@ const cursorClasses =
 		<slot name="head" />
 	</head>
 	<body class:list={["ij-body", ...cursorClasses]} data-right-click-mode={rightClickMode}>
+		<div id="island-swup-shell" style="display:contents">
 		{isPostPage && (
 			<div class="ij-read-progress" aria-hidden="true">
 				<div id="ij-read-progress-fill" class="ij-read-progress__fill" />
@@ -683,7 +743,36 @@ const cursorClasses =
 			darkCodeTheme={darkCodeTheme}
 		/>
 
-		<div class={stageClass}>
+		{activeWallpaperMode !== "none" && (
+			<IslandWallpaperHero
+				client:load
+				mode={activeWallpaperMode}
+				siteName={siteName}
+				title={appearance.banner.homeTitle || siteName}
+				bio={siteBio}
+				subtitles={wallpaperSubtitles}
+				avatar={avatarSrc}
+				desktopImages={resolvedDesktopWallpapers}
+				mobileImages={resolvedMobileWallpapers}
+				position={appearance.banner.position}
+				dimOpacity={islandCfg.wallpaperDim}
+				showWaves={islandCfg.wallpaperWaves}
+				showStickers={islandCfg.wallpaperStickers}
+				scrollZoom={islandCfg.wallpaperScrollZoom}
+				typewriterEnable={appearance.banner.typewriterEnable}
+				typewriterSpeed={appearance.banner.typewriterSpeed}
+				carouselEnable={appearance.banner.carouselEnable}
+				carouselInterval={appearance.banner.carouselInterval}
+				carouselAnimation={appearance.banner.carouselAnimation}
+				glassBlur={islandCfg.wallpaperGlassBlur}
+				socialLinks={appearance.sidebar.socialLinks || []}
+				postCount={idx.stats.posts}
+				days={idx.stats.days}
+				isPreview={Boolean(adminPreview)}
+			/>
+		)}
+
+		<div id="island-home-content" class={stageClass}>
 			{hasLeftSidebar && (
 				<aside class="ij-col-left" aria-label="左侧海岛信息栏">
 					<IslandWidgetColumn items={leftWidgetsClean} data={sidebarData} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} />
@@ -722,6 +811,7 @@ const cursorClasses =
 			/>
 		)}
 
+		</div>
 		{!adminPreview && appearance.extras.mascot.enable && <MascotStage appearance={appearance} />}
 
 		<script>
@@ -731,19 +821,50 @@ const cursorClasses =
 			bindVisitAnalytics(window);
 			bindFancyboxRuntime();
 
-			// Reading progress bar on post pages
-			const progressFill = document.getElementById("ij-read-progress-fill");
-			if (progressFill) {
-				const syncProgress = () => {
-					const doc = document.documentElement;
-					const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
-					const pct = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100));
-					progressFill.style.width = `${pct.toFixed(1)}%`;
-				};
-				window.addEventListener("scroll", syncProgress, { passive: true });
-				window.addEventListener("resize", syncProgress, { passive: true });
-				syncProgress();
-			}
+			// Swup's original main + #toc containers do not exist in this theme.
+			// Replace the Island shell while keeping the document root and cursor mounted.
+			let boundIslandSwup: typeof window.swup;
+			const setupIslandSwup = () => {
+				const swup = window.swup;
+				if (!swup || boundIslandSwup === swup || document.documentElement.hasAttribute("data-appearance-preview")) return;
+				boundIslandSwup = swup;
+				swup.options.containers = ["#island-swup-shell"];
+				swup.options.animationSelector = false;
+				swup.hooks.before("visit:start", (visit: { containers: string[]; animation: { animate: boolean } }) => {
+					visit.containers = ["#island-swup-shell"];
+					visit.animation.animate = false;
+				});
+				swup.hooks.on("content:replace", (visit: { to?: { document?: Document } }) => {
+					const incoming = visit.to?.document;
+					if (incoming?.documentElement.dataset.siteTheme !== "island-journal") return;
+					for (const attr of Array.from(incoming.documentElement.attributes)) {
+						if (attr.name.startsWith("data-ij-") && document.documentElement.getAttribute(attr.name) !== attr.value) document.documentElement.setAttribute(attr.name, attr.value);
+					}
+					document.documentElement.classList.remove("ij-hero-scrolled");
+					const incomingStyle = incoming.documentElement.getAttribute("style");
+					if (incomingStyle) document.documentElement.setAttribute("style", incomingStyle);
+					else document.documentElement.removeAttribute("style");
+					for (const name of ["animal-cursor", "animal-cursor--force", "animal-cursor--raindrop"]) document.body.classList.toggle(name, incoming.body.classList.contains(name));
+					document.body.dataset.rightClickMode = incoming.body.dataset.rightClickMode || "native";
+				});
+			};
+			setupIslandSwup();
+			document.addEventListener("swup:enable", () => queueMicrotask(setupIslandSwup));
+			document.addEventListener("click", setupIslandSwup, true);
+
+			// Read the progress element after every same-document page change.
+			const syncProgress = () => {
+				const progressFill = document.getElementById("ij-read-progress-fill");
+				if (!progressFill) return;
+				const doc = document.documentElement;
+				const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
+				const pct = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100));
+				progressFill.style.width = String(pct.toFixed(1)) + "%";
+			};
+			window.addEventListener("scroll", syncProgress, { passive: true });
+			window.addEventListener("resize", syncProgress, { passive: true });
+			document.addEventListener("astro:page-load", syncProgress);
+			syncProgress();
 
 			// Right-click policy sync with Admin settings
 			document.addEventListener("contextmenu", (event) => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Globe, Plus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
-import { DEFAULT_ISLAND_SETTINGS, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern } from '../pages/Appearance';
+import { DEFAULT_ISLAND_SETTINGS, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern, type IslandWallpaperStyle } from '../pages/Appearance';
 
 export interface SiteSkinPresetSpec {
   id: AppearanceSettings['theme']['skinPreset'];
@@ -233,9 +233,25 @@ const ISLAND_ACCENTS: { id: IslandAccentId; name: string; desc: string; swatch: 
 
 const ISLAND_PAPERS: { id: IslandPaperPattern; label: string; desc: string }[] = [
   { id: 'dots', label: '点阵手账纸', desc: '经典手账双层圆点' },
-  { id: 'grid', label: '方格笔记本', desc: '规整 26px 淡格线' },
+  { id: 'grid', label: '方格笔记本', desc: '规整 32px 淡格线（手帐风）' },
+  { id: 'grain', label: '原纸细纹', desc: '手帐风固定纸浆双轴织纹' },
+  { id: 'lined', label: '信纸横线', desc: '手帐风 34px 横格信纸' },
+  { id: 'cross', label: '手账十字格', desc: '手帐风 Hobonichi 十字定位点' },
   { id: 'sprinkles', label: '彩色糖屑', desc: '柔和三色暖纸点缀' },
   { id: 'plain', label: '纯净暖白', desc: '无纹理专注阅读' },
+];
+
+const ISLAND_WALLPAPERS: {
+  id: IslandWallpaperStyle;
+  label: string;
+  badge: string;
+  desc: string;
+}[] = [
+  { id: 'aemeath-hero', label: 'Aemeath 全屏波浪扉页', badge: 'Aemeath 移植', desc: '首页 100vh 全屏壁纸轮播 + 磨砂名片 + 可拖拽贴纸 + 4 层动态海浪' },
+  { id: 'journal-hero', label: '手账风滚出虚化扉页', badge: '手帐风移植', desc: '首页 100vh 纸纹壁纸 + 胶带手账名片 + 下滑渐进缩放柔焦退场' },
+  { id: 'banner-waves', label: 'Aemeath 顶部横幅波浪', badge: '首屏直达', desc: '顶部半屏精致横幅轮播 + 打字机副标 + 动态海浪，直出文章流' },
+  { id: 'glass-overlay', label: 'Aemeath 全屏毛玻璃漫透', badge: '全站生效', desc: '全站底层固定虚化壁纸 + 磨砂半透明纸卡，所有页面沉浸透光' },
+  { id: 'none', label: '纯手账底纸（无照片壁纸）', badge: '极简轻量', desc: '仅显示手账纸纹背景，直接进入导航栏与三栏手账内容' },
 ];
 
 const ISLAND_CARD_MODES: { id: IslandCardPatternMode; label: string; desc: string }[] = [
@@ -364,6 +380,135 @@ export function IslandThemeSettingsSection({
             <option value="island-raindrop">雨滴手账指针</option>
           </select>
         </div>
+      </div>
+
+      <div className="appearance-field" style={{ marginBottom: 14 }}>
+        <label>海岛壁纸样式（移植自 Aemeath + 手帐风 · 图片复用「横幅与壁纸」图库）</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 8 }}>
+          {ISLAND_WALLPAPERS.map((wp) => {
+            const active = (island.wallpaperStyle || 'aemeath-hero') === wp.id;
+            return (
+              <button
+                key={wp.id}
+                type="button"
+                onClick={() => patchIsland({ wallpaperStyle: wp.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: active ? '2px solid var(--primary-600, #7751b4)' : '1px solid var(--hairline, #e5e5ef)',
+                  background: active ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))' : 'var(--bg-primary, #fff)',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 4,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <strong style={{ fontSize: 12.5 }}>{wp.label}</strong>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      padding: '1px 6px',
+                      borderRadius: 999,
+                      background: active ? 'var(--primary-600, #7751b4)' : 'var(--bg-secondary, #f3f4f6)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {wp.badge}
+                  </span>
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{wp.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {(island.wallpaperStyle || 'aemeath-hero') !== 'none' && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px dashed var(--hairline, #dcdce8)',
+              background: 'var(--bg-secondary, #faf9fc)',
+              display: 'grid',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                <span>壁纸暗度遮罩：{Math.round((island.wallpaperDim ?? 0.24) * 100)}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.68}
+                  step={0.02}
+                  value={island.wallpaperDim ?? 0.24}
+                  onChange={(e) => patchIsland({ wallpaperDim: Number(e.target.value) })}
+                />
+              </label>
+              {island.wallpaperStyle === 'glass-overlay' && (
+                <>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                    <span>毛玻璃模糊度：{island.wallpaperGlassBlur ?? 12}px</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={24}
+                      step={1}
+                      value={island.wallpaperGlassBlur ?? 12}
+                      onChange={(e) => patchIsland({ wallpaperGlassBlur: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                    <span>纸卡不透明度：{Math.round((island.wallpaperGlassOpacity ?? 0.82) * 100)}%</span>
+                    <input
+                      type="range"
+                      min={0.4}
+                      max={0.96}
+                      step={0.02}
+                      value={island.wallpaperGlassOpacity ?? 0.82}
+                      onChange={(e) => patchIsland({ wallpaperGlassOpacity: Number(e.target.value) })}
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+            {island.wallpaperStyle !== 'glass-overlay' && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={island.wallpaperWaves !== false}
+                    onChange={(e) => patchIsland({ wallpaperWaves: e.target.checked })}
+                  />
+                  <span>底部 4 层动态海浪（关闭后改用柔和渐变）</span>
+                </label>
+                {island.wallpaperStyle !== 'banner-waves' && (
+                  <>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={island.wallpaperStickers !== false}
+                        onChange={(e) => patchIsland({ wallpaperStickers: e.target.checked })}
+                      />
+                      <span>四周浮动可拖拽海岛贴纸</span>
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={island.wallpaperScrollZoom !== false}
+                        onChange={(e) => patchIsland({ wallpaperScrollZoom: e.target.checked })}
+                      />
+                      <span>手账风下滑渐进缩放与柔焦退场</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="appearance-field" style={{ marginBottom: 14 }}>

@@ -16,7 +16,7 @@ const textUrl=(v:unknown):string=>{
  * admin settings, external links, cursor scripts or untrusted remote asset URLs. */
 export function liveAppearanceDraft(raw:unknown){
  const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion');
- const island=pick(s.island,'accent paperPattern cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor chartTooltipMode');
+ const island=pick(s.island,'accent paperPattern wallpaperStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle');
  const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);

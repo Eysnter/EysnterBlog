@@ -15,7 +15,7 @@ export interface NativeWidgetContext{htmlStart:string;bodyStart:string;styles:st
 export interface WidgetStudioPublicData {
  origin:string;
  siteTheme?:StudioSiteTheme;
- paperPattern?:'dots'|'grid'|'sprinkles'|'plain';
+ paperPattern?:'dots'|'grid'|'grain'|'lined'|'cross'|'sprinkles'|'plain';
  headerDocument?:string;
  islandClock?:PublicWidgetContent;
  islandClockDocument?:string;
@@ -380,7 +380,7 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
  const color=(key:string)=>palette.match(new RegExp('--mc-'+key+':(#[0-9a-fA-F]{6})[;}]'))?.[1];
  const theme=island?islandThemePalette(mode,String(appearance.island.accent||'mint')):{primary:color('primary'),ink:color('on-surface'),muted:color('on-surface-variant'),soft:color('primary-container'),surface:color('surface'),page:color('surface-container-lowest')||color('surface')};
  const requestedPaper=appearance.island.paperPattern;
- const paperPattern=island?(requestedPaper==='grid'||requestedPaper==='sprinkles'||requestedPaper==='plain'?requestedPaper:'dots'):undefined;
+ const paperPattern:'dots'|'grid'|'grain'|'lined'|'cross'|'sprinkles'|'plain'|undefined=island?(requestedPaper==='grid'||requestedPaper==='grain'||requestedPaper==='lined'||requestedPaper==='cross'||requestedPaper==='sprinkles'||requestedPaper==='plain'?requestedPaper:'dots'):undefined;
  // Design renderer explicitly verifies the current local static asset before
  // marking it valid. Missing marker, failed paths, external/remote uploads are
  // absent rather than represented by an I/O placeholder or reserved height.
@@ -390,7 +390,7 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
 
  const articleTitle=txt(select(center,'article h1,h1'),200);
  const centerLines=unique(all(select(center,'.wc3-center')??center,'h1,h2,h3,p').map(e=>txt(e,180)),12);
- return {origin,siteTheme,paperPattern,headerDocument,islandClock,islandClockDocument,name,nav,brandImage:image(select(brand,'img'),origin),profile:{name:profileName,bio:txt(select(profile,'.m3-profile__bio,.wpc-bio,.m3-profile--minimal .line-clamp-2'),180),avatar:image(select(profile,'.ij-polaroid img,img.m3-profile__ref-avatar,img.m3-profile__round-avatar,.m3-profile__avatar-link img,img.wpc-avatar,img[alt="Profile Image of the Author"]'),origin),social:unique(all(profile,'a[title],a[aria-label]').filter(e=>!e.querySelector('img')).map(e=>normalize(e.getAttribute('title')||e.getAttribute('aria-label'),40)),8),stats:designProfileStats(root).length?designProfileStats(root):texts(profile,'.m3-profile__ref-stats span:not([aria-hidden="true"])',6)},posts,postLayout,coverSide,theme,banner,widgets,widgetContext,tags,categories,series,moments,stats,calendar,toc,announcement,articleTitle,centerLines,centerDocument};
+ return {origin,siteTheme,paperPattern,headerDocument,islandClock,islandClockDocument,name,nav,brandImage:image(select(brand,'img'),origin),profile:{name:profileName,bio:txt(select(profile,'.ij-profile-bio,.m3-profile__bio,.wpc-bio,.m3-profile--minimal .line-clamp-2'),180),avatar:image(select(profile,'.ij-polaroid img,img.m3-profile__ref-avatar,img.m3-profile__round-avatar,.m3-profile__avatar-link img,img.wpc-avatar,img[alt="Profile Image of the Author"]'),origin),social:unique(all(profile,'a[title],a[aria-label]').filter(e=>!e.querySelector('img')).map(e=>normalize(e.getAttribute('title')||e.getAttribute('aria-label'),40)),8),stats:designProfileStats(root).length?designProfileStats(root):texts(profile,'.m3-profile__ref-stats span:not([aria-hidden="true"])',6)},posts,postLayout,coverSide,theme,banner,widgets,widgetContext,tags,categories,series,moments,stats,calendar,toc,announcement,articleTitle,centerLines,centerDocument};
 }
 type Device='desktop'|'tablet'|'mobile';
 type Mode='light'|'dark';
