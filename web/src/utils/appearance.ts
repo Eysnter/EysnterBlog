@@ -20,6 +20,7 @@ import {
 	type PageWidgetScope,
 	type PageWidgetsConfig,
 } from "@utils/page-widgets";
+import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, type IslandArticleCardSettings } from "@/components/island-journal/island-article-card-settings";
 export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
 
 export type SiteThemeId = "shirone" | "island-journal";
@@ -28,12 +29,31 @@ export type IslandPaperPattern = "dots" | "grid" | "grain" | "lined" | "cross" |
 export type IslandWallpaperStyle = "aemeath-hero" | "journal-hero" | "banner-waves" | "glass-overlay" | "none";
 export type IslandCardPatternMode = "colorful" | "cream" | "dashed";
 export type IslandCursorStyle = "system" | "island-default" | "island-raindrop";
+export type IslandClockStyle = "digital" | "analog" | "flip" | "lcd";
 export type IslandChartTooltipMode = "docked" | "floating" | "corner" | "smart";
 
-export interface IslandThemeSettings {
+export interface IslandThemeSettings extends IslandArticleCardSettings {
+  pageWidthSingle: number;
+  pageWidthDual: number;
+  pageWidthSolo: number;
+  sidebarLeftWidth: number;
+  sidebarRightWidth: number;
+  articleMaxWidth: number;
+  columnGap: number;
+  pageSize: number;
+  listMode: "grid" | "list" | "list-right";
+  globalCoverDisplay: "follow" | "hide" | "show";
+  showCategoryBar: boolean;
+  sidebarEnable: boolean;
+  sidebarArrangement: "single" | "dual";
+  sidebarSide: "left" | "right";
 	accent: IslandAccentId;
 	paperPattern: IslandPaperPattern;
 	wallpaperStyle: IslandWallpaperStyle;
+	wallpaperNavPosition: "wallpaper" | "content";
+	allowVisitorDisplaySettings: boolean;
+	referencePackEnabled: boolean;
+	homeCardStyle: "auto" | "rain-postcard" | "glass" | "journal" | "summer-letter";
 	wallpaperWaves: boolean;
 	wallpaperStickers: boolean;
 	wallpaperScrollZoom: boolean;
@@ -45,6 +65,10 @@ export interface IslandThemeSettings {
 	showTornEdge: boolean;
 	showHighlighter: boolean;
 	showHudClock: boolean;
+	clockStyle: IslandClockStyle;
+  fonts: AppearanceSettings["fonts"];
+  centerCardBackgrounds: CenterCardBackgrounds;
+  dashboardSections: DashboardSectionPref[];
 	showHomeCarousel: boolean;
 	collapseEmptySidebars: boolean;
 	cursor: IslandCursorStyle;
@@ -60,6 +84,20 @@ export type DashboardSectionId = "metrics" | "trend" | "rhythm" | "activity" | "
 export interface DashboardSectionPref {
 	id: DashboardSectionId;
 	visible: boolean;
+}
+
+function normalizeThemeDashboardSections(raw:unknown):DashboardSectionPref[] {
+	const allowed:DashboardSectionId[] = ["metrics","trend","rhythm","activity","donuts","map"];
+	const seen=new Set<string>();
+	const out:DashboardSectionPref[]=[];
+	if(Array.isArray(raw))for(const item of raw){
+		if(!item||typeof item!=="object")continue;
+		const rec=item as Record<string,unknown>; const id=rec.id as DashboardSectionId;
+		if(!allowed.includes(id)||seen.has(id))continue;
+		seen.add(id);out.push({id,visible:rec.visible!==false});
+	}
+	for(const id of allowed)if(!seen.has(id))out.push({id,visible:true});
+	return out;
 }
 
 export interface CalendarMilestone {
@@ -291,6 +329,12 @@ export interface AppearanceSettings {
 	islandPageWidgets: PageWidgetsConfig;
 }
 
+const DEFAULT_ISLAND_FONTS: AppearanceSettings["fonts"]={
+ cjkPreset:"default",cjkCustomName:"",cjkCustomUrl:"",
+ latinPreset:"default",latinCustomName:"",latinCustomUrl:"",
+ monoPreset:"default",monoCustomName:"",monoCustomUrl:"",
+ headingPreset:"inherit",headingWeight:800,cardTitleSize:17.5,baseFontSize:15.5,articleLineHeight:1.85,codeFontSize:14,
+};
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
 	version: 1,
 	theme: {
@@ -315,9 +359,28 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		siteThemeVersion: 1,
 	},
 	island: {
-		accent: "mint",
+		    pageWidthSingle: 1120,
+    pageWidthDual: 1360,
+    pageWidthSolo: 960,
+    sidebarLeftWidth: 268,
+    sidebarRightWidth: 276,
+    articleMaxWidth: 0,
+    columnGap: 22,
+    pageSize: 8,
+    ...DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS,
+    listMode: "grid",
+    globalCoverDisplay: "follow",
+    showCategoryBar: true,
+    sidebarEnable: true,
+    sidebarArrangement: "dual",
+    sidebarSide: "left",
+    accent: "mint",
 		paperPattern: "dots",
 		wallpaperStyle: "aemeath-hero",
+		wallpaperNavPosition: "wallpaper",
+		allowVisitorDisplaySettings: true,
+		referencePackEnabled: true,
+		homeCardStyle: "auto",
 		wallpaperWaves: true,
 		wallpaperStickers: true,
 		wallpaperScrollZoom: true,
@@ -329,6 +392,10 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showTornEdge: true,
 		showHighlighter: true,
 		showHudClock: true,
+		clockStyle: "digital",
+  fonts: {...DEFAULT_ISLAND_FONTS},
+  centerCardBackgrounds: {},
+  dashboardSections: DEFAULT_DASHBOARD_SECTIONS.map(s=>({...s})),
 		showHomeCarousel: true,
 		collapseEmptySidebars: false,
 		cursor: "island-default",
@@ -618,7 +685,22 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			siteThemeVersion: Math.max(1, Math.round(clamp(t.siteThemeVersion, 1, 999999, 1))),
 		},
 		island: {
-			accent: (["mint", "peach", "amber", "matcha", "lavender"].includes(asStr(isl.accent))
+			      pageWidthSingle: Math.round(clamp(isl.pageWidthSingle ?? 1120, 840, 1680, 1120)),
+      pageWidthDual: Math.round(clamp(isl.pageWidthDual ?? 1360, 1080, 1920, 1360)),
+      pageWidthSolo: Math.round(clamp(isl.pageWidthSolo ?? 960, 640, 1440, 960)),
+      sidebarLeftWidth: Math.round(clamp(isl.sidebarLeftWidth ?? 268, 200, 360, 268)),
+      sidebarRightWidth: Math.round(clamp(isl.sidebarRightWidth ?? 276, 200, 360, 276)),
+      articleMaxWidth: Number(isl.articleMaxWidth) > 0 ? Math.round(clamp(isl.articleMaxWidth, 400, 1400, 820)) : 0,
+      columnGap: Math.round(clamp(isl.columnGap ?? 22, 8, 40, 22)),
+      pageSize: Math.round(clamp(isl.pageSize ?? l.pageSize ?? 8, 1, 30, 8)),
+      ...normalizeIslandArticleCardSettings(isl),
+      listMode: isl.listMode === "list" || isl.listMode === "list-right" ? isl.listMode : "grid",
+      globalCoverDisplay: (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "hide" ? "hide" : (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "show" ? "show" : "follow",
+      showCategoryBar: asBool(isl.showCategoryBar, asBool(l.showCategoryBar, true)),
+      sidebarEnable: asBool(isl.sidebarEnable, asBool(s.enable, true)),
+      sidebarArrangement: (isl.sidebarArrangement ?? s.arrangement) === "single" ? "single" : "dual",
+      sidebarSide: (isl.sidebarSide ?? s.side) === "right" ? "right" : "left",
+    accent: (["mint", "peach", "amber", "matcha", "lavender"].includes(asStr(isl.accent))
 				? asStr(isl.accent)
 				: DEFAULT_APPEARANCE.island.accent) as IslandAccentId,
 			paperPattern: (["dots", "grid", "grain", "lined", "cross", "sprinkles", "plain"].includes(asStr(isl.paperPattern))
@@ -627,6 +709,10 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			wallpaperStyle: (["aemeath-hero", "journal-hero", "banner-waves", "glass-overlay", "none"].includes(asStr(isl.wallpaperStyle))
 				? asStr(isl.wallpaperStyle)
 				: DEFAULT_APPEARANCE.island.wallpaperStyle) as IslandWallpaperStyle,
+			wallpaperNavPosition: isl.wallpaperNavPosition === "content" ? "content" : "wallpaper",
+			allowVisitorDisplaySettings: asBool(isl.allowVisitorDisplaySettings,true),
+			referencePackEnabled: asBool(isl.referencePackEnabled,true),
+			homeCardStyle: isl.homeCardStyle==="rain-postcard"||isl.homeCardStyle==="glass"||isl.homeCardStyle==="journal"||isl.homeCardStyle==="summer-letter"?isl.homeCardStyle:"auto",
 			wallpaperWaves: asBool(isl.wallpaperWaves, DEFAULT_APPEARANCE.island.wallpaperWaves),
 			wallpaperStickers: asBool(isl.wallpaperStickers, DEFAULT_APPEARANCE.island.wallpaperStickers),
 			wallpaperScrollZoom: asBool(isl.wallpaperScrollZoom, DEFAULT_APPEARANCE.island.wallpaperScrollZoom),
@@ -640,7 +726,11 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			showTornEdge: asBool(isl.showTornEdge, DEFAULT_APPEARANCE.island.showTornEdge),
 			showHighlighter: asBool(isl.showHighlighter, DEFAULT_APPEARANCE.island.showHighlighter),
 			showHudClock: asBool(isl.showHudClock, DEFAULT_APPEARANCE.island.showHudClock),
+			clockStyle: (["digital","analog","flip","lcd"].includes(asStr(isl.clockStyle)) ? asStr(isl.clockStyle) : "digital") as IslandClockStyle,
 			showHomeCarousel: asBool(isl.showHomeCarousel, DEFAULT_APPEARANCE.island.showHomeCarousel),
+      fonts: normalizeIslandFonts(isl.fonts, f),
+      centerCardBackgrounds: sanitizeCenterCardBackgrounds(isl.centerCardBackgrounds ?? l.centerCardBackgrounds),
+      dashboardSections: normalizeThemeDashboardSections(isl.dashboardSections ?? l.dashboardSections),
 			collapseEmptySidebars: asBool(isl.collapseEmptySidebars, DEFAULT_APPEARANCE.island.collapseEmptySidebars),
 			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
 				? asStr(isl.cursor)
@@ -931,7 +1021,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			s.side === "right" ? "right" : "left",
 		),
 		islandPageWidgets: mergeIslandPageWidgets(
-			(raw as Record<string, unknown> | null)?.islandPageWidgets,
+			(raw as Record<string, unknown> | null)?.islandPageWidgets,isl,
 		),
 	};
 }
@@ -1242,6 +1332,23 @@ const RADIUS_SCALES: Record<CardRadiusPreset, { s: string; m: string; l: string;
 };
 
 /** 专用于海岛手账风（Style 2）的字体与字号透传 CSS，与样式一完全隔离 */
+function normalizeIslandFonts(raw:unknown,legacy:Record<string,unknown>):AppearanceSettings["fonts"] {
+	const independent=raw!==null&&typeof raw==="object"&&!Array.isArray(raw);
+	const f=(independent?raw:legacy) as Record<string,unknown>;
+	const defaults=DEFAULT_ISLAND_FONTS;
+	const str=(k:string,def="")=>asStr(f[k],def);
+	return {
+		cjkPreset:str("cjkPreset","default"),cjkCustomName:str("cjkCustomName"),cjkCustomUrl:rewritePublicAssetUrl(str("cjkCustomUrl")),
+		latinPreset:str("latinPreset","default"),latinCustomName:str("latinCustomName"),latinCustomUrl:rewritePublicAssetUrl(str("latinCustomUrl")),
+		monoPreset:str("monoPreset","default"),monoCustomName:str("monoCustomName"),monoCustomUrl:rewritePublicAssetUrl(str("monoCustomUrl")),
+		headingPreset:str("headingPreset","inherit")||"inherit",
+		headingWeight:independent&&[500,600,700,800,900].includes(Number(f.headingWeight))?Number(f.headingWeight):defaults.headingWeight,
+		cardTitleSize:independent?Number(clamp(f.cardTitleSize,14,28,defaults.cardTitleSize).toFixed(1)):defaults.cardTitleSize,
+		baseFontSize:independent?Number(clamp(f.baseFontSize,12,22,defaults.baseFontSize).toFixed(1)):defaults.baseFontSize,
+		articleLineHeight:independent||f.articleLineHeight!==1.75?Number(clamp(f.articleLineHeight,1.35,2.3,defaults.articleLineHeight).toFixed(2)):defaults.articleLineHeight,
+		codeFontSize:Math.round(clamp(f.codeFontSize,11,20,defaults.codeFontSize))
+	};
+}
 export function buildIslandTypographyCss(fonts: AppearanceSettings["fonts"]): string {
 	const fontFaces: string[] = [];
 	const seen = new Set<string>();
@@ -1313,12 +1420,9 @@ export function buildIslandTypographyCss(fonts: AppearanceSettings["fonts"]): st
 	if (monoFamily) {
 		rules.push(`html[data-site-theme="island-journal"] { --m3e-font-mono-family: ${monoFamily}; } html[data-site-theme="island-journal"] code, html[data-site-theme="island-journal"] pre { font-family: ${monoFamily}; }`);
 	}
-	if (fonts.baseFontSize && fonts.baseFontSize !== 16) {
-		rules.push(`html[data-site-theme="island-journal"] { font-size: ${fonts.baseFontSize}px; }`);
-	}
-	if (fonts.articleLineHeight && fonts.articleLineHeight !== 1.75) {
-		rules.push(`html[data-site-theme="island-journal"] .ij-prose { line-height: ${fonts.articleLineHeight}; }`);
-	}
+	rules.push('html[data-site-theme="island-journal"] .ij-prose { font-size:'+fonts.baseFontSize+'px;line-height:'+fonts.articleLineHeight+'; }');
+	rules.push('html[data-site-theme="island-journal"] .ij-post-title {font-size:'+fonts.cardTitleSize+'px; }');
+	rules.push('html[data-site-theme="island-journal"] .ij-prose :is(h1,h2,h3,h4,h5,h6),html[data-site-theme="island-journal"] .ij-post-title {font-weight:'+fonts.headingWeight+'; }');
 	if (fonts.codeFontSize && fonts.codeFontSize !== 14) {
 		rules.push(`html[data-site-theme="island-journal"] .ij-prose code, html[data-site-theme="island-journal"] .ij-prose pre { font-size: ${fonts.codeFontSize}px; }`);
 	}

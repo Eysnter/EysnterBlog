@@ -1,0 +1,759 @@
+/* ============================================================
+ * Island Rain Postcard (听雨手账明信片扉页卡 + 5 条抽拉布艺燕尾书签)
+ * ============================================================ */
+
+.ij-wp-center--rain-postcard {
+	width: min(94vw, 620px);
+	padding-bottom: 64px;
+}
+
+.ij-rain-postcard {
+	--ij-pc-ease: cubic-bezier(0.19, 1, 0.28, 1);
+	--ij-pc-settle: cubic-bezier(0.22, 1.5, 0.4, 1);
+	--ij-pc-ink: #173153;
+	--ij-pc-muted: #4b617a;
+	--ij-pc-paper: #faf4e6;
+	--ij-pc-border: #d9c9ad;
+	--ij-pc-stitch: #c5b08e;
+	position: relative;
+	width: min(92vw, 592px);
+	margin: 0 auto;
+	isolation: isolate;
+	color: var(--ij-pc-ink);
+	animation: ij-pc-unfold 0.88s var(--ij-pc-ease) backwards;
+}
+
+@keyframes ij-pc-unfold {
+	0% {
+		opacity: 0;
+		transform: translate(-10px, 26px) rotate(-2.4deg) scale(0.96);
+	}
+	70% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(0, 0) rotate(0deg) scale(1);
+	}
+}
+
+.ij-rb-defs {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* Stacked Paper Backing Sheets */
+.ij-rain-postcard__sheet {
+	position: absolute;
+	inset: 0;
+	border-radius: 22px;
+	pointer-events: none;
+}
+
+.ij-rain-postcard__sheet--back {
+	z-index: -2;
+	background: #e5d7be;
+	border: 1px solid #cdbca0;
+	transform: translate(-9px, 7px) rotate(-1.9deg);
+	box-shadow: 0 22px 46px rgba(18, 28, 42, 0.34);
+}
+
+.ij-rain-postcard__sheet--mid {
+	z-index: -1;
+	background: #efe4ce;
+	border: 1px solid #d5c5a9;
+	transform: translate(-3px, -5px) rotate(-0.9deg);
+	box-shadow: 0 10px 26px rgba(18, 28, 42, 0.2);
+}
+
+/* Main Cream Dotted Stitched Postcard */
+.ij-rain-postcard__card {
+	position: relative;
+	z-index: 2;
+	padding: 34px 36px 28px;
+	border-radius: 22px;
+	text-align: center;
+	background-color: var(--ij-pc-paper);
+	background-image:
+		radial-gradient(circle, rgba(164, 140, 108, 0.22) 1px, transparent 1.1px),
+		radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.72), transparent 65%);
+	background-size: 14px 14px, 100% 100%;
+	border: 1.5px solid var(--ij-pc-border);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.85),
+		0 16px 38px rgba(18, 28, 42, 0.26);
+	overflow: visible;
+}
+
+.ij-rain-postcard__stitch {
+	position: absolute;
+	inset: 9px;
+	border-radius: 15px;
+	border: 1.5px dashed var(--ij-pc-stitch);
+	pointer-events: none;
+}
+
+/* Top-Center Blue Gingham Check Washi Tape */
+.ij-rain-postcard__tape {
+	position: absolute;
+	top: -17px;
+	left: 50%;
+	transform: translateX(-50%) rotate(-1.5deg);
+	width: 136px;
+	height: 30px;
+	z-index: 6;
+	background-color: #9cb9eb;
+	background-image:
+		repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.56) 0 10px, transparent 10px 20px),
+		repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.52) 0 10px, transparent 10px 20px),
+		repeating-linear-gradient(90deg, rgba(94, 134, 206, 0.34) 0 10px, transparent 10px 20px);
+	clip-path: polygon(
+		2% 4%, 98% 0%, 100% 24%, 97% 50%, 100% 78%, 97% 100%,
+		3% 98%, 0% 74%, 3% 48%, 0% 22%
+	);
+	box-shadow: 0 4px 10px rgba(24, 38, 62, 0.22);
+	pointer-events: none;
+}
+
+/* Top-Left Peeking Cute Sticker */
+.ij-rain-postcard__peek {
+	position: absolute;
+	left: 16px;
+	top: -46px;
+	width: 96px;
+	z-index: 7;
+	pointer-events: none;
+	filter:
+		drop-shadow(2px 0 0 #fffdf9)
+		drop-shadow(-2px 0 0 #fffdf9)
+		drop-shadow(0 2px 0 #fffdf9)
+		drop-shadow(0 -2px 0 #fffdf9)
+		drop-shadow(0 8px 14px rgba(18, 28, 42, 0.24));
+	transform: rotate(-5deg);
+}
+
+.ij-rain-postcard__peek img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+
+.ij-rain-postcard__peek-sparks {
+	position: absolute;
+	right: -18px;
+	top: 10px;
+	width: 28px;
+	height: 26px;
+}
+
+/* Top-Right Circular Postmark Cancellation Stamp */
+.ij-rain-postcard__postmark {
+	position: absolute;
+	right: 18px;
+	top: 14px;
+	width: 120px;
+	height: 62px;
+	color: #6b8dc5;
+	opacity: 0.72;
+	transform: rotate(3deg);
+	pointer-events: none;
+}
+
+/* Signature Line */
+.ij-rain-postcard__sig {
+	position: relative;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 4px;
+	margin-bottom: 2px;
+}
+
+.ij-rain-postcard__mini-avatar {
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	object-fit: cover;
+	border: 2px solid #fffdf8;
+	box-shadow: 0 3px 8px rgba(28, 42, 64, 0.16);
+}
+
+.ij-rain-postcard__sig-name {
+	position: relative;
+	font-size: 16px;
+	font-weight: 800;
+	font-style: italic;
+	letter-spacing: 0.04em;
+	color: var(--ij-pc-ink);
+	padding-bottom: 3px;
+}
+
+.ij-rain-postcard__sig-name::after {
+	content: "";
+	position: absolute;
+	left: -2px;
+	right: -4px;
+	bottom: 0;
+	height: 2px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, var(--ij-pc-ink), rgba(90, 134, 198, 0.6));
+	transform: rotate(-3deg);
+}
+
+/* Expressive Display Title + Water Droplets + Brush Wave */
+.ij-rain-postcard__title-wrap {
+	position: relative;
+	z-index: 3;
+	display: inline-flex;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 6px;
+	max-width: 100%;
+	margin-top: 2px;
+}
+
+.ij-rain-postcard__title {
+	margin: 0;
+	font-family: "LXGW WenKai Screen", "Yozai-Medium", "KaiTi", "STKaiti", "Songti SC", "Nunito", serif;
+	font-size: clamp(34px, 5.8vw, 54px);
+	font-weight: 900;
+	line-height: 1.14;
+	letter-spacing: 0.08em;
+	color: var(--ij-pc-ink);
+	text-shadow: 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+
+.ij-rain-postcard__drops {
+	width: 28px;
+	height: 36px;
+	flex: 0 0 auto;
+	margin-bottom: -4px;
+}
+
+.ij-rain-postcard__wave-brush {
+	display: block;
+	width: min(210px, 54%);
+	height: 15px;
+	margin: 0 auto 12px;
+}
+
+/* Subtitle Flanked by Hairline Rules */
+.ij-rain-postcard__subtitle {
+	position: relative;
+	z-index: 3;
+	margin: 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	max-width: 92%;
+	font-size: clamp(13px, 1.9vw, 15.5px);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: var(--ij-pc-muted);
+}
+
+.ij-rain-postcard__rule {
+	flex: 0 0 22px;
+	height: 1.5px;
+	border-radius: 999px;
+	background: #6f849e;
+	opacity: 0.75;
+}
+
+/* 4-Column Sketchy Icon Navigation (exact rainzt.cn physics) */
+.ij-rain-postcard__nav {
+	--step: 84px;
+	--pos: 0;
+	position: relative;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-top: 16px;
+	isolation: isolate;
+}
+
+.ij-rain-postcard__nav::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: 0 auto 0 0;
+	width: var(--step);
+	border-radius: 14px;
+	opacity: 0;
+	background: radial-gradient(ellipse, rgba(132, 178, 232, 0.24), transparent 74%);
+	transform: translateX(calc(var(--pos) * 100%));
+	transition: transform 0.42s var(--ij-pc-ease), opacity 0.24s ease;
+}
+
+.ij-rain-postcard__nav:has(a:is(:hover, :focus-visible))::before {
+	opacity: 1;
+}
+.ij-rain-postcard__nav:has(a:nth-child(2):is(:hover, :focus-visible)) { --pos: 1; }
+.ij-rain-postcard__nav:has(a:nth-child(3):is(:hover, :focus-visible)) { --pos: 2; }
+.ij-rain-postcard__nav:has(a:nth-child(4):is(:hover, :focus-visible)) { --pos: 3; }
+
+.ij-rain-postcard__nav a {
+	position: relative;
+	width: var(--step);
+	display: grid;
+	justify-items: center;
+	gap: 5px;
+	padding: 8px 4px;
+	border-radius: 12px;
+	color: var(--ij-pc-ink) !important;
+	font-size: 14px;
+	font-weight: 700;
+	text-decoration: none;
+	transition: color 0.24s ease, transform 0.35s var(--ij-pc-settle);
+}
+
+.ij-rain-postcard__nav a + a::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 22%;
+	width: 1px;
+	height: 56%;
+	background: linear-gradient(transparent, rgba(51, 77, 105, 0.42), transparent);
+}
+
+.ij-rain-postcard__nav svg {
+	width: 22px;
+	height: 22px;
+	transform-origin: 50% 80%;
+	transition: transform 0.52s var(--ij-pc-settle);
+}
+
+.ij-rain-postcard__nav a span {
+	position: relative;
+	transition: transform 0.42s var(--ij-pc-settle);
+}
+
+.ij-rain-postcard__nav a span::after {
+	content: "";
+	position: absolute;
+	inset: auto -10% -3px;
+	height: 36%;
+	z-index: -1;
+	border-radius: 55% 32% 65% 35%;
+	background: rgba(124, 174, 232, 0.38);
+	transform: rotate(-3deg) scaleX(0);
+	transform-origin: left;
+	transition: transform 0.3s var(--ij-pc-ease);
+}
+
+.ij-rain-postcard__nav a:is(:hover, :focus-visible) {
+	color: #275b98 !important;
+}
+
+.ij-rain-postcard__nav a:is(:hover, :focus-visible) svg {
+	transform: translateY(-4px) rotate(-9deg) scale(1.18);
+}
+
+.ij-rain-postcard__nav a:is(:hover, :focus-visible) span {
+	transform: translateY(-1px);
+}
+
+.ij-rain-postcard__nav a:is(:hover, :focus-visible) span::after {
+	transform: rotate(-3deg) scaleX(1);
+}
+
+.ij-rain-postcard__nav a:active {
+	transform: scale(0.92);
+}
+
+/* Corner Botanical Accents */
+.ij-rain-postcard__hydrangea {
+	position: absolute;
+	left: -8px;
+	bottom: 6px;
+	width: 114px;
+	height: 108px;
+	z-index: 2;
+	pointer-events: none;
+}
+
+.ij-rain-postcard__sprig {
+	position: absolute;
+	right: 36px;
+	bottom: 54px;
+	width: 72px;
+	height: 76px;
+	z-index: 2;
+	pointer-events: none;
+}
+
+/* Bottom-Right Tilted Butter-Yellow Sticky Note */
+.ij-rain-postcard__note {
+	position: absolute;
+	right: -12px;
+	bottom: -14px;
+	z-index: 6;
+	min-width: 112px;
+	max-width: 152px;
+	padding: 15px 14px 10px;
+	background: linear-gradient(155deg, #fff4ad 0%, #f9e686 100%);
+	color: #362e1e;
+	border-radius: 4px 6px 5px 4px;
+	box-shadow: 0 8px 18px rgba(20, 28, 42, 0.24);
+	transform: rotate(-8deg);
+	text-align: center;
+	pointer-events: none;
+}
+
+.ij-rain-postcard__note-tape {
+	position: absolute;
+	top: -8px;
+	left: 50%;
+	transform: translateX(-50%) rotate(2deg);
+	width: 34px;
+	height: 14px;
+	background: rgba(164, 198, 146, 0.72);
+	border-radius: 2px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.ij-rain-postcard__note-text {
+	display: block;
+	font-family: "LXGW WenKai Screen", "Yozai-Medium", "KaiTi", cursive, serif;
+	font-size: 14.5px;
+	font-weight: 800;
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ij-rain-postcard__note-sprout {
+	display: block;
+	width: 36px;
+	height: 14px;
+	margin: 2px 0 0 auto;
+}
+
+/* ============================================================
+ * 5 Live Stitched Swallowtail Fabric Bookmarks (rainzt.cn craft)
+ * ============================================================ */
+.ij-rain-ribbons {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 10px;
+	margin-top: -18px;
+	transform: rotate(-0.8deg);
+	pointer-events: auto;
+}
+
+.ij-rain-ribbon {
+	--pull: 26px;
+	position: relative;
+	display: block;
+	width: 50px;
+	height: calc(82px + var(--drop, 0px));
+	padding: 0;
+	border: none;
+	background: transparent;
+	text-decoration: none;
+	transform-origin: 50% 0;
+	transition: rotate 0.44s var(--ij-pc-settle), translate 0.36s var(--ij-pc-ease);
+	animation: ij-rb-fall 0.7s var(--ij-pc-ease) calc(0.28s + var(--i, 0) * 55ms) backwards;
+	cursor: pointer;
+}
+
+@keyframes ij-rb-fall {
+	0% {
+		opacity: 0;
+		transform: translateY(-56%) rotate(-6deg);
+	}
+	60% {
+		opacity: 1;
+		transform: translateY(4%) rotate(1.5deg);
+	}
+	100% {
+		opacity: 1;
+		transform: translateY(0) rotate(0deg);
+	}
+}
+
+.ij-rain-ribbon::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: 22px;
+	background: linear-gradient(rgba(48, 28, 32, 0.45) 12%, rgba(34, 20, 18, 0.2) 48%, transparent);
+	mix-blend-mode: multiply;
+	z-index: 1;
+	rotate: var(--tilt, 0deg);
+	transform-origin: center top;
+	pointer-events: none;
+}
+
+.ij-rain-ribbon__tail {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: 100%;
+	aspect-ratio: 100 / 252;
+	color: var(--accent);
+	transform-origin: 50% 42%;
+	rotate: var(--tilt, 0deg);
+	transition: translate 0.52s var(--ij-pc-settle), rotate 0.52s var(--ij-pc-settle);
+	pointer-events: none;
+}
+
+.ij-rain-ribbon__fabric {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	filter: drop-shadow(1px 3px 3px rgba(20, 34, 54, 0.34));
+}
+
+.ij-rain-ribbon__embroidery {
+	filter: drop-shadow(0 1.4px 0 var(--thread));
+	transition: opacity 0.22s ease;
+}
+
+.ij-rain-ribbon__seal {
+	position: absolute;
+	left: 50%;
+	top: 61.9%;
+	width: 48%;
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	transform: translate(-50%, -50%);
+	color: var(--accent);
+	transition: scale 0.36s var(--ij-pc-settle);
+}
+
+.ij-rain-ribbon__seal svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.ij-rain-ribbon__word {
+	position: absolute;
+	top: 79.8%;
+	left: 50%;
+	transform: translate(-50%, -40%) scale(0.8);
+	font-size: 10.5px;
+	font-weight: 800;
+	line-height: 1;
+	color: var(--accent);
+	text-shadow: 0 1px rgba(255, 255, 255, 0.72);
+	white-space: nowrap;
+	opacity: 0;
+	transition: opacity 0.2s ease, transform 0.24s ease;
+}
+
+.ij-rain-ribbon:is(:hover, :focus-visible, :active) {
+	z-index: 3;
+}
+
+.ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__tail {
+	translate: 0 var(--pull);
+	rotate: 0deg;
+}
+
+.ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__word {
+	opacity: 1;
+	transform: translate(-50%, -50%) scale(1);
+	transition-delay: 70ms;
+}
+
+.ij-rain-ribbon:is(:hover, :focus-visible, :active) .ij-rain-ribbon__embroidery {
+	opacity: 0;
+}
+
+/* Neighbor sway physics when hovering a bookmark */
+.ij-rain-ribbon:has(+ .ij-rain-ribbon:is(:hover, :focus-visible)) {
+	rotate: 3deg;
+	translate: 0 3px;
+}
+
+.ij-rain-ribbon:is(:hover, :focus-visible) + .ij-rain-ribbon {
+	rotate: -3deg;
+	translate: 0 3px;
+}
+
+/* Press heart/star burst */
+.ij-rain-ribbon__burst {
+	position: absolute;
+	left: 50%;
+	bottom: -10px;
+	pointer-events: none;
+}
+
+.ij-rain-ribbon__burst i {
+	position: absolute;
+	font-style: normal;
+	font-size: 14px;
+	font-weight: 700;
+	color: #fff6c2;
+	text-shadow: 0 0 4px var(--accent);
+	opacity: 0;
+	translate: -24px -26px;
+	rotate: 36deg;
+	transition: opacity 0.6s ease, translate 0.65s ease, rotate 0.65s ease;
+}
+
+.ij-rain-ribbon__burst i:nth-child(2) {
+	translate: 18px -32px;
+	color: #ffffff;
+}
+
+.ij-rain-ribbon__burst i:nth-child(3) {
+	translate: 22px -12px;
+	font-size: 11px;
+}
+
+.ij-rain-ribbon:active .ij-rain-ribbon__tail {
+	translate: 0 calc(var(--pull) + 5px);
+	transition-duration: 0.12s;
+}
+
+.ij-rain-ribbon:active .ij-rain-ribbon__seal {
+	scale: 0.88;
+}
+
+.ij-rain-ribbon:active .ij-rain-ribbon__burst i {
+	opacity: 1;
+	translate: 0 -8px;
+	rotate: 0deg;
+	transition: none;
+}
+
+/* Dark Mode Harmony */
+html.dark .ij-rain-postcard {
+	--ij-pc-ink: #eef2f7;
+	--ij-pc-muted: #b6c5d6;
+	--ij-pc-paper: #27303b;
+	--ij-pc-border: #4d5c6e;
+	--ij-pc-stitch: rgba(212, 193, 158, 0.45);
+}
+
+html.dark .ij-rain-postcard__sheet--back {
+	background: #1d242d;
+	border-color: #394656;
+}
+
+html.dark .ij-rain-postcard__sheet--mid {
+	background: #222a34;
+	border-color: #425163;
+}
+
+html.dark .ij-rain-postcard__card {
+	background-image:
+		radial-gradient(circle, rgba(210, 224, 240, 0.11) 1px, transparent 1.1px),
+		radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06), transparent 65%);
+}
+
+html.dark .ij-rain-postcard__title {
+	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .ij-rain-postcard__nav a:is(:hover, :focus-visible) {
+	color: #93c5fd !important;
+}
+
+html.dark .ij-rain-postcard__note {
+	background: linear-gradient(155deg, #e5d285 0%, #cfb765 100%);
+	color: #241e12;
+}
+
+@media (max-width: 640px) {
+	.ij-rain-postcard__card {
+		padding: 30px 18px 24px;
+	}
+	.ij-rain-postcard__peek {
+		width: 72px;
+		top: -34px;
+		left: 10px;
+	}
+	.ij-rain-postcard__postmark {
+		width: 84px;
+		height: 44px;
+		right: 10px;
+		top: 10px;
+	}
+	.ij-rain-postcard__hydrangea {
+		width: 78px;
+		height: 74px;
+		opacity: 0.72;
+	}
+	.ij-rain-postcard__sprig {
+		display: none;
+	}
+	.ij-rain-postcard__note {
+		right: -4px;
+		bottom: -16px;
+		min-width: 90px;
+		padding: 11px 10px 7px;
+	}
+	.ij-rain-postcard__note-text {
+		font-size: 12.5px;
+	}
+	.ij-rain-postcard__nav {
+		--step: 68px;
+	}
+	.ij-rain-postcard__nav a {
+		font-size: 12.5px;
+	}
+	.ij-rain-ribbons {
+		gap: 7px;
+	}
+	.ij-rain-ribbon {
+		width: 44px;
+		height: calc(74px + var(--drop, 0px));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ij-rain-postcard,
+	.ij-rain-ribbon,
+	.ij-rain-ribbon__burst {
+		animation: none !important;
+	}
+}
+
+/* Miniature preview swatch inside IslandDisplaySettings drawer */
+.ij-pref-mini-rain-postcard::before {
+	content: "";
+	position: absolute;
+	inset: 14% 14% 24%;
+	border-radius: 6px;
+	background: #faf4e6;
+	border: 1px dashed #c5b08e;
+	box-shadow: -2px 2px 0 #e5d7be, 0 3px 8px rgba(18, 28, 42, 0.28);
+}
+
+.ij-pref-mini-rain-postcard::after {
+	content: "";
+	position: absolute;
+	top: 10%;
+	left: 38%;
+	width: 24%;
+	height: 5px;
+	background: repeating-linear-gradient(90deg, #8eb0e6 0 3px, #fff 3px 6px);
+	border-radius: 1px;
+}
+
+.ij-pref-mini-rain-postcard i {
+	position: absolute;
+	left: 24%;
+	right: 24%;
+	bottom: 10%;
+	height: 9px;
+	background: linear-gradient(90deg, #faabb7 0 18%, transparent 18% 21%, #ffdb86 21% 39%, transparent 39% 42%, #96dec0 42% 60%, transparent 60% 63%, #9ccefc 63% 81%, transparent 81% 84%, #cfb6f0 84% 100%);
+	border-radius: 0 0 2px 2px;
+}

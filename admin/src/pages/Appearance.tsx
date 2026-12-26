@@ -3,7 +3,10 @@ import {AppearanceDraftGuard,useAppearanceConfirmation} from '../components/Appe
 import {useAppearanceHistory,equalAppearanceValue} from '../utils/useAppearanceHistory';
 import {HistoryButtons,useHistoryShortcuts,useInputEditGroup} from '../components/AppearanceHistoryTools';
 
+import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, type IslandArticleCardSettings } from "../utils/islandArticleCardSettings";
 import StudioContextControls from '../components/StudioContextControls';
+import {IslandLayoutControls,IslandFeedControls,IslandArticleWidthControl} from '../components/IslandLayoutControls';
+import {IslandTypographyControls} from '../components/IslandTypographyControls';
 import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -131,12 +134,31 @@ export type IslandPaperPattern = 'dots' | 'grid' | 'grain' | 'lined' | 'cross' |
 export type IslandWallpaperStyle = 'aemeath-hero' | 'journal-hero' | 'banner-waves' | 'glass-overlay' | 'none';
 export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
 export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
+export type IslandClockStyle = "digital" | "analog" | "flip" | "lcd";
 export type IslandChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
 
-export interface IslandThemeSettings {
+export interface IslandThemeSettings extends IslandArticleCardSettings {
+  pageWidthSingle: number;
+  pageWidthDual: number;
+  pageWidthSolo: number;
+  sidebarLeftWidth: number;
+  sidebarRightWidth: number;
+  articleMaxWidth: number;
+  columnGap: number;
+  pageSize: number;
+  listMode: "grid" | "list" | "list-right";
+  globalCoverDisplay: "follow" | "hide" | "show";
+  showCategoryBar: boolean;
+  sidebarEnable: boolean;
+  sidebarArrangement: "single" | "dual";
+  sidebarSide: "left" | "right";
   accent: IslandAccentId;
   paperPattern: IslandPaperPattern;
   wallpaperStyle: IslandWallpaperStyle;
+  wallpaperNavPosition: 'wallpaper' | 'content';
+  allowVisitorDisplaySettings: boolean;
+  referencePackEnabled: boolean;
+  homeCardStyle: 'auto' | 'rain-postcard' | 'glass' | 'journal' | 'summer-letter';
   wallpaperWaves: boolean;
   wallpaperStickers: boolean;
   wallpaperScrollZoom: boolean;
@@ -148,6 +170,11 @@ export interface IslandThemeSettings {
   showTornEdge: boolean;
   showHighlighter: boolean;
   showHudClock: boolean;
+  clockStyle: IslandClockStyle;
+  fonts: AppearanceSettings["fonts"];
+  centerCardBackgrounds: CenterCardBackgrounds;
+  cardBgPresets: CardBgPreset[];
+  dashboardSections: DashboardSectionPref[];
   showHomeCarousel: boolean;
   collapseEmptySidebars: boolean;
   cursor: IslandCursorStyle;
@@ -155,10 +182,39 @@ export interface IslandThemeSettings {
   chartTooltipMode: IslandChartTooltipMode;
 }
 
+const DEFAULT_ISLAND_FONTS: AppearanceSettings["fonts"]={
+ cjkPreset:"default",cjkCustomName:"",cjkCustomUrl:"",
+ latinPreset:"default",latinCustomName:"",latinCustomUrl:"",
+ monoPreset:"default",monoCustomName:"",monoCustomUrl:"",
+ headingPreset:"inherit",headingWeight:800,cardTitleSize:17.5,baseFontSize:15.5,articleLineHeight:1.85,codeFontSize:14,
+};
+export function restoreIslandDecorDefaults(current:IslandThemeSettings):IslandThemeSettings{
+ const keys=['accent','paperPattern','wallpaperStyle','wallpaperNavPosition','allowVisitorDisplaySettings','referencePackEnabled','homeCardStyle','wallpaperWaves','wallpaperStickers','wallpaperScrollZoom','wallpaperDim','wallpaperGlassBlur','wallpaperGlassOpacity','cardPatternMode','showWashiTape','showTornEdge','showHighlighter','showHomeCarousel','collapseEmptySidebars','cursor','chartTooltipMode'] as const;
+ return {...current,...Object.fromEntries(keys.map(k=>[k,DEFAULT_ISLAND_SETTINGS[k]]))};
+}
 export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
+    pageWidthSingle: 1120,
+    pageWidthDual: 1360,
+    pageWidthSolo: 960,
+    sidebarLeftWidth: 268,
+    sidebarRightWidth: 276,
+    articleMaxWidth: 0,
+    columnGap: 22,
+    pageSize: 8,
+    ...DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS,
+    listMode: "grid",
+    globalCoverDisplay: "follow",
+    showCategoryBar: true,
+    sidebarEnable: true,
+    sidebarArrangement: "dual",
+    sidebarSide: "left",
   accent: 'mint',
   paperPattern: 'dots',
   wallpaperStyle: 'aemeath-hero',
+  wallpaperNavPosition: 'wallpaper',
+  allowVisitorDisplaySettings: true,
+  referencePackEnabled: true,
+  homeCardStyle: 'auto',
   wallpaperWaves: true,
   wallpaperStickers: true,
   wallpaperScrollZoom: true,
@@ -170,6 +226,14 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   showTornEdge: true,
   showHighlighter: true,
   showHudClock: true,
+  clockStyle: "digital",
+  fonts: {...DEFAULT_ISLAND_FONTS},
+  centerCardBackgrounds: {},
+  cardBgPresets: [],
+  dashboardSections: [
+    {id:'metrics',visible:true},{id:'trend',visible:true},{id:'rhythm',visible:true},
+    {id:'activity',visible:true},{id:'donuts',visible:true},{id:'map',visible:true},
+  ],
   showHomeCarousel: true,
   collapseEmptySidebars: false,
   cursor: 'island-default',
@@ -1010,7 +1074,23 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
   return {
     version: s.version ?? 1,
     theme: { ...DEFAULT_SETTINGS.theme, ...(s.theme || {}) },
-    island: { ...DEFAULT_ISLAND_SETTINGS, ...(s.island || {}) },
+    island: {
+      ...DEFAULT_ISLAND_SETTINGS,
+      // Preserve values already used by Island in existing installations.
+      ...(s.layout?.pageSize!==undefined?{pageSize:s.layout.pageSize}:{}),
+      ...(s.layout?.globalCoverDisplay!==undefined?{globalCoverDisplay:s.layout.globalCoverDisplay}:{}),
+      ...(s.layout?.showCategoryBar!==undefined?{showCategoryBar:s.layout.showCategoryBar}:{}),
+      ...(s.sidebar?.enable!==undefined?{sidebarEnable:s.sidebar.enable}:{}),
+      ...(s.sidebar?.arrangement!==undefined?{sidebarArrangement:s.sidebar.arrangement}:{}),
+      ...(s.sidebar?.side!==undefined?{sidebarSide:s.sidebar.side}:{}),
+      ...(s.island||{}),
+      ...normalizeIslandArticleCardSettings(s.island),
+      fonts: s.island?.fonts
+        ? {...DEFAULT_ISLAND_FONTS,...s.island.fonts}
+        : {...DEFAULT_ISLAND_FONTS,...s.fonts,baseFontSize:15.5,cardTitleSize:17.5,headingWeight:800,articleLineHeight:s.fonts?.articleLineHeight!==undefined&&s.fonts.articleLineHeight!==1.75?s.fonts.articleLineHeight:1.85},
+      centerCardBackgrounds: sanitizeCenterCardBackgrounds(s.island?.centerCardBackgrounds ?? s.layout?.centerCardBackgrounds),
+      cardBgPresets: sanitizeCardBgPresets(s.island?.cardBgPresets ?? s.layout?.cardBgPresets),
+      dashboardSections: Array.isArray(s.island?.dashboardSections) && s.island!.dashboardSections.length ? s.island!.dashboardSections : Array.isArray(s.layout?.dashboardSections) && s.layout!.dashboardSections.length ? s.layout!.dashboardSections.map(x=>({...x})) : DEFAULT_ISLAND_SETTINGS.dashboardSections.map(x=>({...x})) },
     banner: {
       ...DEFAULT_SETTINGS.banner,
       ...(s.banner || {}),
@@ -1089,7 +1169,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
       fullWidgets,
       s.sidebar?.side === 'right' ? 'right' : 'left',
     ),
-    islandPageWidgets: normalizeAdminIslandPageWidgets(s.islandPageWidgets),
+    islandPageWidgets: normalizeAdminIslandPageWidgets(s.islandPageWidgets,s.island),
     ...(s.adminUi && typeof s.adminUi === 'object' ? { adminUi: s.adminUi } : {}),
   };
 }
@@ -1375,9 +1455,11 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   const parentDefaults=useInspectorDefaults();
   const ref = useRef<HTMLDialogElement>(null);
   const {scope,col,id} = target;
+  const theme=target.theme??settings.theme.siteTheme??'shirone';
+  const island=theme==='island-journal',widgetKey=island?'islandPageWidgets':'pageWidgets';
   const meta = WIDGET_CATALOG_MAP[id];
-  const selected = settings.pageWidgets[scope][col].find(w => w.id === id);
-  const [count,setCount] = useState(String(selected?.collapseAfter ?? meta.defaultCollapseAfter ?? 5));
+  const selected = settings[widgetKey][scope][col].find(w => w.id === id);
+  const [count,setCount] = useState(String(selected?.collapseAfter ?? defaultWidgetCount(scope,id,theme) ?? meta.defaultCollapseAfter ?? 5));
   const n = Number(count);
   const valid = !meta.collapsible || (Number.isInteger(n) && n >= 1 && n <= 50);
   useEffect(() => {
@@ -1388,8 +1470,8 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   }, []);
   function apply() {
     if (!valid) return;
-    const scoped = settings.pageWidgets[scope];
-    const next = !meta.collapsible ? settings : {...settings, pageWidgets:{...settings.pageWidgets,
+    const scoped = settings[widgetKey][scope];
+    const next = !meta.collapsible ? settings : {...settings, [widgetKey]:{...settings[widgetKey],
       [scope]:{...scoped,[col]:scoped[col].map(w=>w.id===id?{...w,collapseAfter:n}:w)}}};
     onApply(next);
   }
@@ -1398,8 +1480,8 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
     <div className="widget-settings-body">
       {meta.collapsible && <label className="appearance-field">本页默认展示项数
         <input className="appearance-input" type="number" min={1} max={50} value={count} onChange={e=>setCount(e.target.value)} />
-        <small>仅影响当前页面的这个组件，范围 1–50。</small></label>}{meta.collapsible&&<WidgetCollapseDefault scope={scope} id={id} current={n} onReset={()=>setCount(String(defaultWidgetCount(scope,id)??5))}/> }
-      {['profile','tags','announcement','toc'].includes(id) && <p className="appearance-hint">以下为共享设置，使用该组件的页面会同步更新。</p>}
+        <small>仅影响当前页面的这个组件，范围 1–50。</small></label>}{meta.collapsible&&<WidgetCollapseDefault scope={scope} id={id} theme={theme} current={n} onReset={()=>setCount(String(defaultWidgetCount(scope,id,theme)??5))}/> }
+      {(island?id==='profile':['profile','tags','announcement','toc'].includes(id)) && <p className="appearance-hint">{island?'海岛资料卡样式独立设置。社交链接为两主题共用。':'样式作用于使用该组件的所有页面。'}</p>}
       {id==='profile' && <>            <div className="appearance-field">
               <label>侧边栏个人资料卡样式</label>
               <ProfileCardStyleFields settings={settings} setSettings={setSettings} theme={target.theme??settings.theme.siteTheme??"shirone"}/>
@@ -1526,7 +1608,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
                 ))}
               </div>
             </div></>}
-      {id==='tags' && <>            <div className="appearance-field">
+      {!island && id==='tags' && <>            <div className="appearance-field">
               <label>侧栏与文章卡片标签风格</label>
               <StyleChoices kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="侧栏与文章卡片标签风格" choices={TAG_CHIP_STYLE_OPTIONS}/>
             </div>
@@ -1552,7 +1634,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
                 ))}
               </div>
             </div></>}
-      {id==='announcement' && <>            <SwitchRow
+      {!island && id==='announcement' && <>            <SwitchRow
               title="允许访客手动关闭公告卡片"
               desc="关闭后隐藏右上角 × 按钮，防止误触关闭"
               checked={settings.sidebar.announcementClosable}
@@ -1563,7 +1645,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
                 })
               }
             /><InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>}
-      {id==='toc' && <TocFields settings={settings} setSettings={setSettings}/>}
+      {!island && id==='toc' && <TocFields settings={settings} setSettings={setSettings}/>}
     </div>
     <footer><small>应用后，点击「保存配置」才会更新博客。</small><button className="wc-btn wc-btn-secondary" type="button" onClick={onClose}>取消</button><button type="button" className="wc-btn wc-btn-primary" disabled={!valid} onClick={apply}>应用</button></footer>
   </dialog></InspectorDefaultsProvider>;
@@ -3829,7 +3911,8 @@ export default function Appearance() {
         <>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('geometry')}</ScopeBlock>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('cardDetails')}</ScopeBlock>
-          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('feed')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('feed')}</ScopeBlock>
+          <ScopeBlock scope="island" filter={themeScopeFilter}><IslandLayoutControls settings={settings} setSettings={setSettings}/><IslandFeedControls settings={settings} setSettings={setSettings}/><IslandArticleWidthControl settings={settings} setSettings={setSettings}/></ScopeBlock>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('sides')}</ScopeBlock>
         </>
       )}
@@ -3873,6 +3956,25 @@ export default function Appearance() {
               onChangeDashboardSections: (v) =>
                 setSettings((prev) => ({ ...prev, layout: { ...prev.layout, dashboardSections: v } })),
             }}
+            islandCenterConfig={{
+              showCategoryBar: settings.island.showCategoryBar,
+              dashboardSections: settings.island.dashboardSections,
+              backgrounds: settings.island.centerCardBackgrounds,
+              presets: settings.island.cardBgPresets,
+              onPresets: (v)=>setSettings(prev=>({...prev,island:{...prev.island,cardBgPresets:sanitizeCardBgPresets(v)}})),
+              onChangeCenterBg: async(key,bg,target)=>{
+                if(target&&!await confirmation.request({title:'应用海岛主栏背景？',message:target==='page'?'修改海岛本页主栏通用背景，保留单卡与左右栏。':'修改海岛所有主栏通用背景，不影响 Shirone。',confirmText:'应用',cancelText:'取消'}))return;
+                setSettings(prev=>({...prev,island:{...prev.island,centerCardBackgrounds:applyCenterCardBackgroundChange(prev.island.centerCardBackgrounds,key,bg,target)}}));
+              },
+              onRepairSideBg: async(scope)=>{
+                const ids=findDuplicateSideBackgrounds(settings.islandPageWidgets[scope],settings.island.centerCardBackgrounds,scope);
+                if(!ids.length)return;
+                if(!await confirmation.request({title:'清除海岛重复背景？',message:'仅清理 '+ids.length+' 张与主栏重复的左右栏背景。',confirmText:'清理',cancelText:'取消'}))return;
+                setSettings(prev=>({...prev,islandPageWidgets:{...prev.islandPageWidgets,[scope]:clearSideBackgrounds(prev.islandPageWidgets[scope],findDuplicateSideBackgrounds(prev.islandPageWidgets[scope],prev.island.centerCardBackgrounds,scope))}}));
+              },
+              onChangeCategoryBar: v=>setSettings(prev=>({...prev,island:{...prev.island,showCategoryBar:v}})),
+              onChangeDashboardSections: v=>setSettings(prev=>({...prev,island:{...prev.island,dashboardSections:v}})),
+            }}
             appearance={{
               theme:settings.theme,island:settings.island,banner:settings.banner,fonts:settings.fonts,layout:settings.layout,
               sidebar:{side:settings.sidebar.side,enable:settings.sidebar.enable,arrangement:settings.sidebar.arrangement,
@@ -3884,12 +3986,13 @@ export default function Appearance() {
             onChangeIsland={(nextIsland) =>
               setSettings((prev) => ({ ...prev, island: nextIsland }))
             }
-            renderContext={(context,scope,palettePreview)=><StudioContextControls context={context} scope={scope} settings={settings} setSettings={setSettings}
+            renderContext={(context,scope,palettePreview,theme)=><StudioContextControls theme={theme} context={context} scope={scope} settings={settings} setSettings={setSettings}
               options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS,style:M3_STYLES,texture:TEXTURE_PRESETS}}
               renderGroup={group=>renderGroup(group,true,palettePreview)}/>}
             renderQuick={(id,theme)=>{
               const shared=(label:string,control:React.ReactNode)=><><h5>跨页共享</h5><label className="ws-field">{label}{control}</label></>;
               if(id==='profile')return <><h5>{theme==='island-journal'?'海岛主题 · 跨页共享':'原版主题 · 跨页共享'}</h5><div className="ws-field"><span>资料卡样式</span><ProfileCardStyleFields compact settings={settings} setSettings={setSettings} theme={theme}/></div></>;
+              if(theme==='island-journal')return null;
               if(id==='tags')return <><h5>跨页共享</h5><div className="ws-field"><span>标签外观</span><StyleChoices compact kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="标签外观" choices={TAG_CHIP_STYLE_OPTIONS}/></div><label className="ws-field">标签排序<select value={settings.sidebar.tagSortMode} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagSortMode:e.target.value as TagSortMode}}))}>{TAG_SORT_MODE_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label><InspectorDefault path="sidebar.tagSortMode" label="标签排序" choices={TAG_SORT_MODE_OPTIONS}/></>;
               if(id==='announcement')return <>{shared('公告关闭按钮',<select value={settings.sidebar.announcementClosable?'show':'hide'} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,announcementClosable:e.target.value==='show'}}))}><option value="show">允许访客关闭</option><option value="hide">不允许关闭</option></select>)}<InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>;
               if(id==='toc')return <><h5>跨页共享</h5><div className="ws-field"><span>目录样式</span><StyleChoices compact kind="toc" label="目录风格模式" options={TOC_STYLE_OPTIONS} value={settings.article.tocStyle} onChange={v=>setSettings(p=>({...p,article:{...p.article,tocStyle:v}}))}/><InspectorDefault path="article.tocStyle" label="目录样式" choices={TOC_STYLE_OPTIONS}/></div></>;
@@ -3911,8 +4014,9 @@ export default function Appearance() {
       {activeTab === 'article' && (
         <>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('entry')}</ScopeBlock>
-          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('families')}</ScopeBlock>
-          <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('typeScale')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('families')}</ScopeBlock>
+          <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('typeScale')}</ScopeBlock>
+          <ScopeBlock scope="island" filter={themeScopeFilter}><section className="wc-card appearance-section"><h2 className="appearance-section-title">海岛字体与阅读排版</h2><IslandTypographyControls settings={settings} setSettings={setSettings} context="theme" options={{cjk:CJK_FONT_OPTIONS,latin:LATIN_FONT_OPTIONS}}/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="home"/><IslandTypographyControls settings={settings} setSettings={setSettings} context="article" scope="post"/></section></ScopeBlock>
           <ScopeBlock scope="shirone" filter={themeScopeFilter}>{renderGroup('contents')}</ScopeBlock>
           <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('code')}</ScopeBlock>
           <ScopeBlock scope="shared" filter={themeScopeFilter}>{renderGroup('reading')}</ScopeBlock>
