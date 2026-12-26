@@ -7,7 +7,6 @@ import {
 	NoData,
 	Progress,
 	Tag,
-	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import "./island-tag-hover.css";
@@ -21,17 +20,6 @@ import { translateIsland, useIslandLanguage, type IslandLanguage } from "./islan
 type Translate = (text:string)=>string;
 import type { IslandCustomWidget, IslandMusicTrack, IslandSidebarData, IslandWidgetPlacement } from "./types";
 
-const NOOK_TAG_COLORS: TagColor[] = [
-	"app-teal",
-	"app-pink",
-	"app-yellow",
-	"app-green",
-	"app-blue",
-	"app-orange",
-	"purple",
-	"warm-peach-pink",
-	"brown",
-];
 
 const ISLAND_QUOTES = [
 	{ text: "独学而无友，则孤陋而寡闻。", from: "《礼记·学记》" },
@@ -470,7 +458,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			case "tags":
 				if (data.tags.length === 0) return null;
 				return (
-					<Card key={id} pattern="app-pink" className="ij-widget-card">
+					<Card key={id} pattern="default" className="ij-widget-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="tags" size={18} />
@@ -481,11 +469,9 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 							</a>
 						</div>
 						<div className="ij-tag-cloud">
-							{data.tags.slice(0, w.collapseAfter || 6).map((tag, idx) => (
+							{data.tags.slice(0, w.collapseAfter || 6).map((tag) => (
 								<a className="ij-sticker-tag" key={tag.name} href={tag.url}>
-									<Tag size="small" variant="soft" color={NOOK_TAG_COLORS[idx % NOOK_TAG_COLORS.length]}>
-										#{tag.name} ({tag.count})
-									</Tag>
+									<span className="ij-filter-chip">#{tag.name} ({tag.count})</span>
 								</a>
 							))}
 						</div>

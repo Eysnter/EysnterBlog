@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Card, Input, NoData, Tabs, Tag, Title, type TagColor } from "animal-island-ui";
+import { Card, Input, NoData, Tabs, Tag, Title } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 
 export interface IslandArchivePost {
@@ -19,16 +19,29 @@ interface IslandArchiveViewProps {
 	posts: IslandArchivePost[];
 }
 
-const TAG_COLORS: TagColor[] = [
-	"app-teal",
-	"app-pink",
-	"app-yellow",
-	"app-green",
-	"app-blue",
-	"app-orange",
-	"purple",
-	"warm-peach-pink",
-];
+function ArchiveFilters({ items, selected, select, total, tags = false }: {
+	items: { name: string; count: number }[];
+	selected: string;
+	select: (name: string) => void;
+	total: number;
+	tags?: boolean;
+}) {
+	return (
+		<Card pattern="default" className="ij-widget-card">
+			<div className="ij-tag-cloud" role="group" aria-label={tags ? "按标签筛选" : "按分类筛选"}>
+				<button className="ij-filter-chip" type="button" aria-pressed={!selected} onClick={() => select("")}>
+					{tags ? "全部标签" : "全部分类"} ({total})
+				</button>
+				{items.map(({ name, count }) => (
+					<button key={name} className="ij-filter-chip" type="button" aria-pressed={selected === name}
+						onClick={() => select(selected === name ? "" : name)}>
+						{tags && "#"}{name} ({count})
+					</button>
+				))}
+			</div>
+		</Card>
+	);
+}
 
 export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 	defaultTab = "year",
@@ -173,29 +186,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 			),
 			children: (
 				<div style={{ display: "grid", gap: 16, paddingTop: 12 }}>
-					<Card pattern="app-green" className="ij-widget-card">
-						<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-							<Tag
-								size="medium"
-								variant={selectedCategory === "" ? "solid" : "outlined"}
-								color="app-teal"
-								onClick={() => setSelectedCategory("")}
-							>
-								全部分类 ({posts.length})
-							</Tag>
-							{categories.map((cat, idx) => (
-								<Tag
-									key={cat.name}
-									size="medium"
-									variant={selectedCategory === cat.name ? "solid" : "soft"}
-									color={TAG_COLORS[idx % TAG_COLORS.length]}
-									onClick={() => setSelectedCategory(selectedCategory === cat.name ? "" : cat.name)}
-								>
-									{cat.name} ({cat.count})
-								</Tag>
-							))}
-						</div>
-					</Card>
+					<ArchiveFilters items={categories} selected={selectedCategory} select={setSelectedCategory} total={posts.length} />
 					<Card pattern="default" className="ij-widget-card">
 						{renderPostRows(filteredPosts)}
 					</Card>
@@ -212,29 +203,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 			),
 			children: (
 				<div style={{ display: "grid", gap: 16, paddingTop: 12 }}>
-					<Card pattern="app-pink" className="ij-widget-card">
-						<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-							<Tag
-								size="small"
-								variant={selectedTag === "" ? "solid" : "outlined"}
-								color="app-teal"
-								onClick={() => setSelectedTag("")}
-							>
-								全部标签 ({posts.length})
-							</Tag>
-							{tags.map((t, idx) => (
-								<Tag
-									key={t.name}
-									size="small"
-									variant={selectedTag === t.name ? "solid" : "soft"}
-									color={TAG_COLORS[idx % TAG_COLORS.length]}
-									onClick={() => setSelectedTag(selectedTag === t.name ? "" : t.name)}
-								>
-									#{t.name} ({t.count})
-								</Tag>
-							))}
-						</div>
-					</Card>
+					<ArchiveFilters tags items={tags} selected={selectedTag} select={setSelectedTag} total={posts.length} />
 					<Card pattern="default" className="ij-widget-card">
 						{renderPostRows(filteredPosts)}
 					</Card>

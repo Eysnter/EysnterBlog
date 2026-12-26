@@ -1463,6 +1463,30 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 	line-height: 1.5;
 }
 
+.ij-filter-chip {
+	display: inline-block;
+	padding: 5px 10px;
+	border: 1px solid var(--ij-border);
+	border-radius: 999px;
+	background: var(--ij-paper);
+	color: var(--ij-ink);
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.ij-filter-chip:is(:hover, [aria-pressed="true"]),
+.ij-sticker-tag:focus-visible .ij-filter-chip {
+	background: var(--ij-mint-soft);
+	border-color: var(--ij-mint);
+	color: var(--ij-ink-strong);
+}
+.ij-filter-chip[aria-pressed="true"] {
+	box-shadow: inset 0 0 0 1px var(--ij-mint);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
 .ij-tag-cloud {
 	display: flex;
 	flex-wrap: wrap;
