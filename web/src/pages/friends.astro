@@ -2,6 +2,8 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
+import ChatPublicSharePicker from "@components/chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl} from "@components/chat/chat-share";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandFriendsView } from "@components/island-journal/IslandFriendsView";
@@ -9,8 +11,11 @@ import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 const design = activeAppearancePreview()?.purpose === "design";
 import FriendAvatarMarquee from "@components/friends/FriendAvatarMarquee.astro";
+import { friendBlocked, healthLabel, healthTitle, clickLabel, clickTitle } from "@components/friends/friend-presentation";
+import "@components/friends/friend-card-details.css";
 import FriendStarPortal from "@components/friends/FriendStarPortal.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
+import FriendRecentLetters from "@components/widgets/FriendRecentLetters.astro";
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import { profileConfig, siteConfig } from "@/config";
 import { friendsConfig } from "@/config/friendsConfig";
@@ -75,17 +80,14 @@ const subscribedCount = friends.filter(
 	(f) => f.rss_status === "ok" || Boolean(f.rss_url),
 ).length;
 const recommendedCount = friends.filter((f) => Boolean(f.is_recommended)).length;
+const availableFriends = friends.filter(f=>!friendBlocked(f));
+const categories = Array.from(new Set(friends.map(f=>f.category||"friend")));
 
 function formatShortDate(iso?: string | null): string {
 	if (!iso) return "";
 	return String(iso).slice(0, 10);
 }
 
-function getWatermark(f: RichFriendItem): string {
-	if (f.last_article_at) return String(f.last_article_at).slice(0, 10);
-	if (f.created_at) return String(f.created_at).slice(0, 4);
-	return "LINK";
-}
 
 const pageTitle = "友人账";
 const pageDescription = "遇见志同道合的伙伴，欢迎交换友链，提交后由站长审核加入。";
@@ -106,7 +108,7 @@ const siteCardPayload = {
 {siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends" centerCardInstances={design ? [] : friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
 		<IslandFriendsView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "friends"), "friends")}
-			initialView={design?"all":Astro.url.searchParams.get("show")||"all"}
+			shareEnabled={!activeAppearancePreview()} initialView={design?"all":Astro.url.searchParams.get("show")||"all"}
 			initialTag={design?"":Astro.url.searchParams.get("tag")||""}
 			client:load
 			friends={friends.map((f) => ({
@@ -120,6 +122,14 @@ const siteCardPayload = {
 				rss_url: f.rss_url || null,
 				rss_status: f.rss_status || null,
 				is_recommended: Boolean(f.is_recommended),
+                category:f.category||"friend",
+                recommendation_tier:f.recommendation_tier,
+                recommendation_reason:f.recommendation_reason,
+                visibility_status:f.visibility_status,
+                unavailable_since:f.unavailable_since,
+                health:f.health,
+                visitor_clicks:f.visitor_clicks,
+                owner_clicks:f.owner_clicks,
 				last_article_at: f.last_article_at || null,
 			}))}
 			allTags={allTags}
@@ -240,45 +250,7 @@ const siteCardPayload = {
 								</div>
 							</section>
 						)}
-						{w.id === "friend-rss-mini" && (
-							<section class="wc3-card fr-rss-widget">
-								<div class="fr-widget-head">
-									<span class="fr-widget-title">
-										<WitchIcon name="mdi:rss-box" class="w-4 h-4 fr-ico" />
-										友圈最新动态
-									</span>
-									<a href="/circle/" class="fr-widget-more">全部 →</a>
-								</div>
-								{circleArticles.length === 0 ? (
-									<p class="fr-empty-sm">暂无友圈文章，快去后台同步 RSS 吧～</p>
-								) : (
-									<div class="fr-rss-list">
-										{circleArticles.map((art) => (
-											<a
-												href={art.article_url}
-												target={art.is_own_site ? undefined : "_blank"}
-												rel={art.is_own_site ? undefined : "noopener noreferrer"}
-												class="fr-rss-item"
-											>
-												<div class="fr-rss-top">
-													{art.friend_avatar ? (
-														<img src={art.friend_avatar} alt={art.friend_name} class="fr-rss-avatar" loading="lazy" referrerpolicy="no-referrer" />
-													) : (
-														<span class="fr-rss-avatar fr-avatar-fb">{art.friend_name.slice(0, 1)}</span>
-													)}
-													<span class="fr-rss-author">{art.friend_name}</span>
-													<span class="fr-rss-date">{formatShortDate(art.published_at)}</span>
-												</div>
-												<div class="fr-rss-title">{art.title}</div>
-											</a>
-										))}
-									</div>
-								)}
-								<a href="/circle/" class="fr-btn fr-btn-soft fr-btn-block" style="margin-top: 0.75rem;">
-									进入完整朋友圈 →
-								</a>
-							</section>
-						)}
+						{w.id === "friend-rss-mini" && <FriendRecentLetters item={w} articles={circleArticles}/>}
 						{w.id === "friend-status" && (
 							<section class="wc3-card fr-status-widget">
 								<div class="fr-widget-head">
@@ -337,13 +309,14 @@ const siteCardPayload = {
 						</div>
 					</div>
 					<div class="fr-hero-btns">
+                        {!activeAppearancePreview()&&<ChatPublicSharePicker client:load page={{kind:"friend",title:"友人账",url:"/friends/"}} items={friends.map(f=>({kind:"friend",title:f.title,url:chatItemUrl("friend",f.id)}))}/>}
 						<button type="button" class="fr-btn fr-btn-soft" id="fr-star-portal-btn">
 							<WitchIcon name="mdi:orbit" class="w-4 h-4" />
 							星轨传送门
 						</button>
-						<button type="button" class="fr-btn fr-btn-soft" id="fr-probe-health-btn" title="实时检测友链延迟状态">
+						<button type="button" class="fr-btn fr-btn-soft" id="fr-probe-health-btn" title="查看后台最近检测结果">
 							<WitchIcon name="mdi:pulse" class="w-4 h-4" />
-							测速探针
+							检测结果
 						</button>
 						<a href="/circle/" class="fr-btn fr-btn-soft">
 							<WitchIcon name="mdi:rss" class="w-4 h-4" />
@@ -356,8 +329,8 @@ const siteCardPayload = {
 					</div>
 				</div>
 
-				<FriendAvatarMarquee friends={friends} />
-				<FriendStarPortal friends={friends} />
+				<FriendAvatarMarquee friends={availableFriends} />
+				<FriendStarPortal friends={availableFriends} />
 			</section>
 
 			<!-- 搜索与筛选条 -->
@@ -383,7 +356,9 @@ const siteCardPayload = {
 					{subscribedCount > 0 && (
 						<button type="button" class="fr-chip" data-filter-type="rss" data-filter-val="1">已连 RSS</button>
 					)}
-					{allTags.map((tag) => (
+					{categories.length>1&&categories.map(cat=><button type="button" class="fr-chip" data-filter-type="category" data-filter-val={cat}>{cat==="friend"?"博客":cat}</button>)}
+                    {friends.some(friendBlocked)&&<button type="button" class="fr-chip" data-filter-type="unavailable" data-filter-val="1">暂时失联</button>}
+                    {allTags.map((tag) => (
 						<button type="button" class="fr-chip" data-filter-type="tag" data-filter-val={tag}>#{tag}</button>
 					))}
 				</div>
@@ -399,14 +374,22 @@ const siteCardPayload = {
 					friends.map((friend) => {
 						const tagList = Array.isArray(friend.tags) ? friend.tags : [];
 						const hasRss = friend.rss_status === "ok" || Boolean(friend.rss_url);
-						const watermark = getWatermark(friend);
+						const blocked=friendBlocked(friend);
 						return (
 							<a
-								href={friend.siteurl}
+								href={blocked?undefined:friend.siteurl}
+                                aria-disabled={blocked?"true":undefined}
+                                data-friend-click={design||blocked?undefined:String(friend.id)}
+                                data-friend-available={blocked?"0":"1"}
+                                data-category={friend.category||"friend"}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="fr-card" data-center-card="friends-card" data-center-card-instance={design?undefined:cardInstanceId("friends-card",friend.id)}
-								data-friend-card
+								class:list={["fr-card","friend-detail-card",{
+                                    "friend-card-recommended":friend.is_recommended,
+                                    "friend-card-animated":friend.is_recommended&&friend.recommendation_tier==="animated"&&!blocked,
+                                    "friend-card-unavailable":blocked,
+                                }]} data-center-card="friends-card" data-center-card-instance={design?undefined:cardInstanceId("friends-card",friend.id)}
+								id={chatItemAnchor("friend",friend.id)} data-friend-card
 								data-name={friend.title.toLowerCase()}
 								data-desc={(friend.desc || "").toLowerCase()}
 								data-url={friend.siteurl.toLowerCase()}
@@ -423,7 +406,7 @@ const siteCardPayload = {
 								)}
 
 								{friend.is_recommended ? (
-									<span class="fr-corner fr-corner-rec" title="推荐友链">荐</span>
+									<span class="fr-corner fr-corner-rec" title={friend.recommendation_reason||"推荐友链"}>荐</span>
 								) : friend.is_mutual ? (
 									<span class="fr-corner fr-corner-mut" title="已互链好友">友</span>
 								) : null}
@@ -455,7 +438,7 @@ const siteCardPayload = {
 									<div class="fr-card-body">
 										<div class="fr-card-name-row">
 											<div class="fr-card-name">{friend.title}</div>
-											{friend.id && <span class="fr-latency-pill" data-friend-latency={String(friend.id)}>检测中</span>}
+											{friend.id && <span class="fr-latency-pill" data-health={friend.health?.status||"unknown"} data-friend-latency={String(friend.id)} title={healthTitle(friend.health)}>{healthLabel(friend.health)}</span>}
 										</div>
 										<p class="fr-card-desc">{friend.desc || "欢迎来访这个精彩的小站～"}</p>
 										{tagList.length > 0 && (
@@ -468,7 +451,11 @@ const siteCardPayload = {
 									</div>
 								</div>
 
-								<span class="fr-watermark" aria-hidden="true">{watermark}</span>
+								<div class="fr-card-summary">
+                                    <span title={friend.recommendation_reason||undefined}>{friend.is_recommended?"✦ 推荐友链":friend.last_article_at?"更新 "+formatShortDate(friend.last_article_at):"RSS 暂无更新"}</span>
+                                    <span title={clickTitle(friend.visitor_clicks,friend.owner_clicks)} aria-label={clickTitle(friend.visitor_clicks,friend.owner_clicks)}>访问 {clickLabel(friend.visitor_clicks,friend.owner_clicks)}</span>
+                                </div>
+                                {blocked&&<div class="friend-card-offline-label"><strong>暂时失联</strong><small>{friend.unavailable_since?"始于 "+formatShortDate(friend.unavailable_since):"近期未连通"}</small></div>}
 							</a>
 						);
 					})
@@ -697,45 +684,7 @@ const siteCardPayload = {
 								</div>
 							</section>
 						)}
-						{w.id === "friend-rss-mini" && (
-							<section class="wc3-card fr-rss-widget">
-								<div class="fr-widget-head">
-									<span class="fr-widget-title">
-										<WitchIcon name="mdi:rss-box" class="w-4 h-4 fr-ico" />
-										友圈最新动态
-									</span>
-									<a href="/circle/" class="fr-widget-more">全部 →</a>
-								</div>
-								{circleArticles.length === 0 ? (
-									<p class="fr-empty-sm">暂无友圈文章，快去后台同步 RSS 吧～</p>
-								) : (
-									<div class="fr-rss-list">
-										{circleArticles.map((art) => (
-											<a
-												href={art.article_url}
-												target={art.is_own_site ? undefined : "_blank"}
-												rel={art.is_own_site ? undefined : "noopener noreferrer"}
-												class="fr-rss-item"
-											>
-												<div class="fr-rss-top">
-													{art.friend_avatar ? (
-														<img src={art.friend_avatar} alt={art.friend_name} class="fr-rss-avatar" loading="lazy" referrerpolicy="no-referrer" />
-													) : (
-														<span class="fr-rss-avatar fr-avatar-fb">{art.friend_name.slice(0, 1)}</span>
-													)}
-													<span class="fr-rss-author">{art.friend_name}</span>
-													<span class="fr-rss-date">{formatShortDate(art.published_at)}</span>
-												</div>
-												<div class="fr-rss-title">{art.title}</div>
-											</a>
-										))}
-									</div>
-								)}
-								<a href="/circle/" class="fr-btn fr-btn-soft fr-btn-block" style="margin-top: 0.75rem;">
-									进入完整朋友圈 →
-								</a>
-							</section>
-						)}
+						{w.id === "friend-rss-mini" && <FriendRecentLetters item={w} articles={circleArticles}/>}
 						{w.id === "friend-status" && (
 							<section class="wc3-card fr-status-widget">
 								<div class="fr-widget-head">
@@ -857,12 +806,13 @@ const siteCardPayload = {
 				// 2. 随机漫游友站
 				const friendCards = Array.from(root.querySelectorAll("[data-friend-card]"));
 				function randomVisit() {
-					const visible = friendCards.filter((el) => el.style.display !== "none");
-					const pool = visible.length > 0 ? visible : friendCards;
+					const eligible=friendCards.filter(el=>el.dataset.friendAvailable!=="0");
+                    const visible = eligible.filter((el) => el.style.display !== "none");
+					const pool = visible.length > 0 ? visible : eligible;
 					if (pool.length === 0) return;
 					const pick = pool[Math.floor(Math.random() * pool.length)];
 					const href = pick.getAttribute("href");
-					if (href) window.open(href, "_blank", "noopener,noreferrer");
+					if (href) pick.click();
 				}
 				root.querySelector("#fr-random-visit-top")?.addEventListener("click", randomVisit);
 				root.querySelector("#fr-random-visit-side")?.addEventListener("click", randomVisit);
@@ -892,7 +842,9 @@ const siteCardPayload = {
 							ok = card.dataset.recommended === "1";
 						} else if (ok && activeFilterType === "rss") {
 							ok = card.dataset.rss === "1";
-						} else if (ok && activeFilterType === "tag" && activeFilterVal) {
+						} else if(ok&&activeFilterType==="category"){ok=card.dataset.category===activeFilterVal;
+                        } else if(ok&&activeFilterType==="unavailable"){ok=card.dataset.friendAvailable==="0";
+                        } else if (ok && activeFilterType === "tag" && activeFilterVal) {
 							ok = tags.includes(activeFilterVal.toLowerCase());
 						}
 						card.style.display = ok ? "" : "none";
@@ -1980,3 +1932,15 @@ const siteCardPayload = {
 		color: var(--on-primary, #fff);
 	}
 </style>
+
+<script>
+  import { trackFriendClick } from "@components/friends/friend-presentation";
+  function handleFriendClick(event:MouseEvent){
+    if(event.type==="auxclick"&&event.button!==1)return;
+    const target=event.target instanceof Element?event.target.closest<HTMLAnchorElement>("a[data-friend-click]"):null;
+    if(!target?.getAttribute("href")||target.getAttribute("aria-disabled")==="true")return;
+    trackFriendClick(Number(target.dataset.friendClick));
+  }
+  document.addEventListener("click",handleFriendClick);
+  document.addEventListener("auxclick",handleFriendClick);
+</script>

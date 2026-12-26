@@ -1,4 +1,5 @@
 ---
+import { getTagUrl } from "@utils/url-utils";
 import { i18n } from "@i18n/translation";
 import I18nKey from "@i18n/i18nKey";
 import PublicAnalyticsDashboard from "@components/molecules/PublicAnalyticsDashboard.astro";
@@ -66,7 +67,7 @@ const title = i18n(I18nKey.siteDashboard);
 			albumCount={siteSummary.album_count || 0}
 			photoCount={siteSummary.photo_count || 0}
 			categories={(idx?.categories || []).map((c) => ({ name: c.name, count: c.count }))}
-			tags={(idx?.tags || []).map((t) => ({ name: t.name, count: t.count }))}
+			tags={(idx?.tags || []).map((t) => ({ ...t, url: getTagUrl(t.name) }))}
 			sections={appearance.island.dashboardSections}
 			centerItems={resolveIslandCenterItems(widgets,"dashboard",appearance.island.dashboardSections)}
 			sideWidgetIds={sideWidgetIds}

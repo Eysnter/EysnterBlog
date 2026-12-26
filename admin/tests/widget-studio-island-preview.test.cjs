@@ -19,20 +19,53 @@ function loadModule(file){
 }
 const adapter=loadModule('src/utils/widgetStudioPublicPreview.ts');
 const {projection,parsePublicHTML,load}=adapter.testAdapter;
+const {articleStudioSeedAppearance}=loadModule('src/components/articleStudioAdminPalette.ts');
 const islandAppearance={theme:{siteTheme:'island-journal',defaultMode:'dark'},island:{accent:'peach',paperPattern:'grid',showHudClock:true},pageWidgets:{home:{left:[{id:'announcement',slot:'sticky',collapseAfter:3}],right:[]}}};
 const islandFixture=`<!doctype html><html data-appearance-preview="true" data-appearance-preview-purpose="design" data-site-theme="island-journal" data-ij-paper="grid" class="dark"><head><style>.ij-widget-card{background:var(--ij-paper)}</style></head><body class="ij-body">
 <header class="ij-header-shell"><div class="ij-header-bar"><a class="ij-brand" href="/">手账</a><nav class="ij-nav-desktop"><a href="/post/" class="ij-nav-pill is-active">文章</a></nav></div></header>
 <div class="ij-stage"><aside class="ij-col-left"><div class="ij-col-flow"><div data-design-widget="announcement"><div class="ij-widget-card"><h3 class="ij-widget-head-title">站点公告</h3><p>测试正文</p><img src="https://example.com/tracker.png" onerror="bad()"></div></div></div></aside>
 <main id="swup-container" class="ij-col-main"><section data-center-card="home-post-card" data-center-card-instance="home-post-card--123"><article class="ij-post-card"><h2 class="ij-post-title">示例文章</h2></article></section><script>globalThis.bad=true</script><video src="https://example.com/music.mp4"></video></main>
 <aside class="ij-col-right"><div data-design-widget="island-clock"><div class="ij-widget-card">14:30</div></div></aside></div></body></html>`;
-test('theme projection preserves validated island settings and forces original article workbench theme',()=>{
+test('Island copy markers survive projection, preserve settings and exclude forged IDs',()=>{
+ const id='tags-copy-0123456789abcdef',bad='profile-copy-0123456789abcdef';
+ const layout={left:[{id:bad}],right:[{id,collapseAfter:3,customTitle:'副本'}],center:[{id:'tags'}],clockPlacementVersion:1};
+ const draft=projection({...islandAppearance,islandPageWidgets:{home:layout}},'home');
+ const projected=draft.islandPageWidgets.home,side=[...projected.left,...projected.right];
+ assert.deepEqual(side.find(x=>x.id===id),{id,slot:'top',collapseAfter:3,customTitle:'副本'});
+ assert.equal(side.some(x=>x.id===bad),false);
+ assert.deepEqual(projected.center,layout.center);
+ const fixture=islandFixture.replace('data-design-widget="announcement"','data-design-widget="'+id+'"').replace('测试正文','<span class="ij-tag-cloud"><a class="ij-sticker-tag">示例标签</a></span>');
+ const data=parsePublicHTML(fixture,'/','home','dark',draft,'desktop');
+ assert.match(data.widgets[id].fragment,/示例标签/);
+ assert.deepEqual(data.tags,['示例标签']);
+ assert.ok(!data.widgets.tags);
+});
+test('theme projection preserves validated island settings',()=>{
  const island=projection(islandAppearance,'home');
  assert.equal(island.theme.siteTheme,'island-journal');
  assert.deepEqual(island.island,{accent:'peach',paperPattern:'grid',showHudClock:true});
  assert.equal(island.pageWidgets.home.left.concat(island.pageWidgets.home.right).find(x=>x.id==='announcement').collapseAfter,3);
- const original=projection(islandAppearance,'post',true);
+});
+test('article-only preview uses original author geometry by default and native site theme when explicit, without sidebar or private data',()=>{
+ const input={...islandAppearance,adminUi:{secret:'admin-credential-fixture'},draft:{body:'private-draft-fixture'},pageWidgets:{post:{left:[{id:'announcement',customTitle:'sample-sidebar'}],right:[{id:'tags'}]}},islandPageWidgets:{post:{left:[{id:'announcement'}],right:[],center:[{id:'center-post-body',slot:'top'}]}}};
+ const original=projection(articleStudioSeedAppearance(input),'post',true);
+ const blog=projection(articleStudioSeedAppearance(input,false),'post',true);
  assert.equal(original.theme.siteTheme,'shirone');
  assert.deepEqual(original.island,{});
+ assert.equal(blog.theme.siteTheme,'island-journal');
+ assert.equal(blog.island.paperPattern,'grid');
+ assert.deepEqual(blog.islandPageWidgets.post.center,[{id:'center-post-body',slot:'top'}]);
+ assert.equal(input.theme.siteTheme,'island-journal','author mode must not mutate site preferences');
+ for(const draft of [original,blog]){
+  assert.equal(draft.sidebar.enable,false);
+  assert.deepEqual(draft.pageWidgets.post,{left:[],right:[]});
+  assert.deepEqual(draft.islandPageWidgets.post.left,[]);
+  assert.deepEqual(draft.islandPageWidgets.post.right,[]);
+  assert.ok(!JSON.stringify(draft).includes('admin-credential-fixture'));
+  assert.ok(!JSON.stringify(draft).includes('private-draft-fixture'));
+ }
+ const cleanSite={...input,theme:{...input.theme,siteTheme:'shirone'}};
+ assert.equal(projection(articleStudioSeedAppearance(cleanSite,false),'post',true).theme.siteTheme,'shirone');
 });
 test('Island center background drafts and dashboard sections remain independent from Shirone',()=>{
  const d=structuredClone(islandAppearance);

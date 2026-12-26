@@ -23,10 +23,11 @@ const pageDescription = resolveI18nText(
 	I18nKey.projectsBanner,
 );
 
-const [items, profile] = await Promise.all([
+const [rawItems, profile] = await Promise.all([
 	section("projects"),
 	requestProfile(Astro.request).catch(() => null),
 ]);
+const items=rawItems.map(item=>({...item,summary:(item.summary||"").replace(/\s*Contribute to [^.]+ development by creating an account on GitHub\.?\s*$/i,"").trim()}));
 const appearance = mergeAppearance(profile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---

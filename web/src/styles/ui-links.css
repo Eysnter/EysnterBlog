@@ -1,0 +1,44 @@
+/* UI navigation is an action, not a prose hyperlink. Keep the selector
+ * allowlist explicit so user-authored Markdown and genuine inline links keep
+ * their existing decoration and semantics. The shadow/outline never changes
+ * the measured box; the original card hover/marker styles remain in place. */
+html body :is(
+  a.fr-widget-more, a.timeline-card__link, .analytics-side a.more,
+  .rank-label > a, a.nc-name, a.wl-nick, a.tk-nick,
+  a.m3-blog-postcard__title, a.m3-profile__name, a.top-app-bar__nav-link,
+  a.top-app-bar__submenu-item, a.ij-post-title-link, a.ij-marker-link,
+  a.ij-profile-name, a.ij-nav-pill, a.ij-brand, a.ij-widget-jump,
+  a.ij-friend-link, a.ij-music-link, a.ij-journal-stats-link,
+  .ij-widget-head a, .ij-metric-ribbon a, .ij-rhythm-compact__foot a,
+  a.ij-rank-bars__name, a.ij-cat-item, a.ij-letter-paper, a.ij-filter-action
+):where(:not(.ij-prose a, .custom-md a, .markdown-content a, .prose a, .wl-content a, .tk-content a)) {
+  text-decoration: none !important;
+}
+
+/* The older small link/author controls used underline for hover. Replace that
+ * cue with the active theme's color and a softly rounded, non-layout halo. */
+html body :is(
+  a.fr-widget-more, a.timeline-card__link, .analytics-side a.more,
+  .rank-label > a, a.nc-name, a.wl-nick, a.tk-nick, a.ij-filter-action
+):where(:not(.ij-prose a, .custom-md a, .markdown-content a, .prose a, .wl-content a, .tk-content a)):is(:hover,:focus-visible) {
+  color: var(--primary, var(--ij-mint));
+  border-radius: 4px;
+  background-color: var(--btn-plain-bg-hover, var(--ij-mint-soft, transparent));
+  box-shadow: 0 0 0 3px var(--btn-plain-bg-hover, var(--ij-mint-soft, transparent));
+}
+
+/* Explicit keyboard affordance, independent of pointer and underline. */
+html body :is(
+  a.fr-widget-more, a.timeline-card__link, .analytics-side a.more,
+  .rank-label > a, a.nc-name, a.wl-nick, a.tk-nick,
+  a.m3-blog-postcard__title, a.m3-profile__name, a.top-app-bar__nav-link,
+  a.top-app-bar__submenu-item, a.ij-post-title-link, a.ij-marker-link,
+  a.ij-profile-name, a.ij-nav-pill, a.ij-brand, a.ij-widget-jump,
+  a.ij-friend-link, a.ij-music-link, a.ij-journal-stats-link,
+  .ij-widget-head a, .ij-metric-ribbon a, .ij-rhythm-compact__foot a,
+  a.ij-rank-bars__name, a.ij-cat-item, a.ij-letter-paper, a.ij-filter-action
+):where(:not(.ij-prose a, .custom-md a, .markdown-content a, .prose a, .wl-content a, .tk-content a)):focus-visible {
+  outline: 2px solid var(--primary, var(--ij-mint));
+  outline-offset: 3px;
+}
+

@@ -12,14 +12,15 @@ import WidgetCardBgEditor, { cardBgSummary } from './WidgetCardBgEditor';
 import CenterCardBackgroundPanel from './CenterCardBackgroundPanel';
 import {useStudioPointerDrag} from './useStudioPointerDrag';
 import type {StudioDragBand,StudioDragRow} from '../utils/studioCanvasDrag';
-import {islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem} from '../utils/islandCenterLayout';
+import {widgetType,canCopyWidget,newWidgetCopyId,islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem} from '../utils/islandCenterLayout';
 import { IslandArticleCardControls } from './IslandArticleCardControls';
-import {CENTER_CARD_CATALOG,centerCardBaseId,isCenterCardSelection,findDuplicateSideBackgrounds,type CenterCardSelectionId,type CenterCardBackgrounds,type CardBgPreset} from '../utils/pageWidgetsCatalog';
+import {CENTER_CARD_CATALOG,centerCardBaseId,isCenterCardSelection,findDuplicateSideBackgrounds,type CenterCardSelectionId,type CenterCardBackgrounds,type CenterCardMinHeights,type CardBgPreset} from '../utils/pageWidgetsCatalog';
 import { CenterSectionsEditor, CustomWidgetInlineEditor, WidgetAppearanceTweaks, type DashboardSectionPref } from './WidgetStudioExtras';
 import { IslandClockStyleControls } from './IslandClockStyleControls';
 import { DEFAULT_ISLAND_SETTINGS, type IslandThemeSettings } from '../pages/Appearance';
 import { studioPreviewGeometry } from '../utils/studioPreviewGeometry';
 import './WidgetStudio.css';
+import './IslandAmbientWorkbench.css';
 
 type Col='left'|'right';
 type Device='desktop'|'tablet'|'mobile';
@@ -28,7 +29,7 @@ export type StudioProps={
   fullscreenActions?:ReactNode; navigation?:ReactNode; scope:Scope; layout:Layout; onLayout:(next:Layout)=>void; onConfigure:(id:Id,scope:Scope,col:Col,theme?:'shirone'|'island-journal')=>void;
   customWidgets?:CustomWidgetDef[]; onCustomWidgetsChange?:(next:CustomWidgetDef[])=>void;
   onSyncStyleToAllPages?:(id:Id,item:Item)=>void; onApplyBgToScope?:(cardBg:Item['cardBg'])=>void;
-  centerConfig?:{showCategoryBar:boolean;dashboardSections:DashboardSectionPref[];onChangeCategoryBar:(v:boolean)=>void;onChangeDashboardSections:(v:DashboardSectionPref[])=>void;backgrounds:CenterCardBackgrounds;presets:CardBgPreset[];onChangeCenterBg:(key:keyof CenterCardBackgrounds,bg?:Item["cardBg"],target?:"page"|"all")=>void;onPresets:(v:CardBgPreset[])=>void;onRepairSideBg:(scope:Scope)=>void};
+  centerConfig?:{showCategoryBar:boolean;dashboardSections:DashboardSectionPref[];onChangeCategoryBar:(v:boolean)=>void;onChangeDashboardSections:(v:DashboardSectionPref[])=>void;backgrounds:CenterCardBackgrounds;heights:CenterCardMinHeights;onChangeHeight:(id:CenterCardSelectionId,height?:number)=>void;presets:CardBgPreset[];onChangeCenterBg:(key:keyof CenterCardBackgrounds,bg?:Item["cardBg"],target?:"page"|"all")=>void;onPresets:(v:CardBgPreset[])=>void;onRepairSideBg:(scope:Scope)=>void};
   appearance:{sidebar:{side:Col;enable:boolean;arrangement:string;profileCardStyle:string;tagChipStyle:string;[key:string]:unknown};article:Record<string,unknown>;island?:IslandThemeSettings} & Pick<AppearanceSettings,'layout'|'theme'|'banner'|'fonts'>;
   canvasTheme?:'shirone'|'island-journal';
   onCanvasThemeChange?:(next:'shirone'|'island-journal')=>void;
@@ -57,8 +58,17 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const [context,setContext]=useState<StudioContext|'center'>('widget');
   const [centerSelected,setCenterSelected]=useState<CenterCardSelectionId|null>(null);
   const [centerModule,setCenterModule]=useState<string|null>(null),[centerDrag,setCenterDrag]=useState<string|null>(null);
-  const centerCatalog=isIslandCanvas?islandCenterCatalog(scope):[];
+  const centerTypes=isIslandCanvas?islandCenterCatalog(scope):[];
   const centerOrder=resolveIslandCenterItems(layout,scope,centerConfig?.dashboardSections);
+  const placed=[...layout.left,...layout.right,...(isIslandCanvas?centerOrder:[])];
+  const centerCatalog=[...centerTypes,...placed.flatMap(({id})=>{
+    const base=widgetType(id),entry=base!==id&&centerTypes.find(x=>x.id===base);
+    return entry?[{...entry,id,name:entry.name+' · 副本'}]:[];
+  })];
+  function libraryTarget(id:string){
+    if(!isIslandCanvas||!canCopyWidget(id)||placed.some(x=>x.id===id))return id;
+    return placed.find(x=>widgetType(x.id)===id)?.id??id;
+  }
   const portableCenter=centerModule&&isIslandCenterPortable(centerModule)?centerOrder.find(x=>x.id===centerModule):null;
   const changeCenterItem=(patch:Partial<Item>)=>{if(portableCenter)onLayout({...layout,center:centerOrder.map(x=>x.id===portableCenter.id?{...x,...patch,id:x.id}:x)})};
   const [centerDark,setCenterDark]=useState<boolean|null>(null);
@@ -185,7 +195,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const col=selected?where(selected):null;
   const chosen=col?layout[col].find(w=>w.id===selected):null;
   function inspect(kind:StudioContext|'center',trigger:HTMLElement){setContext(kind);if(kind!=='widget')setSelected(null);if(kind!=='center'){setCenterSelected(null);setCenterDark(null)}showPanel('inspector',trigger)}
-  function selectCenter(id:string,module?:string){const moduleId=module&&centerCatalog.some(x=>x.id===module)?module:centerCatalog.find(x=>x.id===id)?.id;setCenterModule(moduleId??null);const valid=isCenterCardSelection(id)&&CENTER_CARD_CATALOG.some(c=>c.id===centerCardBaseId(id)&&c.scope===scope);if(!valid&&!moduleId)return;setContext('center');setSelected(null);setCenterSelected(valid?id as CenterCardSelectionId:null);showPanel('inspector',inspectorButton.current)}
+  function selectCenter(id:string,module?:string){const moduleId=module&&centerCatalog.some(x=>x.id===module)?module:centerCatalog.find(x=>x.id===id)?.id;setCenterModule(moduleId??null);const valid=isCenterCardSelection(id)&&CENTER_CARD_CATALOG.some(c=>c.id===centerCardBaseId(id)&&c.scope===scope);if(!valid&&!moduleId)return;setContext('center');setSelected(null);setCenterSelected(valid&&!(moduleId&&canCopyWidget(moduleId))?id as CenterCardSelectionId:null);showPanel('inspector',inspectorButton.current)}
   const select=(id:Id,trigger:HTMLElement)=>{setSelected(id);inspect('widget',trigger)};
   const editableArticle=scope==='home'||scope==='post';
   const bodyLabel=scope==='home'?'文章列表卡片':'文章排版';
@@ -208,7 +218,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   const pos=chosen&&col?ordered[col].findIndex(w=>w.id===chosen.id):-1;
   function place(id:Id,dest:Col,index:number,alignGroup=false){
     if(isIslandCanvas&&centerOrder.some(x=>x.id===id)&&isIslandCenterPortable(id)){onLayout(moveIslandCenterItem(layout,scope,id,dest,index,centerConfig?.dashboardSections));setContext('widget');setCenterSelected(null);setCenterModule(null);setSelected(id);setColumn(dest);setDrag(null);setCenterDrag(null);setDrop(null);return;}
-    const from=where(id),next=copy(),meta=metaOf(id);if(!isCustomWidgetId(id)&&!getAvailableWidgetsForScope(scope,customWidgets,canvasTheme).some(item=>item.id===id))return;
+    const from=where(id),next=copy(),meta=metaOf(id);if(!isCustomWidgetId(id)&&!getAvailableWidgetsForScope(scope,customWidgets,canvasTheme).some(item=>item.id===widgetType(id)))return;
     let value:Item={id,slot:id==='toc'?'sticky':'top',...(id==='island-clock'?{clockStyle:'digital' as const}:{}),...(meta.defaultCollapseAfter?{collapseAfter:meta.defaultCollapseAfter}:{})};
     if(from){const at=next[from].findIndex(w=>w.id===id);[value]=next[from].splice(at,1);if(from===dest&&at<index)index--}
     if((!special||isIslandCanvas)&&alignGroup){const neighbor=next[dest][Math.min(index,next[dest].length-1)];if(neighbor)value={...value,slot:neighbor.slot}}
@@ -221,7 +231,47 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
   function dropToCenter(e:DragEvent){e.preventDefault();e.stopPropagation();const id=drag||centerDrag||e.dataTransfer.getData('application/x-blog-center-module')||e.dataTransfer.getData('application/x-blog-widget');if(id&&centerCatalog.some(x=>x.id===id)){onLayout(moveIslandCenterItem(layout,scope,id,'center',centerOrder.length,centerConfig?.dashboardSections));setContext('center');setCenterModule(id);setCenterSelected(null);setSelected(null);showPanel('inspector',inspectorButton.current)}endDrag()}
   const insertion=(e:DragEvent,idx:number)=>{const r=e.currentTarget.getBoundingClientRect();return idx+(e.clientY>r.top+r.height/2?1:0)};
   function changeItem(patch:Partial<Item>){if(!chosen||!col)return;const next=copy();const updated:Item={...chosen,...patch};if(!updated.cardBg)delete updated.cardBg;if(!updated.visibility)delete updated.visibility;if(!updated.customTitle)delete updated.customTitle;if(!updated.defaultCollapsed)delete updated.defaultCollapsed;if(!updated.surfaceStyle||updated.surfaceStyle==='default')delete updated.surfaceStyle;if(!updated.chartTooltipMode)delete updated.chartTooltipMode;next[col][pos]=updated;onLayout(next)}
-  function remove(){if(!chosen||!col)return;const next=copy();next[col].splice(pos,1);onLayout(next);setSelected(next[col][Math.min(pos,next[col].length-1)]?.id??next[opposite(col)][0]?.id??null);setMessage('已从本页移除'+metaOf(chosen.id).name)}
+  function remove(){if(!chosen||!col)return;const next=copy();next[col].splice(pos,1);if(isIslandCanvas&&scope==='dashboard'&&chosen.id==='dash-rhythm'&&!layout.center)next.center=centerOrder;onLayout(next);setSelected(next[col][Math.min(pos,next[col].length-1)]?.id??next[opposite(col)][0]?.id??null);setMessage('已从本页移除'+metaOf(chosen.id).name)}
+  function instanceActions(item:Item,location:Col|'center'){
+    if(!isIslandCanvas||!canCopyWidget(item.id))return null;
+    const wide=location==='center';
+    const list=wide?centerOrder:layout[location];
+    const index=list.findIndex(x=>x.id===item.id);
+    const rhythm=widgetType(item.id)==='dash-rhythm';
+    const limit=rhythm?(wide?44:14):50;
+    const count=Math.min(limit,item.collapseAfter??(rhythm?limit:12));
+    const patch=wide?changeCenterItem:changeItem;
+    function addCopy(){
+      const id=newWidgetCopyId(item.id) as Id;
+      const next=[...list];
+      next.splice(index+1,0,{...structuredClone(item),id});
+      onLayout({...layout,[location]:next});
+      if(wide) {setCenterModule(id);setCenterSelected(null)}
+      else setSelected(id);
+      setMessage('已添加副本，可单独设置和移动');
+    }
+    function resetInstance(){
+      const collapseAfter=!wide&&!rhythm?defaultWidgetCount(scope,'tags',canvasTheme):undefined;
+      const next=list.map(x=>x.id===item.id?{id:x.id,slot:x.slot,...(collapseAfter?{collapseAfter}:{})}:x);
+      onLayout({...layout,[location]:next});
+      setMessage('已恢复此组件的默认设置，保留当前位置和停靠方式');
+    }
+    return <div className="ws-widget-group">
+      <div className="ws-widget-moves">
+        <button type="button" disabled={wide?list.length>=40:layout.left.length+layout.right.length>=35} onClick={addCopy}><Plus size={14}/>添加副本</button>
+        <button type="button" onClick={resetInstance}>恢复此组件默认</button>
+      </div>
+      {(wide||rhythm)&&<label className="ws-field">{rhythm?'展示周数':'本页默认展示项数'}
+        <input type="number" min={1} max={limit} key={item.id+'-'+item.collapseAfter} defaultValue={count}
+          onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=limit){if(n!==count)patch({collapseAfter:n})}else e.target.value=String(count)}}
+          onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
+      </label>}
+      {wide&&<button type="button" className="ws-remove" aria-label="移除组件" onClick={()=>{
+        onLayout({...layout,center:centerOrder.filter(x=>x.id!==item.id)});
+        setCenterModule(null);setCenterSelected(null);setContext('widget');setSelected(null);
+      }}><Trash2 size={13}/>从本页移除</button>}
+    </div>;
+  }
   const pointer=useStudioPointerDrag({frame,bands(source){const grid=gridRef.current;if(!grid)return [];const bands:StudioDragBand[]=[];const portable=isIslandCanvas&&centerCatalog.some(x=>x.id===source.id&&x.portable);
     const rowOf=(el:HTMLElement,id:string):StudioDragRow=>{const r=el.getBoundingClientRect();return {id,top:r.top,bottom:r.bottom}};
     for(const dest of ['left','center','right'] as const){if((source.from==='center'&&!portable&&dest!=='center')||(source.from!=='center'&&!portable&&dest==='center'))continue;
@@ -275,6 +325,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     '--ws-hue':appearance.theme.hue,
     '--wsp-wallpaper-card-alpha':Math.round((appearance.theme.overlayCardOpacity??.6)*100)+'%',
     '--ws-design-surface':preview.data?.theme?.surface||(isIslandCanvas?(dark?'#24211b':'#fcfaf2'):(dark?'#242329':'#fff')),
+    '--ws-ambient-primary':preview.data?.theme?.primary||'#19c8b9','--ws-ambient-secondary':preview.data?.theme?.soft||'#e59266','--ws-ambient-tertiary':preview.data?.theme?.muted||'#889df0','--ws-ambient-opacity':effectiveIsland.textureOpacity??.12,
     '--ws-design-paper':preview.data?.theme?.page||(isIslandCanvas?(dark?'#1a1814':'#f6f3e7'):(dark?'#19181d':'#f5f5f8')),
     '--ws-design-ink':preview.data?.theme?.ink||(isIslandCanvas?(dark?'#f0e5d1':'#794f27'):(dark?'#ede9f3':'#302d37')),
   } as CSSProperties;
@@ -294,7 +345,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     <header className="ws-command" aria-label="画布工具">
       <div className="ws-command-start">{navigation}<span className="ws-tool-rule" aria-hidden="true"/>
         <div className="ws-modes ws-theme-switch" role="group" aria-label="画布风格切换">
-          <button type="button" aria-pressed={!isIslandCanvas} onClick={()=>setCanvasTheme('shirone')}>Shirone</button>
+          <button type="button" aria-pressed={!isIslandCanvas} onClick={()=>setCanvasTheme('shirone')}>清新风</button>
           <button type="button" aria-pressed={isIslandCanvas} onClick={()=>setCanvasTheme('island-journal')}>海岛手账</button>
         </div>
         <button ref={libraryButton} type="button" className="ws-toggle ws-library-toggle" aria-label="组件库" aria-controls={base+'-library'} aria-expanded={panel==='library'} onClick={e=>panel==='library'?closePanel():showPanel('library',e.currentTarget)}><PanelLeftOpen size={16}/><span>组件库</span></button>
@@ -309,11 +360,11 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
     </header>
     <div className="ws-desk">
       <StudioLibrary id={base+'-library'} onClose={()=>closePanel()} scope={scope} column={column} onColumn={setColumn} isIsland={isIslandCanvas} active={panel==='library'}
-        where={id=>isIslandCanvas&&centerOrder.some(x=>x.id===id)?'center':where(id as Id)} icon={icon} onDragEnd={endDrag}
-        onDragStart={(e,id,dest)=>{if(dest==='center'){e.dataTransfer.setData('application/x-blog-center-module',id);e.dataTransfer.effectAllowed='copy';setCenterDrag(id)}else dragStart(e,id as Id,true)}}
+        where={key=>{const id=libraryTarget(key);return isIslandCanvas&&centerOrder.some(x=>x.id===id)?'center':where(id as Id)}} icon={icon} onDragEnd={endDrag}
+        onDragStart={(e,key,dest)=>{const id=libraryTarget(key);if(dest==='center'){e.dataTransfer.setData('application/x-blog-center-module',id);e.dataTransfer.effectAllowed='copy';setCenterDrag(id)}else dragStart(e,id as Id,true)}}
         customWidgets={customWidgets}
         onCreateCustomWidget={onCustomWidgetsChange?(def)=>{onCustomWidgetsChange([...customWidgets,def]);place(def.id,column,layout[column].length)}:undefined}
-        onChoose={(id,dest)=>{
+        onChoose={(key,dest)=>{const id=libraryTarget(key);
           if(isIslandCanvas&&centerOrder.some(x=>x.id===id)){selectCenter(id,id);requestAnimationFrame(()=>frame.current?.querySelector<HTMLElement>('[data-studio-center-box="'+id+'"]')?.scrollIntoView({block:'nearest'}));return}
           if(where(id as Id)){locate(id as Id);return}
           if(dest==='center'&&isIslandCanvas&&centerCatalog.some(x=>x.id===id)){
@@ -324,6 +375,7 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
       <section className="ws-canvas" aria-label="页面画布" inert={compactDrawers&&panel!=='canvas'}>
         <div className="ws-viewport" ref={frame} data-pointer-dragging={Boolean(pointer.source)} onPointerMove={pointer.move} onPointerUp={pointer.finish} onPointerCancel={pointer.cancel} onLostPointerCapture={pointer.cancel} onDragOverCapture={edgePan} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))stopPan()}} data-device={device} data-readable={readable} data-zoom-mode={zoom}><div className="ws-paper-window" data-content-focused={focused} style={{width:shownWidth}}><div className="ws-paper" data-logical-width={paperWidth} data-logical-height={paperHeight} data-special={special} data-main-side={mainSide} data-single={appearance.sidebar.arrangement==='single'&&!special} data-disabled={!appearance.sidebar.enable&&!special} data-design-theme={dark?'dark':'light'} data-site-theme={canvasTheme} data-island-paper={isIslandCanvas?effectiveIsland.paperPattern:undefined} data-island-breakpoint={isIslandCanvas?(paperWidth>=1280?'wide':paperWidth>=1024?'medium':'narrow'):undefined} data-island-sides={isIslandCanvas?islandSides:undefined} style={{...geometry,width:paperWidth,zoom:scale}}
           onClick={e=>{const target=e.target as Element;if(target.closest('button,article,iframe,.ws-body-sample'))return;inspect('page',studio.current?.querySelector<HTMLElement>('[aria-label="页面布局"]')??e.currentTarget)}}>
+          {isIslandCanvas&&["starlight","cyber-dots","topography","geometric","sakura"].includes(effectiveIsland.paperPattern)&&<div className="ws-island-ambient" aria-hidden="true"/>}
           {!isIslandCanvas&&<StudioWallpaper appearance={canvasAppearance} preview={preview} device={device} scope={scope}/>}<div className="ws-site-inner"><div inert><StudioPageHeader scope={scope} device={device} preview={preview} appearance={canvasAppearance}/></div>
           <div className="ws-page-grid" ref={gridRef}>{columnView('left')}<div className="ws-body-sample" data-editable={editableArticle} data-body-selected={context==='article'}>
             {editableArticle&&<button type="button" className="ws-body-label" aria-label={'编辑'+bodyLabel} onClick={e=>inspect('article',e.currentTarget)}><Pencil size={12}/> {bodyLabel}</button>}
@@ -339,18 +391,19 @@ export default function WidgetStudio({fullscreenActions,navigation,scope,layout,
       </section>
       {compactDrawers&&panel!=='canvas'&&<button type="button" tabIndex={-1} className="ws-panel-scrim" aria-label="返回画布" onClick={()=>closePanel()}/>}
       <aside id={base+'-inspector'} aria-label="组件属性面板" className="ws-inspector ws-panel"><header className="ws-drawer-title"><h4 tabIndex={-1}>{titles[context]}</h4><button type="button" className="ws-dismiss" aria-label="关闭属性" onClick={()=>closePanel()}><X size={16}/></button></header>
-        {context==='center'&&centerConfig?<>{isIslandCanvas&&portableCenter&&<div className="ws-widget-group"><label className="ws-field">组件标题<input value={portableCenter.customTitle??''} placeholder="默认标题" onChange={e=>changeCenterItem({customTitle:e.target.value})}/></label><WidgetCardBgEditor value={portableCenter.cardBg} dark={dark} presets={centerConfig.presets} onPresets={centerConfig.onPresets} onChange={cardBg=>changeCenterItem({cardBg})}/><WidgetAppearanceTweaks item={portableCenter as Item} onPatch={changeCenterItem}/><div className="ws-widget-moves"><button type="button" onClick={()=>{onLayout(moveIslandCenterItem(layout,scope,portableCenter.id,'left',layout.left.length,centerConfig.dashboardSections));setCenterModule(null);setCenterSelected(null)}}>移到左栏</button><button type="button" onClick={()=>{onLayout(moveIslandCenterItem(layout,scope,portableCenter.id,'right',layout.right.length,centerConfig.dashboardSections));setCenterModule(null);setCenterSelected(null)}}>移到右栏</button></div></div>}{isIslandCanvas&&centerSelected&&centerCardBaseId(centerSelected)==='home-post-card'&&<IslandArticleCardControls selectedCard/>}{!portableCenter&&<CenterCardBackgroundPanel scope={scope} selected={centerSelected} dark={dark} backgrounds={centerConfig.backgrounds} presets={centerConfig.presets} onSelect={setCenterSelected} onDark={setCenterDark} onChange={centerConfig.onChangeCenterBg} onPresets={centerConfig.onPresets} repairCount={findDuplicateSideBackgrounds(layout,centerConfig.backgrounds,scope).length} onRepair={()=>centerConfig.onRepairSideBg(scope)}/>} {!centerSelected&&(!isIslandCanvas&&scope==='dashboard'||scope==='home')&&<CenterSectionsEditor scope={scope} showCategoryBar={centerConfig.showCategoryBar} dashboardSections={centerConfig.dashboardSections} onChangeCategoryBar={centerConfig.onChangeCategoryBar} onChangeDashboardSections={centerConfig.onChangeDashboardSections}/>}</>:context!=='widget'?renderContext(context as StudioContext,scope,preview.status==='ready'?preview.data?.theme:undefined,canvasTheme):chosen&&col&&chosenMeta?<><div className="ws-ident"><span>{icon(chosenMeta.iconKey,18)}</span><div><strong>{chosen.customTitle||chosenMeta.name}</strong><small>{chosenMeta.categoryLabel}</small></div></div>
+        {context==='center'&&centerConfig?<>{isIslandCanvas&&portableCenter&&<div className="ws-widget-group">{instanceActions(portableCenter as Item,'center')}<label className="ws-field">组件标题<input maxLength={40} value={portableCenter.customTitle??''} placeholder="默认标题" onChange={e=>changeCenterItem({customTitle:e.target.value})}/></label><WidgetCardBgEditor key={portableCenter.id} value={portableCenter.cardBg} dark={dark} presets={centerConfig.presets} onPresets={centerConfig.onPresets} onChange={cardBg=>changeCenterItem({cardBg})}/><WidgetAppearanceTweaks key={"appearance:"+portableCenter.id} item={portableCenter as Item} onPatch={changeCenterItem} hideTitle/><div className="ws-widget-moves"><button type="button" onClick={()=>{onLayout(moveIslandCenterItem(layout,scope,portableCenter.id,'left',layout.left.length,centerConfig.dashboardSections));setContext('widget');setSelected(portableCenter.id as Id);setCenterModule(null);setCenterSelected(null)}}>移到左栏</button><button type="button" onClick={()=>{onLayout(moveIslandCenterItem(layout,scope,portableCenter.id,'right',layout.right.length,centerConfig.dashboardSections));setContext('widget');setSelected(portableCenter.id as Id);setCenterModule(null);setCenterSelected(null)}}>移到右栏</button></div></div>}{isIslandCanvas&&centerSelected&&centerCardBaseId(centerSelected)==='home-post-card'&&<IslandArticleCardControls selectedCard/>}{!portableCenter&&<CenterCardBackgroundPanel scope={scope} selected={centerSelected} dark={dark} backgrounds={centerConfig.backgrounds} heights={centerConfig.heights} onChangeHeight={centerConfig.onChangeHeight} presets={centerConfig.presets} onSelect={setCenterSelected} onDark={setCenterDark} onChange={centerConfig.onChangeCenterBg} onPresets={centerConfig.onPresets} repairCount={findDuplicateSideBackgrounds(layout,centerConfig.backgrounds,scope).length} onRepair={()=>centerConfig.onRepairSideBg(scope)}/>} {!portableCenter&&!centerSelected&&(!isIslandCanvas&&scope==='dashboard'||scope==='home')&&<CenterSectionsEditor scope={scope} showCategoryBar={centerConfig.showCategoryBar} dashboardSections={centerConfig.dashboardSections} onChangeCategoryBar={centerConfig.onChangeCategoryBar} onChangeDashboardSections={centerConfig.onChangeDashboardSections}/>}</>:context!=='widget'?renderContext(context as StudioContext,scope,preview.status==='ready'?preview.data?.theme:undefined,canvasTheme):chosen&&col&&chosenMeta?<><div className="ws-ident"><span>{icon(chosenMeta.iconKey,18)}</span><div><strong>{chosen.customTitle||chosenMeta.name}</strong><small>{chosenMeta.categoryLabel}</small></div></div>
+        {instanceActions(chosen,col)}
         {isIslandCanvas&&centerCatalog.some(x=>x.id===chosen.id&&x.portable)&&<button type="button" className="ws-action" onClick={()=>{onLayout(moveIslandCenterItem(layout,scope,chosen.id,'center',centerOrder.length,centerConfig?.dashboardSections));setContext('center');setSelected(null);setCenterModule(chosen.id);setCenterSelected(null);}}>移至中央 · 展开完整版</button>}
         <StudioInspectorGroups contextKey={'widget:'+scope+':'+chosen.id+':'+canvasTheme} defaultOpen={hasOwnSettings?'settings':'cardBg'} sections={[
           ...(hasOwnSettings?[{key:'settings',title:chosenCustomDef?'自由卡片内容':'组件设置',content:<div className="ws-widget-group">
             {chosenCustomDef&&onCustomWidgetsChange?<CustomWidgetInlineEditor def={chosenCustomDef} onUpdate={nextDef=>onCustomWidgetsChange(customWidgets.map(w=>w.id===nextDef.id?nextDef:w))} onDelete={(delId:CustomWidgetId)=>{onCustomWidgetsChange(customWidgets.filter(w=>w.id!==delId));remove()}}/>:<>
             {isIslandCanvas&&chosen.id==='island-clock'?<IslandClockStyleControls value={chosen.clockStyle??'digital'} onChange={clockStyle=>changeItem({clockStyle})}/>:renderQuick(chosen.id,canvasTheme)}
-            {chosenMeta.collapsible&&<label className="ws-field">本页默认展示项数<input type="number" min="1" max="50" key={scope+'-'+chosen.id+'-'+chosen.collapseAfter} defaultValue={chosen.collapseAfter??defaultWidgetCount(scope,chosen.id,canvasTheme)??chosenMeta.defaultCollapseAfter} onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=50)changeItem({collapseAfter:n});else e.target.value=String(chosen.collapseAfter??defaultWidgetCount(scope,chosen.id,canvasTheme)??chosenMeta.defaultCollapseAfter)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></label>}{chosenMeta.collapsible&&<WidgetCollapseDefault scope={scope} id={chosen.id} theme={canvasTheme}/>}
+            {chosenMeta.collapsible&&<label className="ws-field">本页默认展示项数<input type="number" min="1" max="50" key={scope+'-'+chosen.id+'-'+chosen.collapseAfter} defaultValue={chosen.collapseAfter??defaultWidgetCount(scope,widgetType(chosen.id) as Id,canvasTheme)??chosenMeta.defaultCollapseAfter} onBlur={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=50)changeItem({collapseAfter:n});else e.target.value=String(chosen.collapseAfter??defaultWidgetCount(scope,widgetType(chosen.id) as Id,canvasTheme)??chosenMeta.defaultCollapseAfter)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></label>}{chosenMeta.collapsible&&<WidgetCollapseDefault scope={scope} id={chosen.id} theme={canvasTheme}/>}
             {(chosen.id==='profile'||(!isIslandCanvas&&chosen.id==='toc'))&&<button type="button" className="ws-action ws-widget-more" aria-label={'设置：'+chosenMeta.name} onClick={()=>onConfigure(chosen.id,scope,col,canvasTheme)}><Settings2 size={14}/>{chosen.id==='profile'?'社交链接与详细设置':'目录显示细节'}</button>}
-            <WidgetDefaultActions scope={scope} id={chosen.id} theme={canvasTheme}/>
+            {!(isIslandCanvas&&canCopyWidget(chosen.id))&&<WidgetDefaultActions scope={scope} id={chosen.id} theme={canvasTheme}/>}
             </>}
           </div>}]:[]),
-          {key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
+          {key:'cardBg',title:'卡片背景',summary:cardBgSummary(chosen.cardBg),content:<WidgetCardBgEditor key={chosen.id} value={chosen.cardBg} dark={dark} presets={centerConfig?.presets} onPresets={centerConfig?.onPresets} onChange={cardBg=>changeItem({cardBg})}/>},
           {key:'display',title:'外观与显隐',summary:chosen.visibility?'已限设备':chosen.surfaceStyle?'自定义质感':'默认',content:<WidgetAppearanceTweaks item={chosen} onPatch={changeItem} onSyncStyleToAllPages={onSyncStyleToAllPages?()=>onSyncStyleToAllPages(chosen.id,chosen):undefined} onApplyBgToScope={onApplyBgToScope?()=>onApplyBgToScope(chosen.cardBg):undefined}/>},
           {key:'location',title:'本页位置',summary:names[col]+' · 第 '+(pos+1)+' 项',content:<div className="ws-widget-group">
             <div className="ws-widget-moves"><button type="button" aria-label="上移" disabled={pos<1} onClick={()=>place(chosen.id,col,pos-1,true)}><ArrowUp size={14}/>上移</button><button type="button" aria-label="下移" disabled={pos>=layout[col].length-1} onClick={()=>place(chosen.id,col,pos+2,true)}><ArrowDown size={14}/>下移</button><button type="button" aria-label={'移到'+names[opposite(col)]} onClick={()=>place(chosen.id,opposite(col),layout[opposite(col)].length)}><ArrowLeftRight size={14}/>移到{names[opposite(col)]}</button></div>

@@ -1,4 +1,6 @@
 ---
+import { widgetType } from "@utils/island-center-layout";
+import { getTagUrl } from "@utils/url-utils";
 import Pagination from "@components/molecules/Pagination.astro";
 import PostPage from "@components/organisms/PostPage.astro";
 import { mergeAppearance,resolveIslandPageWidgets } from "@utils/appearance";
@@ -52,11 +54,13 @@ const len = page.data.length;
 const sampleFeed = design && activeAppearancePreview()?.feedEmpty === true;
 
 const islandCardInstances = Object.fromEntries(data.flatMap(p=>{ const instance=articleCenterCardInstance(p.data as unknown as Record<string,unknown>, design); return instance ? [[p.id,instance]] : []; }));
+let islandTags: {name:string; count:number}[] = [];
 let islandCategories: { name: string; count: number; url: string }[] = [];
 let islandPosts: IslandPostSummary[] = [];
 let islandFeatured: IslandPostSummary[] = [];
 if (siteTheme === "island-journal") {
-	const idx = await articleIndex(Astro.request).catch(() => ({ categories: [] }));
+	const idx = await articleIndex(Astro.request).catch(() => ({ categories: [], tags: [] }));
+	islandTags = idx.tags;
 	islandCategories = idx.categories;
 	const toSummary = (p: Article): IslandPostSummary => ({
 		id: p.id,
@@ -75,10 +79,11 @@ if (siteTheme === "island-journal") {
 	});
 	islandPosts = posts.slice(start, start + size).map(toSummary);
 	const pinnedOnly = posts.filter((p) => p.pinned);
-	islandFeatured = (pinnedOnly.length > 0 ? pinnedOnly : posts.slice(0, 3)).slice(0, 4).map(toSummary);
+	// Keep pinned notes first; fill a short carousel with recent, non-pinned public posts.
+	islandFeatured = [...pinnedOnly, ...posts.filter(p => !p.pinned).slice(0, Math.max(0, 3 - pinnedOnly.length))].slice(0, 4).map(toSummary);
 }
 const centerItems=siteTheme==="island-journal"?resolveIslandCenterItems(resolveIslandPageWidgets(appearance,"home"),"home"):[];
-const hasCenterActivity=centerItems.some(x=>x.id==="dash-activity"),hasCenterRhythm=centerItems.some(x=>x.id==="dash-rhythm");
+const hasCenterActivity=centerItems.some(x=>x.id==="dash-activity"),hasCenterRhythm=centerItems.some(x=>widgetType(x.id)==="dash-rhythm");
 const [centerReport,centerSummary]=await Promise.all([hasCenterActivity?readPublicDashboard(30,Astro.request,{useLocalDemo:appearance.layout.dashboardDemoData===true}):Promise.resolve(null),hasCenterRhythm?sectionForWidget(Astro.request,"dashboard").catch(()=>null):Promise.resolve(null)]);
 const centerAnalytics=hasCenterActivity||hasCenterRhythm?{state:centerReport,days:30 as const,contentActivity:centerSummary?.content_activity??posts.map(p=>p.published),articleCount:centerSummary?.article_count??posts.length,diaryCount:centerSummary?.diary_count??0}:undefined;
 ---
@@ -92,6 +97,7 @@ const centerAnalytics=hasCenterActivity||hasCenterRhythm?{state:centerReport,day
 			siteName={profile?.site_name || siteConfig.title}
 			bio={profile?.site_signature || profileConfig.bio || "记录灵感、代码与生活的海岛手账。"}
 			posts={islandPosts}
+			excludeFeaturedDefault={appearance.island.excludeFeatured}
 			featuredPosts={islandFeatured}
 			categories={islandCategories}
 			currentPage={currentPage}
@@ -102,6 +108,7 @@ const centerAnalytics=hasCenterActivity||hasCenterRhythm?{state:centerReport,day
 			centerCardInstances={islandCardInstances}
 			cardSettings={appearance.island}
 			centerItems={centerItems}
+			centerTags={centerItems.some(x=>widgetType(x.id)==="tags") ? islandTags.map(t=>({...t,url:getTagUrl(t.name)})) : []}
 			centerAnalytics={centerAnalytics}
 			designPreview={design}
 		/>

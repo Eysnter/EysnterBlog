@@ -2,6 +2,12 @@
 import { islandMusicLibrary, islandLibraryTrack } from "@components/island-journal/island-music-library";
 import "@components/island-journal/island-journal.css";
 import "@components/island-journal/island-visitor-display.css";
+import "../styles/textures.css";
+import "../styles/widget-min-height.css";
+import "@components/island-journal/island-palette.css";
+import { islandPaletteInline } from "@components/island-journal/island-palette";
+import { islandAmbientTexture } from "@components/island-journal/island-display-prefs";
+import "../styles/ui-links.css";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseIslandDisplayPrefs, ISLAND_DISPLAY_COOKIE, type IslandDisplayPrefs } from "@components/island-journal/island-display-prefs";
@@ -12,7 +18,7 @@ import { IslandWallpaperHero } from "@components/island-journal/IslandWallpaperH
 import type { IslandHeading } from "@components/island-journal/IslandSideWidgets";
 import IslandWidgetColumn from "@components/island-journal/IslandWidgetColumn.astro";
 import { resolveIslandSidebarPlan } from "@components/island-journal/island-sidebar-plan";
-import { centerCardBackgroundCss } from "@utils/widget-card-bg";
+import { centerCardBackgroundCss,centerCardMinHeightCss } from "@utils/widget-card-bg";
 import { IslandFooter } from "@components/island-journal/IslandFooter";
 import MascotStage from "@components/organisms/MascotStage.astro";
 import type {
@@ -204,7 +210,7 @@ const desktopWallpapers=[...new Set([...originalIslandWallpapers,...(referencePa
 const mobileWallpapers=[...new Set([...originalIslandWallpapers,...(referencePack?[refMobile[0],...refDesktop.slice(1),...resolvedMobileWallpapers,...refMobile.slice(1)].filter(Boolean):resolvedMobileWallpapers)])];
 const wallpaperOptions=desktopWallpapers.map((src,i)=>({src,preview:privatePath(referencePack?.thumbnails?.[src])?referencePack!.thumbnails[src]:src,label:src===islandTwilightWallpaper?"原创海岛 · 星夜灯塔":src===islandMeadowWallpaper?"原创海岛 · 森林茶会":referencePack&&refDesktop.includes(src)?"参考壁纸 "+(refDesktop.indexOf(src)+1):"我的壁纸 "+(i-originalIslandWallpapers.length+1)}));
 const initialMode:NonNullable<IslandDisplayPrefs["wallpaperMode"]> = referencePack?"fullscreen":islandCfg.wallpaperStyle==="none"?"none":islandCfg.wallpaperStyle==="glass-overlay"?"overlay":islandCfg.wallpaperStyle==="banner-waves"?"banner":"fullscreen";
-const displayDefaults:IslandDisplayPrefs={cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:((islandCfg.homeCardStyle==="auto"||islandCfg.homeCardStyle==="rain-postcard")?false:referencePack?true:appearance.banner.carouselEnable),mobileCompactHero:islandCfg.mobileCompactHero,excludeFeatured:islandCfg.excludeFeatured,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
+const displayDefaults:IslandDisplayPrefs={paperPattern:islandCfg.paperPattern,colorStyle:islandCfg.colorStyle,textureOpacity:islandCfg.textureOpacity,textureMotion:islandCfg.textureMotion,cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:((islandCfg.homeCardStyle==="auto"||islandCfg.homeCardStyle==="rain-postcard")?false:referencePack?true:appearance.banner.carouselEnable),mobileCompactHero:islandCfg.mobileCompactHero,excludeFeatured:islandCfg.excludeFeatured,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
 const visitorDisplay={...displayDefaults,...(!adminPreview&&islandCfg.allowVisitorDisplaySettings!==false?parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value):{})};
 const wpStyle = visitorDisplay.wallpaperMode==="none"?"none":visitorDisplay.wallpaperMode==="overlay"?"glass-overlay":visitorDisplay.wallpaperMode==="banner"?"banner-waves":islandCfg.wallpaperStyle==="journal-hero"?"journal-hero":"aemeath-hero";
 // Original matte picture-book Island mascots for hero decor.
@@ -333,6 +339,10 @@ if (needFriends) {
 			recentArticles: [
 				{ title: "海岛手账主题配色笔记", link: "/friends/", author: "示例友人", published: "2026-01-19" },
 				{ title: "Astro SSR 性能优化小结", link: "/friends/", author: "纸上星光", published: "2026-01-16" },
+        { title: "给海边的明信片", link: "/circle/", author: "示例海岛", published: "2026-01-15" },
+        { title: "手绘植物观察日记", link: "/circle/", author: "星辰笔记", published: "2026-01-13" },
+        { title: "冬日阅读地图", link: "/circle/", author: "雨雪冰屋", published: "2026-01-10" },
+        { title: "远方朋友寄来的新书单", link: "/circle/", author: "纸上星光", published: "2026-01-08" },
 			],
 		};
 	} else {
@@ -349,7 +359,7 @@ if (needFriends) {
 			subscribed: flist.filter((f) => f.rss_status === "ok" || Boolean(f.rss_url)).length,
 			healthy: flist.filter((f) => f.rss_status !== "error").length,
 			tags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
-			recentArticles: (Array.isArray(circleRaw?.articles) ? circleRaw.articles : []).slice(0, 6).map((a) => ({
+			recentArticles: (Array.isArray(circleRaw?.articles) ? circleRaw.articles : []).slice(0, 12).map((a) => ({
 				title: a.title,
 				link: a.article_url,
 				author: a.friend_name || "友人",
@@ -375,14 +385,12 @@ if (needCircle) {
 			],
 			unsubscribed: ["示例小站"],
 			dailyCounts: [
-				{ label: "01-14", count: 2 },
-				{ label: "01-15", count: 1 },
-				{ label: "01-16", count: 3 },
-				{ label: "01-17", count: 2 },
-				{ label: "01-18", count: 4 },
-				{ label: "01-19", count: 2 },
-				{ label: "01-20", count: 3 },
-			],
+                { label: "08月", count: 4 },
+                { label: "09月", count: 9 },
+                { label: "10月", count: 5 },
+                { label: "11月", count: 15 },
+                { label: "12月", count: 7 },
+                { label: "01月", count: 18 },],
 		};
 	} else if (circleRaw) {
 		const cArticles = Array.isArray(circleRaw.articles) ? circleRaw.articles : [];
@@ -391,11 +399,13 @@ if (needCircle) {
 			const k = String(a.published_at || "").slice(0, 7);
 			if (/^\d{4}-\d{2}$/.test(k)) monthOrDay.set(k, (monthOrDay.get(k) || 0) + 1);
 		}
-		const dailyCounts = [...monthOrDay.entries()]
-			.sort((a, b) => a[0].localeCompare(b[0]))
-			.slice(-6)
-			.map(([k, count]) => ({ label: `${k.slice(5)}月`, count }));
-		dedicated.circle = {
+		const now = new Date();
+        const dailyCounts = Array.from({ length: 6 }, (_, i) => {
+            const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - i), 1));
+            const key = month.toISOString().slice(0, 7);
+            return { label: key.slice(5) + "月", count: monthOrDay.get(key) || 0 };
+        });
+        dedicated.circle = {
 			totalArticles: circleRaw.stats?.total_articles || 0,
 			subscribedFriends: circleRaw.stats?.subscribed_friends || 0,
 			recentWeekArticles: circleRaw.stats?.recent_week_articles || 0,
@@ -654,7 +664,7 @@ const analyticsEnabled = profile?.visitAnalytics?.enabled === true && !adminPrev
 const analyticsPerf = analyticsEnabled && profile?.visitAnalytics?.performanceEnabled === true;
 const analyticsEventKeys = analyticsEnabled ? visitEventKeys(profile?.visitAnalytics?.eventKeys).join(",") : undefined;
 const rightClickMode = adminPreview ? "native" : appearance.extras.rightClickMode || "native";
-const centerCss = centerCardBackgroundCss(appearance.island.centerCardBackgrounds,effectiveScope,centerCardInstances);
+const centerCss = centerCardBackgroundCss(appearance.island.centerCardBackgrounds,effectiveScope,centerCardInstances)+centerCardMinHeightCss(appearance.island.centerCardMinHeights,effectiveScope,centerCardInstances);
 const customCss = !adminPreview ? sanitizeCustomCss(appearance.extras.customCss || "") : "";
 const footerCustomHtml = !adminPreview ? sanitizeFooterHtml(appearance.extras.footerCustomHtml || "") : "";
 const externalFontLinks = getExternalFontLinks(appearance.island.fonts);
@@ -686,7 +696,10 @@ const cursorClasses =
 	data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkCodeTheme : lightCodeTheme) : undefined}
 	data-show-line-numbers={showLineNumbers ? "true" : "false"}
 	data-ij-accent={islandCfg.accent}
-	data-ij-paper={islandCfg.paperPattern}
+	data-ij-paper={visitorDisplay.paperPattern}
+	data-ij-color-style={visitorDisplay.colorStyle}
+	data-texture-preset={islandAmbientTexture(visitorDisplay.paperPattern)}
+	data-ij-texture-motion={String(visitorDisplay.textureMotion!==false)}
 	data-ij-wallpaper={activeWallpaperMode}
 	data-ij-nav-position={showHomeHero || visitorDisplay.navPosition==="floating" ? visitorDisplay.navPosition : "wallpaper"}
 	data-ij-has-hero={String(showHomeHero)}
@@ -705,7 +718,7 @@ const cursorClasses =
 	data-ij-torn={String(islandCfg.showTornEdge)}
 	data-ij-marker={String(islandCfg.showHighlighter)}
 	data-ij-cursor={islandCfg.cursor}
-	style={[islandGeometryStyle,showGlassOverlay ? `--ij-glass-opacity:${visitorDisplay.cardOpacity};` : "",visitorDisplay.hue!==undefined?`--ij-visitor-hue:${visitorDisplay.hue};`:""].join("") || undefined}
+	style={[islandGeometryStyle,"--texture-opacity:"+visitorDisplay.textureOpacity+";",islandPaletteInline(visitorDisplay.hue??190,visitorDisplay.colorStyle??"native"),showGlassOverlay ? `--ij-glass-opacity:${visitorDisplay.cardOpacity};` : "",visitorDisplay.hue!==undefined?`--ij-visitor-hue:${visitorDisplay.hue};`:""].join("") || undefined}
 >
 	<head>
 		<!-- First-paint cursor: mirror Animal Island UI's native SVG before external CSS loads. -->
@@ -758,6 +771,7 @@ const cursorClasses =
 		<slot name="head" />
 	</head>
 	<body class:list={["ij-body", ...cursorClasses]} data-right-click-mode={rightClickMode}>
+		<div id="m3e-texture-canvas" aria-hidden="true"/>
 		<div id="island-swup-shell" style="display:contents">
 		{isPostPage && (
 			<div class="ij-read-progress" aria-hidden="true">
@@ -892,10 +906,10 @@ const cursorClasses =
 						if (attr.name.startsWith("data-ij-") && document.documentElement.getAttribute(attr.name) !== attr.value) document.documentElement.setAttribute(attr.name, attr.value);
 					}
 					document.documentElement.classList.remove("ij-hero-scrolled","ij-nav-collapsed");
-					applyIslandDisplayPrefs(readIslandDisplayPrefs());
 					const incomingStyle = incoming.documentElement.getAttribute("style");
 					if (incomingStyle) document.documentElement.setAttribute("style", incomingStyle);
 					else document.documentElement.removeAttribute("style");
+					applyIslandDisplayPrefs(readIslandDisplayPrefs());
 					for (const name of ["animal-cursor", "animal-cursor--force", "animal-cursor--raindrop"]) document.body.classList.toggle(name, incoming.body.classList.contains(name));
 					document.body.dataset.rightClickMode = incoming.body.dataset.rightClickMode || "native";
 				});

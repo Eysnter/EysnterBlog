@@ -16,5 +16,8 @@ export type LinkCreate = {
     sort_order?: number;
     rss_url?: (string | null);
     is_recommended?: boolean;
+    recommendation_tier?: ("static" | "animated" | null);
+    recommendation_reason?: (string | null);
+    visibility_status?: ("normal" | "temporarily_unavailable" | null);
     is_mutual?: boolean;
 };

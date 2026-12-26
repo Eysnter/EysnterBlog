@@ -30,6 +30,7 @@ import {
   friendAdminApi,
   type FriendApplication,
   type FriendCircleOverview,
+  type FriendHealthOverview,
 } from '../services/friendAdminApi';
 import './Links.css';
 
@@ -57,6 +58,30 @@ export default function Links() {
   const [stats, setStats] = useState<LinkCategoryStats[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [showStats, setShowStats] = useState(false);
+  const [health,setHealth]=useState<FriendHealthOverview|null>(null);
+  const [healthLoading,setHealthLoading]=useState(false);
+  const [healthError,setHealthError]=useState('');
+  const loadHealth=useCallback(()=>friendAdminApi.getHealth().then(setHealth).catch(()=>{}),[]);
+  useEffect(()=>{void loadHealth();},[loadHealth]);
+  const refreshHealth=async()=>{
+    setHealthLoading(true);setHealthError('');
+    try{setHealth(await friendAdminApi.refreshHealth());}
+    catch{setHealthError('检测未完成，请稍后再试');}
+    finally{setHealthLoading(false);}
+  };
+  const ownerClick=(id:number)=>{
+    if(!globalThis.crypto?.randomUUID)return;
+    void friendAdminApi.trackOwnerClick(id,crypto.randomUUID()).then(()=>loadHealth()).catch(()=>{});
+  };
+  const healthLabel=(id:number)=>{
+    const h=health?.items?.[String(id)];
+    if(!h||h.status==="unknown")return "未检测";
+    if(h.status==="offline")return "暂时失联";
+    if(h.status==="blocked")return "安全校验未通过";
+    if(h.status==="restricted")return "访问受限";
+    return h.latency_ms!=null?h.latency_ms+" ms":h.status==="slow"?"较慢":"在线";
+  };
+
   const [randomLinks, setRandomLinks] = useState<LinkType[]>([]);
   const [showRandom, setShowRandom] = useState(false);
   const [randomCategory, setRandomCategory] = useState<string>('');
@@ -251,6 +276,7 @@ export default function Links() {
               <button type="button" className="wc-btn wc-btn-secondary" onClick={() => { setShowRandom(!showRandom); if (!showRandom) handleGetRandomLinks(); }}>
                 <Shuffle size={14} /> {showRandom ? '隐藏随机' : '随机'}
               </button>
+              <button type="button" className="wc-btn wc-btn-secondary" onClick={refreshHealth} disabled={healthLoading}><RefreshCw size={14}/> {healthLoading?'检测中…':'检测友链连通性'}</button>
               <Link to="/links/new" className="wc-btn wc-btn-primary">
                 <Plus size={14} /> 新建友链
               </Link>
@@ -270,6 +296,9 @@ export default function Links() {
         </div>
       </div>
 
+      {healthError&&<p role="status">{healthError}</p>}
+      {activeTab==='links'&&Object.values(health?.items||{}).some(h=>h.status==='blocked')&&<p className="wc-page-subtitle">部分目标无法安全确认公网 DNS（本机代理 Fake-IP 等情形），暂不判定为失联；可检查针对友站的真实公网解析。</p>}
+      {health?.checked_at&&activeTab==='links'&&<p className="wc-page-subtitle">上次服务端检测：{formatDateTime(health.checked_at.replace(/Z$/,''))}</p>}
       {/* 三大功能标签页切换 */}
       <div className="links-tabs" role="tablist">
         <button
@@ -370,7 +399,7 @@ export default function Links() {
                       <div key={link.id} className="wc-list-row">
                         <div className="wc-list-row-main">
                           <h3 className="wc-list-row-title">
-                            <a href={link.url} target="_blank" rel="noopener noreferrer" className="wc-link">{link.name}</a>
+                            <a href={link.url} target="_blank" rel="noopener noreferrer" className="wc-link" onClick={()=>ownerClick(link.id)}>{link.name}</a>
                           </h3>
                           {link.description && <p className="wc-list-row-desc">{link.description}</p>}
                           <div className="wc-list-row-meta">
@@ -417,9 +446,12 @@ export default function Links() {
                       )}
                       <div className="wc-list-row-main">
                         <h3 className="wc-list-row-title" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="wc-link">{link.name}</a>
-                          {link.is_recommended && <span className="links-pill links-pill-amber"><Sparkles size={11} /> 荐</span>}
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="wc-link" onClick={()=>ownerClick(link.id)}>{link.name}</a>
+                          {link.is_recommended && <span className="links-pill links-pill-amber"><Sparkles size={11} /> {link.recommendation_tier==="animated"?"动态推荐":"静态推荐"}</span>}
                           {link.is_mutual && <span className="links-pill links-pill-violet">互链</span>}
+                          {link.visibility_status==="temporarily_unavailable"&&<span className="links-pill">人工标记失联</span>}
+                          <span className="links-pill" title="服务端实际探测结果">{healthLabel(link.id)}</span>
+                          <span className="links-pill" title="仅统计本博客实际点击">访客 {health?.counts?.[String(link.id)]?.visitor_clicks??(health?0:"—")} / 站主 {health?.counts?.[String(link.id)]?.owner_clicks??(health?0:"—")}</span>
                           {(link.rss_status === 'ok' || link.rss_url) && (
                             <span className={`links-pill ${link.rss_status === 'ok' ? 'links-pill-green' : 'links-pill-blue'}`}>
                               <Rss size={11} /> {link.rss_status === 'ok' ? 'RSS 已收录' : '已填 RSS'}

@@ -1,24 +1,29 @@
 import {useState,type DragEvent} from "react";
 import {ArrowUp,ArrowDown,ArrowLeft,ArrowRight,GripVertical,Plus,X,LayoutGrid} from "lucide-react";
-import {islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem,removeIslandCenterItem} from "../utils/islandCenterLayout";
+import {widgetType,islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem,removeIslandCenterItem} from "../utils/islandCenterLayout";
 import type {PageWidgetLayout,PageWidgetScope} from "../utils/pageWidgetsCatalog";
 type SectionPref={id:string;visible:boolean};
 export default function IslandCenterLayoutEditor({layout,scope,sections,onLayout,onDragStart,onDragEnd,dragged}:{layout:PageWidgetLayout;scope:PageWidgetScope;sections?:readonly SectionPref[];onLayout:(layout:PageWidgetLayout)=>void;onDragStart:(e:DragEvent,id:string)=>void;onDragEnd:()=>void;dragged:string|null}){
  const order=resolveIslandCenterItems(layout,scope,sections),catalog=islandCenterCatalog(scope),[pending,setPending]=useState("");
- const available=catalog.filter(x=>!order.some(item=>item.id===x.id));
+ const placed=[...layout.left,...layout.right,...order];
+ const available=catalog.map(entry=>{
+   if(placed.some(x=>x.id===entry.id))return entry;
+   const existing=placed.find(x=>widgetType(x.id)===entry.id);
+   return existing?{...entry,id:existing.id}:entry;
+ }).filter(x=>!order.some(item=>item.id===x.id));
  const update=(id:string,dest:"left"|"center"|"right",index:number)=>onLayout(moveIslandCenterItem(layout,scope,id,dest,index,sections));
  const [target,setTarget]=useState<number|null>(null);
- const eligible=Boolean(dragged&&catalog.some(x=>x.id===dragged));
- const accept=(e:DragEvent,index:number)=>{if(!eligible)return;e.preventDefault();e.stopPropagation();const id=dragged||e.dataTransfer.getData("application/x-blog-center-module")||e.dataTransfer.getData("application/x-blog-widget");if(catalog.some(x=>x.id===id))update(id,"center",index);setTarget(null);onDragEnd();};
+ const eligible=Boolean(dragged&&catalog.some(x=>x.id===widgetType(dragged)));
+ const accept=(e:DragEvent,index:number)=>{if(!eligible)return;e.preventDefault();e.stopPropagation();const id=dragged||e.dataTransfer.getData("application/x-blog-center-module")||e.dataTransfer.getData("application/x-blog-widget");if(catalog.some(x=>x.id===widgetType(id)))update(id,"center",index);setTarget(null);onDragEnd();};
  const over=(e:DragEvent,index:number)=>{if(!eligible)return;e.preventDefault();e.stopPropagation();setTarget(index)};
  return <section className={"pwm-column"+(target!==null&&eligible?" is-drop-col":"")} aria-label="中央区域编排" onDragOver={e=>over(e,order.length)} onDrop={e=>accept(e,order.length)} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setTarget(null)}}>
   <div className="pwm-col-head"><strong>中央栏</strong><span className="pwm-col-badge">{order.length} 个</span></div>
   <div className="pwm-col-list">
     {!order.length&&<div className="pwm-col-empty">暂无中央组件</div>}
     {order.map((item,index)=>{
-     const meta=catalog.find(x=>x.id===item.id)!;
+     const meta=catalog.find(x=>x.id===widgetType(item.id))!;
      return <div key={item.id} className={"pwm-card pwm-card-compact"+(dragged===item.id?" is-dragging":"")+(target===index&&eligible?" drop-before":"")} data-center-layout-item={item.id} draggable onDragStart={e=>onDragStart(e,item.id)} onDragEnd={()=>{setTarget(null);onDragEnd()}} onDragOver={e=>{const rect=e.currentTarget.getBoundingClientRect();over(e,index+(e.clientY>rect.top+rect.height/2?1:0));}} onDrop={e=>{const rect=e.currentTarget.getBoundingClientRect();accept(e,index+(e.clientY>rect.top+rect.height/2?1:0));}}>
-      <div className="pwm-compact-left"><span className="pwm-grip" title="按住拖拽排序"><GripVertical size={14}/></span><span className="pwm-icon-box is-ded" data-widget-origin={meta.portable?"dashboard":meta.scopes[0]}><LayoutGrid size={14}/></span><strong className="pwm-compact-name">{item.customTitle||meta.name}</strong><span className="pwm-tag pwm-tag-ded">{meta.portable?"可移栏":"中央专用"}</span></div>
+      <div className="pwm-compact-left"><span className="pwm-grip" title="按住拖拽排序"><GripVertical size={14}/></span><span className="pwm-icon-box is-ded" data-widget-origin={meta.portable?"dashboard":meta.scopes[0]}><LayoutGrid size={14}/></span><strong className="pwm-compact-name">{item.customTitle||meta.name}{item.id!==meta.id?' · 副本':''}</strong><span className="pwm-tag pwm-tag-ded">{meta.portable?"可移栏":"中央专用"}</span></div>
       <div className="pwm-compact-right">
        <button className="pwm-mini-btn" title="上移" aria-label={meta.name+" 上移"} type="button" disabled={index===0} onClick={()=>update(item.id,"center",index-1)}><ArrowUp size={13}/></button>
        <button className="pwm-mini-btn" title="下移" aria-label={meta.name+" 下移"} type="button" disabled={index===order.length-1} onClick={()=>update(item.id,"center",index+2)}><ArrowDown size={13}/></button>

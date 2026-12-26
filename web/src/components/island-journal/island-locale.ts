@@ -6,6 +6,33 @@ export const ISLAND_LANGUAGES = [
 ] as const;
 export type IslandLanguage = typeof ISLAND_LANGUAGES[number]["value"];
 const dictionary:Record<string,Record<Exclude<IslandLanguage,"zh-CN">,string>>={
+ "聊天室":{"zh-TW":"聊天室","en":"Chat room","ja":"チャットルーム"},
+ "页面变色样式":{"zh-TW":"頁面變色樣式","en":"Page color scheme","ja":"ページ配色"},
+ "原生暖纸":{"zh-TW":"原生暖紙","en":"Original warm paper","ja":"元の暖紙"},
+ "柔和协调":{"zh-TW":"柔和協調","en":"Tonal Spot","ja":"トーナルスポット"},
+ "鲜艳活力":{"zh-TW":"鮮豔活力","en":"Vibrant","ja":"ビビッド"},
+ "内容忠实":{"zh-TW":"內容忠實","en":"Content","ja":"コンテンツ"},
+ "表现力撞色":{"zh-TW":"表現力撞色","en":"Expressive","ja":"エクスプレッシブ"},
+ "彩虹多彩":{"zh-TW":"彩虹多彩","en":"Rainbow","ja":"レインボー"},
+ "果味双拼":{"zh-TW":"果味雙拼","en":"Fruit Salad","ja":"フルーツサラダ"},
+ "极简黑白":{"zh-TW":"極簡黑白","en":"Monochrome","ja":"モノクローム"},
+ "克制中性":{"zh-TW":"克制中性","en":"Neutral","ja":"ニュートラル"},
+ "高保真主色":{"zh-TW":"高保真主色","en":"Fidelity","ja":"フィデリティ"},
+ "背景纹理":{"zh-TW":"背景紋理","en":"Background texture","ja":"背景テクスチャ"},
+ "背景纹理浓度":{"zh-TW":"背景紋理濃度","en":"Texture opacity","ja":"テクスチャ濃度"},
+ "纹理动画":{"zh-TW":"紋理動畫","en":"Texture motion","ja":"テクスチャの動き"},
+ "点阵手账纸":{"zh-TW":"點陣手帳紙","en":"Dotted journal","ja":"ドット手帳"},
+ "方格笔记本":{"zh-TW":"方格筆記本","en":"Grid notebook","ja":"方眼ノート"},
+ "原纸细纹":{"zh-TW":"原紙細紋","en":"Paper grain","ja":"紙の風合い"},
+ "信纸横线":{"zh-TW":"信紙橫線","en":"Ruled stationery","ja":"横罫便箋"},
+ "手账十字格":{"zh-TW":"手帳十字格","en":"Crosshair grid","ja":"十字グリッド"},
+ "彩色糖屑":{"zh-TW":"彩色糖屑","en":"Sprinkles","ja":"スプリンクル"},
+ "纯净暖白":{"zh-TW":"純淨暖白","en":"Plain paper","ja":"無地の紙"},
+ "星芒光斑":{"zh-TW":"星芒光斑","en":"Starlight","ja":"星のきらめき"},
+ "极客点阵":{"zh-TW":"極客點陣","en":"Cyber dots","ja":"サイバードット"},
+ "流光等高线":{"zh-TW":"流光等高線","en":"Topography","ja":"等高線"},
+ "几何晶体":{"zh-TW":"幾何晶體","en":"Geometric","ja":"幾何学"},
+ "落樱微瓣":{"zh-TW":"落櫻微瓣","en":"Sakura petals","ja":"桜の花びら"},
  "手机精简首屏":{"zh-TW":"手機精簡首頁","en":"Compact mobile hero","ja":"スマホの表紙を簡潔に"},
  "仅缩短手机壁纸高度":{"zh-TW":"僅縮短手機桌布高度","en":"Shorter wallpaper on mobile only","ja":"スマホのみ壁紙を短く"},
  "精选文章不重复":{"zh-TW":"精選文章不重複","en":"Hide duplicated featured posts","ja":"おすすめ記事の重複を省く"},
@@ -1449,7 +1476,7 @@ export function useIslandLanguage(initialLanguage:IslandLanguage="zh-CN"):Island
  return language;
 }
 const navNames:Record<string,readonly string[]> = {
- "/": ["首页","主页"], "/archive":["归档"], "/friends":["友链","友人账"], "/circle":["朋友圈"], "/moments":["动态","日记"],
+ "/": ["首页","主页"], "/archive":["归档"], "/friends":["友链","友人账"], "/circle":["朋友圈"], "/chat":["聊天室"], "/moments":["动态","日记"],
  "/anime":["番剧","追番"], "/music":["音乐馆"], "/compass":["站点罗盘"], "/albums":["相册"], "/guestbook":["留言板"], "/dashboard":["仪表盘","站点仪表盘"],
  "/skills":["技能","技能树"], "/timeline":["时间轴"], "/about":["关于"], "/projects":["项目","项目作品"], "/devices":["设备"], "/games":["游戏"],
  "/categories":["分类"], "/tags":["标签"], "/series":["系列"], "/changelog":["更新日志"], "/bills":["建站账单"], "/sponsors":["赞助鸣谢"], "/rss":["订阅","RSS 订阅"], "/atom":["订阅","RSS 订阅"],

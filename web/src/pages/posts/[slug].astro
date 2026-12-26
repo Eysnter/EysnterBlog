@@ -4,6 +4,7 @@ import { renderRevision } from "../../utils/preview-markdown";
 import "katex/dist/katex.min.css";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import ChatPublicShareLink from "@components/chat/ChatPublicShareLink";
 import { IslandArticleHeaderActions, IslandArticleNav } from "@components/island-journal/IslandArticleActions";
 import { IslandComments } from "@components/island-journal/IslandComments";
 import { resolveSiteTheme } from "@utils/site-theme";
@@ -131,6 +132,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      client:load
      showCommentsAnchor={appearance.extras.comments.enable}
      showShare={appearance.article.shareEnable}
+     chatShare={appearance.article.shareEnable&&!activeAppearancePreview()?{kind:"article",title:article.title,url:Astro.url.pathname}:undefined}
     />
    </div>
 
@@ -172,7 +174,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
       alt={article.title}
       loading="eager"
       referrerpolicy="no-referrer"
-      style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block;"
+      class="ij-article-cover-image" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block;"
      />
     </div>
    )}
@@ -268,6 +270,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
        💬 直达评论
       </a>
      )}
+     {appearance.article.shareEnable&&!activeAppearancePreview()&&<ChatPublicShareLink kind="article" title={article.title} url={Astro.url.pathname}/> }
      {appearance.article.shareEnable && (
       <button
        id="copy-post-link"

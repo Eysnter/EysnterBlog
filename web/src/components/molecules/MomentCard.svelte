@@ -5,6 +5,7 @@
  * 正文为构建期渲染的 HTML（复用全局 .custom-md 排版）；
  * 图片交给 MomentGallery（网格 + 内联查看器两段式，灯箱走 Fancybox）。
  */
+import {chatItemAnchor} from "@components/chat/chat-share";
 import Avatar from "@components/atoms/display/Avatar.svelte";
 import Icon from "@components/atoms/display/Icon.svelte";
 import MomentGallery from "@components/molecules/MomentGallery.svelte";
@@ -43,7 +44,7 @@ const publishedAt = $derived(new Date(moment.published));
 const timeText = $derived(formatDateToYYYYMMDDHHmm(publishedAt));
 </script>
 
-<article class="moment-card {className}" id="moment-{moment.id}" use:reveal={{ delay }}>
+<article class="moment-card {className}" id={chatItemAnchor("moment",moment.id)} use:reveal={{ delay }}>
 	<header class="moment-card__header">
 		<a class="moment-card__author" href={author.url}>
 			<!-- 作者名紧邻头像可读，头像按装饰图处理（避免与 aria-label 冗余） -->

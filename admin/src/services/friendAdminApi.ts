@@ -98,7 +98,15 @@ export interface FriendCircleRefreshResponse {
   synced_at: string;
 }
 
+export type FriendHealthOverview={
+  checked_at:string|null;
+  items:Record<string,{status:"online"|"slow"|"restricted"|"offline"|"unknown"|"blocked";latency_ms?:number|null;checked_at?:string}>;
+  counts:Record<string,{visitor_clicks:number;owner_clicks:number}>;
+};
 export const friendAdminApi = {
+  getHealth:()=>axios.get<FriendHealthOverview>(`${baseUrl}/api/v1/links/health`,{headers:getHeaders()}).then(r=>r.data),
+  refreshHealth:()=>axios.post<FriendHealthOverview>(`${baseUrl}/api/v1/links/health/refresh`,{},{headers:getHeaders(),timeout:150000}).then(r=>r.data),
+  trackOwnerClick:(link_id:number,event_id:string)=>axios.post(`${baseUrl}/api/v1/links/click`,{link_id,event_id},{headers:getHeaders()}).then(r=>r.data),
   listApplications: (status?: string) =>
     axios
       .get<FriendApplicationListResponse>(`${baseUrl}/api/v1/links/applications`, {

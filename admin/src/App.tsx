@@ -47,6 +47,7 @@ import SponsorEdit from './pages/SponsorEdit';
 import Changelogs from './pages/Changelogs';
 import Bills from './pages/Bills';
 import Comments from './pages/Comments';
+import ChatRoomAdmin from './pages/ChatRoomAdmin';
 import { ToastProvider } from './components/Toast';
 import './App.css';
 
@@ -102,6 +103,7 @@ function AdminRoutes() {
                   <Route path="/changelogs" element={<Changelogs />} />
                   <Route path="/bills" element={<Bills />} />
                   <Route path="/comments" element={<Comments />} />
+                  <Route path="/chat-admin" element={<SuperAdminRoute><ChatRoomAdmin/></SuperAdminRoute>} />
                   <Route path="/users" element={<SuperAdminRoute><Users /></SuperAdminRoute>} />
                   <Route path="/users/new" element={<SuperAdminRoute><UserEdit /></SuperAdminRoute>} />
                   <Route path="/users/:id/edit" element={<SuperAdminRoute><UserEdit /></SuperAdminRoute>} />

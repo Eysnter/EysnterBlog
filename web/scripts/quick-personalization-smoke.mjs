@@ -39,7 +39,7 @@ try{
  await page.goto(admin+'/appearance?tab=theme');await page.locator('.qpe[data-quick-theme="shirone"]').waitFor();
  const hue=page.locator('.qpe-board').getByRole('slider',{name:'主题色相'});await hue.focus();await hue.press('ArrowRight');assert.equal(await hue.inputValue(),'122');
  await page.locator('.qpe-theme-selector button').filter({hasText:'海岛手账'}).click();await page.locator('.qpe[data-quick-theme="island-journal"]').waitFor();
- assert.ok((await page.locator('.qpe-theme-selector button').filter({hasText:'Shirone 原版'}).innerText()).includes('访客默认'));
+ assert.ok((await page.locator('.qpe-theme-selector button').filter({hasText:'清新风'}).innerText()).includes('访客默认'));
  await page.locator('.qpe-accent-list button').filter({hasText:'抹茶'}).click();
  const island=await preview();assert.equal(island.siteTheme,'island-journal');assert.equal(island.appearance.island.accent,'matcha');assert.equal(island.appearance.theme.hue,122);
  await page.locator('.qpe-shared summary').click();assert.ok(await page.getByText('访客明暗模式',{exact:true}).isVisible());

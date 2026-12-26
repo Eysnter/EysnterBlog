@@ -77,7 +77,7 @@ try{
  await page.getByRole('combobox',{name:'页面组件作用域'}).selectOption('friends');
  await waitStyle('analog');await widget().click();await selectedStyle('flip').click();await waitStyle('flip');await close();
  await page.getByRole('combobox',{name:'页面组件作用域'}).selectOption('home');await waitStyle('digital');
- await page.getByRole('button',{name:'Shirone',exact:true}).click();
+ await page.getByRole('button',{name:'清新风',exact:true}).click();
  await page.getByRole('button',{name:'组件库',exact:true}).click();
  await page.getByRole('searchbox',{name:'搜索可用组件'}).fill('岛屿时刻');
  assert.equal(await page.locator('[data-library-widget="island-clock"],[data-unavailable-widget="island-clock"],[data-studio-widget="island-clock"]').count(),0);

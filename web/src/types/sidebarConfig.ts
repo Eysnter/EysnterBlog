@@ -249,6 +249,9 @@ export type SidebarWidgetWithBg = SidebarWidget & {
 	customTitle?: string;
 	defaultCollapsed?: boolean;
 	surfaceStyle?: import("@utils/page-widgets").WidgetSurfaceStyle;
+	minHeight?:number;
+	recentStyle?:"cards"|"timeline";
+	recentMode?:"scroll"|"pagination";
 };
 
 /**

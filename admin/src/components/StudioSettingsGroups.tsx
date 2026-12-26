@@ -34,14 +34,14 @@ export function StudioInspectorGroups({contextKey,sections,defaultOpen}:{context
  if(!sections.length)return null;
  const trigger=(section:StudioInspectorSection,i:number)=>{
   const expanded=open===section.key,id=base+'-'+i;
-  return <button key={section.key} type="button" className="ws-setting-group-title" id={id+'-trigger'} aria-expanded={expanded} aria-controls={id}
+  return <button key={"trigger:"+section.key} type="button" className="ws-setting-group-title" id={id+'-trigger'} aria-expanded={expanded} aria-controls={id}
     onClick={()=>{saveOpen(contextKey,expanded?null:section.key);refresh(n=>n+1)}}>
     <span>{section.title}</span>{!expanded&&section.summary&&<span className="ws-setting-group-summary" aria-hidden="true">{section.summary}</span>}<ChevronDown size={14} aria-hidden="true"/>
   </button>
  };
  const panel=(section:StudioInspectorSection,i:number)=>{
   const expanded=open===section.key,id=base+'-'+i;
-  return <div key={section.key} id={id} role="region" aria-labelledby={id+'-trigger'} hidden={!expanded} className={expanded?"ws-setting-group-body":undefined} data-studio-settings-group={expanded?section.key:undefined}>{expanded&&section.content}</div>
+  return <div key={"panel:"+section.key} id={id} role="region" aria-labelledby={id+'-trigger'} hidden={!expanded} className={expanded?"ws-setting-group-body":undefined} data-studio-settings-group={expanded?section.key:undefined}>{expanded&&section.content}</div>
  };
  return <div className="ws-complete-settings ws-inspector-groups" aria-label="分组设置">
  {topNavigation?<><div role="group" aria-label="选择属性分组" className="ws-setting-compact-nav">{sections.map(trigger)}</div>{sections.map(panel)}</>

@@ -10,7 +10,20 @@ import type { PublicMomentItem } from "./content-utils";
 import { activeAppearancePreview } from "./appearance-preview-context";
 import { demoFriends, demoCircle, demoMusic, demoMoments, demoSkills, demoDashboard } from "./design-preview-fixtures";
 
+export interface FriendHealthInfo {
+ status: "online" | "slow" | "offline" | "restricted" | "unknown" | "blocked";
+ latency_ms?: number | null;
+ checked_at?: string | null;
+ stale?: boolean;
+}
 export interface RichFriendItem extends FriendItem {
+ recommendation_tier?: "static" | "animated";
+ recommendation_reason?: string;
+ visibility_status?: "normal" | "temporarily_unavailable";
+ unavailable_since?: string | null;
+ health?: FriendHealthInfo | null;
+ visitor_clicks?: number;
+ owner_clicks?: number;
  category?: string;
  rss_url?: string;
  rss_status?: string;

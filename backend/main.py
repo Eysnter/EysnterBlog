@@ -25,6 +25,7 @@ from app.middleware.request_context import RequestContextMiddleware
 from app.middleware.request_stats import RequestStatsMiddleware
 from app.services.init_service import init_service
 from app.services.md_startup_service import md_startup_service
+from app.services.chat_runtime import chat_runtime, install_chat_routes
 
 # 模块级日志器（UnifiedLogger 内部懒初始化，可安全在导入期创建）
 logger = get_logger("main")
@@ -52,31 +53,32 @@ async def lifespan(app: FastAPI):
     from app.tasks.scheduled_tasks import register_all_tasks
 
     register_all_tasks(scheduler)
-    await scheduler.start()
+    async with chat_runtime(engine):
+        await scheduler.start()
 
-    # 安装后台实时日志缓冲 sink（幂等）：收集 INFO 及以上日志供「实时日志」页查看
-    from app.core.log_buffer import install_log_buffer_sink
+        # 安装后台实时日志缓冲 sink（幂等）：收集 INFO 及以上日志供「实时日志」页查看
+        from app.core.log_buffer import install_log_buffer_sink
 
-    install_log_buffer_sink()
+        install_log_buffer_sink()
 
-    # 输出启动消息
-    print(init_service.get_startup_message())
+        # 输出启动消息
+        print(init_service.get_startup_message())
 
-    # 记录启动信息到日志
-    init_service.log_startup_info()
+        # 记录启动信息到日志
+        init_service.log_startup_info()
 
-    # 记录启动前的初始化信息
-    logger.info("服务初始化完成", extra=init_service.get_startup_info())
+        # 记录启动前的初始化信息
+        logger.info("服务初始化完成", extra=init_service.get_startup_info())
 
-    # 应用启动完成，yield控制权给FastAPI
-    yield
+        # 应用启动完成，yield控制权给FastAPI
+        yield
 
-    # 应用关闭前的清理工作
-    from app.core.scheduler import scheduler
+        # 应用关闭前的清理工作
+        from app.core.scheduler import scheduler
 
-    await scheduler.stop()
-    await md_startup_service.stop_services()
-    await init_service.shutdown()
+        await scheduler.stop()
+        await md_startup_service.stop_services()
+        await init_service.shutdown()
 
 
 # 创建FastAPI应用
@@ -108,6 +110,7 @@ app.state.environment = getattr(settings, "ENVIRONMENT", "production")
 
 # 注册API路由
 app.include_router(api_router, prefix=settings.API_V1_STR)
+install_chat_routes(app)
 
 # 注册RSS路由（独立于API版本）
 app.include_router(rss_router, prefix="/rss", tags=["RSS订阅"])

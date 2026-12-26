@@ -58,14 +58,14 @@ import {
   normalizeAdminIslandPageWidgets,
   normalizeAdminPageWidgets,
   sanitizeCustomWidgets,
-  sanitizeCenterCardBackgrounds,
+  sanitizeCenterCardBackgrounds, sanitizeCenterCardMinHeights, type CenterCardMinHeights,
   sanitizeCardBgPresets,
   applyCenterCardBackgroundChange,
   clearSideBackgrounds,
   findDuplicateSideBackgrounds,
   type CenterCardBackgrounds,
   type CardBgPreset,
-  WIDGET_CATALOG_MAP,
+  resolveWidgetCatalogEntry,
   type CustomWidgetDef,
   type PageWidgetId,
   type PageWidgetScope,
@@ -135,7 +135,8 @@ interface SidebarWidgetConfig {
 }
 
 export type IslandAccentId = 'mint' | 'peach' | 'amber' | 'matcha' | 'lavender';
-export type IslandPaperPattern = 'dots' | 'grid' | 'grain' | 'lined' | 'cross' | 'sprinkles' | 'plain';
+export type IslandPaperPattern = 'dots' | 'grid' | 'grain' | 'lined' | 'cross' | 'sprinkles' | 'plain' | 'starlight' | 'cyber-dots' | 'topography' | 'geometric' | 'sakura';
+export type IslandColorStyle = 'native' | 'tonalSpot' | 'vibrant' | 'content' | 'expressive' | 'rainbow' | 'fruitSalad' | 'monochrome' | 'neutral' | 'fidelity';
 export type IslandWallpaperStyle = 'aemeath-hero' | 'journal-hero' | 'banner-waves' | 'glass-overlay' | 'none';
 export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
 export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
@@ -154,11 +155,18 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   listMode: "grid" | "list" | "list-right";
   globalCoverDisplay: "follow" | "hide" | "show";
   showCategoryBar: boolean;
+  mobileMainFirst: boolean;
+  mobileCompactHero: boolean;
+  excludeFeatured: boolean;
+  innerWallpaperMode: "follow" | "none" | "overlay";
   sidebarEnable: boolean;
   sidebarArrangement: "single" | "dual";
   sidebarSide: "left" | "right";
   accent: IslandAccentId;
   paperPattern: IslandPaperPattern;
+  colorStyle: IslandColorStyle;
+  textureOpacity: number;
+  textureMotion: boolean;
   wallpaperStyle: IslandWallpaperStyle;
   wallpaperNavPosition: 'wallpaper' | 'content';
   allowVisitorDisplaySettings: boolean;
@@ -178,6 +186,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   clockStyle: IslandClockStyle;
   fonts: AppearanceSettings["fonts"];
   centerCardBackgrounds: CenterCardBackgrounds;
+  centerCardMinHeights: CenterCardMinHeights;
   cardBgPresets: CardBgPreset[];
   dashboardSections: DashboardSectionPref[];
   showHomeCarousel: boolean;
@@ -194,7 +203,7 @@ const DEFAULT_ISLAND_FONTS: AppearanceSettings["fonts"]={
  headingPreset:"inherit",headingWeight:800,cardTitleSize:17.5,baseFontSize:15.5,articleLineHeight:1.85,codeFontSize:14,
 };
 export function restoreIslandDecorDefaults(current:IslandThemeSettings):IslandThemeSettings{
- const keys=['accent','paperPattern','wallpaperStyle','wallpaperNavPosition','allowVisitorDisplaySettings','referencePackEnabled','homeCardStyle','wallpaperWaves','wallpaperStickers','wallpaperScrollZoom','wallpaperDim','wallpaperGlassBlur','wallpaperGlassOpacity','cardPatternMode','showWashiTape','showTornEdge','showHighlighter','showHomeCarousel','collapseEmptySidebars','cursor','chartTooltipMode'] as const;
+ const keys=['accent','paperPattern','colorStyle','textureOpacity','textureMotion','wallpaperStyle','wallpaperNavPosition','allowVisitorDisplaySettings','referencePackEnabled','homeCardStyle','wallpaperWaves','wallpaperStickers','wallpaperScrollZoom','wallpaperDim','wallpaperGlassBlur','wallpaperGlassOpacity','cardPatternMode','showWashiTape','showTornEdge','showHighlighter','showHomeCarousel','collapseEmptySidebars','cursor','chartTooltipMode'] as const;
  return {...current,...Object.fromEntries(keys.map(k=>[k,DEFAULT_ISLAND_SETTINGS[k]]))};
 }
 export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
@@ -210,11 +219,18 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
     listMode: "grid",
     globalCoverDisplay: "follow",
     showCategoryBar: true,
+    mobileMainFirst: true,
+    mobileCompactHero: false,
+    excludeFeatured: false,
+    innerWallpaperMode: "follow",
     sidebarEnable: true,
     sidebarArrangement: "dual",
     sidebarSide: "left",
   accent: 'mint',
   paperPattern: 'dots',
+  colorStyle:'native',
+  textureOpacity:0.12,
+  textureMotion:true,
   wallpaperStyle: 'aemeath-hero',
   wallpaperNavPosition: 'wallpaper',
   allowVisitorDisplaySettings: true,
@@ -233,7 +249,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   showHudClock: true,
   clockStyle: "digital",
   fonts: {...DEFAULT_ISLAND_FONTS},
-  centerCardBackgrounds: {},
+  centerCardBackgrounds: {}, centerCardMinHeights:{},
   cardBgPresets: [],
   dashboardSections: [
     {id:'metrics',visible:true},{id:'trend',visible:true},{id:'rhythm',visible:true},
@@ -271,6 +287,7 @@ export interface AppearanceSettings {
   };
   island: IslandThemeSettings;
   banner: {
+    innerBannerMode: "auto" | "original" | "compact" | "hidden";
     desktopImages: string[];
     mobileImages: string[];
     position: 'top' | 'center' | 'bottom';
@@ -311,9 +328,11 @@ export interface AppearanceSettings {
     brandIconMode: BrandIconMode;
     brandCustomIcon: string;
     showCategoryBar: boolean;
+    mobileMainFirst: boolean;
     dashboardDemoData: boolean;
     dashboardSections: DashboardSectionPref[];
   centerCardBackgrounds: CenterCardBackgrounds;
+  centerCardMinHeights: CenterCardMinHeights;
   cardBgPresets: CardBgPreset[];
   };
   sidebar: {
@@ -440,6 +459,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   },
   island: { ...DEFAULT_ISLAND_SETTINGS },
   banner: {
+    innerBannerMode: "auto",
     desktopImages: [],
     mobileImages: [],
     position: 'center',
@@ -480,8 +500,9 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     brandIconMode: 'accent',
     brandCustomIcon: '',
     showCategoryBar: true,
+    mobileMainFirst: true,
     dashboardDemoData: false,
-    centerCardBackgrounds: {},
+    centerCardBackgrounds: {}, centerCardMinHeights:{},
     cardBgPresets: [],
     dashboardSections: [
       { id: 'metrics', visible: true },
@@ -1094,6 +1115,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
         ? {...DEFAULT_ISLAND_FONTS,...s.island.fonts}
         : {...DEFAULT_ISLAND_FONTS,...s.fonts,baseFontSize:15.5,cardTitleSize:17.5,headingWeight:800,articleLineHeight:s.fonts?.articleLineHeight!==undefined&&s.fonts.articleLineHeight!==1.75?s.fonts.articleLineHeight:1.85},
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(s.island?.centerCardBackgrounds ?? s.layout?.centerCardBackgrounds),
+      centerCardMinHeights:sanitizeCenterCardMinHeights(s.island?.centerCardMinHeights),
       cardBgPresets: sanitizeCardBgPresets(s.island?.cardBgPresets ?? s.layout?.cardBgPresets),
       dashboardSections: Array.isArray(s.island?.dashboardSections) && s.island!.dashboardSections.length ? s.island!.dashboardSections : Array.isArray(s.layout?.dashboardSections) && s.layout!.dashboardSections.length ? s.layout!.dashboardSections.map(x=>({...x})) : DEFAULT_ISLAND_SETTINGS.dashboardSections.map(x=>({...x})) },
     banner: {
@@ -1118,6 +1140,7 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
       showCategoryBar: typeof s.layout?.showCategoryBar === 'boolean' ? s.layout.showCategoryBar : true,
       dashboardDemoData: s.layout?.dashboardDemoData === true,
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(s.layout?.centerCardBackgrounds),
+      centerCardMinHeights:sanitizeCenterCardMinHeights(s.layout?.centerCardMinHeights),
         cardBgPresets: sanitizeCardBgPresets(s.layout?.cardBgPresets),
         dashboardSections: Array.isArray(s.layout?.dashboardSections) && s.layout!.dashboardSections.length > 0
         ? s.layout!.dashboardSections
@@ -1462,7 +1485,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   const {scope,col,id} = target;
   const theme=target.theme??settings.theme.siteTheme??'shirone';
   const island=theme==='island-journal',widgetKey=island?'islandPageWidgets':'pageWidgets';
-  const meta = WIDGET_CATALOG_MAP[id];
+  const meta = resolveWidgetCatalogEntry(id);
   const selected = settings[widgetKey][scope][col].find(w => w.id === id);
   const [count,setCount] = useState(String(selected?.collapseAfter ?? defaultWidgetCount(scope,id,theme) ?? meta.defaultCollapseAfter ?? 5));
   const n = Number(count);
@@ -1662,7 +1685,7 @@ type ThemeScopeFilter = 'all' | ThemeScopeKind;
 
 const THEME_SCOPE_BADGE: Record<ThemeScopeKind, { label: string; bg: string; color: string }> = {
   shared: { label: '双主题共用', bg: 'rgba(16, 185, 129, 0.12)', color: '#0f766e' },
-  shirone: { label: '仅样式一 · Shirone', bg: 'rgba(119, 81, 180, 0.12)', color: '#6b42b0' },
+  shirone: { label: '仅样式一 · 清新风', bg: 'rgba(119, 81, 180, 0.12)', color: '#6b42b0' },
   island: { label: '仅样式二 · 海岛手账风', bg: 'rgba(245, 158, 11, 0.15)', color: '#a16207' },
 };
 
@@ -1959,7 +1982,7 @@ export default function Appearance() {
   const handleResetCurrentSection = async () => {
     if (activeTab === 'widgets') return; // Scoped page layout reset is owned by PageWidgetsManager.
     const articleScopeLabel = activeTab === 'article'
-      ? { all: '全部配置', shared: '双主题共用', shirone: '仅 Shirone', island: '仅海岛手账' }[themeScopeFilter]
+      ? { all: '全部配置', shared: '双主题共用', shirone: '仅 清新风', island: '仅海岛手账' }[themeScopeFilter]
       : '';
     const title = (isQuickTab?(quickTheme==='island-journal'?'海岛 · ':'原版 · '):'')+SECTION_META[activeTab].title
       +(articleScopeLabel ? '（'+articleScopeLabel+'）' : '');
@@ -1977,7 +2000,7 @@ export default function Appearance() {
         next={...settings,island:{...settings.island,...Object.fromEntries(keys.map(key=>[key,DEFAULT_ISLAND_SETTINGS[key]]))}};
       }else next = {
         ...settings,
-        layout: { ...DEFAULT_SETTINGS.layout,centerCardBackgrounds:settings.layout.centerCardBackgrounds,cardBgPresets:settings.layout.cardBgPresets,dashboardSections:settings.layout.dashboardSections },
+        layout: { ...DEFAULT_SETTINGS.layout,centerCardBackgrounds:settings.layout.centerCardBackgrounds,centerCardMinHeights:settings.layout.centerCardMinHeights,cardBgPresets:settings.layout.cardBgPresets,dashboardSections:settings.layout.dashboardSections },
         sidebar: {
           ...settings.sidebar, enable: DEFAULT_SETTINGS.sidebar.enable, arrangement: DEFAULT_SETTINGS.sidebar.arrangement, side: DEFAULT_SETTINGS.sidebar.side,
         },
@@ -3823,14 +3846,14 @@ export default function Appearance() {
           <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
             当前默认风格：
             <strong style={{ color: 'var(--text-primary)', marginLeft: 4 }}>
-              {settings.theme.siteTheme === 'island-journal' ? '样式二 · 海岛手账风' : '样式一 · Shirone 原版'}
+              {settings.theme.siteTheme === 'island-journal' ? '样式二 · 海岛手账风' : '样式一 · 清新风'}
             </strong>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="按主题作用域筛选配置">
             {([
               ['all', '全部配置'],
               ['shared', '双主题共用'],
-              ['shirone', '仅样式一 Shirone'],
+              ['shirone', '仅样式一 清新风'],
               ['island', '仅样式二 海岛风'],
             ] as const).map(([val, label]) => {
               const active = themeScopeFilter === val;
@@ -3885,6 +3908,8 @@ export default function Appearance() {
               showCategoryBar: settings.layout.showCategoryBar,
               dashboardSections: settings.layout.dashboardSections,
               backgrounds:settings.layout.centerCardBackgrounds,
+              heights:settings.layout.centerCardMinHeights,
+              onChangeHeight:(id,height)=>setSettings(prev=>({...prev,layout:{...prev.layout,centerCardMinHeights:sanitizeCenterCardMinHeights({...prev.layout.centerCardMinHeights,[id]:height})}})),
               presets:settings.layout.cardBgPresets,
               onPresets:(v)=>setSettings(prev=>({...prev,layout:{...prev.layout,cardBgPresets:sanitizeCardBgPresets(v)}})),
               onChangeCenterBg:async(key,bg,target)=>{
@@ -3906,10 +3931,12 @@ export default function Appearance() {
               showCategoryBar: settings.island.showCategoryBar,
               dashboardSections: settings.island.dashboardSections,
               backgrounds: settings.island.centerCardBackgrounds,
+              heights:settings.island.centerCardMinHeights,
+              onChangeHeight:(id,height)=>setSettings(prev=>({...prev,island:{...prev.island,centerCardMinHeights:sanitizeCenterCardMinHeights({...prev.island.centerCardMinHeights,[id]:height})}})),
               presets: settings.island.cardBgPresets,
               onPresets: (v)=>setSettings(prev=>({...prev,island:{...prev.island,cardBgPresets:sanitizeCardBgPresets(v)}})),
               onChangeCenterBg: async(key,bg,target)=>{
-                if(target&&!await confirmation.request({title:'应用海岛主栏背景？',message:target==='page'?'修改海岛本页主栏通用背景，保留单卡与左右栏。':'修改海岛所有主栏通用背景，不影响 Shirone。',confirmText:'应用',cancelText:'取消'}))return;
+                if(target&&!await confirmation.request({title:'应用海岛主栏背景？',message:target==='page'?'修改海岛本页主栏通用背景，保留单卡与左右栏。':'修改海岛所有主栏通用背景，不影响 清新风。',confirmText:'应用',cancelText:'取消'}))return;
                 setSettings(prev=>({...prev,island:{...prev.island,centerCardBackgrounds:applyCenterCardBackgroundChange(prev.island.centerCardBackgrounds,key,bg,target)}}));
               },
               onRepairSideBg: async(scope)=>{
@@ -4064,7 +4091,7 @@ export default function Appearance() {
           <section className="wc-card appearance-section">
             <h2 className="appearance-section-title">
               <Sparkles size={18} />
-              Shirone 与后台光标（海岛主题独立配置）
+              清新风 与后台光标（海岛主题独立配置）
             </h2>
             <div className="appearance-cursor-grid">
               {CURSOR_PRESET_OPTIONS.map((opt) => { return (

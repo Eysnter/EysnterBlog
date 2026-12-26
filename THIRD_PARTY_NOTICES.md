@@ -34,3 +34,17 @@
 浏览器路由监听与明确事件标记的部分实现适配自 [Umami v3.5.1](https://github.com/umami-software/umami/tree/4ec811d74d063710dc8f1785b629e8f02fe2c92b)，MIT，Copyright (c) 2022 Umami Software, Inc.；保留 [完整许可证](./docs/licenses/Umami-MIT.txt) 和 [确切源码及改动说明](./docs/licenses/Umami-tracker-notice.md)。不使用上游服务器或仪表盘代码，不向 Umami 服务传输访客数据。
 
 独立可选性能指标使用官方 [web-vitals 5.1.0 标准模块](./web/src/vendor/web-vitals/README.md)，Apache-2.0，保留 [完整许可证](./web/src/vendor/web-vitals/LICENSE)；仅初次真实文档加载时按开关采集有限数值，不启用 attribution 版本或第三方服务。
+
+## 前台上游代码与许可
+
+前台清新风在 [Shirone](https://github.com/LyraVoid/Shirone) 及其上游 [Fuwari](https://github.com/saicaca/fuwari) 的开源代码基础上持续开发。相关 MIT 版权和许可全文保留于 [web/LICENSE](./web/LICENSE)；早期架构与视觉参考还包括 WitchBlog、FlatPaper 和 Firefly。更名不改变第三方代码的归属或许可证。
+
+原始示例教程的逐篇来源、作品名称及版权说明见 [示例来源清单](./docs/licenses/upstream-example-provenance.md)。
+
+## 海岛手账手绘图标
+
+海岛手账交互图标使用现有的 [Naive Icons 1.18.0](https://github.com/guokaigdg/naive-icons) npm 依赖的命名组件，MIT，Copyright (c) 2026 Naive Icons。仅按页面语义导入所需图标，保留 [完整许可](./docs/licenses/Naive-Icons-MIT.txt)。
+
+## 独立聊天室参考
+
+聊天室界面、WebSocket 消息契约、房间和同步电台逻辑参考 [LengxiQwQ/lengxiqwq-site (matrix-client-login)](https://github.com/LengxiQwQ/lengxiqwq-site/tree/matrix-client-login) 的公开代码，包括 `chat-worker/` 和 `src/components/pages/chat/`。上游 MIT 许可全文见 [LengxiQwQ site MIT license](./docs/licenses/LengxiQwQ-site-MIT.txt)，保留 Copyright (c) 2024 saicaca 与 Copyright (c) 2025 CuteLeaf。本网关、存储与后台管理为本项目适配与实现，不依赖原作者私有 VPS 网关。未因此引入原站的私人聊天记录、未授权头像贴纸壁纸、音乐或访问凭据；相关资产仍须按各自权利和授权范围处理。

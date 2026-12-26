@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url),ts=require("typescript"),React=require("react"),{renderToStaticMarkup}=require("react-dom/server");
+const source=fs.readFileSync(new URL("../src/components/island-journal/IslandIcon.tsx",import.meta.url),"utf8");
+const result=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}});
+const mod={}; new Function("exports","require",result.outputText)(mod,require);
+const {IslandIcon,resolveNavIconName}=mod;
+const names=["circle","rss","rss-discovery","activity","feed","dashboard","compass","timeline","clock","projects","code","skills","trophy","moments","notebook","guestbook","comment","github","globe","bills","wallet","changelog","flag","friends","archive","home"];
+const fingerprints=names.map(name=>{const svg=renderToStaticMarkup(React.createElement(IslandIcon,{name,size:18,className:"island-test"}));assert.match(svg,/<svg\b/);assert.match(svg,/width="18"/);assert.match(svg,/height="18"/);assert.match(svg,/island-test/);return svg});
+assert.equal(new Set(fingerprints).size,names.length,"semantic icons must not silently reuse SVG glyphs");
+assert.equal(resolveNavIconName("","/circle/"),"circle");assert.equal(resolveNavIconName("","/rss/"),"rss");assert.equal(resolveNavIconName("","/dashboard/"),"dashboard");assert.equal(resolveNavIconName("","/compass/"),"compass");assert.equal(resolveNavIconName("","/friends/"),"friends");
+console.log("PASS",names.length,"distinct named MIT hand-drawn glyphs, original size/className and nav routing");

@@ -101,3 +101,7 @@
 .ij-music-widget .ij-music-disclosure:hover{color:var(--ij-ink-strong);background:var(--ij-mint-soft);border-radius:5px}
 .ij-music-widget .ij-music-queue{border-top:1px dashed var(--ij-border);padding-top:7px}
 .ij-music-widget .ij-music-progress{background:linear-gradient(to right,var(--ij-mint) 0 var(--ij-progress,0%),var(--ij-paper-deep) var(--ij-progress,0%) 100%)}
+
+/* The hall has a full player in the main column. The shared pocket player
+   retains play/skip while collapsed; expanding restores its full controls. */
+.ij-stage:has(.ij-col-main .ij-music-hero) .ij-music-widget [data-player-expanded="false"] :is(.ij-music-seek,.ij-music-settings) {display:none;}

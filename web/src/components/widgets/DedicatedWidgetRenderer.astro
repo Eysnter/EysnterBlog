@@ -6,9 +6,11 @@ import MusicWidgets from "./MusicWidgets.astro";
 import SkillWidgets from "./SkillWidgets.astro";
 import DashboardWidgets from "./DashboardWidgets.astro";
 import AnalyticsSideWidget from "./AnalyticsSideWidget.astro";
+import ChatOverviewWidget from "./ChatOverviewWidget.astro";
 interface Props {item:PageWidgetItem}
 const {item}=Astro.props;
 ---
+{item.id==="chat-overview"&&<ChatOverviewWidget item={item}/>}
 {item.id.startsWith("friend-")&&<FriendWidgets item={item}/>}
 {item.id.startsWith("circle-")&&<CircleWidgets item={item}/>}
 {item.id.startsWith("music-")&&<MusicWidgets item={item}/>}

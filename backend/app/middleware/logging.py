@@ -1,6 +1,7 @@
 import time
 
 from anyio import EndOfStream
+from app.middleware.chat_privacy import is_chat_private_path
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -13,7 +14,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
     """请求日志中间件"""
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect" or is_chat_private_path(request.url.path):
             return await call_next(request)
         start_time = time.time()
         client_ip = request.client.host if request.client else "unknown"

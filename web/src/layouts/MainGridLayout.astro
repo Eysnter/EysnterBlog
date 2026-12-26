@@ -1,7 +1,8 @@
 ---
+import "../styles/widget-min-height.css";
 import {requestProfile} from "@utils/preview";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-import {centerCardBackgroundCss} from "@utils/widget-card-bg";
+import {centerCardBackgroundCss,centerCardMinHeightCss} from "@utils/widget-card-bg";
 import { visitEventKeys } from "@utils/visit-analytics-tracker";
 import { buildLiveSidebarConfig, mergeAppearance } from "@utils/appearance";
 const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
@@ -133,7 +134,7 @@ const hasTocWidget =
                         <!-- the overflow-hidden here prevent long text break the layout-->
                         <!-- make id different from windows.swup global property -->
                         <slot></slot>
-                        {Object.keys(appearance.layout.centerCardBackgrounds).length>0 && <style is:inline set:html={centerCardBackgroundCss(appearance.layout.centerCardBackgrounds,page || "default",Astro.props.centerCardInstances)} />}
+                        {(Object.keys(appearance.layout.centerCardBackgrounds).length>0||Object.keys(appearance.layout.centerCardMinHeights).length>0) && <style is:inline set:html={centerCardBackgroundCss(appearance.layout.centerCardBackgrounds,page || "default",Astro.props.centerCardInstances)+centerCardMinHeightCss(appearance.layout.centerCardMinHeights,page || "default",Astro.props.centerCardInstances)} />}
                         <div class="footer col-span-2 onload-animation hidden lg:block">
                             <Footer></Footer>
                         </div>
@@ -522,10 +523,14 @@ const hasTocWidget =
 			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 		}
 	}
-	@media (max-width: 768px) {
-		.wc3-grid {
+	@media (max-width: 1023px) {
+		.wc3-grid,
+		.wc3-grid.wc3-no-left,
+		.wc3-grid.wc3-no-right,
+		.wc3-grid.wc3-no-left.wc3-no-right {
 			grid-template-columns: minmax(0, 1fr);
 		}
+		html[data-mobile-main-first="true"] .wc3-grid > .wc3-center { order: -1; }
 	}
 
 	/* ==================== 单卡设备级显隐 & 表面质感 & 折叠微调 ==================== */

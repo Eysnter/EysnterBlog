@@ -93,7 +93,7 @@ export const IslandSkillsView: React.FC<{
 							技能领域雷达图
 						</Title>
 					</div>
-					<Chart type="radar" height={240} categories={categories.map((c) => c.name)} series={chartSeries} legend={false} />
+					<Chart type="radar" height={220} categories={categories.map((c) => c.name)} series={chartSeries} legend={false} />
 				</Card>
 			)}</>),
 		"center-skills-filter": (<><div style={{ display: "grid", gap: 10 }}>
@@ -166,7 +166,7 @@ export const IslandSkillsView: React.FC<{
 			)}</>),
 	};
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-skills-root" style={{ display: "grid", gap: 20 }}>
 			{orderIslandCenterModules(centerItems, Object.keys(orderedModules)).map(id=>(
 				<div key={id} data-island-center-module={id} style={{display:"contents"}}>{orderedModules[id]}</div>
 			))}

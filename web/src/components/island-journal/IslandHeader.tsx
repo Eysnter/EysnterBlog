@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Drawer, Input, Modal, NoData, Tag } from "animal-island-ui";
+import { isStandaloneChatHref } from "@utils/nav-utils";
 import { IslandIcon, resolveNavIconName } from "./IslandIcon";
 import type { IslandNavItem, IslandPostSummary } from "./types";
 import { IslandDisplaySettings, type IslandDisplayTab, type IslandWallpaperOption } from "./IslandDisplaySettings";
@@ -29,6 +30,7 @@ const NOOK_APPS: { name: string; url: string; icon: ReturnType<typeof resolveNav
 	{ name: "归档", url: "/archive/", icon: "archive", tint: "#fff8e0" },
 	{ name: "友人账", url: "/friends/", icon: "friends", tint: "#fde4e8" },
 	{ name: "朋友圈", url: "/circle/", icon: "circle", tint: "#e8f5e8" },
+	{ name: "聊天室", url: "/chat/", icon: "chat", tint: "#e6f9f6" },
 	{ name: "日记", url: "/moments/", icon: "moments", tint: "#fff0e8" },
 	{ name: "追番", url: "/anime/", icon: "anime", tint: "#f0e8ff" },
 	{ name: "音乐馆", url: "/music/", icon: "music", tint: "#e8edff" },
@@ -109,6 +111,9 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	const followMenuLink = (event: React.MouseEvent<HTMLAnchorElement>, close: () => void) => {
 		const anchor = event.currentTarget;
 		const swup = window.swup;
+		if(isStandaloneChatHref(anchor.getAttribute("href")||"")&&!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+		 event.preventDefault();close();window.location.assign(anchor.href);return;
+		}
 		if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && swup && !anchor.hasAttribute("download") && !swup.shouldIgnoreVisit(anchor.href, { el: anchor, event: event.nativeEvent })) {
 			event.preventDefault();
 			swup.navigate(anchor.href, { animate: false });
@@ -195,6 +200,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 													<a
 														key={child.name + (child.url || "")}
 														href={child.url || "/"}
+												data-no-swup={isStandaloneChatHref(child.url)?"true":undefined}
 														target={child.external ? "_blank" : undefined}
 														rel={child.external ? "noopener noreferrer" : undefined}
 														className="ij-nav-dropdown-item"
@@ -217,6 +223,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 								<a
 									key={item.name + (item.url || "")}
 									href={item.url || "/"}
+									data-no-swup={isStandaloneChatHref(item.url)?"true":undefined}
 									target={item.external ? "_blank" : undefined}
 									rel={item.external ? "noopener noreferrer" : undefined}
 									className={`ij-nav-pill${isPathActive(item.url) ? " is-active" : ""}`}
@@ -266,8 +273,8 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 							<IslandIcon name="palette" size={17} />
 						</button>
 						) : allowThemeSwitch ? (
-							<button type="button" className="ij-icon-pill" id="ij-switch-shirone" title={t("切换回 Shirone 风格")} onClick={switchToShirone}>
-								<IslandIcon name="palette" size={17} /><span className="ij-icon-pill--label">Shirone</span>
+							<button type="button" className="ij-icon-pill" id="ij-switch-shirone" title={t("切换回清新风")} onClick={switchToShirone}>
+								<IslandIcon name="palette" size={17} /><span className="ij-icon-pill--label">{t("清新风")}</span>
 							</button>
 						) : null}
 
@@ -278,7 +285,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 							title={t("岛屿便携导航")}
 							onClick={() => setDrawerOpen(true)}
 						>
-							<IslandIcon name="menu" size={17} />
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
 						</button>
 					</div>
 				</div>
@@ -388,6 +395,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 							<a
 								key={app.url}
 								href={app.url}
+								data-no-swup={isStandaloneChatHref(app.url)?"true":undefined}
 								className="ij-nook-app"
 								onClick={(event) => followMenuLink(event, () => setDrawerOpen(false))}
 							>
@@ -415,7 +423,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						</Button>
 						{allowThemeSwitch && (
 							<Button type="primary" size="small" onClick={switchToShirone} icon={<IslandIcon name="palette" size={15} />}>
-								{t("切回 Shirone 风格")}
+								{t("切回清新风")}
 							</Button>
 						)}
 					</div>

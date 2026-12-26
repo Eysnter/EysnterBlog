@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /srv
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt .
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && pip install --no-cache-dir -r requirements.txt && useradd -m blog && mkdir logs uploads && chown blog logs uploads
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && pip install --no-cache-dir -r requirements.txt && useradd -m blog && mkdir logs uploads chat-uploads && chown blog logs uploads chat-uploads
 COPY app app
 COPY alembic alembic
 COPY alembic.ini ./

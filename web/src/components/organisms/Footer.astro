@@ -21,25 +21,10 @@ const links = [
 	{ label: "Atom", href: url("atom/") },
 	{ label: "Sitemap", href: url("sitemap-index.xml"), external: true },
 ];
-const isShironesPackage = packageMetadata.name === "shirones";
 const poweredBy = [
-	{ label: "Astro", href: "https://astro.build", external: true },
-	{
-		label: "Shirone",
-		href: "https://github.com/LyraVoid/Shirone",
-		external: true,
-	},
-	...(isShironesPackage
-		? [
-				{
-					label: "shirones",
-					href: "https://github.com/yCENzh/shirones",
-					external: true,
-				},
-			]
-		: []),
+  { label: "Astro", href: "https://astro.build", external: true },
+  { label: "Eysnter Blog", href: "https://github.com/Eysnter/EysnterBlog", external: true },
 ];
-
 let customFooterHtml = sanitizeFooterHtml(appearance.extras.footerCustomHtml);
 if (!customFooterHtml && footerConfig.enable) {
 	try {
@@ -68,6 +53,6 @@ if (!customFooterHtml && footerConfig.enable) {
 	links={links}
 	poweredBy={poweredBy}
 	version={packageMetadata.version}
-	versionHref={isShironesPackage ? "https://www.npmjs.com/package/shirones" : "https://github.com/LyraVoid/Shirone"}
+	versionHref="https://github.com/Eysnter/EysnterBlog"
 	customHtml={customFooterHtml}
 />

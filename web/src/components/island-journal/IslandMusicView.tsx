@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Card, NoData } from "animal-island-ui";
+import ChatPublicSharePicker from "../chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl,chatTrackItemId,chatItemTarget,scrollToChatItem} from "../chat/chat-share";
 import { IslandIcon } from "./IslandIcon";
 import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
 import { categoryName, MusicControls, MusicCover } from "./IslandMusicWidgets";
@@ -15,8 +17,8 @@ export interface IslandPlaylist {
 	cover?: string;
 	tracks: IslandMusicTrack[];
 }
-interface IslandMusicViewProps { title: string; playlists: IslandPlaylist[]; designPreview?: boolean; centerItems?: readonly IslandCenterModuleItem[]; }
-export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlists,designPreview=false,centerItems }) => {
+interface IslandMusicViewProps { title: string; playlists: IslandPlaylist[]; designPreview?: boolean; centerItems?: readonly IslandCenterModuleItem[]; shareEnabled?:boolean; }
+export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlists,designPreview=false,centerItems,shareEnabled=false }) => {
 	const [activePlaylistIdx,setActivePlaylistIdx]=useState(0);
 	const [query,setQuery]=useState("");
 	const [category,setCategory]=useState("");
@@ -30,7 +32,8 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlist
 	const choosePlaylist=(idx:number)=>{setActivePlaylistIdx(idx);setAll(false);setCategory("");setQuery("");};
 	useEffect(()=>{
 		if(designPreview)return;
-		const params=new URLSearchParams(location.search);
+		const target=chatItemTarget("music",location.hash);const idx=playlists.findIndex(pl=>pl.tracks.some(t=>chatItemAnchor("music",chatTrackItemId(pl.id,t.id))===target));if(idx>=0){choosePlaylist(idx);const timer=setTimeout(()=>scrollToChatItem(target),120);return()=>clearTimeout(timer)}
+        const params=new URLSearchParams(location.search);
 		const requested=params.get("playlist");
 		const index=playlists.findIndex(pl=>pl.id===requested);
 		if(index>=0)choosePlaylist(index);
@@ -41,7 +44,7 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlist
 	const orderedModules: Record<string,React.ReactNode> = {
 		"center-music-header": (<><section className="ij-torn-card ij-music-hero" data-center-card="music-header">
 			<div className="ij-music-turntable" aria-hidden="true"><MusicCover src={current?.cover} className={"ij-music-record "+(state.status==="playing"?"is-playing":"")}/><span className={"ij-music-arm "+(state.status==="playing"?"is-playing":"")}/><i/></div>
-			<div className="ij-music-hero-body"><div className="ij-music-kicker"><IslandIcon name="headphones" size={18}/>{title} <span>ON AIR</span></div><h1>{current?.title||"选择一首歌开始收听"}</h1><p>{current?.artist||"海岛黑胶唱片机"}</p><MusicControls state={state} preview={designPreview} full/></div>
+			<div className="ij-music-hero-body"><div className="ij-music-kicker"><IslandIcon name="headphones" size={18}/>{title} <span>ON AIR</span></div><h1>{current?.title||"选择一首歌开始收听"}</h1><p>{current?.artist||"海岛黑胶唱片机"}</p><MusicControls state={state} preview={designPreview} full/>{shareEnabled&&<ChatPublicSharePicker page={{kind:"music",title,url:"/music/"}} items={playlists.flatMap(pl=>pl.tracks.map(t=>({kind:"music",title:t.title,description:t.artist,url:chatItemUrl("music",chatTrackItemId(pl.id,t.id))})))}/>}</div>
 		</section></>),
 		"center-music-playlists": (<><Card pattern="app-yellow" className="ij-widget-card ij-music-shelf" data-center-card="music-playlists">
 			<div className="ij-widget-head"><span className="ij-widget-head-title"><IslandIcon name="playlist" size={18}/>唱片收藏</span><button type="button" className={"ij-music-chip "+(all&&!category?"is-active":"")} onClick={()=>{setAll(true);setCategory("");setQuery("");}}>全部曲目 · {library.length}</button></div>
@@ -53,8 +56,8 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlist
 			<label className="ij-music-search"><IslandIcon name="search" size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索歌名、歌手或专辑…" aria-label="搜索曲目"/>{query&&<button type="button" onClick={()=>setQuery("")} aria-label="清除搜索">×</button>}</label>
 			{!filteredTracks.length?<NoData variant="simple" size="small" title={query?"没有找到匹配的曲目":"当前歌单暂无曲目"}/>:<div className="ij-music-track-rows">{filteredTracks.map((track,i)=>{
 				const active=current?.id===musicTrackKey(track);
-				if(!designPreview&&!track.url&&track.pageUrl)return <a key={musicTrackKey(track)+i} className="ij-music-entry ij-music-track" href={track.pageUrl} target="_blank" rel="noopener noreferrer"><span className="ij-music-index">{String(i+1).padStart(2,"0")}</span><MusicCover src={track.cover}/><span className="ij-music-info"><strong>{track.title}</strong><small>{track.artist}</small></span><IslandIcon name="link" size={16}/><span className="ij-music-duration">原站收听</span></a>;
- return <button type="button" key={musicTrackKey(track)+i} className={"ij-music-entry ij-music-track "+(active?"is-active":"")} aria-pressed={active} disabled={designPreview||!track.url} onClick={()=>playIslandTrack(track,filteredTracks)}><span className="ij-music-index">{String(i+1).padStart(2,"0")}</span><MusicCover src={track.cover}/><span className="ij-music-info"><strong>{track.title}</strong><small>{track.artist}{track.album?" · "+track.album:""}</small></span>{active&&state.status==="playing"?<span className="ij-music-eq" aria-label="播放中"><i/><i/><i/></span>:<IslandIcon name="play" size={16}/>}<span className="ij-music-duration">{track.duration?fmtMusicTime(track.duration):"--:--"}</span></button>;
+				if(!designPreview&&!track.url&&track.pageUrl)return <a id={chatItemAnchor("music",chatTrackItemId(activePlaylist?.id,track.id))||undefined} key={musicTrackKey(track)+i} className="ij-music-entry ij-music-track" href={track.pageUrl} target="_blank" rel="noopener noreferrer"><span className="ij-music-index">{String(i+1).padStart(2,"0")}</span><MusicCover src={track.cover}/><span className="ij-music-info"><strong>{track.title}</strong><small>{track.artist}</small></span><IslandIcon name="link" size={16}/><span className="ij-music-duration">原站收听</span></a>;
+ return <button id={chatItemAnchor("music",chatTrackItemId(activePlaylist?.id,track.id))||undefined} type="button" key={musicTrackKey(track)+i} className={"ij-music-entry ij-music-track "+(active?"is-active":"")} aria-pressed={active} disabled={designPreview||!track.url} onClick={()=>playIslandTrack(track,filteredTracks)}><span className="ij-music-index">{String(i+1).padStart(2,"0")}</span><MusicCover src={track.cover}/><span className="ij-music-info"><strong>{track.title}</strong><small>{track.artist}{track.album?" · "+track.album:""}</small></span>{active&&state.status==="playing"?<span className="ij-music-eq" aria-label="播放中"><i/><i/><i/></span>:<IslandIcon name="play" size={16}/>}<span className="ij-music-duration">{track.duration?fmtMusicTime(track.duration):"--:--"}</span></button>;
 			})}</div>}
 		</Card></>),
 	};

@@ -60,3 +60,11 @@
 .ij-source-filter:focus-visible{outline:2px solid var(--ij-mint);outline-offset:2px}
 #ij-circle-results,#ij-friend-results{scroll-margin-top:120px}
 .ij-letter-avatar{position:relative;overflow:hidden}.ij-letter-avatar img{position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);background:var(--ij-paper)}
+/* Latest letters can be a paper stack or a genuine chronological timeline. */
+.ij-letter-stack.is-scroll{max-height:23rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
+.ij-letter-stack.is-timeline{gap:0;position:relative;padding-left:6px}
+.ij-letter-stack.is-timeline .ij-letter-paper{background:none;border:0;border-left:1px dashed var(--ij-border-strong);border-radius:0;box-shadow:none;padding:8px 5px 10px 14px;position:relative}
+.ij-letter-stack.is-timeline .ij-letter-paper::before{content:"";position:absolute;left:-4px;top:20px;width:7px;height:7px;border-radius:50%;background:var(--ij-mint);border:1px solid var(--ij-paper);box-shadow:0 0 0 1px var(--ij-border-strong)}
+.ij-letter-stack.is-timeline .ij-letter-paper:hover,.ij-letter-stack.is-timeline .ij-letter-paper:focus-visible{background:color-mix(in srgb,var(--ij-mint-soft) 55%,transparent);color:var(--ij-link)}
+.ij-letter-stack.is-timeline .ij-letter-avatar{border-radius:50%;border:1px solid var(--ij-border);padding:0}
+.ij-letter-stack.is-timeline .ij-letter-avatar img{border-radius:50%}

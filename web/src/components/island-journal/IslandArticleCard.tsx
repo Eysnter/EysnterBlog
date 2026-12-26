@@ -1,5 +1,6 @@
 import React, { type CSSProperties } from "react";
 import { Card, Tag, type CardProps, type TagColor } from "animal-island-ui";
+import { IslandCoverImage } from "./IslandCoverImage";
 import { IslandIcon } from "./IslandIcon";
 import type { IslandPostSummary } from "./types";
 import { islandArticleCardVariables, DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, type IslandArticleCardSettings } from "./island-article-card-settings";
@@ -32,7 +33,7 @@ export function IslandArticleCard({ post, index, instanceId, settings = DEFAULT_
     <>
       <span>{post.words || 0} {t("字")}</span>
       <span>{readMin} {t("分钟")}</span>
-      {typeof post.views === "number" && <span>{post.views} {t("浏览")}</span>}
+      {typeof post.views === "number" && post.views > 0 && <span>{post.views} {t("浏览")}</span>}
     </>
   ) : null;
 
@@ -42,7 +43,7 @@ export function IslandArticleCard({ post, index, instanceId, settings = DEFAULT_
       {category && <a href={`/categories/?category=${encodeURIComponent(post.category)}`}>{icons && <IslandIcon name="folder" size={14}/>} {post.category}</a>}
       {stats && <span>{icons && <IslandIcon name="feather" size={14}/>} {post.words || 0} {t("字")}</span>}
       {stats && <span>{icons && <IslandIcon name="clock" size={14}/>} {readMin} {t("分钟")}</span>}
-      {stats && typeof post.views === "number" && <span>{icons && <IslandIcon name="book" size={14}/>} {post.views} {t("浏览")}</span>}
+      {stats && typeof post.views === "number" && post.views > 0 && <span>{icons && <IslandIcon name="book" size={14}/>} {post.views} {t("浏览")}</span>}
     </div>
   );
 
@@ -53,7 +54,7 @@ export function IslandArticleCard({ post, index, instanceId, settings = DEFAULT_
       data-center-card="home-post-card" data-center-card-instance={instanceId}
       data-island-card-meta={metaStyle} data-island-cover-ratio={settings.postCardCoverRatio}
       data-island-cover-fit={settings.postCardCoverFit} data-island-card-density={settings.postCardDensity}>
-      {post.image && <a href={post.url} className="ij-post-cover-wrap"><img src={post.image} alt={post.title} loading="lazy" referrerPolicy="no-referrer"/></a>}
+      {post.image && <a href={post.url} className="ij-post-cover-wrap ij-media-cover"><IslandCoverImage src={post.image} alt={post.title} icon="book"/></a>}
 
       {native && (post.pinned || category || date) && (
         <div className="ij-post-meta-top">

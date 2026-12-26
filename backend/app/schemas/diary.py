@@ -13,7 +13,7 @@ class DiaryBase(BaseModel):
     mood: Optional[str] = Field(None, max_length=100, description="心情图标或标签")
     location: Optional[str] = Field(None, max_length=120, description="地点")
     pinned: bool = Field(False, description="是否置顶")
-    gallery_images: Optional[List[dict]] = Field(None, description="Shirone 规范配图画廊")
+    gallery_images: Optional[List[dict]] = Field(None, description="站点格式配图画廊")
     tags: Optional[List[str]] = Field(None, description="标签列表")
     is_public: bool = Field(False, description="是否公开")
 
@@ -37,7 +37,7 @@ class DiaryUpdate(BaseModel):
     mood: Optional[str] = Field(None, max_length=100, description="心情图标或标签")
     location: Optional[str] = Field(None, max_length=120, description="地点")
     pinned: Optional[bool] = Field(None, description="是否置顶")
-    gallery_images: Optional[List[dict]] = Field(None, description="Shirone 规范配图画廊")
+    gallery_images: Optional[List[dict]] = Field(None, description="站点格式配图画廊")
     tags: Optional[List[str]] = Field(None, description="标签列表")
     is_public: Optional[bool] = Field(None, description="是否公开")
 

@@ -15,7 +15,7 @@ import './PaperIslandShell.css';
 const GROUP_ART = {overview:'home',content:'notebook',life:'heart',studio:'palette',system:'settings'} as const;
 const PAGE_ART: Record<string,string> = {
   '/dashboard':'layout-dashboard', '/visitors':'bar-chart', '/live-logs':'radio', '/profile':'user', '/account-security':'shield',
-  '/md-files':'file-text','/archives':'archive','/moments':'message-square','/comments':'message-square','/links':'link','/resource-links':'book-open',
+  '/md-files':'file-text','/archives':'archive','/moments':'message-square','/comments':'message-square','/chat-admin':'messages-square','/links':'link','/resource-links':'book-open',
   '/timelines':'clock','/changelogs':'notebook','/skills':'book-open','/projects':'rocket','/anime-watchlist':'tv','/albums':'image','/music':'music','/sponsors':'heart','/bills':'receipt',
   '/appearance?tab=theme':'palette','/appearance?tab=layout':'layout-dashboard','/appearance?tab=widgets':'grid','/appearance?tab=article':'file-code','/appearance?tab=manage':'folder',
   '/admin-style':'sparkles','/site-config':'settings','/about-files':'info','/scheduled-tasks':'calendar','/users':'users','/admin':'shield',

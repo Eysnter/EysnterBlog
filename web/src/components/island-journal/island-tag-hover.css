@@ -1,0 +1,19 @@
+/* Only the sidebar sticker wall; retain every tag's natural measured box. */
+.ij-tag-cloud > .ij-sticker-tag {
+	border-radius: 999px;
+}
+.ij-tag-cloud > .ij-sticker-tag > span {
+	transition: transform .16s ease, filter .16s ease;
+}
+.ij-tag-cloud > .ij-sticker-tag:is(:hover, :focus-visible, [data-studio-tag-hover]) > span {
+	transform: translateY(-2px);
+	filter: saturate(1.25) drop-shadow(0 2px 2px rgb(86 59 38 / .24));
+}
+.ij-tag-cloud > .ij-sticker-tag:focus-visible {
+	outline: 2px solid var(--ij-mint);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ij-tag-cloud > .ij-sticker-tag > span { transition: none; }
+	.ij-tag-cloud > .ij-sticker-tag:is(:hover, :focus-visible, [data-studio-tag-hover]) > span { transform: none; }
+}

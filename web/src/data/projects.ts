@@ -6,21 +6,18 @@ import type { ProjectItem } from "@/types/projectsConfig";
 
 export const projectsData: ProjectItem[] = [
 	{
-		key: "shirone",
-		title: "Shirone",
-		summary:
-			"An Astro blog theme shaped around an M3E component system, expressive content, and resilient client navigation.",
-		category: "theme",
-		phase: "building",
-		technologies: ["Astro", "Svelte", "TypeScript", "Tailwind CSS"],
-		icon: "material-symbols:deployed-code-outline-rounded",
-		cover: "/assets/projects/shirone.webp",
-		coverAlt: "Shirone theme homepage preview",
-		featured: true,
-		repository: "https://github.com/LyraVoid/Shirone",
-		year: "2026",
-	},
-	{
+        key: "eysnter-blog",
+        title: "Eysnter Blog",
+        summary: "双主题个人博客与内容管理系统，支持实时外观配置、可视化组件编排和增强 Markdown。",
+        category: "theme",
+        phase: "building",
+        technologies: ["Astro", "Svelte", "React", "FastAPI", "MySQL"],
+        icon: "material-symbols:deployed-code-outline-rounded",
+        featured: true,
+        repository: "https://github.com/Eysnter/EysnterBlog",
+        year: "2026",
+    },
+    {
 		key: "folkpatch",
 		title: "FolkPatch",
 		summary: "A kernel-level root solution for Android, built on APatch.",

@@ -6,29 +6,17 @@ import type { TimelineItem } from "@/types/timelineConfig";
 
 export const timelineData: TimelineItem[] = [
 	{
-		title: "Shirone Theme M3E Major Architecture Upgrade",
-		date: "2026.08",
-		category: "milestone",
-		subtitle: "Open Source Project",
-		description:
-			"Refactored the entire blog theme into a Material 3 Expressive atomic component system with token-driven styling, complete keyboard navigation, and full accessibility compliance.",
-		highlights: [
-			"Implemented dynamic HCT palette calculation and state layer tokens",
-			"Added multi-page capabilities: Timeline, Skills, Projects, and Protected Albums",
-			"Zero-error strict type-checking and automated visual regression locks",
-		],
-		tags: ["Astro", "Svelte 5", "M3E", "Tailwind 4"],
-		links: [
-			{
-				label: "GitHub Repository",
-				url: "https://github.com/LyraVoid/Shirone",
-				icon: "fa7-brands:github",
-			},
-		],
-		icon: "material-symbols:rocket-launch-rounded",
-		featured: true,
-	},
-	{
+        title: "Eysnter Blog 双主题与可视化工作台",
+        date: "2026.12",
+        category: "milestone",
+        subtitle: "博客开发",
+        description: "完善清新风与海岛手账风，以及独立的文章编辑、组件编排和内容管理。",
+        highlights: ["双主题独立配置", "可视化工作台", "MySQL 实时内容管理"],
+        tags: ["Astro", "Svelte", "React", "FastAPI"],
+        links: [{label: "GitHub Repository", url: "https://github.com/Eysnter/EysnterBlog"}],
+        featured: true,
+    },
+    {
 		title: "Senior Frontend Engineer",
 		date: "2025.03 – Present",
 		category: "career",

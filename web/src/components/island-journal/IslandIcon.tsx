@@ -1,13 +1,16 @@
 import React from "react";
 import {
+	ActivityIcon,
 	ArchiveIcon,
 	ArrowLeftIcon,
 	ArrowRightIcon,
 	BookmarkIcon,
 	BookOpenIcon,
+	BriefcaseIcon,
 	CalendarDaysIcon,
 	CameraIcon,
 	CheckCircleIcon,
+	ChatIcon,
 	ChevronDownIcon,
 	ClockIcon,
 	CloudSunIcon,
@@ -16,6 +19,8 @@ import {
 	CompassIcon,
 	CopyIcon,
 	FeatherIcon,
+	FileClockIcon,
+	FileSearchIcon,
 	FilmIcon,
 	FishIcon,
 	FlagIcon,
@@ -23,18 +28,26 @@ import {
 	FolderIcon,
 	GiftIcon,
 	GlobeIcon,
+	GitBranchIcon,
+	GroupChatIcon,
 	GridIcon,
 	HeadphonesIcon,
 	HeartIcon,
 	HomeIcon,
 	InfoIcon,
+	LayoutDashboardIcon,
 	LeafIcon,
 	LinkIcon,
+	MailOpenIcon,
 	MapPinIcon,
+	MedalIcon,
+	MilestoneIcon,
 	MenuIcon,
 	MessageCircleIcon,
 	MoonStarIcon,
 	MusicIcon,
+	NewspaperIcon,
+	FountainPenIcon,
 	NotebookIcon,
 	PaletteIcon,
 	PauseIcon,
@@ -42,6 +55,7 @@ import {
 	PlayIcon,
 	PlaylistIcon,
 	ReplyIcon,
+	ReceiptIcon,
 	RssIcon,
 	SailboatIcon,
 	SearchIcon,
@@ -72,6 +86,7 @@ export type IslandIconName =
 	| "archive"
 	| "friends"
 	| "circle"
+	| "chat"
 	| "moments"
 	| "anime"
 	| "music"
@@ -89,6 +104,9 @@ export type IslandIconName =
 	| "about"
 	| "github"
 	| "rss"
+	| "rss-discovery"
+	| "activity"
+	| "feed"
 	| "search"
 	| "sun"
 	| "moon"
@@ -148,24 +166,28 @@ const ICON_MAP: Record<IslandIconName, React.ComponentType<{ size?: number; clas
 	home: HomeIcon,
 	archive: ArchiveIcon,
 	friends: UsersIcon,
-	circle: RssIcon,
-	moments: NotebookIcon,
+	circle: GroupChatIcon,
+	chat: ChatIcon,
+	moments: FountainPenIcon,
 	anime: TvIcon,
 	music: MusicIcon,
 	compass: CompassIcon,
 	albums: CameraIcon,
 	more: GridIcon,
-	timeline: ClockIcon,
-	projects: CodeIcon,
-	guestbook: MessageCircleIcon,
-	dashboard: CompassIcon,
-	changelog: FlagIcon,
-	bills: WalletIcon,
+	timeline: MilestoneIcon,
+	projects: BriefcaseIcon,
+	guestbook: MailOpenIcon,
+	dashboard: LayoutDashboardIcon,
+	changelog: FileClockIcon,
+	bills: ReceiptIcon,
 	sponsors: GiftIcon,
-	skills: TrophyIcon,
+	skills: MedalIcon,
 	about: InfoIcon,
-	github: GlobeIcon,
+	github: GitBranchIcon,
 	rss: RssIcon,
+	"rss-discovery": FileSearchIcon,
+	activity: ActivityIcon,
+	feed: NewspaperIcon,
 	search: SearchIcon,
 	sun: SunIcon,
 	moon: MoonStarIcon,
@@ -230,6 +252,7 @@ export function resolveNavIconName(pageKey?: string, url?: string, name?: string
 	if (u.includes("/archive")) return "archive";
 	if (u.includes("/friends")) return "friends";
 	if (u.includes("/circle")) return "circle";
+	if (u.includes("/chat")) return "chat";
 	if (u.includes("/moments")) return "moments";
 	if (u.includes("/anime")) return "anime";
 	if (u.includes("/music")) return "music";

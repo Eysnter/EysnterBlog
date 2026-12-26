@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
+import {activeAppearancePreview} from "@utils/appearance-preview-context";
 import { section } from "@utils/sections";
 import { getImage } from "astro:assets";
 import MomentSection from "@components/organisms/MomentSection.svelte";
@@ -115,10 +116,10 @@ const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 			client:load
 			title={pageTitle}
 			description={pageDescription}
-			authorName={author.name}
+			shareEnabled={!activeAppearancePreview()} authorName={author.name}
 			authorAvatar={author.avatar}
 			moments={moments.map((m) => ({
-				id: m.id,
+				id: m.id, encrypted:m.encrypted,
 				date: String(m.published || "").replace("T", " ").slice(0, 16),
 				html: m.html || "",
 				markdown: m.markdown || "",
@@ -140,6 +141,6 @@ const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 			<script type="module" is:inline set:html={code}></script>
 		))}
 	</Fragment>
-	<MomentSection {moments} {author} title={pageTitle} subtitle={pageDescription} client:visible></MomentSection>
+	<MomentSection shareEnabled={!activeAppearancePreview()} {moments} {author} title={pageTitle} subtitle={pageDescription} client:visible></MomentSection>
 </MainGridLayout>
 )}

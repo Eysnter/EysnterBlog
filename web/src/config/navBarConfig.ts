@@ -50,6 +50,7 @@ export const LinkPresets: Record<string, NavBarLink> = {
 		icon: "material-symbols:handshake-outline-rounded",
 		pageKey: "friends",
 	},
+	Chat: {name:"聊天室",url:"/chat/",icon:"material-symbols:forum-outline-rounded",pageKey:"chat"},
 	Circle: {
 		name: "朋友圈",
 		url: "/circle/",
@@ -163,6 +164,7 @@ const defaultNavBarConfig: NavBarConfig = {
 					icon: "material-symbols:rss-feed-rounded",
 					pageKey: "circle",
 				},
+				LinkPresets.Chat,
 			],
 		},
 		{
@@ -302,6 +304,14 @@ export const navBarConfig: NavBarConfig = {
 	),
 };
 
+// Preserve custom nav structure and the original topbar width: attach this
+// standalone app to the existing social/dropdown group when possible.
+const hasChatRoute=(links:NavBarLink[]):boolean=>links.some(l=>l.url?.replace(/\/+$/,"")==="/chat"||l.pageKey==="chat"||!!l.children&&hasChatRoute(l.children));
+if(!hasChatRoute(navBarConfig.links)){
+ const group=navBarConfig.links.find(l=>l.children?.some(c=>c.pageKey==="friends"||c.pageKey==="circle"||c.url?.replace(/\/+$/,"")==="/friends"))||navBarConfig.links.find(l=>l.children?.length);
+ if(group?.children)group.children=[...group.children,LinkPresets.Chat];
+ else navBarConfig.links.push(LinkPresets.Chat);
+}
 if (!navBarConfig.links.some(link=>link.url==="/rss/")) {
  navBarConfig.links.push({name:"订阅",url:"/rss/",icon:"material-symbols:rss-feed-rounded",pageKey:"rss"});
 }

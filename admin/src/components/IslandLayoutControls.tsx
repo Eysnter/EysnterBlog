@@ -1,6 +1,6 @@
 import { useId, type Dispatch, type SetStateAction } from 'react';
 import type { AppearanceSettings, IslandThemeSettings } from '../pages/Appearance';
-import { InspectorDefault } from './InspectorDefaults';
+import { InspectorDefault, InspectorSwitchField } from './InspectorDefaults';
 import { StyleChoices } from './StyleChoices';
 import { IslandArticleCardControls } from './IslandArticleCardControls';
 
@@ -17,7 +17,7 @@ export function IslandLayoutControls(props:Props){
  const {island:i,update}=useIsland(props);
  return <div className="ws-ctx-controls">
  <h5>海岛布局</h5>
- <label className="ws-field"><span>启用侧栏</span><input type="checkbox" checked={i.sidebarEnable} onChange={e=>update('sidebarEnable',e.currentTarget.checked)}/></label><InspectorDefault path="island.sidebarEnable" label="启用侧栏"/>
+ <InspectorSwitchField path="island.sidebarEnable" label="启用侧栏" checked={i.sidebarEnable} onChange={checked=>update('sidebarEnable',checked)}/>
  {i.sidebarEnable&&<><StyleChoices kind="island-sidebar-layout" label="侧栏布局" options={[{value:'dual',label:'双侧栏'},{value:'single',label:'单侧栏'}]} value={i.sidebarArrangement} onChange={v=>update('sidebarArrangement',v)}/><InspectorDefault path="island.sidebarArrangement" label="侧栏布局"/>
  {i.sidebarArrangement==='single'&&<><StyleChoices kind="island-sidebar-side" label="侧栏位置" options={[{value:'left',label:'左侧'},{value:'right',label:'右侧'}]} value={i.sidebarSide} onChange={v=>update('sidebarSide',v)}/><InspectorDefault path="island.sidebarSide" label="侧栏位置"/></>}
  <Slider field="pageWidthDual" label="双侧栏页面宽度" min={1080} max={1920} step={20} value={i.pageWidthDual} onChange={v=>update('pageWidthDual',v)}/>
@@ -37,14 +37,14 @@ export function IslandFeedControls(props:Props){
  const {island:i,update}=useIsland(props);
  return <div className="ws-ctx-controls"><h5>文章卡片</h5><StyleChoices kind="island-post-list" label="文章列表布局" options={[{value:'grid',label:'双栏'},{value:'list',label:'单栏'},{value:'list-right',label:'封面在右'}]} value={i.listMode} onChange={v=>update('listMode',v)}/><InspectorDefault path="island.listMode" label="文章列表布局"/>
  <Slider field="pageSize" label="每页文章数" min={1} max={30} value={i.pageSize} unit="篇" onChange={v=>update('pageSize',v)}/>
- <label className="ws-field"><span>分类导航</span><input type="checkbox" checked={i.showCategoryBar} onChange={e=>update('showCategoryBar',e.currentTarget.checked)}/></label><InspectorDefault path="island.showCategoryBar" label="分类导航"/>
+ <InspectorSwitchField path="island.showCategoryBar" label="分类导航" checked={i.showCategoryBar} onChange={checked=>update('showCategoryBar',checked)}/>
  <IslandCoverControl {...props}/>
  <IslandArticleCardControls/>
  </div>;
 }
 export function IslandArticleWidthControl(props:Props){
  const {island:i,update}=useIsland(props);
- return <div className="ws-ctx-controls"><label className="ws-field"><span>正文跟随主栏宽度</span><input type="checkbox" checked={!i.articleMaxWidth} onChange={e=>update('articleMaxWidth',e.currentTarget.checked?0:820)}/></label><InspectorDefault path="island.articleMaxWidth" label="正文宽度"/>
+ return <div className="ws-ctx-controls"><InspectorSwitchField path="island.articleMaxWidth" label="正文跟随主栏宽度" checked={!i.articleMaxWidth} onChange={checked=>update('articleMaxWidth',checked?0:820)}/>
  {!!i.articleMaxWidth&&<Slider field="articleMaxWidth" label="正文最大宽度" min={400} max={1400} step={20} value={i.articleMaxWidth} onChange={v=>update('articleMaxWidth',v)}/>}
  <IslandCoverControl {...props}/>
 

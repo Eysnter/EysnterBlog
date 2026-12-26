@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { IslandArticleCardSettings } from '../utils/islandArticleCardSettings';
-import { InspectorDefault, useInspectorDefaults, resetInspectorFields, islandArticleCardDefaultPaths } from './InspectorDefaults';
+import { InspectorDefault, InspectorSwitchField, useInspectorDefaults, resetInspectorFields, islandArticleCardDefaultPaths } from './InspectorDefaults';
 import { StyleChoices } from './StyleChoices';
 
 const META_OPTIONS=[
@@ -40,7 +40,7 @@ export function IslandArticleCardControls({selectedCard=false}:{selectedCard?:bo
    {selectedCard&&<RangeField path="island.fonts.cardTitleSize" label="卡片标题字号" min={14} max={28} step={.5} value={i.fonts.cardTitleSize} onChange={v=>ctx.setSettings(p=>({...p,island:{...p.island,fonts:{...p.island.fonts,cardTitleSize:v}}}))} unit="px"/>}
    <RangeField path="island.postCardExcerptLines" label="摘要最多行数" min={1} max={6} value={i.postCardExcerptLines} onChange={v=>update('postCardExcerptLines',v)} unit="行"/>
    <h5>卡片内容</h5>
-   {toggles.map(([key,label])=><div key={key}><label className="ws-field"><span>{label}</span><input type="checkbox" checked={i[key]} onChange={e=>update(key,e.currentTarget.checked)}/></label><InspectorDefault path={'island.'+key} label={label}/></div>)}
+   <div className="ws-content-toggle-list" role="group" aria-label="卡片内容">{toggles.map(([key,label])=><InspectorSwitchField key={key} path={'island.'+key} label={label} checked={i[key]} onChange={checked=>update(key,checked)}/>)}</div>
    {i.postCardShowTags&&<RangeField path="island.postCardTagLimit" label="标签数量" min={0} max={12} value={i.postCardTagLimit} onChange={v=>update('postCardTagLimit',v)} unit="个"/>}
    {selectedCard&&<button type="button" className="ws-action ws-component-reset" onClick={async()=>{
      if(!ctx.confirm||!await ctx.confirm({title:'恢复海岛文章卡片默认样式？',message:'仅重置文章卡片样式及内容显示。其它组件、主题和单卡背景不变。',confirmText:'恢复默认'}))return;

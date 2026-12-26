@@ -1482,8 +1482,9 @@ export const IslandRhythmHeatmap: React.FC<{
 	timestamps: string[];
 	articleCount?: number;
 	diaryCount?: number;
+	weeks?: number;
 	compact?: boolean;
-}> = ({ timestamps, articleCount = 0, diaryCount = 0, compact = false }) => {
+}> = ({ timestamps, articleCount = 0, diaryCount = 0, weeks, compact = false }) => {
 	const [mode, setMode] = useState<"daily" | "weekly" | "cumulative">("daily");
 	const [hoverCell, setHoverCell] = useState<string | null>(null);
 
@@ -1521,7 +1522,8 @@ export const IslandRhythmHeatmap: React.FC<{
 			: "—";
 
 		// Build week grid ending on today (Beijing time)
-		const weeksCount = compact ? 14 : 44;
+		const maxWeeks = compact ? 14 : 44;
+		const weeksCount = Math.min(maxWeeks, Math.max(1, Math.floor(weeks || maxWeeks)));
 		const anchor = latestMs > Date.now() - 86400000 * 30 ? Date.now() : latestMs || Date.now();
 		const todayKey = dayKeyUtc(anchor);
 		const endDate = new Date(`${todayKey}T12:00:00Z`);
@@ -1569,7 +1571,7 @@ export const IslandRhythmHeatmap: React.FC<{
 			monthMarkers,
 			runningTotal: running,
 		};
-	}, [timestamps, compact]);
+	}, [timestamps, compact, weeks]);
 
 	const levelOf = (cell: { count: number; weekIdx: number }, idx: number) => {
 		if (mode === "weekly") {

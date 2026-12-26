@@ -13,6 +13,7 @@ from app.schemas.link import (
     FriendApplicationList,
     FriendApplicationOut,
     FriendApplicationReject,
+    FriendClickInput,
     Link,
     LinkCategoryStats,
     LinkCreate,
@@ -22,6 +23,7 @@ from app.schemas.link import (
     normalize_category,
 )
 from app.services.friend_circle import get_friend_circle_data, sync_friend_circle
+from app.services.friend_health import probe_friends_health, snapshot_for, click_totals, record_click
 from app.services.link import LinkService, _rewrite_link_image_url
 
 logger = get_logger(__name__)
@@ -237,6 +239,29 @@ async def refresh_friend_circle(
         "message": f"同步完成：共收录 {summary['total_articles']} 篇文章（{summary['subscribed_friends']} 位友链已订阅）",
         **summary,
     }
+
+
+@router.get("/health")
+def get_admin_friend_health(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_active_superuser),
+):
+    return {**snapshot_for(db), "counts": click_totals(db)}
+
+
+@router.post("/health/refresh")
+async def refresh_admin_friend_health(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_active_superuser),
+):
+    return {**await probe_friends_health(db, force_refresh=True), "counts": click_totals(db)}
+
+
+@router.post("/click")
+def admin_friend_click(
+    payload: FriendClickInput, db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    return {"counted": record_click(db, payload.link_id, str(payload.event_id),
+        owner=True, bucket=f"owner:{current_user.id}")}
 
 
 @router.get("/{link_id}", response_model=Link)

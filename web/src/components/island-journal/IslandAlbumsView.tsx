@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, NoData, Tag, Title, type CardProps } from "animal-island-ui";
+import { IslandCoverImage } from "./IslandCoverImage";
 import { IslandIcon } from "./IslandIcon";
 import { openIslandPhotoGallery } from "./island-photo-gallery";
 import { decryptProtectedContent } from "@utils/password-protection";
@@ -67,11 +68,9 @@ export const IslandAlbumsIndexView: React.FC<{
 					{filtered.map((alb, idx) => (
 						<a key={alb.id} href={`/albums/${alb.id}/`} style={{ display: "block" }}>
 							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
-								{alb.cover && (
-									<div className="ij-post-cover-wrap">
-										<img src={alb.cover} alt={alb.title} loading="lazy" referrerPolicy="no-referrer" />
-									</div>
-								)}
+								<div className="ij-post-cover-wrap ij-album-cover">
+									<IslandCoverImage src={alb.cover} alt={alb.title} fallbackClassName="ij-album-cover-fallback" label={alb.protected?"加密相册":"相册封面"}/>
+								</div>
 								<div className="ij-post-meta-top">
 									<Tag size="small" variant="soft" color="app-teal">
 										{alb.photoCount} 张照片

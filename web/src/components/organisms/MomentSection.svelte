@@ -4,6 +4,8 @@
  * 数据由页面层构建期渲染后以 props 传入（零运行时请求）；
  * 筛选状态同步 URL（?q= / ?tag=），与友链页同一交互语言。
  */
+import {openChatShare,chatItemAnchor,chatItemUrl,chatItemTarget,scrollToChatItem} from "@components/chat/chat-share";
+import "@components/chat/chat-public-share.css";
 import Button from "@components/atoms/action/Button.svelte";
 import Chips from "@components/atoms/action/Chips.svelte";
 import Card from "@components/atoms/display/Card.svelte";
@@ -25,17 +27,18 @@ let {
 	moments = [] as MomentItem[],
 	author = { name: "", avatar: "", url: "/about/" } as MomentAuthor,
 	title = i18n(I18nKey.moments),
-	subtitle = i18n(I18nKey.momentsBanner),
+	subtitle = i18n(I18nKey.momentsBanner), shareEnabled=false,
 }: {
 	moments?: MomentItem[];
 	author?: MomentAuthor;
 	title?: string;
-	subtitle?: string;
+	subtitle?: string; shareEnabled?:boolean;
 } = $props();
 
 const MOMENTS_PAGE_SIZE = 10;
 
 let query = $state("");
+let shareDialog:HTMLDialogElement;let sharedMoment=$state("");
 let selectedTag = $state("");
 let shownCount = $state(MOMENTS_PAGE_SIZE);
 let initialized = false;
@@ -112,7 +115,7 @@ $effect(() => {
 	history.replaceState(
 		history.state,
 		"",
-		qs ? `?${qs}` : window.location.pathname,
+		(qs ? `?${qs}` : window.location.pathname)+location.hash,
 	);
 });
 
@@ -121,6 +124,7 @@ onMount(() => {
 	query = params.get("q") || "";
 	selectedTag = params.get("tag") || "";
 	initialized = true;
+ const target=shareEnabled?chatItemTarget("moment",location.hash):"";const idx=moments.findIndex(m=>!m.encrypted&&chatItemAnchor("moment",m.id)===target);if(idx>=0){query="";selectedTag="";setTimeout(()=>{shownCount=Math.max(MOMENTS_PAGE_SIZE,idx+1);requestAnimationFrame(()=>scrollToChatItem(target))},80);}
 	// 图片灯箱：client:only 岛挂载晚于全局 init，此处确保 [data-fancybox] 已绑定
 	initFancybox();
 	return () => phaseTimers.forEach(clearTimeout);
@@ -134,8 +138,10 @@ onMount(() => {
 		{subtitle}
 	/>
 
-	{#if moments.length > 0}
+	    {#if shareEnabled}<dialog bind:this={shareDialog} class="chat-public-picker" aria-label="分享到聊天室"><form onsubmit={e=>{e.preventDefault();const m=moments.find(x=>String(x.id)===sharedMoment&&!x.encrypted);openChatShare({kind:"moment",title:m?String(m.published).slice(0,10)+" 的动态":title,url:m?chatItemUrl("moment",m.id):"/moments/"})}}><h2>分享到聊天室</h2><p>选择公开动态，生成分享草稿。</p><select size="6" bind:value={sharedMoment} aria-label="选择动态"><option value="">整个动态页</option>{#each moments.filter(m=>!m.encrypted) as m}<option value={String(m.id)}>{String(m.published).slice(0,16)}</option>{/each}</select><footer><button type="button" class="chat-public-share" onclick={()=>shareDialog.close()}>取消</button><button type="submit" class="chat-public-share">打开分享草稿</button></footer></form></dialog>{/if}
+    {#if moments.length > 0}
 		<div class="moment-section__tools">
+            {#if shareEnabled}<Button variant="tonal" size="small" icon="material-symbols:chat-outline-rounded" label="分享到聊天室" onclick={()=>{sharedMoment="";shareDialog?.showModal()}}/>{/if}
 			<div class="moment-section__search">
 				<TextField
 					type="search"

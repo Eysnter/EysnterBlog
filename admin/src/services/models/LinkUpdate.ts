@@ -15,5 +15,8 @@ export type LinkUpdate = {
     sort_order?: (number | null);
     rss_url?: (string | null);
     is_recommended?: (boolean | null);
+    recommendation_tier?: ("static" | "animated" | null);
+    recommendation_reason?: (string | null);
+    visibility_status?: ("normal" | "temporarily_unavailable" | null);
     is_mutual?: (boolean | null);
 };

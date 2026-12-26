@@ -1,0 +1,8 @@
+import React,{useRef,useState} from 'react';
+import {makeChatShareHref,type ChatShareDraft} from './chat-share';
+import './chat-public-share.css';
+export default function ChatPublicSharePicker({page,items}:{page:ChatShareDraft;items:ChatShareDraft[]}){
+ const dialog=useRef<HTMLDialogElement>(null),[selected,setSelected]=useState('0'),[query,setQuery]=useState('');
+ const records=[page,...items.filter(it=>it.url!==page.url)];const filtered=records.map((draft,index)=>({draft,index})).filter(({draft,index})=>index===0||`${draft.title} ${draft.description||''}`.toLowerCase().includes(query.toLowerCase()));const chosen=records[Number(selected)]||page;const href=makeChatShareHref(chosen,'https://public-blog.invalid');
+ return <><button type="button" className="chat-public-share" onClick={()=>{setSelected('0');setQuery('');dialog.current?.showModal()}} title="选择公开页面或条目，打开聊天室分享草稿">分享到聊天室</button><dialog className="chat-public-picker" ref={dialog} aria-label="分享到聊天室"><form onSubmit={e=>{e.preventDefault();if(href)window.location.assign(href)}}><h2>分享到聊天室</h2><p>选择想分享的公开内容。先生成草稿，确认后才会发送。</p><input value={query} onChange={e=>{setQuery(e.target.value);setSelected('0')}} placeholder="搜索条目" aria-label="搜索可分享条目"/><select size={Math.min(7,Math.max(2,filtered.length))} value={selected} aria-label="选择公开内容" onChange={e=>setSelected(e.target.value)}>{filtered.map(({draft,index})=><option key={index} value={index}>{draft.title}{index===0?'（整个页面）':draft.description?' · '+draft.description:''}</option>)}</select><footer><button type="button" className="chat-public-share" onClick={()=>dialog.current?.close()}>取消</button><button className="chat-public-share" type="submit" disabled={!href}>打开分享草稿</button></footer></form></dialog></>;
+}

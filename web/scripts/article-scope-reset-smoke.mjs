@@ -21,7 +21,7 @@ for(const layoutMode of ['cozy','paper-island']){
   return answer({});
  });
  const page=await ctx.newPage();
- const scopes=[['仅样式二 海岛风','island'],['仅样式一 Shirone','shirone'],['双主题共用','shared'],['全部配置','all']];
+ const scopes=[['仅样式二 海岛风','island'],['仅样式一 清新风','shirone'],['双主题共用','shared'],['全部配置','all']];
  for(const [scope,key] of scopes){
   await page.goto(base+'/appearance?tab=article');
   await page.getByRole('button',{name:scope,exact:true}).click({timeout:25000});

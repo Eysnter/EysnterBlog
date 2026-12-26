@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from "react";
+import { widgetType } from "@utils/island-center-layout";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Carousel, Divider, NoData, Pagination, Tag, Title, type TagColor } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import type {IslandCenterItem} from "@utils/island-center-layout";
-import {IslandCenterAnalytics,type IslandCenterAnalyticsData} from "./IslandCenterAnalytics";
+import {IslandCenterAnalytics, IslandCenterTags, type CenterTag, type IslandCenterAnalyticsData} from "./IslandCenterAnalytics";
 import { translateIsland,useIslandLanguage,type IslandLanguage } from "./island-locale";
 import type { IslandPostSummary } from "./types";
+import { readIslandDisplayPrefs } from "./island-display-prefs";
 import { IslandArticleCard } from "./IslandArticleCard";
 import type { IslandArticleCardSettings } from "./island-article-card-settings";
 
@@ -18,10 +20,12 @@ interface IslandHomeViewProps {
 	pageSize: number;
 	totalPosts: number;
 	showHomeCarousel?: boolean;
+	excludeFeaturedDefault?: boolean;
 	showCategoryBar?: boolean;
 	centerCardInstances?: Record<string, string>;
 	cardSettings?: IslandArticleCardSettings;
 	centerItems?: readonly IslandCenterItem[];
+	centerTags?: CenterTag[];
 	centerAnalytics?: IslandCenterAnalyticsData;
 	designPreview?: boolean;
 	initialLanguage?:IslandLanguage;
@@ -39,23 +43,36 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 	pageSize,
 	totalPosts,
 	showHomeCarousel = true,
+	excludeFeaturedDefault = false,
 	showCategoryBar = true,
 	centerCardInstances = {},
 	cardSettings,
 	centerItems,
+	centerTags = [],
 	centerAnalytics,
 	designPreview = false,
 	initialLanguage="zh-CN",
 }) => {
 	const [activeCat, setActiveCat] = useState<string>("");
+	const [excludeFeatured, setExcludeFeatured] = useState(excludeFeaturedDefault);
+	useEffect(() => {
+		if (designPreview) return;
+		const sync = () => setExcludeFeatured((readIslandDisplayPrefs().excludeFeatured ?? excludeFeaturedDefault) === true);
+		sync();
+		window.addEventListener("island-display-change", sync);
+		return () => window.removeEventListener("island-display-change", sync);
+	}, [designPreview,excludeFeaturedDefault]);
 	const language=useIslandLanguage(initialLanguage);
 	const t=(key:string)=>translateIsland(key,language);
 	const coverCount=language==="en"?`${totalPosts} public posts`:language==="ja"?`公開記事 ${totalPosts} 件`:`${t("共收录")} ${totalPosts} ${t("篇公开手账")}`;
 
 	const visiblePosts = useMemo(() => {
-		if (!activeCat) return posts;
+		if (!activeCat) {
+			const featuredVisible=showHomeCarousel && currentPage===1 && (!centerItems || centerItems.some(item=>item.id==="center-home-featured"));
+			return excludeFeatured && featuredVisible ? posts.filter(post=>!featuredPosts.some(feature=>feature.slug===post.slug)) : posts;
+		}
 		return posts.filter((p) => (p.category || "未分类") === activeCat);
-	}, [posts, activeCat]);
+	}, [posts, activeCat, excludeFeatured, featuredPosts, showHomeCarousel, currentPage, centerItems]);
 
 	const handlePageChange = (nextPage: number) => {
 		const target = nextPage <= 1 ? "/" : `/${nextPage}/`;
@@ -191,7 +208,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 					{activeCat && (
 						<a
 							href={`/categories/?category=${encodeURIComponent(activeCat)}`}
-							style={{ color: "var(--ij-mint)", textDecoration: "underline" }}
+							className="ij-filter-action" style={{ color: "var(--ij-mint)" }}
 						>
 							{language==="en"?`All posts in ${activeCat} →`:language==="ja"?`「${activeCat}」の記事一覧 →`:`查看「${activeCat}」全站文章 →`}
 						</a>
@@ -237,5 +254,5 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 			)}
 		</>);
 	const order=centerItems??["center-home-welcome","center-home-featured","center-home-posts"].map(id=>({id,slot:"top" as const}));
-	return <>{order.map(item=>item.id==="dash-activity"||item.id==="dash-rhythm"?centerAnalytics&&<IslandCenterAnalytics key={item.id} item={item} data={centerAnalytics}/>:<div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{item.id==="center-home-welcome"?welcome:item.id==="center-home-featured"?featured:item.id==="center-home-posts"?feed:null}</div>)}</>;
+	return <>{order.map(item=>widgetType(item.id)==="tags"?<IslandCenterTags key={item.id} item={item} tags={centerTags}/>:item.id==="dash-activity"||widgetType(item.id)==="dash-rhythm"?centerAnalytics&&<IslandCenterAnalytics key={item.id} item={item} data={centerAnalytics}/>:<div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{item.id==="center-home-welcome"?welcome:item.id==="center-home-featured"?featured:item.id==="center-home-posts"?feed:null}</div>)}</>;
 };

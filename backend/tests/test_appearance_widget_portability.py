@@ -26,7 +26,7 @@ from app.models.user import User
 SCOPES = ("default", "home", "post", "friends", "circle", "music", "skills", "dashboard")
 PORTABLE = (
     "profile", "announcement", "music", "latest-moments", "weather", "quote",
-    "categories", "series", "tags", "stats", "calendar",
+    "categories", "series", "tags", "stats", "calendar", "chat-overview",
     "friend-site-card", "friend-rules", "friend-stats", "friend-rss-mini",
     "friend-status", "friend-tags", "circle-stats", "circle-sources",
     "circle-rank", "circle-unsub", "music-overview", "music-player",
@@ -115,6 +115,59 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         with self.Session() as db:
             return db.execute(select(SiteConfig)).scalar_one().appearance_settings
 
+    def test_island_widget_copy_roundtrip(self):
+        draft = deepcopy(self.baseline)
+        draft["islandPageWidgets"] = {}
+        for scope in SCOPES:
+            copies = [
+                {
+                    "id": f"{kind}-copy-0123456789abcdef",
+                    "slot": "sticky",
+                    "customTitle": f"{scope} {kind}",
+                    "surfaceStyle": "glass",
+                    "collapseAfter": 4,
+                    "visibility": {"mobile": False},
+                    "cardBg": {"mode": "color", "color": "#fffaaa"},
+                }
+                for kind in ("tags", "dash-rhythm")
+            ]
+            target = "center" if scope in ("home", "dashboard") else "right"
+            draft["islandPageWidgets"][scope] = {
+                "left": [{"id": "tags", "slot": "top"}, {"id": "dash-rhythm", "slot": "top"}],
+                target: copies,
+            }
+        for _ in range(2):
+            response = self.client.put(
+                "/site-config/appearance", headers=self.admin, json={"settings": draft}
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.saved(), draft)
+            self.assertEqual(self.client.get("/site-config/public").json()["appearance_settings"], draft)
+            draft = self.client.get("/site-config/appearance", headers=self.admin).json()["settings"]
+            draft["islandPageWidgets"]["home"]["center"] = []
+
+    def test_invalid_copies_never_reach_storage(self):
+        valid = {"id": "tags-copy-0123456789abcdef", "slot": "top"}
+        invalid = [
+            {"islandPageWidgets": {"home": {"left": [valid], "center": [valid]}}},
+            {"islandPageWidgets": {"post": {"center": [valid]}}},
+            {"pageWidgets": {"home": {"left": [valid]}}},
+            {"islandPageWidgets": {"home": {"left": [dict(valid, collapseAfter=100)]}}},
+            {"islandPageWidgets": {"home": {"left": [dict(valid, id="tags-copy-bad")]}}},
+        ]
+        for kind in ("profile", "island-clock", "stats", "music-player", "toc", "center-post-body"):
+            row = dict(valid, id=f"{kind}-copy-0123456789abcdef")
+            invalid.append({"islandPageWidgets": {"post": {"right": [row]}}})
+        for settings in invalid:
+            for method, endpoint, field in (
+                (self.client.put, "/site-config/appearance", "settings"),
+                (self.client.put, "/site-config/1", "appearance_settings"),
+                (self.client.post, "/site-config/", "appearance_settings"),
+            ):
+                response = method(endpoint, headers=self.admin, json={field: settings})
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(self.saved(), self.baseline)
+
     def test_authorization_and_read_are_non_mutating(self):
         for method in (self.client.get, self.client.put):
             options = {} if method.__name__ == "get" else {"json": {"settings": {"version": 99}}}
@@ -128,6 +181,28 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         self.assertEqual(public.status_code, 200)
         self.assertEqual(public.json()["appearance_settings"], self.baseline)
         self.assertEqual(self.saved(), self.baseline)
+
+    def test_widget_instance_height_recency_and_island_palette_persist(self):
+        proposed = deepcopy(self.baseline)
+        proposed["island"] = {"paperPattern":"starlight", "colorStyle":"expressive",
+                              "textureMotion":False,"textureOpacity":0.19,
+                              "centerCardMinHeights":{"home-post-card":340}}
+        proposed["islandPageWidgets"] = {"home":{
+            "left":[{"id":"tags","slot":"top","minHeight":230},
+                    {"id":"friend-rss-mini","slot":"top","recentMode":"pagination","recentStyle":"timeline","minHeight":450}],
+            "center":[{"id":"tags-copy-0123456789abcdef","slot":"top","minHeight":380}],
+            "right":[],"clockPlacementVersion":1}}
+        response=self.client.put("/site-config/appearance", headers=self.admin,json={"settings":proposed})
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(self.saved()["island"],proposed["island"])
+        self.assertEqual(self.saved()["islandPageWidgets"],proposed["islandPageWidgets"])
+        self.assertEqual(self.saved()["pageWidgets"],self.baseline["pageWidgets"])
+        self.assertEqual(self.client.get("/site-config/public").json()["appearance_settings"]["island"],proposed["island"])
+        for field,value in (("minHeight",1300),("recentMode","invalid"),("recentStyle","timeline")):
+            invalid=deepcopy(proposed)
+            invalid["islandPageWidgets"]["home"]["left"][0][field]=value
+            self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":invalid}).status_code,422)
+        self.assertEqual(self.saved()["islandPageWidgets"],proposed["islandPageWidgets"])
 
     def test_island_center_layout_persists_without_touching_shirone(self):
         proposed = deepcopy(self.baseline)
@@ -179,7 +254,7 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         self.assertEqual(public["islandPageWidgets"], changed["islandPageWidgets"])
         self.assertEqual(public["pageWidgets"], self.baseline["pageWidgets"])
     def test_all_portable_ids_persist_every_scope_with_order_and_options(self):
-        self.assertEqual(len(set(PORTABLE)), 34)
+        self.assertEqual(len(set(PORTABLE)), 35)
         proposed = deepcopy(self.baseline)
         proposed["pageWidgets"] = all_portable_layouts()
         # Existing admin branding is preserved on an appearance-only save.

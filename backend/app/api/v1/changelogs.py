@@ -82,7 +82,7 @@ def seed_initial_changelogs(db: Session) -> None:
         SiteChangelog(
             version="v1.0.0",
             title="Eysnter Blog 启航建站",
-            content="- 确立 Shirone 前台美学与 WitchBlog 全栈后台融合架构\n- 完成文章、日记、友人账、朋友圈、音乐馆、相册与技能树核心模块落地",
+            content="- 建立清新风前台与全栈后台管理架构\n- 完成文章、日记、友人账、朋友圈、音乐馆、相册与技能树核心模块落地",
             category="milestone",
             release_date="2025-03-20",
             is_pinned=False,

@@ -1,0 +1,45 @@
+---
+import type {PageWidgetItem} from "@utils/page-widgets";
+import {activeAppearancePreview} from "@utils/appearance-preview-context";
+interface Props{item:PageWidgetItem}
+const {item}=Astro.props;
+const preview=Boolean(activeAppearancePreview());
+const backend=process.env.BLOG_API_ORIGIN||"http://127.0.0.1:18001";
+let state:"open"|"closed"|"unknown"=preview?"open":"unknown";
+let total:number|null=preview?3:null;
+if(!preview){
+ try{
+  const result=await fetch(new URL("/public/chat/settings",backend),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(1300)});
+  if(result.ok){
+   const config=await result.json();
+   if(config?.enabled===true){
+    state="open";
+    const rooms=await fetch(new URL("/public/chat/rooms",backend),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(1300)});
+    if(rooms.ok){
+     const payload=await rooms.json();
+     const list=Array.isArray(payload)?payload:payload?.items??payload?.rooms;
+     if(Array.isArray(list))total=list.slice(0,1000).filter(r=>r&&r.is_public===true).length;
+    }
+   }else if(config?.enabled===false)state="closed";
+  }
+ }catch{}
+}
+---
+<section class="wc3-card chat-overview-widget" data-chat-overview={state} aria-label="聊天室概览">
+ <header class="chat-overview-heading"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10.5a6.5 6.5 0 0 1-6.5 6.5H8l-4 3v-5.5A6.5 6.5 0 0 1 3 11V9a6 6 0 0 1 6-6h5a6 6 0 0 1 6 6z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg><h3>{item.customTitle||"聊天室概览"}</h3></header>
+ <p class="chat-overview-intro">来和岛屿朋友聊聊天、分享日常。</p>
+ <div class="chat-overview-facts"><span class="chat-overview-status"><i aria-hidden="true"/>{state==="open"?"聊天室开放":state==="closed"?"暂未开放":"状态待确认"}</span>{total!==null&&<span class="chat-overview-count"><strong>{total}</strong> 个公开房间{preview&&<small> · 设计示例</small>}</span>}</div>
+ <a href="/chat/" data-no-swup="true" class="chat-overview-visit">进入聊天室 <span aria-hidden="true">↗</span></a>
+</section>
+<style>
+ .chat-overview-widget{background:var(--card-bg,var(--ij-paper,#fff));padding:16px;border:1px solid var(--line-divider,var(--ij-border,#ddd));border-radius:var(--shape-corner-m,16px);color:var(--on-surface,var(--ij-ink,#444));min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:11px}
+ .chat-overview-heading{display:flex;gap:8px;align-items:center;color:var(--primary,var(--ij-mint,#35766c))}
+ .chat-overview-heading h3{font:inherit;font-weight:700;margin:0;color:var(--on-surface,var(--ij-ink-strong,#332))}
+ .chat-overview-intro{font-size:.84rem;line-height:1.6;margin:0;color:var(--on-surface-variant,var(--ij-ink-soft,#665))}
+ .chat-overview-facts{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:.78rem}
+ .chat-overview-status{display:inline-flex;align-items:center;gap:5px}.chat-overview-status i{width:8px;height:8px;border-radius:50%;background:#aa9b86}
+ .chat-overview-widget[data-chat-overview=open] .chat-overview-status i{background:#299578}
+ .chat-overview-count strong{font-size:1rem;color:var(--primary,var(--ij-mint,#35766c))}.chat-overview-count small{opacity:.7}
+ .chat-overview-visit{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:9px;text-decoration:none;color:var(--on-primary-container,var(--ij-ink,#444));background:var(--primary-container,var(--ij-mint-soft,#e3f3ed));font-weight:650;font-size:.85rem}
+ .chat-overview-visit:hover,.chat-overview-visit:focus-visible{outline:2px solid var(--primary,var(--ij-mint));outline-offset:2px}
+</style>

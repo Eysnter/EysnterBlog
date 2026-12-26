@@ -1,5 +1,5 @@
 import {trustedPreviewOrigin} from './previewOriginPolicy';
-import {sanitizeCenterCardBackgrounds} from './pageWidgetsCatalog';
+import {sanitizeCenterCardBackgrounds,sanitizeCenterCardMinHeights} from './pageWidgetsCatalog';
 export const previewOrigin=()=>trustedPreviewOrigin(location.origin)??location.origin;
 type Dict=Record<string,unknown>;
 const object=(v:unknown):Dict=>v&&typeof v==='object'&&!Array.isArray(v)?v as Dict:{};
@@ -16,11 +16,11 @@ const textUrl=(v:unknown):string=>{
  * admin settings, external links, cursor scripts or untrusted remote asset URLs. */
 export function liveAppearanceDraft(raw:unknown){
  const s=object(raw), t=pick(s.theme,'hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion');
- const island=pick(s.island,'postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle');
- const banner=pick(s.banner,'position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
+ const island=pick(s.island,'mobileMainFirst mobileCompactHero excludeFeatured innerWallpaperMode postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern colorStyle textureOpacity textureMotion wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle');
+ const banner=pick(s.banner,'innerBannerMode position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation');
  for(const k of ['desktopImages','mobileImages']){const a=object(s.banner)[k];if(Array.isArray(a))banner[k]=a.slice(0,18).map(textUrl).filter(Boolean)}
  const sub=object(s.banner).homeSubtitles;if(Array.isArray(sub))banner.homeSubtitles=sub.filter(x=>typeof x==='string'&&x.length<=250).slice(0,12);
- const layout=pick(s.layout,'pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode showCategoryBar dashboardDemoData');
+ const layout=pick(s.layout,'mobileMainFirst pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode showCategoryBar dashboardDemoData');
  if(Array.isArray(object(s.layout).dashboardSections)){layout.dashboardSections=(object(s.layout).dashboardSections as unknown[]).slice(0,10).map(x=>pick(x,'id visible'))}
  layout.brandCustomIcon=textUrl(object(s.layout).brandCustomIcon);
  const fonts=pick(s.fonts,'cjkPreset cjkCustomName latinPreset latinCustomName monoPreset monoCustomName headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize');
@@ -46,13 +46,15 @@ export function liveAppearanceDraft(raw:unknown){
  };
  const centerBackgrounds=(raw:unknown)=>Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(raw)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:cleanCardBg(bg);return clean?[[id,clean]]:[]}));
  layout.centerCardBackgrounds=centerBackgrounds(object(s.layout).centerCardBackgrounds);
+ if(Object.hasOwn(object(s.layout),"centerCardMinHeights"))layout.centerCardMinHeights=sanitizeCenterCardMinHeights(object(s.layout).centerCardMinHeights);
+ if(Object.hasOwn(object(s.island),"centerCardMinHeights"))island.centerCardMinHeights=sanitizeCenterCardMinHeights(object(s.island).centerCardMinHeights);
  if(Object.hasOwn(object(s.island),"centerCardBackgrounds"))island.centerCardBackgrounds=centerBackgrounds(object(s.island).centerCardBackgrounds);
  if(Array.isArray(object(s.island).dashboardSections))island.dashboardSections=(object(s.island).dashboardSections as unknown[]).slice(0,10).map(x=>pick(x,'id visible'));
  const cleanWidgetConfig=(rawCfg:unknown)=>{
   const out:Dict={};
   for(const key of ['home','post','default','friends','circle','music','skills','dashboard']){
    const data=object(object(rawCfg)[key]);
-   if(Array.isArray(data.left)&&Array.isArray(data.right))out[key]={...(data.clockPlacementVersion===1?{clockPlacementVersion:1}:{}),...Object.fromEntries(['left','right',...(Array.isArray(data.center)?['center']:[])].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle chartTooltipMode clockStyle');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]))};
+   if(Array.isArray(data.left)&&Array.isArray(data.right))out[key]={...(data.clockPlacementVersion===1?{clockPlacementVersion:1}:{}),...Object.fromEntries(['left','right',...(Array.isArray(data.center)?['center']:[])].map(c=>[c,(data[c] as unknown[]).slice(0,45).map(x=>{const rec=object(x);const base=pick(x,'id slot collapseAfter customTitle defaultCollapsed surfaceStyle chartTooltipMode clockStyle minHeight recentStyle recentMode');const cardBg=cleanCardBg(rec.cardBg);const vis=object(rec.visibility);const hasVis=vis.desktop===false||vis.tablet===false||vis.mobile===false;return {...base,...(cardBg?{cardBg}:{}),...(hasVis?{visibility:{desktop:vis.desktop!==false,tablet:vis.tablet!==false,mobile:vis.mobile!==false}}:{})}})]))};
   }
   return out;
  };

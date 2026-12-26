@@ -1,0 +1,7 @@
+.cha-profile-admin{min-width:0;max-width:100%}
+.cha-profile-button{border:1px solid var(--cha-line);border-radius:8px;background:var(--cha-paper);color:var(--cha-accent);padding:6px 9px;font:inherit;font-size:12px;cursor:pointer}
+.cha-profile-button:hover{background:var(--cha-tape)}
+.cha-profile-admin-form{display:grid;gap:8px;margin-top:8px;max-width:360px;background:var(--cha-raised);padding:10px;border-radius:10px;border:1px solid var(--cha-line);overflow-wrap:anywhere}
+.cha-profile-admin-form label{display:grid;gap:4px;color:var(--cha-muted);font-size:12px}
+.cha-profile-admin-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:5px}
+.cha-profile-admin-form input:not([type=checkbox]),.cha-profile-admin-form select{min-width:0;border:1px solid var(--cha-line);background:var(--cha-paper);color:var(--cha-ink);border-radius:7px;font:inherit;padding:6px}

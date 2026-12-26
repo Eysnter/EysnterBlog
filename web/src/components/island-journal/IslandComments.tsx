@@ -268,28 +268,28 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 							)}
 
 							<div className="ij-comment-inputs" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
-								<Input
+								<label className="ij-comment-field"><span>昵称（必填）</span><Input autoComplete="nickname" aria-required="true"
 									value={nickname}
 									onChange={(e) => setNickname(e.target.value)}
-									placeholder="昵称（必填）"
+									placeholder="怎么称呼你"
 									maxLength={40}
 									prefix={<IslandIcon name="smile" size={16} />}
-								/>
-								<Input
+								/></label>
+								<label className="ij-comment-field"><span>邮箱（选填）</span><Input autoComplete="email"
 									type="email"
 									value={email}
 									onChange={(e) => setEmail(e.target.value)}
-									placeholder="邮箱（选填 · QQ 匹配头像）"
+									placeholder="QQ 匹配头像"
 									maxLength={100}
-								/>
-								<Input
+								/></label>
+								<label className="ij-comment-field"><span>个人主页（选填）</span><Input autoComplete="url"
 									type="url"
 									value={website}
 									onChange={(e) => setWebsite(e.target.value)}
-									placeholder="个人主页 https://（选填）"
+									placeholder="https://"
 									maxLength={200}
 									prefix={<IslandIcon name="link" size={15} />}
-								/>
+								/></label>
 							</div>
 
 							<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
@@ -311,6 +311,8 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 
 							<textarea
 								id="ij-comment-textarea"
+								aria-label="留言内容"
+								aria-required="true"
 								className="ij-textarea"
 								value={content}
 								onChange={(e) => setContent(e.target.value)}

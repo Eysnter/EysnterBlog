@@ -12,7 +12,7 @@ import {
 	isAnalyticsRankWidget,
 	REGULAR_DEFAULT_PAGES,
 	sanitizeCustomWidgets,
-  sanitizeCenterCardBackgrounds,
+  sanitizeCenterCardBackgrounds, sanitizeCenterCardMinHeights, type CenterCardMinHeights,
   type CenterCardBackgrounds,
 	type CustomWidgetDef,
 	type PageWidgetItem,
@@ -25,7 +25,8 @@ export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope
 
 export type SiteThemeId = "shirone" | "island-journal";
 export type IslandAccentId = "mint" | "peach" | "amber" | "matcha" | "lavender";
-export type IslandPaperPattern = "dots" | "grid" | "grain" | "lined" | "cross" | "sprinkles" | "plain";
+export type IslandPaperPattern = "dots" | "grid" | "grain" | "lined" | "cross" | "sprinkles" | "plain" | "starlight" | "cyber-dots" | "topography" | "geometric" | "sakura";
+export type IslandColorStyle = "native" | "tonalSpot" | "vibrant" | "content" | "expressive" | "rainbow" | "fruitSalad" | "monochrome" | "neutral" | "fidelity";
 export type IslandWallpaperStyle = "aemeath-hero" | "journal-hero" | "banner-waves" | "glass-overlay" | "none";
 export type IslandCardPatternMode = "colorful" | "cream" | "dashed";
 export type IslandCursorStyle = "system" | "island-default" | "island-raindrop";
@@ -44,11 +45,18 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   listMode: "grid" | "list" | "list-right";
   globalCoverDisplay: "follow" | "hide" | "show";
   showCategoryBar: boolean;
+  mobileMainFirst: boolean;
+  mobileCompactHero: boolean;
+  excludeFeatured: boolean;
+  innerWallpaperMode: "follow" | "none" | "overlay";
   sidebarEnable: boolean;
   sidebarArrangement: "single" | "dual";
   sidebarSide: "left" | "right";
 	accent: IslandAccentId;
 	paperPattern: IslandPaperPattern;
+	colorStyle: IslandColorStyle;
+	textureOpacity: number;
+	textureMotion: boolean;
 	wallpaperStyle: IslandWallpaperStyle;
 	wallpaperNavPosition: "wallpaper" | "content";
 	allowVisitorDisplaySettings: boolean;
@@ -67,7 +75,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
 	showHudClock: boolean;
 	clockStyle: IslandClockStyle;
   fonts: AppearanceSettings["fonts"];
-  centerCardBackgrounds: CenterCardBackgrounds;
+  centerCardBackgrounds: CenterCardBackgrounds; centerCardMinHeights: CenterCardMinHeights;
   dashboardSections: DashboardSectionPref[];
 	showHomeCarousel: boolean;
 	collapseEmptySidebars: boolean;
@@ -182,6 +190,7 @@ export interface AppearanceSettings {
 	};
 	island: IslandThemeSettings;
 	banner: {
+		innerBannerMode: "auto" | "original" | "compact" | "hidden";
 		desktopImages: string[];
 		mobileImages: string[];
 		position: "top" | "center" | "bottom";
@@ -222,9 +231,10 @@ export interface AppearanceSettings {
 		brandIconMode: BrandIconMode;
 		brandCustomIcon: string;
 		showCategoryBar: boolean;
+		mobileMainFirst: boolean;
 		dashboardDemoData: boolean;
 		dashboardSections: DashboardSectionPref[];
-    centerCardBackgrounds: CenterCardBackgrounds;
+    centerCardBackgrounds: CenterCardBackgrounds; centerCardMinHeights: CenterCardMinHeights;
 	};
 	sidebar: {
 		enable: boolean;
@@ -371,11 +381,18 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
     listMode: "grid",
     globalCoverDisplay: "follow",
     showCategoryBar: true,
+    mobileMainFirst: true,
+    mobileCompactHero: false,
+    excludeFeatured: false,
+    innerWallpaperMode: "follow",
     sidebarEnable: true,
     sidebarArrangement: "dual",
     sidebarSide: "left",
     accent: "mint",
 		paperPattern: "dots",
+		colorStyle:"native",
+		textureOpacity:0.12,
+		textureMotion:true,
 		wallpaperStyle: "aemeath-hero",
 		wallpaperNavPosition: "wallpaper",
 		allowVisitorDisplaySettings: true,
@@ -394,7 +411,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		showHudClock: true,
 		clockStyle: "digital",
   fonts: {...DEFAULT_ISLAND_FONTS},
-  centerCardBackgrounds: {},
+  centerCardBackgrounds: {}, centerCardMinHeights:{},
   dashboardSections: DEFAULT_DASHBOARD_SECTIONS.map(s=>({...s})),
 		showHomeCarousel: true,
 		collapseEmptySidebars: false,
@@ -403,6 +420,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		chartTooltipMode: "docked",
 	},
 	banner: {
+		innerBannerMode: "auto",
 		desktopImages: [],
 		mobileImages: [],
 		position: "center",
@@ -443,8 +461,9 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		brandIconMode: "accent",
 		brandCustomIcon: "",
 		showCategoryBar: true,
+		mobileMainFirst: true,
 		dashboardDemoData: false,
-		centerCardBackgrounds: {},
+		centerCardBackgrounds: {}, centerCardMinHeights:{},
     dashboardSections: DEFAULT_DASHBOARD_SECTIONS.map((s) => ({ ...s })),
 	},
 	sidebar: {
@@ -697,15 +716,22 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
       listMode: isl.listMode === "list" || isl.listMode === "list-right" ? isl.listMode : "grid",
       globalCoverDisplay: (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "hide" ? "hide" : (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "show" ? "show" : "follow",
       showCategoryBar: asBool(isl.showCategoryBar, asBool(l.showCategoryBar, true)),
+      mobileMainFirst: asBool(isl.mobileMainFirst,true),
+      mobileCompactHero: asBool(isl.mobileCompactHero,false),
+      excludeFeatured: asBool(isl.excludeFeatured,false),
+      innerWallpaperMode: isl.innerWallpaperMode==="none"||isl.innerWallpaperMode==="overlay"?isl.innerWallpaperMode:"follow",
       sidebarEnable: asBool(isl.sidebarEnable, asBool(s.enable, true)),
       sidebarArrangement: (isl.sidebarArrangement ?? s.arrangement) === "single" ? "single" : "dual",
       sidebarSide: (isl.sidebarSide ?? s.side) === "right" ? "right" : "left",
     accent: (["mint", "peach", "amber", "matcha", "lavender"].includes(asStr(isl.accent))
 				? asStr(isl.accent)
 				: DEFAULT_APPEARANCE.island.accent) as IslandAccentId,
-			paperPattern: (["dots", "grid", "grain", "lined", "cross", "sprinkles", "plain"].includes(asStr(isl.paperPattern))
+			paperPattern: (["dots", "grid", "grain", "lined", "cross", "sprinkles", "plain","starlight","cyber-dots","topography","geometric","sakura"].includes(asStr(isl.paperPattern))
 				? asStr(isl.paperPattern)
 				: DEFAULT_APPEARANCE.island.paperPattern) as IslandPaperPattern,
+			colorStyle: (VALID_STYLES.has(asStr(isl.colorStyle))?asStr(isl.colorStyle):"native") as IslandColorStyle,
+			textureOpacity: clamp(isl.textureOpacity,0,0.35,0.12),
+			textureMotion: asBool(isl.textureMotion,true),
 			wallpaperStyle: (["aemeath-hero", "journal-hero", "banner-waves", "glass-overlay", "none"].includes(asStr(isl.wallpaperStyle))
 				? asStr(isl.wallpaperStyle)
 				: DEFAULT_APPEARANCE.island.wallpaperStyle) as IslandWallpaperStyle,
@@ -730,6 +756,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			showHomeCarousel: asBool(isl.showHomeCarousel, DEFAULT_APPEARANCE.island.showHomeCarousel),
       fonts: normalizeIslandFonts(isl.fonts, f),
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(isl.centerCardBackgrounds ?? l.centerCardBackgrounds),
+      centerCardMinHeights:sanitizeCenterCardMinHeights(isl.centerCardMinHeights),
       dashboardSections: normalizeThemeDashboardSections(isl.dashboardSections ?? l.dashboardSections),
 			collapseEmptySidebars: asBool(isl.collapseEmptySidebars, DEFAULT_APPEARANCE.island.collapseEmptySidebars),
 			cursor: (["system", "island-default", "island-raindrop"].includes(asStr(isl.cursor))
@@ -741,6 +768,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: DEFAULT_APPEARANCE.island.chartTooltipMode) as IslandChartTooltipMode,
 		},
 		banner: {
+			innerBannerMode: b.innerBannerMode==="original"||b.innerBannerMode==="compact"||b.innerBannerMode==="hidden"?b.innerBannerMode:"auto",
 			desktopImages: asStrArray(b.desktopImages).map(rewritePublicAssetUrl).filter(Boolean),
 			mobileImages: asStrArray(b.mobileImages).map(rewritePublicAssetUrl).filter(Boolean),
 			position: (["top", "center", "bottom"].includes(asStr(b.position))
@@ -814,8 +842,10 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				: DEFAULT_APPEARANCE.layout.brandIconMode) as BrandIconMode,
 			brandCustomIcon: rewritePublicAssetUrl(asStr(l.brandCustomIcon, "")),
 			showCategoryBar: asBool(l.showCategoryBar, true),
+			mobileMainFirst: asBool(l.mobileMainFirst,true),
 			dashboardDemoData: asBool(l.dashboardDemoData, false),
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(l.centerCardBackgrounds),
+      centerCardMinHeights:sanitizeCenterCardMinHeights(l.centerCardMinHeights),
       dashboardSections: (() => {
 				const allowed: DashboardSectionId[] = ["metrics", "trend", "rhythm", "activity", "donuts", "map"];
 				const out: DashboardSectionPref[] = [];
@@ -1035,7 +1065,7 @@ export function resolveIslandPageWidgets(
 
 /** 基于 pageWidgets（home / post / default）生成完整的运行时 SidebarConfig，支持 Swup 无刷新切换不同页面的独立左右组件布局 */
 export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarConfig {
-	const defaultByType = new Map<SidebarWidget["type"], SidebarWidget>();
+	const defaultByType = new Map<string, SidebarWidget>();
 	for (const comp of defaultSidebarConfig.components) {
 		defaultByType.set(comp.type, comp);
 	}
@@ -1070,7 +1100,7 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 					item.id === "series" ||
 					item.id === "tags" ||
 					item.id === "latest-moments" ||
-					item.id === "recent-comments" ||
+					item.id === "recent-comments" || item.id === "friend-rss-mini" ||
 					isAnalyticsRankWidget(item.id)
 						? (item.collapseAfter ?? (base as { collapseAfter?: number } | undefined)?.collapseAfter)
 						: undefined;
@@ -1080,6 +1110,7 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 					item.customTitle || "",
 					item.defaultCollapsed || false,
 					item.surfaceStyle || "",
+					item.minHeight || "", item.recentStyle || "", item.recentMode || "",
 				]);
 				const key = `${item.id}|${column}|${item.slot}|${collapseVal ?? ""}|${idx}|${optSig}`;
 				const existing = byKey.get(key);
@@ -1115,6 +1146,9 @@ export function buildLiveSidebarConfig(appearance: AppearanceSettings): SidebarC
 				if (item.surfaceStyle && item.surfaceStyle !== "default") {
 					next.surfaceStyle = item.surfaceStyle;
 				}
+				if (item.minHeight) next.minHeight=item.minHeight;
+				if (item.recentStyle) next.recentStyle=item.recentStyle;
+				if (item.recentMode) next.recentMode=item.recentMode;
 				const record = { key, widget: next as unknown as SidebarWidget, pages: [...pages] };
 				byKey.set(key, record);
 				emitted.push(record);

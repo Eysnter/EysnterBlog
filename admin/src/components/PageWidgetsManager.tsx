@@ -1,4 +1,4 @@
-import {islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem} from '../utils/islandCenterLayout';
+import {widgetType,islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem} from '../utils/islandCenterLayout';
 import IslandCenterLayoutEditor from './IslandCenterLayoutEditor';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,6 +28,7 @@ import {
   ListTree,
   Megaphone,
   MessageSquareText,
+  MessagesSquare,
   Music2,
   PieChart,
   PlayCircle,
@@ -118,6 +119,7 @@ function renderWidgetIcon(key: string, size = 16) {
     case 'database': return <Database size={size} />;
     case 'trending-up': return <TrendingUp size={size} />;
     case 'moments': return <MessageSquareText size={size} />;
+    case 'chat': return <MessagesSquare size={size} />;
     case 'weather': return <CloudSun size={size} />;
     case 'quote': return <Sparkles size={size} />;
     default: return <Layers size={size} />;
@@ -144,7 +146,7 @@ export default function PageWidgetsManager({
   );
   const [activeScope, setActiveScope] = useState<PageWidgetScope>('home');
   const isIslandTheme = activeTheme === 'island-journal';
-  const themeLabel = isIslandTheme ? '海岛手账风' : 'Shirone 原版';
+  const themeLabel = isIslandTheme ? '海岛手账风' : '清新风';
   const activeConfig = isIslandTheme ? (islandValue ?? value) : value;
   const activeDefaults = isIslandTheme ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS;
   const commitConfig = (next:PageWidgetsConfig)=>isIslandTheme?(onIslandChange??onChange)(Object.fromEntries(Object.entries(next).map(([key,layout])=>[key,{...layout,clockPlacementVersion:1 as const}])) as PageWidgetsConfig):onChange(next);
@@ -187,11 +189,18 @@ export default function PageWidgetsManager({
     setPickerFilter('all');
   };
 
-  const handleAddOrToggleFromPicker = (widgetId: PageWidgetId) => {
+  const pickerId=(id:PageWidgetId)=>{
+    if(!isIslandTheme)return id;
+    const placed=[...currentLayout.left,...currentLayout.right,...resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections)];
+    if(placed.some(item=>item.id===id))return id;
+    return (placed.find(item=>widgetType(item.id)===id)?.id??id) as PageWidgetId;
+  };
+  const handleAddOrToggleFromPicker = (typeId: PageWidgetId) => {
+    const widgetId=pickerId(typeId);
     if (!pickerCol) return;
     if(isIslandTheme&&isIslandCenterPortable(widgetId)&&resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections).some(item=>item.id===widgetId)){commitConfig({...activeConfig,[activeScope]:moveIslandCenterItem(currentLayout,activeScope,widgetId,pickerCol,currentLayout[pickerCol].length,islandCenterConfig?.dashboardSections)});return;}
     const otherCol = pickerCol === 'left' ? 'right' : 'left';
-    const meta = WIDGET_CATALOG_MAP[widgetId];
+    const meta = WIDGET_CATALOG_MAP[typeId];
     const inTarget = currentLayout[pickerCol].some((w) => w.id === widgetId);
     const inOther = currentLayout[otherCol].some((w) => w.id === widgetId);
 
@@ -281,12 +290,12 @@ export default function PageWidgetsManager({
   const handleCopyFromOtherTheme = async () => {
     const otherConfig = isIslandTheme ? value : (islandValue ?? DEFAULT_ISLAND_PAGE_WIDGETS);
     const otherDefaults = isIslandTheme ? DEFAULT_PAGE_WIDGETS : DEFAULT_ISLAND_PAGE_WIDGETS;
-    const otherLabel = isIslandTheme ? 'Shirone 原版' : '海岛手账风';
+    const otherLabel = isIslandTheme ? '清新风' : '海岛手账风';
     const src = otherConfig[activeScope] || otherDefaults[activeScope];
     const next = {
       ...(isIslandTheme&&currentLayout.center?{center:currentLayout.center.filter(x=>![...src.left,...src.right].some(w=>w.id===x.id))}:{}),
-      left: src.left.map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
-      right: src.right.map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
+      left: src.left.filter(w=>isIslandTheme||widgetType(w.id)===w.id).map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
+      right: src.right.filter(w=>isIslandTheme||widgetType(w.id)===w.id).map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
     };
     if (!await confirmation.request({
       title: `从「${otherLabel}」复制本页布局？`,
@@ -305,8 +314,8 @@ export default function PageWidgetsManager({
     const seen = new Set<string>();
     const copyList = (arr: PageWidgetItem[]) =>
       arr
-        .filter((w) => allowed.has(w.id) && !seen.has(w.id) && (seen.add(w.id), true))
-        .map((w) => ({ ...w }));
+        .filter((w) => allowed.has((isIslandTheme?widgetType(w.id):w.id) as PageWidgetId) && !seen.has(w.id) && (seen.add(w.id), true))
+        .map((w) => structuredClone(w));
     const next={left:copyList(src.left),right:copyList(src.right),...(isIslandTheme&&currentLayout.center?{center:currentLayout.center.filter(x=>![...src.left,...src.right].some(w=>w.id===x.id))}:{})};
     const srcLabel = PAGE_SCOPE_LIST.find((s) => s.key === sourceScope)?.label || sourceScope;
     if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.('两个页面的兼容组件布局已一致');return;}
@@ -469,7 +478,7 @@ export default function PageWidgetsManager({
               e.currentTarget.closest('details')?.removeAttribute('open');
             }}
           >
-            <Copy size={13} aria-hidden="true" /> 从{isIslandTheme ? 'Shirone' : '海岛手账'}复制本页
+            <Copy size={13} aria-hidden="true" /> 从{isIslandTheme ? '清新风' : '海岛手账'}复制本页
           </button>
           <label className="pwm-copy-wrap">
             <Copy size={13} aria-hidden="true" />
@@ -520,7 +529,7 @@ export default function PageWidgetsManager({
         <div className="pwm-list-navigation">
           {navigation}
           <div className="ws-modes" role="group" aria-label="列表主题切换">
-            <button type="button" aria-pressed={!isIslandTheme} onClick={() => setActiveTheme('shirone')}>Shirone 独立组件</button>
+            <button type="button" aria-pressed={!isIslandTheme} onClick={() => setActiveTheme('shirone')}>清新风 独立组件</button>
             <button type="button" aria-pressed={isIslandTheme} onClick={() => setActiveTheme('island-journal')}>海岛手账独立组件</button>
           </div>
         </div>
@@ -564,7 +573,7 @@ export default function PageWidgetsManager({
                     <div className="pwm-col-empty">暂无组件（清空后自动隐藏）</div>
                   ) : (
                     items.map((item, idx) => {
-                      const meta = WIDGET_CATALOG_MAP[item.id];
+                      const meta = WIDGET_CATALOG_MAP[widgetType(item.id) as PageWidgetId];
                       const isDedicated = meta && meta.category !== 'global';
                       const isDragging = dragState?.id === item.id;
                       const isDropBefore =
@@ -611,7 +620,7 @@ export default function PageWidgetsManager({
                             <span className={`pwm-icon-box ${isDedicated ? 'is-ded' : ''}`} data-widget-origin={meta?.category||'global'}>
                               {renderWidgetIcon(meta?.iconKey || 'layers', 14)}
                             </span>
-                            <strong className="pwm-compact-name">{meta?.name || item.id}</strong>
+                            <strong className="pwm-compact-name">{item.customTitle || meta?.name || item.id}{item.id!==widgetType(item.id)?' · 副本':''}</strong>
                             {isDedicated && <span className="pwm-tag pwm-tag-ded">{meta?.categoryLabel}</span>}
                             {item.cardBg && item.cardBg.mode !== 'default' && (
                               <span className="pwm-tag" title="已配置独立卡片背景">背景</span>
@@ -773,8 +782,8 @@ export default function PageWidgetsManager({
                 ) : (
                   availableForPicker.map((entry) => {
                     const otherCol = pickerCol === 'left' ? 'right' : 'left';
-                    const inTarget = currentLayout[pickerCol].some((w) => w.id === entry.id);
-                    const inOther = currentLayout[otherCol].some((w) => w.id === entry.id);
+                    const inTarget = currentLayout[pickerCol].some((w) => w.id === pickerId(entry.id));
+                    const inOther = currentLayout[otherCol].some((w) => w.id === pickerId(entry.id));
                     const isDedicated = entry.category !== 'global';
                     const blocked = !!entry.onlyScopes && !entry.onlyScopes.includes(activeScope);
                     return (

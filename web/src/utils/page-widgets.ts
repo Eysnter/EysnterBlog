@@ -1,5 +1,5 @@
 import type { SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
-import {normalizeIslandCenterItems,type IslandCenterItem} from "./island-center-layout";
+import {widgetType,canCopyWidget,normalizeIslandCenterItems,type IslandCenterItem} from "./island-center-layout";
 
 export type PageWidgetScope =
 	| "default"
@@ -30,6 +30,7 @@ export type UniversalWidgetId =
 	| "toc";
 
 export type DedicatedWidgetId =
+	| "chat-overview"
 	| "friend-site-card"
 	| "friend-rules"
 	| "friend-stats"
@@ -63,7 +64,7 @@ export type DedicatedWidgetId =
 	| "dash-rhythm";
 
 export type CustomWidgetId = `custom:${string}`;
-export type PageWidgetId = UniversalWidgetId | DedicatedWidgetId | CustomWidgetId | 'island-clock';
+export type PageWidgetId = `tags-copy-${string}` | `dash-rhythm-copy-${string}` | UniversalWidgetId | DedicatedWidgetId | CustomWidgetId | 'island-clock';
 export function isCustomWidgetId(id: string): id is CustomWidgetId {
 	return /^custom:[a-z0-9_-]{1,32}$/.test(id);
 }
@@ -121,6 +122,19 @@ export interface PageWidgetItem {
 	surfaceStyle?: WidgetSurfaceStyle;
 	chartTooltipMode?: ChartTooltipMode;
 	clockStyle?: IslandWidgetClockStyle;
+	minHeight?: number;
+	recentStyle?: "cards" | "timeline";
+	recentMode?: "scroll" | "pagination";
+}
+
+export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"> {
+ const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode">={};
+ if(typeof raw.minHeight==="number"&&Number.isFinite(raw.minHeight)&&raw.minHeight>0)result.minHeight=Math.max(80,Math.min(1200,Math.round(raw.minHeight)));
+ if(id==="friend-rss-mini"){
+  if(raw.recentStyle==="cards"||raw.recentStyle==="timeline")result.recentStyle=raw.recentStyle;
+  if(raw.recentMode==="scroll"||raw.recentMode==="pagination")result.recentMode=raw.recentMode;
+ }
+ return result;
 }
 
 export function sanitizeWidgetVisibility(raw: unknown): WidgetVisibility | undefined {
@@ -325,7 +339,9 @@ export function isUniversalWidgetId(id: string): id is UniversalWidgetId {
 }
 
 export function isWidgetAllowedOnScope(scope: PageWidgetScope, id: string, island=false): id is PageWidgetId {
+	if(widgetType(id)!==id)return island;
 	if(id==='island-clock')return island;
+	if(id==="chat-overview")return true;
 	if (id === "toc") return scope === "post";
 	if (isCustomWidgetId(id)) return true;
 	if (isUniversalWidgetId(id)) return true;
@@ -553,7 +569,7 @@ export function mergeIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={})
 			right: sanitizeColumn(scope, obj.right, seen,true),
 			...(obj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
 			...(Array.isArray(obj.center)?{center:normalizeIslandCenterItems(obj.center,scope,seen,(entry,id)=>{
-				const sanitized=sanitizeColumn(scope,[{...entry,id:"dash-activity"}],new Set())[0];
+				const sanitized=sanitizeColumn(scope,[{...entry,id:canCopyWidget(id)?id:"dash-activity"}],new Set(),true)[0];
 				return {...sanitized,id,slot:entry.slot==="sticky"?"sticky":"top"};
 			})}:{}),
 		},legacy);
@@ -645,7 +661,7 @@ function sanitizeColumn(
 		const item: PageWidgetItem = { id, slot };
 		if(id==='island-clock'){const clockStyle=normalizeIslandClockStyle(obj.clockStyle);if(clockStyle)item.clockStyle=clockStyle;}
 		if (
-			(id === "categories" || id === "series" || id === "tags" || id === "latest-moments" || id === "recent-comments" || isAnalyticsRankWidget(id)) &&
+			((island && canCopyWidget(id)) || id === "categories" || id === "series" || id === "tags" || id === "latest-moments" || id === "recent-comments" || id === "friend-rss-mini" || isAnalyticsRankWidget(id)) &&
 			typeof obj.collapseAfter === "number" &&
 			Number.isFinite(obj.collapseAfter)
 		) {
@@ -676,6 +692,7 @@ function sanitizeColumn(
 		) {
 			item.chartTooltipMode = obj.chartTooltipMode;
 		}
+		Object.assign(item,widgetInstanceOptions(obj,id));
 		out.push(item);
 	}
 	return out;
@@ -912,6 +929,15 @@ export type CenterCardBackgrounds = Partial<Record<CenterCardBackgroundKey, Widg
 export function parseCenterCardInstanceId(value: string): {base:RepeatedCenterCardId; id:CenterCardInstanceId} | undefined {
   const m = /^(home-post-card|friends-card|circle-article|music-playlist-card)--[a-f0-9]{24}$/.exec(value);
   return m ? {base:m[1] as RepeatedCenterCardId,id:value as CenterCardInstanceId} : undefined;
+}
+export type CenterCardMinHeights=Partial<Record<CenterCardBaseKey,number>>;
+export function sanitizeCenterCardMinHeights(raw:unknown):CenterCardMinHeights{
+ const result:CenterCardMinHeights={};
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return result;
+ for(const [key,value] of Object.entries(raw).slice(0,500)){
+  if((CENTER_CARD_CATALOG.some(c=>c.id===key)||!!parseCenterCardInstanceId(key))&&typeof value==="number"&&Number.isFinite(value)&&value>0)result[key as CenterCardBaseKey]=Math.max(80,Math.min(1200,Math.round(value)));
+ }
+ return result;
 }
 export interface CardBgPreset { name: string; background: WidgetCardBg }
 export function sanitizeCenterCardBackgrounds(raw: unknown): CenterCardBackgrounds {

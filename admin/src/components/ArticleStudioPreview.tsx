@@ -15,6 +15,7 @@ import {articleCodeHighlightCss} from '../utils/articleCodeHighlight';
 import {articleStudioImageReceiver} from './articleStudioImageReceiver';
 import {articleStudioScrollSyncReceiver} from './articleStudioScrollSync';
 import {articleReadingStats} from '../utils/articleReadingStats';
+import {articleStudioSeedAppearance,useArticleStudioAdminPalette} from './articleStudioAdminPalette';
 import './ArticleStudioPreview.css';
 
 type Device='desktop'|'tablet'|'mobile';
@@ -22,7 +23,7 @@ type Theme='light'|'dark';
 type Zoom='fit'|'device'|'1';
 export interface ArticleStudioPreviewProps{
  title:string;body:string;description?:string;category?:string;tags?:string[];date?:string;cover?:string;showCover?:boolean;
- device?:Device;theme?:Theme;zoom?:Zoom;previewWidth?:number;approvedImageOrigins?:string[];appearance?:unknown;active?:boolean;onSaveShortcut?:()=>void;onEscapeShortcut?:()=>void;syncEnabled?:boolean;syncTarget?:{line:number;sequence:number};onSyncLocation?:(line:number)=>void;tocOpen?:boolean;onTocOpenChange?:(open:boolean)=>void;onTocNavigate?:(line:number)=>void;
+ device?:Device;theme?:Theme;followAdminTheme?:boolean;zoom?:Zoom;previewWidth?:number;approvedImageOrigins?:string[];appearance?:unknown;active?:boolean;onSaveShortcut?:()=>void;onEscapeShortcut?:()=>void;syncEnabled?:boolean;syncTarget?:{line:number;sequence:number};onSyncLocation?:(line:number)=>void;tocOpen?:boolean;onTocOpenChange?:(open:boolean)=>void;onTocNavigate?:(line:number)=>void;
 }
 type PublicRecord=Record<string,unknown>;
 const record=(v:unknown):PublicRecord=>v&&typeof v==='object'&&!Array.isArray(v)?v as PublicRecord:{};
@@ -45,7 +46,7 @@ function usePublicAppearance(provided:unknown,enabled:boolean){
  return provided!==undefined?{done:true,value:provided}:state;
 }
 /** The public seed contains styles and DOM structure only; no draft is inserted until the local receiver runs. */
-function template(data:WidgetStudioPublicData|undefined,appearance:unknown,theme:Theme,nonce:string,channel:string,imageOrigins:string[],publicImageOrigin:string){
+function template(data:WidgetStudioPublicData|undefined,appearance:unknown,theme:Theme,nonce:string,channel:string,imageOrigins:string[],publicImageOrigin:string,adminPaletteCss=''){
  let actual=Boolean(data?.centerDocument&&trusted()&&credentialless());
  const raw=actual?data!.centerDocument!:'';
  const htmlStart=raw.match(/<html\b[^>]*>/i)?.[0]||'<html class="'+(theme==='dark'?'dark':'')+'">';
@@ -53,17 +54,21 @@ function template(data:WidgetStudioPublicData|undefined,appearance:unknown,theme
  const bodyStart=raw.match(/<body\b[^>]*>/i)?.[0]||'<body>';
  const bodyRaw=raw.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1]||'';
  const t=document.createElement('template');t.innerHTML=bodyRaw;
- let article=t.content.querySelector('.post-card article,article[data-revision]');
+ let article=t.content.querySelector('.post-card article,article.ij-article-sheet,article[data-revision]');
  if(!article){actual=false;t.innerHTML='<main><div class="post-card"><article><div class="text-xs opacity-65"><span></span> <span></span></div><h1><span></span><span></span></h1><p class="mb-6 text-sm opacity-75"></p><div class="prose custom-md markdown-content"></div></article></div></main>';article=t.content.querySelector('article')!}
- const card=article.closest('.post-card')??article.parentElement!;
+ const island=article.matches('.ij-article-sheet');
+ const card=article.closest('.post-card')??(island?article:article.parentElement!);
  const h=article.querySelector('h1')!,title=h.querySelector('span:last-child')??h;
  title.textContent='';title.setAttribute('data-article-studio-title','');
  const counts=article.querySelector(':scope > div:first-child div:first-child')??article.querySelector(':scope > div:first-child');
- const spans=counts?.querySelectorAll('span');
- if(spans?.[0]){spans[0].textContent='';spans[0].setAttribute('data-article-studio-words','')}
- if(spans?.[1]){spans[1].textContent='';spans[1].setAttribute('data-article-studio-read','')}
+ const spans=[...counts?.querySelectorAll('span')??[]];
+ const wordSpan=island?spans.find(e=>e.textContent?.includes('字符')):spans[0],readSpan=island?spans.find(e=>e.textContent?.includes('分钟')):spans[1];
+ if(island)for(const span of spans)if(span!==wordSpan&&span!==readSpan)span.remove();
+ if(wordSpan){wordSpan.textContent='';wordSpan.setAttribute('data-article-studio-words','')}
+ if(readSpan){readSpan.textContent='';readSpan.setAttribute('data-article-studio-read','')}
  const metadata=article.querySelector(':scope > p')??document.createElement('p');
  if(!metadata.parentElement)h.after(metadata);metadata.textContent='';metadata.setAttribute('data-article-studio-meta','');
+ if(island&&metadata instanceof HTMLElement)metadata.style.cssText='color:var(--ij-ink-soft);font-size:12.5px;font-weight:700;margin:0 0 18px';
  const prose=article.querySelector('.markdown-content,.custom-md')??document.createElement('div');
  if(!prose.parentElement)article.append(prose);
  prose.innerHTML='';prose.classList.add('custom-md','markdown-content');prose.setAttribute('data-article-studio-body','');
@@ -71,10 +76,10 @@ function template(data:WidgetStudioPublicData|undefined,appearance:unknown,theme
  // recommendation text. Keep share and copyright structure, but clear seed title/date.
  for(const child of [...article.children]){
   if(child===h||child===metadata||child===prose||child===article.firstElementChild)continue;
-  if(child.className?.toString().includes('license-block-bg')){
-   child.querySelector('div:first-child')?.setAttribute('data-article-studio-license-title','');
-   child.querySelector('div:first-child')!.textContent='';
-   for(const span of child.querySelectorAll('span'))if(span.textContent?.includes('发布时间：')){span.textContent='发布时间：';span.setAttribute('data-article-studio-license-date','')}
+  if(child.className?.toString().includes('license-block-bg')||(island&&child.textContent?.includes('许可协议：')&&child.querySelector(':scope > strong'))){
+   const licenseTitle=child.querySelector(island?':scope > strong':'div:first-child');
+   if(licenseTitle){licenseTitle.setAttribute('data-article-studio-license-title','');licenseTitle.textContent=''}
+   for(const span of child.querySelectorAll('span'))if(/(?:发布|发布时)日期：|发布时间：/.test(span.textContent??'')){span.textContent='发布时间：';span.setAttribute('data-article-studio-license-date','')}
    continue;
   }
   child.remove();
@@ -83,7 +88,7 @@ function template(data:WidgetStudioPublicData|undefined,appearance:unknown,theme
  const mains=document.createElement('div');mains.className='article-studio-main';
  const center=document.createElement('main');center.className='article-studio-center';center.append(card);
  mains.append(center);
- const content='<style>'+css+articleStudioTocCss+nativeMarkdownCss+articleCodeHighlightCss+articleStudioMermaidCss+(record(record(appearance).article).showLineNumbers===false?':root{--md-code-line-numbers:none}':'')+(actual?'':fallbackCss)+'</style>'+mains.outerHTML;
+ const content='<style>'+css+articleStudioTocCss+nativeMarkdownCss+articleCodeHighlightCss+articleStudioMermaidCss+(island?'html[data-article-studio-document][data-site-theme="island-journal"]{--page-bg:var(--ij-page-bg);--appearance-article-max-width:var(--ij-article-limit,820px)}':'')+(record(record(appearance).article).showLineNumbers===false?':root{--md-code-line-numbers:none}':'')+(actual?'':fallbackCss)+adminPaletteCss+'</style>'+mains.outerHTML;
  let clean=actual?safePreviewDocument(htmlStart.replace(/>$/,' data-article-studio-document="true">')+'<head>'+head+'</head>'+bodyStart+content+'</body></html>','/'):'<!doctype html><html data-article-studio-document="true" class="'+(theme==='dark'?'dark':'')+'"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'none\'; connect-src \'none\'; style-src \'unsafe-inline\'; img-src \'none\'; font-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\';"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+content+'</body></html>';
  // Exact author-provided draft strings are sent by postMessage only, never in this document or its URLs.
  const tocAppearance=record(record(appearance).article);
@@ -102,13 +107,17 @@ function receiver(nonce:string,channel:string,origin:string,tocCfg:Record<string
  return '<script nonce="'+esc(nonce)+'">'+code+'</script>';
 }
 
-export default function ArticleStudioPreview({title,body,description='',category='',tags=[],date='',cover='',showCover=true,device='desktop',theme,zoom='fit',previewWidth=0,approvedImageOrigins,appearance,active=true,onSaveShortcut,onEscapeShortcut,syncEnabled=false,syncTarget,onSyncLocation,tocOpen,onTocOpenChange,onTocNavigate}:ArticleStudioPreviewProps){
+export default function ArticleStudioPreview({title,body,description='',category='',tags=[],date='',cover='',showCover=true,device='desktop',theme,followAdminTheme=true,zoom='fit',previewWidth=0,approvedImageOrigins,appearance,active=true,onSaveShortcut,onEscapeShortcut,syncEnabled=false,syncTarget,onSyncLocation,tocOpen,onTocOpenChange,onTocNavigate}:ArticleStudioPreviewProps){
  const [started,setStarted]=useState(active);useEffect(()=>{if(active)setStarted(true)},[active]);
  const wantsTrusted=usePreferTrustedWorkbenchFrame();
  const publicConfig=usePublicAppearance(appearance,started);
+ const adminPalette=useArticleStudioAdminPalette();
  const configuredTheme=record(record(publicConfig.value).theme).defaultMode;
- const effectiveTheme:Theme=theme??(configuredTheme==='light'||configuredTheme==='dark'?configuredTheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
- const seed=useWidgetStudioPublicPreview('post',publicConfig.value,device,started&&publicConfig.done,effectiveTheme,true);
+ const effectiveTheme:Theme=followAdminTheme?adminPalette.theme:theme??(configuredTheme==='light'||configuredTheme==='dark'?configuredTheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+ // Editing retains the existing clean article geometry; final preview requests the site's native theme.
+ const seedAppearance=useMemo(()=>articleStudioSeedAppearance(publicConfig.value,followAdminTheme),[publicConfig.value,followAdminTheme]);
+ const seed=useWidgetStudioPublicPreview('post',seedAppearance,device,started&&publicConfig.done,effectiveTheme,true);
+ const adminPaletteCss=followAdminTheme?adminPalette.css:'';
  const imageOriginsKey=JSON.stringify(approvedArticleImageOrigins(approvedImageOrigins));
  const imageOrigins=useMemo(()=>JSON.parse(imageOriginsKey) as string[],[imageOriginsKey]);
  const preferTrusted=wantsTrusted&&imageOrigins.every(origin=>origin.startsWith("https://"));
@@ -119,7 +128,7 @@ export default function ArticleStudioPreview({title,body,description='',category
  const [box,setBox]=useState({width:700,height:600}),[acknowledged,setAcknowledged]=useState(0);
  useLayoutEffect(()=>{const el=host.current;if(!el)return;const measure=()=>{if(el.clientWidth>0&&el.clientHeight>0)setBox(b=>b.width===el.clientWidth&&b.height===el.clientHeight?b:{width:el.clientWidth,height:el.clientHeight})};measure();const ro=new ResizeObserver(measure);ro.observe(el);return()=>ro.disconnect()},[]);
  const waitingForSeed=seed.status==='loading'&&!seed.data;
- const doc=useMemo(()=>{if(!started||!publicConfig.done||waitingForSeed)return null;const nonce=random(),channel=random();try{return {...template(seed.data,publicConfig.value,effectiveTheme,nonce,channel,imageOrigins,publicImageOrigin),channel,nonce}}catch{return {...template(undefined,publicConfig.value,effectiveTheme,nonce,channel,imageOrigins,publicImageOrigin),channel,nonce}}},[started,publicConfig.done,publicConfig.value,seed.data,waitingForSeed,effectiveTheme,imageOrigins,publicImageOrigin,preferTrusted]);
+ const doc=useMemo(()=>{if(!started||!publicConfig.done||waitingForSeed)return null;const nonce=random(),channel=random();try{return {...template(seed.data,publicConfig.value,effectiveTheme,nonce,channel,imageOrigins,publicImageOrigin,adminPaletteCss),channel,nonce}}catch{return {...template(undefined,publicConfig.value,effectiveTheme,nonce,channel,imageOrigins,publicImageOrigin,adminPaletteCss),channel,nonce}}},[started,publicConfig.done,publicConfig.value,seed.data,waitingForSeed,effectiveTheme,imageOrigins,publicImageOrigin,preferTrusted,adminPaletteCss]);
  const lastHtml=useRef<string|null>(null),markupSeq=useRef(0),seq=useRef(0);
  if(markup.ready&&lastHtml.current!==markup.html){lastHtml.current=markup.html;markupSeq.current++}
  const meta=[text(date,100),text(category,250),Array.isArray(tags)?tags.slice(0,35).map(t=>text(t,50)).filter(Boolean).join(' / '):''].filter(Boolean).join(' · ');
@@ -157,7 +166,7 @@ export default function ArticleStudioPreview({title,body,description='',category
  const logical=zoom==='fit'?Math.min(widths[device],Math.max(1,visibleWidth)):widths[device];
  const scale=zoom==='device'?Math.min(1,visibleWidth/logical):1;
  const visibleHeight=Math.max(300,box.height);
- return <div ref={host} className="article-studio-preview" data-article-studio-preview data-article-studio-ready={!!doc&&acknowledged===payload.seq&&markup.ready} data-article-studio-template={doc?.actual?'real':'fallback'} data-article-studio-zoom={zoom} data-article-studio-width={previewWidth}>
+ return <div ref={host} className="article-studio-preview" data-article-studio-preview data-article-studio-ready={!!doc&&acknowledged===payload.seq&&markup.ready} data-article-studio-template={doc?.actual?'real':'fallback'} data-article-studio-color-mode={followAdminTheme?'admin':'blog'} data-article-studio-zoom={zoom} data-article-studio-width={previewWidth}>
   {!doc?<div className="article-studio-status" role="status">正在准备真实文章版式…</div>:<>
    {!doc.actual&&<div className="article-studio-status" role="status">真实前台模板暂不可用 · 本地安全排版</div>}
    {markup.truncated&&<div className="article-studio-status">正文过长，预览前 30 万字符。</div>}

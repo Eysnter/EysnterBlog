@@ -54,6 +54,10 @@ class Link(BaseModel):
     is_recommended: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, comment="是否推荐友链"
     )
+    recommendation_tier: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    recommendation_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    visibility_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    unavailable_since: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     is_mutual: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, comment="是否已互链"
     )
@@ -173,3 +177,23 @@ class FriendCircleArticle(BaseModel):
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, nullable=False, comment="抓取入库时间"
     )
+
+
+class FriendHealthSample(BaseModel):
+    """Latest trusted server probe, tied to the exact configured URL."""
+    __tablename__ = "friend_health_samples"
+    link_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, index=True)
+    site_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="unknown")
+    latency_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    http_status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class FriendClick(BaseModel):
+    """Anonymous aggregate event; no IP, user agent, URL or visitor ID is stored."""
+    __tablename__ = "friend_clicks"
+    event_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    link_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    is_owner: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

@@ -240,7 +240,7 @@ export default function Moments() {
       setPinned(false);
       setGallery([]);
       setIsPublic(true);
-      showToast('动态已按 Shirone 规范发布，前台动态页刷新即生效', 'success');
+      showToast('动态已按 站点格式发布，前台动态页刷新即生效', 'success');
       newestMoments();
     } catch {
       showToast('发布动态失败', 'error');
@@ -342,12 +342,12 @@ export default function Moments() {
         </div>
       )}
 
-      {/* Shirone 规范动态发布器 */}
+      {/* 站点格式动态发布器 */}
       <form className="wc-card" onSubmit={handlePublish} style={{ marginBottom: '1.25rem', padding: '1.25rem' }}>
         <div className="wc-field" style={{ marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.35rem' }}>
             <label htmlFor="moment-content" className="wc-label" style={{ margin: 0 }}>
-              动态正文（支持 Markdown 与 Shirone 进阶语法）<span className="wc-required">*</span>
+              动态正文（支持 标准与扩展 Markdown 语法）<span className="wc-required">*</span>
             </label>
             <button
               type="button"
@@ -370,7 +370,7 @@ export default function Moments() {
           />
         </div>
 
-        {/* 配图画廊预览（对齐 Shirone MomentGallery） */}
+        {/* 配图画廊预览（对齐 清新风 MomentGallery） */}
         {gallery.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginBottom: '0.85rem' }}>
             {gallery.map((img, idx) => (
@@ -417,7 +417,7 @@ export default function Moments() {
           </div>
         )}
 
-        {/* Shirone 规范元数据行：心情、地点、标签 */}
+        {/* 站点格式元数据行：心情、地点、标签 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.65rem', marginBottom: '0.85rem' }}>
           <div className="wc-field" style={{ margin: 0 }}>
             <label className="wc-label" htmlFor="moment-mood" style={{ fontSize: '0.78rem' }}>

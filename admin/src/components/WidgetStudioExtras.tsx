@@ -16,6 +16,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { widgetType } from '../utils/islandCenterLayout';
 import { getAuthToken } from '../config/api';
 import {
   CHART_WIDGET_IDS,
@@ -269,11 +270,13 @@ export function CustomWidgetInlineEditor({
 export function WidgetAppearanceTweaks({
   item,
   onPatch,
+  hideTitle=false,
   onSyncStyleToAllPages,
   onApplyBgToScope,
 }: {
   item: PageWidgetItem;
   onPatch: (patch: Partial<PageWidgetItem>) => void;
+  hideTitle?: boolean;
   onSyncStyleToAllPages?: () => void;
   onApplyBgToScope?: () => void;
 }) {
@@ -294,6 +297,13 @@ export function WidgetAppearanceTweaks({
 
   return (
     <div className="wbg-section">
+      <label className="wbg-select-field"><span>组件高度（像素）</span><input type="number" key={item.id+":"+(item.minHeight??"auto")} min={80} max={1200} step={10} defaultValue={item.minHeight??''} placeholder="自动 · 原始尺寸" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{const raw=e.currentTarget.value;const next=raw===""?undefined:Math.max(80,Math.min(1200,Math.round(Number(raw))));if(next!==item.minHeight){onPatch({minHeight:next})}else e.currentTarget.value=next===undefined?"":String(next)}} /></label>
+      {item.minHeight!==undefined&&<button type="button" className="wbg-reset-btn" onClick={()=>onPatch({minHeight:undefined})}>恢复自动高度</button>}
+      <small className="wbg-note">最小高度，不裁剪内容；仅作用于当前组件。</small>
+      {widgetType(item.id)==='friend-rss-mini'&&<>
+        <label className="wbg-select-field"><span>最新动态样式</span><select value={item.recentStyle??''} onChange={e=>onPatch({recentStyle:(e.target.value||undefined) as PageWidgetItem['recentStyle']})}><option value="">主题默认（卡片）</option><option value="cards">来信卡片</option><option value="timeline">邮局时间线</option></select></label>
+        <label className="wbg-select-field"><span>最新动态浏览方式</span><select value={item.recentMode??''} onChange={e=>onPatch({recentMode:(e.target.value||undefined) as PageWidgetItem['recentMode']})}><option value="">主题默认（海岛翻页 / 清新滚动）</option><option value="scroll">区域滚动</option><option value="pagination">分页切换</option></select></label>
+      </>}
       <div className="wbg-label">设备级显隐控制</div>
       <div className="wbg-vis-row" role="group" aria-label="设备可见性">
         <button type="button" className={vis.desktop ? 'is-on' : ''} onClick={() => toggleVis('desktop')}>
@@ -307,7 +317,7 @@ export function WidgetAppearanceTweaks({
         </button>
       </div>
 
-      <label className="wbg-url-field">
+      {!hideTitle&&<label className="wbg-url-field">
         <span>自定义卡片标题（留空使用默认）</span>
         <input
           type="text"
@@ -316,7 +326,7 @@ export function WidgetAppearanceTweaks({
           onChange={(e) => onPatch({ customTitle: e.target.value.trim() ? e.target.value : undefined })}
           placeholder="例如：碎碎念 / 每日打卡"
         />
-      </label>
+      </label>}
 
       <label className="wbg-select-field">
         <span>卡片表面质感</span>
@@ -334,7 +344,7 @@ export function WidgetAppearanceTweaks({
         </select>
       </label>
 
-      {CHART_WIDGET_IDS.has(item.id) && (
+      {CHART_WIDGET_IDS.has(widgetType(item.id) as PageWidgetItem['id']) && (
         <label className="wbg-select-field">
           <span>图表提示框风格（海岛主题）</span>
           <select

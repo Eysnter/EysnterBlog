@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IslandHomeCardChoices } from './IslandHomeCardChoices';
 import { Globe, Plus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
-import { DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults, type AppearanceSettings, type IslandAccentId, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern, type IslandWallpaperStyle } from '../pages/Appearance';
+import { DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults, type AppearanceSettings, type IslandAccentId, type IslandColorStyle, type IslandCardPatternMode, type IslandCursorStyle, type IslandPaperPattern, type IslandWallpaperStyle } from '../pages/Appearance';
 
 export interface SiteSkinPresetSpec {
   id: AppearanceSettings['theme']['skinPreset'];
@@ -107,7 +107,7 @@ export function SiteSkinPresetSection({
           {[
             {
               id: 'shirone' as const,
-              name: 'Shirone',
+              name: '清新风',
               badge: '经典清爽',
               tagline: '玻璃质感 · 动态色相',
               swatch: 'linear-gradient(135deg,#e9e1ff 0%,#fce7f3 55%,#dbeafe 100%)',
@@ -190,7 +190,7 @@ export function SiteSkinPresetSection({
       {section!=='shared'&&<section className="wc-card appearance-section">
         <h2 className="appearance-section-title">
           <Sparkles size={18} />
-          样式一（Shirone）整站氛围皮肤预设
+          样式一（清新风）整站氛围皮肤预设
         </h2>
         <p className="appearance-hint">
           原版色相、纹理、圆角，也会调整共用明暗与粒子。
@@ -242,6 +242,11 @@ const ISLAND_PAPERS: { id: IslandPaperPattern; label: string; desc: string }[] =
   { id: 'cross', label: '手账十字格', desc: '手帐风 Hobonichi 十字定位点' },
   { id: 'sprinkles', label: '彩色糖屑', desc: '柔和三色暖纸点缀' },
   { id: 'plain', label: '纯净暖白', desc: '无纹理专注阅读' },
+  { id: 'starlight', label: '星芒光斑', desc: '清新风 · 呼吸微光' },
+  { id: 'cyber-dots', label: '极客点阵', desc: '清新风 · 点阵与准星' },
+  { id: 'topography', label: '流光等高线', desc: '清新风 · 波纹流动' },
+  { id: 'geometric', label: '几何晶体', desc: '清新风 · 晶体折纸' },
+  { id: 'sakura', label: '落樱微瓣', desc: '清新风 · 漂浮花瓣' },
 ];
 
 const ISLAND_WALLPAPERS: {
@@ -340,6 +345,10 @@ export function IslandThemeSettingsSection({
         </div>
       </div>
 
+      <div className="appearance-field" style={{marginBottom:14}}><label>海岛页面变色样式</label><select className="appearance-select" aria-label="海岛页面变色样式" value={island.colorStyle} onChange={e=>patchIsland({colorStyle:e.target.value as IslandColorStyle})}>
+        {([["native","原生暖纸"],["tonalSpot","柔和协调"],["vibrant","鲜艳活力"],["content","内容忠实"],["expressive","表现力撞色"],["rainbow","彩虹多彩"],["fruitSalad","果味双拼"],["monochrome","极简黑白"],["neutral","克制中性"],["fidelity","高保真主色"]] as const).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+      </select><small>与海岛主色联动，明暗色独立；原生暖纸保留旧版视觉。</small></div>
+      {["starlight","cyber-dots","topography","geometric","sakura"].includes(island.paperPattern)&&<div className="appearance-field" style={{marginBottom:14}}><label>背景纹理浓度 · {Math.round(island.textureOpacity*100)}%</label><input type="range" aria-label="背景纹理浓度" min={0} max={0.35} step={0.01} value={island.textureOpacity} onChange={e=>patchIsland({textureOpacity:Number(e.target.value)})}/><label className="ws-ctx-check"><input type="checkbox" checked={island.textureMotion} onChange={e=>patchIsland({textureMotion:e.target.checked})}/>纹理动画</label></div>}
       <div className="appearance-grid-3" style={{ marginBottom: 14 }}>
         <div className="appearance-field">
           <label>手账底纸纹理</label>
@@ -631,7 +640,7 @@ export function IslandThemeSettingsSection({
             style={{ marginTop: 3 }}
           />
           <span style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ fontSize: 13 }}>统计图表使用本地示例数据（开发调试）</strong>
+            <strong style={{ fontSize: 13 }}>统计图表使用本地示例数据（公网不生效）（开发调试）</strong>
             <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
               本地无访客时开启，可立即预览曲线图、环图、玫瑰图、中国地图与 7×24 热力图（双主题生效，上线后关闭即可）
             </span>

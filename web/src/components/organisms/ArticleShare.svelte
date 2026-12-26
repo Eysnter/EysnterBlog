@@ -5,6 +5,7 @@ import Dialog from "@components/atoms/overlay/Dialog.svelte";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
+import {openChatShare} from "@components/chat/chat-share";
 import {
 	generateSharePoster,
 	getSharePosterPalette,
@@ -273,6 +274,7 @@ function downloadPoster() {
 
 			{#snippet actions()}
 				<div class="share-dialog-actions grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                    <Button variant="tonal" size="medium" full icon="material-symbols:chat-outline-rounded" label="分享到聊天室" onclick={()=>openChatShare({kind:"article",title,url:window.location.pathname})}/>
 					<Button
 						variant="tonal"
 						size="medium"

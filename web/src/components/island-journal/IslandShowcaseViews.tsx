@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Chart, CountUp, Input, NoData, Notification, Tag, Title, type CardProps, type ChartSeries, type TagColor } from "animal-island-ui";
+import { IslandCoverImage } from "./IslandCoverImage";
 import { IslandIcon } from "./IslandIcon";
 import type { CompassShelf } from "@/data/compass";
 import type { TimelineItem } from "@/types/timelineConfig";
@@ -238,8 +239,8 @@ export const IslandProjectsView: React.FC<{
 						return (
 							<Card key={p.key || p.title + idx} pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
 								{p.cover && (
-									<div className="ij-post-cover-wrap">
-										<img src={p.cover} alt={p.title} loading="lazy" referrerPolicy="no-referrer" />
+									<div className="ij-post-cover-wrap ij-media-cover">
+										<IslandCoverImage src={p.cover} alt={p.title} icon="code"/>
 									</div>
 								)}
 								<div className="ij-post-meta-top">
@@ -369,7 +370,7 @@ export const IslandBillsView: React.FC<{ payload: PublicBillsPayload }> = ({ pay
 	];
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-bills-root" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>

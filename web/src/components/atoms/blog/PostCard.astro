@@ -75,6 +75,7 @@ const hasCover = !!image;
 const showCatBadge =
 	Boolean(category) &&
 	(coverCategoryBadgeMode === "all" || (coverCategoryBadgeMode === "cover-only" && hasCover));
+const cardVisitMetrics=visitMetrics&&(visitMetrics.pageviews>0||visitMetrics.visitors>0)?visitMetrics:undefined;
 const showPlainMetaDate = updated || published;
 const showPlainMetaDateSuffix = updated && updated !== published ? "更新" : "发布";
 const pinnedLabel = i18n(I18nKey.pinned);
@@ -140,7 +141,7 @@ const titleLabel =
 				category={category}
 				tags={tags}
 				{wordCount}
-    visitMetrics={encrypted?undefined:visitMetrics}
+    visitMetrics={encrypted?undefined:cardVisitMetrics}
 				hideUpdate
 				hideTags
 			/>
@@ -152,7 +153,7 @@ const titleLabel =
 					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
 				)}
 				{wordCount && <span>{wordCount}</span>}
-    <ArticleVisitLabel metrics={encrypted?undefined:visitMetrics} compact/>
+    <ArticleVisitLabel metrics={encrypted?undefined:cardVisitMetrics} compact/>
 			</div>
 		)}
 		{description && (
@@ -174,7 +175,7 @@ const titleLabel =
 					<a class="m3-blog-postcard__plain-meta-link" href={category.href}>{category.name}</a>
 				)}
 				{wordCount && <span>{wordCount}</span>}
-    <ArticleVisitLabel metrics={encrypted?undefined:visitMetrics} compact/>
+    <ArticleVisitLabel metrics={encrypted?undefined:cardVisitMetrics} compact/>
 			</div>
 		)}
 	</div>
@@ -245,6 +246,8 @@ const titleLabel =
 		font: var(--m3e-type-title-large)
 		font-weight: 600
 		line-height: 1.35
+		text-wrap: pretty
+		overflow-wrap: anywhere
 		color: var(--on-surface)
 		text-decoration: none
 		border-radius: var(--shape-corner-xs)

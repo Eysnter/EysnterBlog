@@ -1,6 +1,6 @@
 # AI Skills 功能维护手册
 
-本手册说明如何为 Shirone 增加、修改、废弃 AI skills，以及如何把 skills 与项目文档拆成两份提交。硬性约束见 `rules/ai-skills.md`。
+本手册说明如何为 清新风 增加、修改、废弃 AI skills，以及如何把 skills 与项目文档拆成两份提交。硬性约束见 `rules/ai-skills.md`。
 
 ## 目录模型
 

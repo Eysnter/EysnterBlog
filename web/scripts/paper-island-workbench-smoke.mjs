@@ -65,7 +65,7 @@ try {
  await close();
  await move(widget(),side('left').locator('[data-studio-widget="profile"]'));await wait(async()=>await side('left').locator('[data-studio-widget="island-clock"]') .count()===1,'paper native drag');
  await page.getByRole('button',{name:'全屏编辑',exact:true}).click();await wait(async()=>await page.evaluate(()=>!!document.fullscreenElement),'real fullscreen');assert.ok((await viewport.boundingBox()).height>500);await page.getByRole('button',{name:'退出全屏编辑',exact:true}).click();await wait(async()=>await page.evaluate(()=>!document.fullscreenElement),'exit fullscreen');
- await page.getByRole('button',{name:'Shirone',exact:true}).click();await wait(async()=>await page.locator('.ws-paper[data-site-theme=shirone]').count()===1,'Shirone preserved');assert.equal(await widget().count(),0);await page.getByRole('button',{name:'海岛手账',exact:true}).click();await waitStyle('flip');
+ await page.getByRole('button',{name:'清新风',exact:true}).click();await wait(async()=>await page.locator('.ws-paper[data-site-theme=shirone]').count()===1,'Shirone preserved');assert.equal(await widget().count(),0);await page.getByRole('button',{name:'海岛手账',exact:true}).click();await waitStyle('flip');
  await page.locator('.pwm-mode-toggle button').nth(1).click();
  await page.locator('.pwm-board').waitFor({state:'visible'});
  assert.equal(await style('.pwm-board','--pi-workbench'),'1');if(process.env.PAPER_ISLAND_SNAPSHOTS){await page.waitForTimeout(600);await page.screenshot({path:join(tmpdir(),'paper-island-list.png')});}

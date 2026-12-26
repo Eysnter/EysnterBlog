@@ -9,11 +9,24 @@ services:
       TRUSTED_PROXY_HOPS: "1"
       BLOG_LINK_MAP: /srv/links.json
       BLOG_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      BLOG_CHAT_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:?}
+      BLOG_CHAT_UPLOAD_DIR: /srv/chat-uploads
+      CHAT_MATRIX_ACCESS_TOKEN: ${CHAT_MATRIX_ACCESS_TOKEN:-}
+      CHAT_MATRIX_ALLOWED_HOST: ${CHAT_MATRIX_ALLOWED_HOST:-}
+      CHAT_MATRIX_ACCOUNT_KEY: ${CHAT_MATRIX_ACCOUNT_KEY:-}
+      CHAT_RADIO_TRACKS: ${CHAT_RADIO_TRACKS:-[]}
+      BLOG_CHAT_PUSH_ENABLED: ${CHAT_PUSH_ENABLED:-0}
+      BLOG_CHAT_PUSH_PUBLIC_KEY: ${CHAT_PUSH_PUBLIC_KEY:-}
+      BLOG_CHAT_PUSH_PRIVATE_KEY: ${CHAT_PUSH_PRIVATE_KEY:-}
+      BLOG_CHAT_PUSH_SUBJECT: ${CHAT_PUSH_SUBJECT:-}
       BLOG_VISIT_ANALYTICS_API_HOSTS: api:8000
       BLOG_VISIT_ANALYTICS_SITE_ORIGINS: ${ANALYTICS_EXTRA_SITE_ORIGINS:-}
       BLOG_VISIT_ANALYTICS_TRUSTED_PROXY_CIDRS: ${ANALYTICS_TRUSTED_API_PROXY_CIDRS:-}
+    ports:
+      - "127.0.0.1:${CHAT_WS_LOOPBACK_PORT:-18001}:8000"
     volumes:
       - ./links.json:/srv/links.json:ro
+      - chat-uploads:/srv/chat-uploads
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=4)"]
       interval: 10s
@@ -28,6 +41,7 @@ services:
     environment:
       BLOG_API_ORIGIN: http://api:8000
       BLOG_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      BLOG_CHAT_ADMIN_ORIGIN: ${CHAT_ADMIN_ORIGIN:-}
       BLOG_ANALYTICS_PROXY_PEERS: ${ANALYTICS_TRUSTED_WEB_PROXY_PEERS:-}
     ports:
       - "127.0.0.1:13471:3000"
@@ -41,3 +55,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:15173:8080"
+
+volumes:
+  chat-uploads:
+

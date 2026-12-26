@@ -39,6 +39,7 @@ from contextlib import asynccontextmanager
 from app.core.scheduler import scheduler
 from app.services.friend_circle import ensure_friend_schema
 from app.tasks.scheduled_tasks import register_all_tasks
+from app.services.chat_runtime import chat_runtime, install_chat_routes
 
 
 @asynccontextmanager
@@ -59,16 +60,18 @@ async def lifespan(app):
     ensure_visit_schema(engine)
     install_collector_access_filter()
     register_all_tasks(scheduler)
-    await scheduler.start()
-    try:
-        yield
-    finally:
-        await scheduler.stop()
+    async with chat_runtime(engine):
+        await scheduler.start()
+        try:
+            yield
+        finally:
+            await scheduler.stop()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_exception_handler(CustomException, custom_exception_handler)
 app.include_router(public_sections)
+install_chat_routes(app)
 app.include_router(site_config.router, prefix='/api/v1/site-config')
 app.include_router(visit_analytics.router, prefix='/api/v1/visit-analytics')
 app.include_router(visit_analytics_advanced.router, prefix='/api/v1/visit-analytics')

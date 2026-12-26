@@ -1,5 +1,6 @@
 ---
 import WitchIcon from "@components/witch/WitchIcon.astro";
+import FriendRecentLetters from "./FriendRecentLetters.astro";
 import type { PageWidgetItem } from "@utils/page-widgets";
 import { profileConfig, siteConfig } from "@/config";
 import { requestProfile } from "@utils/preview";
@@ -25,7 +26,6 @@ const siteAvatar = rawAvatar.startsWith("http") ? rawAvatar : rawAvatar ? siteOr
 const siteCardPayload = { name: siteName, url: siteUrl, avatar: siteAvatar, desc: siteDesc, rss: siteRss };
 const allTags = Array.from(new Set(friends.flatMap(f => Array.isArray(f.tags) ? f.tags : []).filter(Boolean)));
 const subscribedCount = friends.filter(f => f.rss_status === "ok" || Boolean(f.rss_url)).length;
-function formatShortDate(iso?: string | null) { return iso ? String(iso).slice(0, 10) : ""; }
 ---
 {w.id === "friend-site-card" && (
 	<friend-site-copy data-payload={JSON.stringify(siteCardPayload)}><section class="wc3-card fr-site-card">
@@ -125,45 +125,7 @@ function formatShortDate(iso?: string | null) { return iso ? String(iso).slice(0
 		</div>
 	</section>
 )}
-{w.id === "friend-rss-mini" && (
-	<section class="wc3-card fr-rss-widget">
-		<div class="fr-widget-head">
-			<span class="fr-widget-title">
-				<WitchIcon name="mdi:rss-box" class="w-4 h-4 fr-ico" />
-				友圈最新动态
-			</span>
-			<a href="/circle/" class="fr-widget-more">全部 →</a>
-		</div>
-		{circleArticles.length === 0 ? (
-			<p class="fr-empty-sm">暂无友圈文章，快去后台同步 RSS 吧～</p>
-		) : (
-			<div class="fr-rss-list">
-				{circleArticles.map((art) => (
-					<a
-						href={art.article_url}
-						target={art.is_own_site ? undefined : "_blank"}
-						rel={art.is_own_site ? undefined : "noopener noreferrer"}
-						class="fr-rss-item"
-					>
-						<div class="fr-rss-top">
-							{art.friend_avatar ? (
-								<img src={art.friend_avatar} alt={art.friend_name} class="fr-rss-avatar" loading="lazy" referrerpolicy="no-referrer" />
-							) : (
-								<span class="fr-rss-avatar fr-avatar-fb">{art.friend_name.slice(0, 1)}</span>
-							)}
-							<span class="fr-rss-author">{art.friend_name}</span>
-							<span class="fr-rss-date">{formatShortDate(art.published_at)}</span>
-						</div>
-						<div class="fr-rss-title">{art.title}</div>
-					</a>
-				))}
-			</div>
-		)}
-		<a href="/circle/" class="fr-btn fr-btn-soft fr-btn-block" style="margin-top: 0.75rem;">
-			进入完整朋友圈 →
-		</a>
-	</section>
-)}
+{w.id === "friend-rss-mini" && <FriendRecentLetters item={w} articles={circleArticles}/>}
 {w.id === "friend-status" && (
 	<section class="wc3-card fr-status-widget">
 		<div class="fr-widget-head">

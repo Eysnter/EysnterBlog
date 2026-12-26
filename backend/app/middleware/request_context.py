@@ -6,6 +6,7 @@ import time
 import uuid
 from typing import Callable, Optional
 
+from app.middleware.chat_privacy import is_chat_private_path
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -29,7 +30,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         self.environment = getattr(settings, "ENVIRONMENT", "production")
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect" or is_chat_private_path(request.url.path):
             return await call_next(request)
         # 生成请求ID
         request_id = self._get_or_generate_request_id(request)

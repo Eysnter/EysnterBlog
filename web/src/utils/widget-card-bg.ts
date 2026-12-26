@@ -3,7 +3,7 @@ import {
 	sanitizeWidgetCardBg,
   CENTER_CARD_CATALOG,
   parseCenterCardInstanceId,
-  sanitizeCenterCardBackgrounds,
+  sanitizeCenterCardBackgrounds, sanitizeCenterCardMinHeights,
   type CenterCardInstanceId,
   type CenterCardBackgrounds,
 	sanitizeWidgetVisibility,
@@ -60,6 +60,7 @@ export interface WidgetCardBgAttrs {
 	"data-hide-mobile"?: "true";
 	"data-widget-custom-title"?: string;
 	"data-widget-default-collapsed"?: "true";
+	"data-widget-min-height"?: "true";
 	style?: string;
 }
 
@@ -70,12 +71,14 @@ export interface WidgetHostOptions {
 	surfaceStyle?: WidgetSurfaceStyle;
 	customTitle?: string;
 	defaultCollapsed?: boolean;
+	minHeight?: number;
 }
 
 /** 统一输出卡片外壳属性（独立背景 + 表面质感 + 设备显隐 + 标题/折叠微调） */
 export function widgetItemHostAttrs(opts?: WidgetHostOptions): WidgetCardBgAttrs {
 	if (!opts) return {};
 	const attrs: WidgetCardBgAttrs = { ...widgetCardBgAttrs(opts.cardBg), ...(typeof opts.id==="string"&&/^[a-z0-9:-]{1,48}$/.test(opts.id)?{"data-auto-card-kind":opts.id}:{}) };
+	if(typeof opts.minHeight==="number"&&Number.isFinite(opts.minHeight)&&opts.minHeight>0){attrs["data-widget-min-height"]="true";attrs.style=(attrs.style||"")+"--widget-min-height:"+Math.max(80,Math.min(1200,Math.round(opts.minHeight)))+"px;";}
 	if (opts.surfaceStyle && opts.surfaceStyle !== "default") {
 		attrs["data-widget-surface"] = opts.surfaceStyle;
 	}
@@ -138,6 +141,18 @@ export function widgetCardBgAttrs(raw?: WidgetCardBg): WidgetCardBgAttrs {
 	};
 }
 
+/** Min-height for only the selected native central card or explicit type fallback. */
+export function centerCardMinHeightCss(raw: unknown,scope:string,visibleInstances:readonly string[]=[]):string{
+ const heights=sanitizeCenterCardMinHeights(raw);
+ const rules:string[]=[];
+ for(const {id,scope:cardScope} of CENTER_CARD_CATALOG){
+  if(scope!==cardScope)continue;
+  const selector='#swup-container [data-center-card="'+id+'"]';
+  const value=heights[id];if(value)rules.push(selector+'{min-height:'+value+'px;box-sizing:border-box}');
+  for(const key of visibleInstances){const x=parseCenterCardInstanceId(key);const n=x&&x.base===id?heights[x.id]:undefined;if(n)rules.push(selector+'[data-center-card-instance="'+x!.id+'"]{min-height:'+n+'px;box-sizing:border-box}');}
+ }
+ return rules.join("\n");
+}
 /** Native central cards keep their original CSS until a specific override exists.
  * Rules use a fixed registry, clamped numbers and sanitized image/gradient values. */
 export function centerCardBackgroundCss(rawBackgrounds: CenterCardBackgrounds, scope: string, visibleInstances: readonly string[] = []): string {

@@ -339,7 +339,7 @@ export default function DiaryEdit() {
 
       <MediaUploadModal
         open={mediaModalMode !== null}
-        title={mediaModalMode === 'gallery' ? '添加配图到画廊（Shirone 规范）' : '插入图片到 Markdown 正文'}
+        title={mediaModalMode === 'gallery' ? '添加配图到画廊（站点格式）' : '插入图片到 Markdown 正文'}
         multiple
         uploading={uploadingImage}
         uploadProgress={uploadProgress}
@@ -373,7 +373,7 @@ export default function DiaryEdit() {
             <div className="wc-field">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
                 <label className="wc-label" htmlFor="diary-content" style={{ margin: 0 }}>
-                  正文内容（支持标准 Markdown 与 Shirone 进阶语法）*
+                  正文内容（支持标准 标准与扩展 Markdown 语法）*
                 </label>
                 <button
                   type="button"
@@ -405,11 +405,11 @@ export default function DiaryEdit() {
               <p className="wc-help">可拖入或粘贴图片，也可在下方画廊管理配图。</p>
             </div>
 
-            {/* Shirone 配图画廊编辑器：展示每张图片的缩略图、可编辑直链和说明 */}
+            {/* 清新风 配图画廊编辑器：展示每张图片的缩略图、可编辑直链和说明 */}
             <div className="wc-field">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
                 <label className="wc-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Images size={14} /> 配图画廊（Shirone 多图网格，共 {formData.gallery_images.length} 张）
+                  <Images size={14} /> 配图画廊（多图网格，共 {formData.gallery_images.length} 张）
                 </label>
                 <button
                   type="button"
@@ -510,7 +510,7 @@ export default function DiaryEdit() {
             <div className="wc-form-grid">
               <div className="wc-field">
                 <label className="wc-label" htmlFor="mood">
-                  <Smile size={12} style={{ display: 'inline', marginRight: '4px' }} /> 心情图标（Shirone）
+                  <Smile size={12} style={{ display: 'inline', marginRight: '4px' }} /> 心情图标
                 </label>
                 <select
                   id="mood"

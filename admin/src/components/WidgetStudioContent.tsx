@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { GripVertical, BookOpen, CalendarDays, ChevronDown, ChevronRight, CloudSun, Home, Link2, Menu, Music2, Pin, Search, User, X, Text as TextIcon, Image as ImageIcon } from 'lucide-react';
+import { widgetType } from '../utils/islandCenterLayout';
 import { WIDGET_BG_GRADIENT_PRESETS, PAGE_SCOPE_LIST, resolveWidgetCatalogEntry, type CustomWidgetDef, type PageWidgetItem, type PageWidgetScope } from '../utils/pageWidgetsCatalog';
 import { previewOrigin } from '../utils/appearanceLiveDocument';
 import type { PublicImageAsset, PublicPostCard, PublicWidgetContent, WidgetStudioPublicData, WidgetStudioPublicPreview } from '../utils/widgetStudioPublicPreview';
@@ -82,12 +83,12 @@ function PreviewFrameLayer({doc,height,centerSelected,onCenterSelect,onCenterDra
 function Heading({title,close}:{title:string;close?:boolean}){return <div className="wsp-heading"><i/><b>{title}</b>{close&&<X size={16}/>}</div>}
 function EmptyNote({status,text}:{status?:WidgetStudioPublicPreview['status'];text?:string}){return <p className="wsp-empty-note">{status==='loading'?'正在读取公开页面…':status==='unavailable'?'未取得公开内容 · 布局可继续调整':text||'暂无公开内容'}</p>}
 function Rows({rows,count=6}:{rows:[string,string][];count?:number}){return rows.length?<><div className="wsp-rows">{rows.slice(0,count).map(([s,v],i)=><div className="wsp-row" key={s+i}><span>{s}</span>{v&&<span>{v}</span>}</div>)}</div>{rows.length>count&&<div className="wsp-more"><ChevronDown size={12}/> 更多</div>}</>:<EmptyNote text="暂无公开条目"/>}
-function TagPreview({data,style='shirone',sort='shirone',count=6}:{data:WidgetStudioPublicData;style?:string;sort?:string;count?:number}){
+function TagPreview({data,title,style='shirone',sort='shirone',count=6}:{data:WidgetStudioPublicData;title?:string;style?:string;sort?:string;count?:number}){
  let tags=[...data.tags];
  if(sort==='alpha')tags.sort((a,b)=>{const x=/^[A-Za-z0-9]/.test(a),y=/^[A-Za-z0-9]/.test(b);return x!==y?(x?-1:1):a.localeCompare(b,'zh-Hans-CN',{sensitivity:'base',numeric:true})});
  if(sort==='shirone')tags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
  if(sort==='smart-pack')tags.sort((a,b)=>a.length-b.length);
- return <><Heading title="标签"/>{tags.length?<><div className={'wsp-tags wsp-tag-'+style}>{tags.slice(0,count).map(s=><span key={s}>{s}</span>)}</div>{tags.length>count&&<div className="wsp-more">查看全部标签 ›</div>}</>:<EmptyNote text="暂无公开标签"/>}</>;
+ return <><Heading title={title||'标签'}/>{tags.length?<><div className={'wsp-tags wsp-tag-'+style}>{tags.slice(0,count).map(s=><span key={s}>{s}</span>)}</div>{tags.length>count&&<div className="wsp-more">查看全部标签 ›</div>}</>:<EmptyNote text="暂无公开标签"/>}</>;
 }
 /** Offline SVG glyphs from the same packages used by the frontend.
  * Font Awesome 7 Free by Fonticons Inc. (CC BY 4.0), Material Symbols by Google (Apache 2.0),
@@ -152,7 +153,7 @@ function LiveCard({item,appearance,data,customWidgets=[]}:{item:PageWidgetItem;a
  if(id==='time-progress')return <><Heading title={title}/><Rows rows={[['今日已过','55%'],['本月已过','80%'],['今年已过','98%']]} count={4}/></>;
  if(id==='greeting-card')return <><Heading title={title}/><p className="wsp-note">✨ 午后好！随昼夜与节气自动切换问候语</p></>;
  if(id==='profile')return <ProfileSemantic sidebar={s} data={data}/>;
- if(id==='tags')return <TagPreview data={data} style={s.tagChipStyle} sort={s.tagSortMode} count={count}/>;
+ if(widgetType(id)==='tags')return <TagPreview title={item.customTitle} data={data} style={s.tagChipStyle} sort={s.tagSortMode} count={count}/>;
  if(id==='toc')return <Toc data={data} article={appearance.article}/>;
  if(id==='announcement')return <><Heading title="公告" close={s.announcementClosable}/>{data.announcement?<p className="wsp-note">{data.announcement}</p>:<EmptyNote text="暂未发布公告"/>}</>;
  if(id==='calendar')return <CalendarPreview data={data}/>;
@@ -162,7 +163,7 @@ function LiveCard({item,appearance,data,customWidgets=[]}:{item:PageWidgetItem;a
  return <GenericRealCard id={id} source={data.widgets[id]} data={data} customWidgets={customWidgets}/>;
 }
 export function WidgetPreview({item,scope,appearance,customWidgets=[],preview=EMPTY}:WidgetProps){
- const draft=(appearance||{}) as Draft,style=item.id==='profile'?draft.sidebar?.profileCardStyle??'shirone':item.id==='tags'?draft.sidebar?.tagChipStyle??'shirone':item.id==='toc'?draft.article?.tocStyle??'tree':undefined;
+ const draft=(appearance||{}) as Draft,style=item.id==='profile'?draft.sidebar?.profileCardStyle??'shirone':widgetType(item.id)==='tags'?draft.sidebar?.tagChipStyle??'shirone':item.id==='toc'?draft.article?.tocStyle??'tree':undefined;
  const source=preview.data?.widgets[item.id],context=preview.data?.widgetContext,native=preview.status!=='unavailable'&&source?.fragment&&context&&credentialless();
  // This fallback has its own intrinsic box and stays visible until the rendered
  // document has actually laid out this card, including on unsupported browsers.
@@ -186,7 +187,7 @@ export function WidgetPreview({item,scope,appearance,customWidgets=[],preview=EM
    '--wsp-wbg-opacity':String((bg.opacity??88)/100),
   } as CSSProperties;
  };
- return <div className="wsp-card" data-preview-widget={item.id} data-preview-scope={scope} data-preview-style={style} data-preview-count={item.collapseAfter} data-preview-status={preview.status} data-preview-render={native?'ssr':'fallback'} data-wbg-mode={!native&&item.cardBg&&item.cardBg.mode!=='default'?item.cardBg.mode:undefined} style={{...draftTextStyle(preview.data,draft),...(!native?fallbackCardBgStyle():{})}} aria-hidden="true">
+ return <div className="wsp-card" data-preview-widget={item.id} data-preview-scope={scope} data-preview-style={style} data-preview-count={item.collapseAfter} data-preview-status={preview.status} data-preview-render={native?'ssr':'fallback'} data-wbg-mode={!native&&item.cardBg&&item.cardBg.mode!=='default'?item.cardBg.mode:undefined} style={{...draftTextStyle(preview.data,draft),...(!native?fallbackCardBgStyle():{}),...(item.minHeight?{minHeight:item.minHeight}:{})}} aria-hidden="true">
   {native?<><div className="wsp-bound-fallback">{fallback}</div><div className="wsp-native-shell" data-shared-native-slot={item.id}/></>:fallback}
  </div>;
 }

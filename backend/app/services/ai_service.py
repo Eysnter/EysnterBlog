@@ -158,7 +158,7 @@ class GLMService(BaseAIService):
                 response.raise_for_status()
                 data = response.json()
 
-                logger.debug(f"GLM API响应: {data}")
+                logger.debug("GLM API response received")
 
                 choices = data.get("choices", [])
                 if not choices:
@@ -183,10 +183,10 @@ class GLMService(BaseAIService):
                     finish_reason=choice.get("finish_reason"),
                 )
         except httpx.HTTPError as e:
-            logger.error(f"GLM API调用失败: {e}")
+            logger.error(f"GLM API调用失败: {type(e).__name__}")
             raise Exception(f"GLM API调用失败: {str(e)}")
         except Exception as e:
-            logger.error(f"GLM服务异常: {e}")
+            logger.error(f"GLM服务异常: {type(e).__name__}")
             raise Exception(f"GLM服务异常: {str(e)}")
 
     async def chat_stream(self, request: AIChatRequest) -> AsyncGenerator[str, None]:
@@ -227,10 +227,10 @@ class GLMService(BaseAIService):
                             except json.JSONDecodeError:
                                 continue
         except httpx.HTTPError as e:
-            logger.error(f"GLM流式API调用失败: {e}")
+            logger.error(f"GLM流式API调用失败: {type(e).__name__}")
             raise Exception(f"GLM流式API调用失败: {str(e)}")
         except Exception as e:
-            logger.error(f"GLM流式服务异常: {e}")
+            logger.error(f"GLM流式服务异常: {type(e).__name__}")
             raise Exception(f"GLM流式服务异常: {str(e)}")
 
     async def text_completion(
@@ -346,10 +346,10 @@ class DeepSeekService(BaseAIService):
                     finish_reason=choice.get("finish_reason"),
                 )
         except httpx.HTTPError as e:
-            logger.error(f"DeepSeek API调用失败: {e}")
+            logger.error(f"DeepSeek API调用失败: {type(e).__name__}")
             raise Exception(f"DeepSeek API调用失败: {str(e)}")
         except Exception as e:
-            logger.error(f"DeepSeek服务异常: {e}")
+            logger.error(f"DeepSeek服务异常: {type(e).__name__}")
             raise Exception(f"DeepSeek服务异常: {str(e)}")
 
     async def chat_stream(self, request: AIChatRequest) -> AsyncGenerator[str, None]:
@@ -390,10 +390,10 @@ class DeepSeekService(BaseAIService):
                             except json.JSONDecodeError:
                                 continue
         except httpx.HTTPError as e:
-            logger.error(f"DeepSeek流式API调用失败: {e}")
+            logger.error(f"DeepSeek流式API调用失败: {type(e).__name__}")
             raise Exception(f"DeepSeek流式API调用失败: {str(e)}")
         except Exception as e:
-            logger.error(f"DeepSeek流式服务异常: {e}")
+            logger.error(f"DeepSeek流式服务异常: {type(e).__name__}")
             raise Exception(f"DeepSeek流式服务异常: {str(e)}")
 
     async def text_completion(
@@ -508,3 +508,4 @@ class AIServiceFactory:
 
 # 创建全局AI服务实例
 ai_service = AIServiceFactory.get_service()
+

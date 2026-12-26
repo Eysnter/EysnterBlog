@@ -1,0 +1,11 @@
+/* A requested minimum stretches only a card's own visible shell; no width,
+   global spacing, font, fixed height or overflow policy is changed. */
+[data-widget-min-height="true"] {
+ min-height:var(--widget-min-height);
+}
+[data-widget-min-height="true"] > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
+[data-widget-min-height="true"] > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
+[data-widget-min-height="true"] > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base) {
+ min-height:var(--widget-min-height);
+ box-sizing:border-box;
+}

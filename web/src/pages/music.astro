@@ -6,6 +6,8 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 import WitchIcon from "@components/witch/WitchIcon.astro";
 import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
+import ChatPublicSharePicker from "@components/chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl,chatTrackItemId} from "@components/chat/chat-share";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandMusicView } from "@components/island-journal/IslandMusicView";
@@ -26,10 +28,10 @@ const [itemsRaw, liveProfile] = await Promise.all([
 	section("music").catch(() => []),
 	requestProfile(Astro.request),
 ]);
-const items = itemsRaw || [];
+const items = islandMusicLibrary(itemsRaw || [],design);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
-const islandItems = siteTheme === "island-journal" ? islandMusicLibrary(items,design) : [];
+const islandItems = siteTheme === "island-journal" ? items : [];
 const musicWidgets = resolvePageWidgets(appearance, "music");
 const gridMod = wc3GridModifier(musicWidgets);
 const hasPlayerWidget = [...musicWidgets.left, ...musicWidgets.right].some((w) => w.id === "music-player");
@@ -74,7 +76,7 @@ const recentFive = allTracks.slice(0, 5);
 		<IslandMusicView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "music"), "music")}
 			client:load
 			title={title}
-			designPreview={design}
+			designPreview={design} shareEnabled={!activeAppearancePreview()}
 			playlists={islandItems.map((lib, li) => ({
 				id: String(lib.id ?? li),
 				centerCardInstance: design ? undefined : cardInstanceId("music-playlist-card", lib.id),
@@ -242,6 +244,7 @@ const recentFive = allTracks.slice(0, 5);
 					</div>
 				</div>
 				<div class="wm-pills">
+                        {!activeAppearancePreview()&&<ChatPublicSharePicker client:load page={{kind:"music",title,url:"/music/"}} items={items.flatMap(lib=>(lib.tracks||[]).map(track=>({kind:"music",title:track.title,description:track.artist,url:chatItemUrl("music",chatTrackItemId(lib.id,track.id))})))} />}
 					<span class="wm-pill"><WitchIcon name="mdi:playlist-music" class="w-3.5 h-3.5" /> {items.length} 个歌单</span>
 					<span class="wm-pill"><WitchIcon name="mdi:music-note" class="w-3.5 h-3.5" /> {totalTracks} 首歌曲</span>
 					<span class="wm-pill"><WitchIcon name="mdi:play-outline" class="w-3.5 h-3.5" /> {totalPlays} 次播放</span>
@@ -263,7 +266,7 @@ const recentFive = allTracks.slice(0, 5);
 								<p class="wm-sec-desc">点击歌单封面切换下方曲目列表</p>
 							</div>
 						</div>
-						<div class="wm-pl-grid">
+						<div class:list={["wm-pl-grid",{"wm-pl-grid--sparse":items.length<=3}]}>
 							{items.map((lib, idx) => (
 								<button
 									type="button"
@@ -311,7 +314,7 @@ const recentFive = allTracks.slice(0, 5);
 									{(lib.tracks || []).map((track, tIdx) => (
 										<div
 											class={`wm-track-row ${plIdx === 0 && tIdx === 0 ? "is-selected" : ""}`}
-											data-wm-track
+											id={chatItemAnchor("music",chatTrackItemId(lib.id,track.id))||undefined} data-wm-track
 											data-src={track.src || ""}
 											data-title={track.title}
 											data-artist={track.artist || "未知歌手"}
@@ -527,6 +530,10 @@ const recentFive = allTracks.slice(0, 5);
 		background: color-mix(in srgb, var(--primary) 6%, transparent); cursor: pointer;
 	}
 	.wm-pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.85rem; }
+	.wm-pl-grid--sparse {grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));}
+	.wm-pl-grid--sparse .wm-pl-card {flex-direction:row;align-items:center;gap:.65rem;min-width:0;}
+	.wm-pl-grid--sparse .wm-pl-cover-box {width:4.5rem;flex:none;margin-bottom:0;}
+	.wm-pl-grid--sparse .wm-pl-name {white-space:normal;overflow-wrap:anywhere;}
 	.wm-pl-card {
 		display: flex; flex-direction: column; text-align: left; padding: 0.45rem;
 		border-radius: 0.9rem; border: 2px solid transparent;

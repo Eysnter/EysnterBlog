@@ -19,7 +19,7 @@
 
 ## 这个网站是怎么做出来的？
 
-Eysnter Blog 使用 Astro、Svelte、React、FastAPI 和 MySQL 构建。前台提供现代清新的 Shirone 风格和温暖可爱的海岛手账风格，后台有独立的文章编辑器和页面组件工作台。
+Eysnter Blog 使用 Astro、Svelte、React、FastAPI 和 MySQL 构建。前台提供现代通透的清新风和温暖可爱的海岛手账风格，后台有独立的文章编辑器和页面组件工作台。
 
 它还在持续完善中。很多地方都是一边学、一边尝试、一边改出来的，难免有不够好的地方。如果你发现问题，欢迎告诉我。
 
@@ -27,7 +27,7 @@ Eysnter Blog 使用 Astro、Svelte、React、FastAPI 和 MySQL 构建。前台�
 
 ## 感谢
 
-博客在 Shirone 及其上游 Fuwari 的基础上持续改造，海岛风格也受到了 Animal Island UI 等开源项目的启发。感谢每一位分享代码、设计与创意的开发者。相关许可证和第三方素材说明保留在项目中。
+感谢开源社区的开发者们。项目吸收了优秀的开源技术和设计成果，并持续完善自己的功能与体验。相关来源与许可证集中记录在 [第三方依赖与素材说明](https://github.com/Eysnter/EysnterBlog/blob/phase1/THIRD_PARTY_NOTICES.md)。
 
 ---
 

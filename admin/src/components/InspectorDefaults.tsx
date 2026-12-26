@@ -1,10 +1,11 @@
 import { createContext, useContext, type Dispatch, type SetStateAction, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { AppearanceSettings } from '../pages/Appearance';
-import { WIDGET_CATALOG_MAP, DEFAULT_PAGE_WIDGETS, DEFAULT_ISLAND_PAGE_WIDGETS, type PageWidgetScope, type PageWidgetId } from '../utils/pageWidgetsCatalog';
+import { resolveWidgetCatalogEntry, DEFAULT_PAGE_WIDGETS, DEFAULT_ISLAND_PAGE_WIDGETS, type PageWidgetScope, type PageWidgetId } from '../utils/pageWidgetsCatalog';
 import { equalAppearanceValue as equal } from '../utils/useAppearanceHistory';
 import './InspectorDefaults.css';
 import './InspectorFields.css';
+import SwitchRow from '../pages/appearance/SwitchRow';
 
 type Confirm=(options:{title:string;message:string;confirmText:string;cancelText?:string})=>Promise<boolean>;
 type State={factory:AppearanceSettings;current:AppearanceSettings;saved:AppearanceSettings;setSettings:Dispatch<SetStateAction<AppearanceSettings>>;confirm?:Confirm};
@@ -31,10 +32,10 @@ const findFactoryWidget=(scope:PageWidgetScope,id:PageWidgetId,theme:WidgetTheme
  const data=widgetFactory(theme)[scope];return [...data.left,...data.right].find(w=>w.id===id);
 };
 export function defaultWidgetCount(scope:PageWidgetScope,id:PageWidgetId,theme:WidgetTheme='shirone'){
- return findFactoryWidget(scope,id,theme)?.collapseAfter??WIDGET_CATALOG_MAP[id].defaultCollapseAfter;
+ return findFactoryWidget(scope,id,theme)?.collapseAfter??resolveWidgetCatalogEntry(id).defaultCollapseAfter;
 }
 export function resetWidgetCount(s:AppearanceSettings,scope:PageWidgetScope,id:PageWidgetId,theme:WidgetTheme='shirone'):AppearanceSettings{
- const count=defaultWidgetCount(scope,id,theme),key=widgetConfigKey(theme),config=s[key],page=config?.[scope];if(count===undefined||!page||!WIDGET_CATALOG_MAP[id].collapsible)return s;
+ const count=defaultWidgetCount(scope,id,theme),key=widgetConfigKey(theme),config=s[key],page=config?.[scope];if(count===undefined||!page||!resolveWidgetCatalogEntry(id).collapsible)return s;
  const col=page.left.some(w=>w.id===id)?'left':page.right.some(w=>w.id===id)?'right':null;
  if(!col)return s;const item=page[col].find(w=>w.id===id);if(!item||item.collapseAfter===count)return s;
  return {...s,[key]:{...config,[scope]:{...page,[col]:page[col].map(w=>w.id===id?{...w,collapseAfter:count}:w)}}};
@@ -73,9 +74,9 @@ export function WidgetCollapseDefault({scope,id,theme='shirone',current,onReset}
  return <DefaultRow label="本页默认展示项数" factory={factory} current={current??findWidget(ctx.current,scope,id,theme)?.collapseAfter??factory} saved={findWidget(ctx.saved,scope,id,theme)?.collapseAfter??factory} unit=" 项" onReset={onReset??(()=>ctx.setSettings(s=>resetWidgetCount(s,scope,id,theme)))}/>;
 }
 export function WidgetDefaultActions({scope,id,theme='shirone'}:{scope:PageWidgetScope;id:PageWidgetId;theme?:WidgetTheme}){
- const ctx=useInspectorDefaults();if(!ctx||(!themeWidgetDefaultPaths(id,theme).length&&!WIDGET_CATALOG_MAP[id].collapsible))return null;
- const next=resetWidgetDefaults(ctx.current,ctx.factory,scope,id,theme);const name=WIDGET_CATALOG_MAP[id].name;
- const message=theme==='island-journal'?'仅恢复此海岛组件的样式及本页展示数量，不改 Shirone、其它组件或位置。':'仅恢复此组件自身的配置；跨页共享样式将同步恢复，本页数量仅影响当前组件。'+(id==='tags'?'标签外观同时作用于文章卡片。':'')+'其它组件和位置不变。';
+ const ctx=useInspectorDefaults();if(!ctx||(!themeWidgetDefaultPaths(id,theme).length&&!resolveWidgetCatalogEntry(id).collapsible))return null;
+ const next=resetWidgetDefaults(ctx.current,ctx.factory,scope,id,theme);const name=resolveWidgetCatalogEntry(id).name;
+ const message=theme==='island-journal'?'仅恢复此海岛组件的样式及本页展示数量，不改 清新风、其它组件或位置。':'仅恢复此组件自身的配置；跨页共享样式将同步恢复，本页数量仅影响当前组件。'+(id==='tags'?'标签外观同时作用于文章卡片。':'')+'其它组件和位置不变。';
  return <button className="ws-action ws-component-reset" type="button" disabled={equal(next,ctx.current)} onClick={async()=>{const ok=ctx.confirm?await ctx.confirm({title:"恢复"+name+"默认值",message:message+'保存后生效。',confirmText:'恢复默认',cancelText:'取消'}):false;if(ok)ctx.setSettings(s=>resetWidgetDefaults(s,ctx.factory,scope,id,theme))}}><RotateCcw size={14}/>恢复此组件默认</button>
 }
 export function WidgetSlotDefault({scope,id,theme='shirone'}:{scope:PageWidgetScope;id:PageWidgetId;theme?:WidgetTheme}){
@@ -101,4 +102,9 @@ export function ArticleDefaultActions({target,theme='shirone'}:{target:'home'|'p
  const next=resetArticleDefaults(ctx.current,ctx.factory,target,theme);
  const scope=theme==='island-journal'?(target==='home'?'仅恢复海岛首页分页、列表布局、文章卡片样式和分类栏。其它主题与全站封面策略不变。':'仅恢复海岛文章正文最大宽度。其它主题与全局设置不变。'):target==='home'?'仅恢复文章列表的分页、列表/网格排列、封面位置及形状、分类徽标、卡片标题字号和元信息样式。全站封面显示策略、全局卡片样式、主题与其它页面保持不变。':'仅恢复文章正文宽度、入场动画及阅读增强的显示开关和数量。共享正文/代码字体与渲染、目录组件、版权名称和链接、其它页面保持不变。';
  return <button className="ws-action ws-component-reset ws-article-reset" type="button" disabled={equal(next,ctx.current)} onClick={async()=>{const ok=ctx.confirm?await ctx.confirm({title:'恢复'+title,message:scope+' 本次只改草稿，保存后生效。',confirmText:'恢复默认',cancelText:'取消'}):false;if(ok)ctx.setSettings(s=>resetArticleDefaults(s,ctx.factory,target,theme))}}><RotateCcw size={14}/>恢复{title}</button>
+}
+
+/** One consistent inspector switch, with the canonical default/readout beside its label. */
+export function InspectorSwitchField({path,label,checked,onChange}:{path:string;label:string;checked:boolean;onChange:(checked:boolean)=>void}){
+ return <div className="ws-inspector-switch-field"><SwitchRow title={label} checked={checked} onChange={onChange} detail={<InspectorDefault path={path} label={label}/>}/></div>;
 }

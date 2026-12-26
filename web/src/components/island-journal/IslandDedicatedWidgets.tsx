@@ -2,11 +2,12 @@ import { translateIsland, type IslandLanguage } from "./island-locale";
 import React, { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Card, CountUp, NoData, Progress, Tag, type TagColor } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { IslandSidebarStats } from "./IslandSidebarStats";
 import { IslandMusicDedicatedWidget } from "./IslandMusicWidgets";
 import { FriendOverview, FriendHealth, FriendRecentLetters } from "./IslandFriendWidgets";
+import { CirclePulse, CircleActiveBloggers } from "./IslandCircleWidgets";
 import {
 	DeltaBadge,
-	ISLAND_COOL_PALETTE,
 	ISLAND_PALETTE,
 	ISLAND_WARM_PALETTE,
 	IslandActivityHeatmap,
@@ -108,7 +109,7 @@ const FriendSiteCardWidget: React.FC<{ data: IslandSidebarData; title?: string }
 	return (
 		<div className="ij-tape-wrap">
 			<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
-			<Card pattern="app-yellow" className="ij-widget-card ij-has-sticker">
+			<Card pattern="app-yellow" className="ij-widget-card ij-has-sticker ij-sidebar-site-card">
 				<img className="ij-corner-sticker" src="/images/island-stickers/friends-buddies.webp" alt="" loading="lazy" aria-hidden="true" />
 				<div className="ij-widget-head">
 					<span className="ij-widget-head-title">
@@ -243,48 +244,7 @@ export function renderIslandDedicatedWidget(
 			);
 
 		/* ================= 2. 朋友圈 4 卡 ================= */
-		case "circle-stats": {
-			const bars = circle?.dailyCounts || [];
-			return (
-				<Card key={id} pattern="app-teal" className="ij-widget-card ij-has-sticker">
-					<img className="ij-corner-sticker" src="/images/island-stickers/voyage-balloon.webp" alt="" loading="lazy" aria-hidden="true" />
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="rss" size={18} />
-							<span>{title || "友圈脉搏统计"}</span>
-						</span>
-						<Tag size="small" variant="soft" color="app-green">
-							近 7 日 +{circle?.recentWeekArticles ?? 0}
-						</Tag>
-					</div>
-					<div className="ij-strip-trio" style={{ marginBottom: 8 }}>
-						<div className="ij-strip-trio__item">
-							<strong>{circle?.totalArticles ?? 0}</strong>
-							<span>收录文章</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{circle?.subscribedFriends ?? 0}</strong>
-							<span>活跃源</span>
-						</div>
-						<div className="ij-strip-trio__item">
-							<strong>{circle?.totalFriends ?? 0}</strong>
-							<span>友链数</span>
-						</div>
-					</div>
-					{bars.length > 0 && (
-						<IslandChartBox
-							type="column"
-							compact
-							isPreview={isPreview}
-							height={180}
-							legend={false}
-							categories={bars.map((b) => b.label)}
-							series={[{ name: "友圈更新", data: bars.map((b) => b.count), color: "#19c8b9" }]}
-						/>
-					)}
-				</Card>
-			);
-		}
+		case "circle-stats": return <CirclePulse key={id} circle={circle} title={title} preview={isPreview} tooltipMode={w.chartTooltipMode} />;
 
 		case "circle-sources":
 			return (
@@ -317,29 +277,14 @@ export function renderIslandDedicatedWidget(
 				</Card>
 			);
 
-		case "circle-rank":
-			return (
-				<Card key={id} pattern="app-yellow" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="trophy" size={18} />
-							<span>{title || "近期活跃博主"}</span>
-						</span>
-					</div>
-					<RankedBarList
-						rows={(circle?.sources || []).map((s) => ({ name: s.name, count: s.count, href: s.id!=null?"/circle/?source="+encodeURIComponent(String(s.id))+"#ij-circle-results":"/circle/" }))}
-						limit={w.collapseAfter || 5}
-						emptyText="暂无活跃排行"
-					/>
-				</Card>
-			);
+		case "circle-rank": return <CircleActiveBloggers key={id} circle={circle} title={title} limit={w.collapseAfter || 5} />;
 
 		case "circle-unsub":
 			return (
 				<Card key={id} type="dashed" className="ij-widget-card">
 					<div className="ij-widget-head">
 						<span className="ij-widget-head-title">
-							<IslandIcon name="rss" size={18} />
+							<IslandIcon name="rss-discovery" size={18} />
 							<span>{title || "待探测 RSS 友链"}</span>
 						</span>
 					</div>
@@ -780,7 +725,7 @@ export function renderIslandDedicatedWidget(
 			);
 
 		case "dash-sources": {
-			const rows = (analytics?.sources || []).filter((r) => r.count > 0).slice(0, w.collapseAfter || 5);
+			const rows = (analytics?.sources || []).filter((r) => r.count > 0);
 			return (
 				<Card key={id} pattern="app-teal" className="ij-widget-card">
 					<div className="ij-widget-head">
@@ -792,22 +737,14 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无来源记录" sticker="/images/island-stickers/voyage-balloon.webp" />
 					) : (
-						<IslandPolarChart
-							variant="pie"
-							rows={rows}
-							palette={ISLAND_COOL_PALETTE}
-							centerTitle="流量来源"
-							unit="次"
-							showFlowBar
-							isPreview={isPreview}
-						/>
+						<IslandSidebarStats kind="sources" rows={rows} limit={w.collapseAfter || 5} isPreview={isPreview} />
 					)}
 				</Card>
 			);
 		}
 
 		case "dash-devices": {
-			const rows = (analytics?.devices || []).filter((r) => r.count > 0).slice(0, w.collapseAfter || 5);
+			const rows = (analytics?.devices || []).filter((r) => r.count > 0);
 			return (
 				<Card key={id} pattern="app-yellow" className="ij-widget-card">
 					<div className="ij-widget-head">
@@ -819,21 +756,14 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无设备记录" sticker="/images/island-stickers/skills-coding.webp" />
 					) : (
-						<IslandPolarChart
-							variant="ring"
-							rows={rows}
-							palette={ISLAND_PALETTE}
-							centerTitle="总访问"
-							unit="次"
-							isPreview={isPreview}
-						/>
+						<IslandSidebarStats kind="devices" rows={rows} limit={w.collapseAfter || 5} isPreview={isPreview} />
 					)}
 				</Card>
 			);
 		}
 
 		case "dash-browsers": {
-			const rows = (analytics?.browsers || []).filter((r) => r.count > 0).slice(0, w.collapseAfter || 5);
+			const rows = (analytics?.browsers || []).filter((r) => r.count > 0);
 			return (
 				<Card key={id} pattern="app-blue" className="ij-widget-card">
 					<div className="ij-widget-head">
@@ -845,14 +775,7 @@ export function renderIslandDedicatedWidget(
 					{rows.length === 0 ? (
 						<IslandQuietEmpty title="暂无浏览器记录" sticker="/images/island-stickers/writing-book.webp" />
 					) : (
-						<IslandPolarChart
-							variant="rose"
-							rows={rows}
-							palette={ISLAND_WARM_PALETTE}
-							centerTitle="浏览器"
-							unit="次"
-							isPreview={isPreview}
-						/>
+						<IslandSidebarStats kind="browsers" rows={rows} limit={w.collapseAfter || 5} isPreview={isPreview} />
 					)}
 				</Card>
 			);
@@ -887,6 +810,7 @@ export function renderIslandDedicatedWidget(
 						</span>
 					</div>
 					<IslandRhythmHeatmap
+						weeks={w.collapseAfter}
 						timestamps={analytics?.contentActivity || []}
 						articleCount={data.stats.posts}
 						diaryCount={analytics?.diaryCount ?? data.latestMoments.length}

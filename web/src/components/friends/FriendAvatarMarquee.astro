@@ -12,12 +12,12 @@ interface Props {
 }
 
 const { friends = [] } = Astro.props;
-const minRepeat = friends.length > 0 ? Math.max(2, Math.ceil(12 / friends.length)) : 0;
-const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
+const singleTrack = [...new Map(friends.map(friend=>[friend.siteurl,friend])).values()];
+const staticTrack=singleTrack.length<=8;
 ---
 
 {friends.length > 0 && (
-	<div class="fam-shell" aria-label="友链头像墙">
+	<div class:list={["fam-shell",{"fam-static":staticTrack}]} aria-label="友链头像墙">
 		<div class="fam-fade fam-fade-left" aria-hidden="true"></div>
 		<div class="fam-fade fam-fade-right" aria-hidden="true"></div>
 		<div class="fam-track" style={`--fam-duration: ${Math.max(22, singleTrack.length * 2.8)}s;`}>
@@ -27,10 +27,11 @@ const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
 						href={item.siteurl}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="fam-avatar-link"
+						class="fam-avatar-link" data-friend-click={String(item.id)}
 						title={`${item.title}${item.desc ? ` — ${item.desc}` : ""}`}
 					>
-						{item.imgurl ? (
+						<span class="fam-avatar-fallback" aria-hidden="true">{item.title.slice(0, 1)}</span>
+						{item.imgurl && (
 							<img
 								src={item.imgurl}
 								alt={item.title}
@@ -38,24 +39,23 @@ const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
 								loading="lazy"
 								referrerpolicy="no-referrer"
 							/>
-						) : (
-							<span class="fam-avatar-fallback">{item.title.slice(0, 1)}</span>
 						)}
 						<span class="fam-tooltip">{item.title}</span>
 					</a>
 				))}
 			</div>
-			<div class="fam-group" aria-hidden="true">
+			{!staticTrack && <div class="fam-group" aria-hidden="true">
 				{singleTrack.map((item) => (
 					<a
 						href={item.siteurl}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="fam-avatar-link"
+						class="fam-avatar-link" data-friend-click={String(item.id)}
 						tabindex="-1"
 						title={item.title}
 					>
-						{item.imgurl ? (
+						<span class="fam-avatar-fallback" aria-hidden="true">{item.title.slice(0, 1)}</span>
+						{item.imgurl && (
 							<img
 								src={item.imgurl}
 								alt=""
@@ -63,13 +63,11 @@ const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
 								loading="lazy"
 								referrerpolicy="no-referrer"
 							/>
-						) : (
-							<span class="fam-avatar-fallback">{item.title.slice(0, 1)}</span>
 						)}
 						<span class="fam-tooltip">{item.title}</span>
 					</a>
 				))}
-			</div>
+			</div>}
 		</div>
 	</div>
 )}
@@ -147,6 +145,12 @@ const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
 		font-weight: 800;
 		font-size: 1rem;
 	}
+	.fam-avatar-link > .fam-avatar-img {position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);}
+	.fam-avatar-img[hidden] {display:none;}
+	.fam-static .fam-track {animation:none;width:100%;justify-content:center;}
+	.fam-static .fam-group {flex-wrap:wrap;justify-content:center;padding:0 .65rem;gap:.65rem;}
+	.fam-static .fam-fade {display:none;}
+	.fam-shell:focus-within .fam-track {animation-play-state:paused;}
 	.fam-tooltip {
 		position: absolute;
 		bottom: calc(100% + 6px);
@@ -177,3 +181,12 @@ const singleTrack = Array.from({ length: minRepeat }, () => friends).flat();
 		}
 	}
 </style>
+
+<script>
+ function restoreFailedAvatars(){
+   document.querySelectorAll<HTMLImageElement>(".fam-avatar-img").forEach(img=>{if(img.complete&&!img.naturalWidth)img.hidden=true;});
+ }
+ document.addEventListener("error",e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.classList.contains("fam-avatar-img"))img.hidden=true;},true);
+ document.addEventListener("load",e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.classList.contains("fam-avatar-img"))img.hidden=false;},true);
+ restoreFailedAvatars();document.addEventListener("swup:page:view",restoreFailedAvatars);
+</script>

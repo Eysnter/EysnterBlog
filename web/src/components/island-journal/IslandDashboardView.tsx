@@ -1,7 +1,8 @@
+import { widgetType } from "@utils/island-center-layout";
 import React from "react";
 import { Button, Card, CountUp, NoData, Tag, Title, type ChartSeries } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
-import {IslandCenterAnalytics} from "./IslandCenterAnalytics";
+import {IslandCenterAnalytics, IslandCenterTags, type CenterTag} from "./IslandCenterAnalytics";
 import {resolveIslandCenterItems,type IslandCenterItem} from "@utils/island-center-layout";
 import {
 	DeltaBadge,
@@ -32,7 +33,7 @@ interface IslandDashboardViewProps {
 	albumCount: number;
 	photoCount: number;
 	categories: { name: string; count: number }[];
-	tags: { name: string; count: number }[];
+	tags: CenterTag[];
 	sections?: DashboardSectionPref[];
 	centerItems?: readonly IslandCenterItem[];
 	sideWidgetIds?: string[];
@@ -82,6 +83,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	photoCount,
 	sections = DEFAULT_SECTIONS,
 	centerItems,
+	tags,
 	sideWidgetIds = [],
 	contentActivity = [],
 	designPreview = false,
@@ -494,13 +496,11 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 								<IslandIcon name="compass" size={24} />
 								<span>{siteName} · 海岛观测站</span>
 							</h1>
-							<p className="ij-welcome-sub">
-								公开匿名访问趋势、创作热力与地域分布，融合手账卡片与 animal-island-ui 交互图表呈现。
-							</p>
+							<p className="ij-welcome-sub">查看访客趋势、热门文章与访问来源。仅展示汇总数据。</p>
 							<div className="ij-dash-hero-badges">
 								<Tag size="small" variant="soft" color="app-teal">公开只读</Tag>
 								<Tag size="small" variant="soft" color="app-green">北京时间汇总</Tag>
-								{report && report.online !== null && (
+								{state.kind === "ready" && report && report.online !== null && (
 									<Tag size="small" variant="solid" color="app-green">
 										实时在线 {report.online} 人
 									</Tag>
@@ -591,7 +591,8 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	const order=centerItems??resolveIslandCenterItems({left:[],right:[]},"dashboard",sections);
 	const moduleSection:Record<string,DashboardSectionPref["id"]>={"center-dashboard-metrics":"metrics","center-dashboard-trend":"trend","center-dashboard-donuts":"donuts","center-dashboard-map":"map"};
 	return <IslandChartModeProvider value={chartTooltipMode}><div className="ij-dash-root">{order.map(item=>{
-		if(item.id==="dash-activity"||item.id==="dash-rhythm")return <IslandCenterAnalytics key={item.id} item={item} data={{state,days,contentActivity:rhythmTimestamps,articleCount,diaryCount}}/>;
+		if(widgetType(item.id)==="tags")return <IslandCenterTags key={item.id} item={item} tags={tags}/>;
+		if(item.id==="dash-activity"||widgetType(item.id)==="dash-rhythm")return <IslandCenterAnalytics key={item.id} item={item} data={{state,days,contentActivity:rhythmTimestamps,articleCount,diaryCount}}/>;
 		const content=item.id==="center-dashboard-hero"?hero:item.id==="center-dashboard-popular"?popular:item.id==="center-dashboard-footer"?<>{empty}{footer}</>:moduleSection[item.id]?renderSection(moduleSection[item.id]):null;
 		return <div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{content}</div>;
 	})}{!order.some(x=>x.id==="center-dashboard-footer")&&empty}</div></IslandChartModeProvider>;

@@ -138,7 +138,7 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
   },[ready,loading]);
   const [split,setSplit]=useState(42),[resizing,setResizing]=useState(false),[narrow,setNarrow]=useState(()=>isPhoneWorkbench());
   const [device,setDevice]=useState<'desktop'|'tablet'|'mobile'>(()=>isPhoneWorkbench()?'mobile':'desktop');
-  const [previewTheme,setPreviewTheme]=useState<'auto'|'light'|'dark'>('auto');
+  const [previewTheme,setPreviewTheme]=useState<'admin'|'auto'|'light'|'dark'>('admin');
   const [zoom,setZoom]=useState<'fit'|'device'|'1'>('fit');
   const deviceWidth={desktop:1440,tablet:820,mobile:390}[device];
   const maxPreviewWidth=Math.max(220,Math.min(deviceWidth,Math.floor(surfaceWidth)));
@@ -207,7 +207,6 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
     if(immersiveFallback){setImmersiveFallback(false);return}
     if(document.fullscreenElement===workbench.current){await document.exitFullscreen();return}
     closeSettings();
-    if(window.innerWidth>760)setViewMode('split');
     try{if(!workbench.current?.requestFullscreen)throw Error('unsupported');await workbench.current.requestFullscreen()}
     catch{setImmersiveFallback(true)}
   }
@@ -904,11 +903,11 @@ function ArticleEditor({ id,userId }: { id?: string;userId:number }) {
                       <header className="aw-pane-header aw-preview-toolbar"><span><strong>博客实时预览</strong><small>仅本机草稿</small></span>
                         <div className="aw-preview-controls">
                           <select aria-label="预览设备" value={device} onChange={e=>setDevice(e.target.value as typeof device)}><option value="desktop">桌面</option><option value="tablet">平板</option><option value="mobile">手机</option></select>
-                          <select aria-label="预览明暗" value={previewTheme} onChange={e=>setPreviewTheme(e.target.value as typeof previewTheme)}><option value="auto">跟随博客</option><option value="light">浅色</option><option value="dark">深色</option></select>
+                          <select aria-label="预览明暗" value={previewTheme} onChange={e=>setPreviewTheme(e.target.value as typeof previewTheme)}><option value="admin">跟随后台</option><option value="auto">跟随博客</option><option value="light">博客浅色</option><option value="dark">博客深色</option></select>
                           <select aria-label="预览缩放" value={zoom} onChange={e=>setZoom(e.target.value as typeof zoom)}><option value="fit">自动适配</option><option value="device">跟随分辨率</option><option value="1">原寸 100%</option></select>
                         </div>
                       </header>
-                      <div className="aw-preview-surface" ref={previewSurface}><ArticleStudioPreview title={formData.title} body={formData.content} description={formData.description} category={formData.category} tags={formData.tags.split(/[,，]/).map(t=>t.trim()).filter(Boolean)} date={formData.published} cover={formData.showCover?formData.image:undefined} device={device} theme={previewTheme==='auto'?undefined:previewTheme} zoom={zoom} previewWidth={effectiveMode==='preview'?effectivePreviewWidth:0} approvedImageOrigins={approvedOrigins} active={effectiveMode!=='edit'} syncEnabled={syncActive} syncTarget={syncTarget} onSyncLocation={followPreview} tocOpen={outline} onTocOpenChange={open=>{if(effectiveMode!=='edit')setOutline(open)}} onTocNavigate={line=>followPreview(line,true)} onSaveShortcut={()=>{if(effectiveMode!=='edit')void handleSubmit({preventDefault(){}})}} onEscapeShortcut={()=>{if(!fullscreen||document.querySelector('dialog[open]'))return;if(immersiveFallback)setImmersiveFallback(false);else if(document.fullscreenElement===workbench.current)void document.exitFullscreen().catch(()=>{})}}/></div>
+                      <div className="aw-preview-surface" ref={previewSurface}><ArticleStudioPreview title={formData.title} body={formData.content} description={formData.description} category={formData.category} tags={formData.tags.split(/[,，]/).map(t=>t.trim()).filter(Boolean)} date={formData.published} cover={formData.showCover?formData.image:undefined} device={device} followAdminTheme={previewTheme==='admin'} theme={previewTheme==='auto'||previewTheme==='admin'?undefined:previewTheme} zoom={zoom} previewWidth={effectiveMode==='preview'?effectivePreviewWidth:0} approvedImageOrigins={approvedOrigins} active={effectiveMode!=='edit'} syncEnabled={syncActive} syncTarget={syncTarget} onSyncLocation={followPreview} tocOpen={outline} onTocOpenChange={open=>{if(effectiveMode!=='edit')setOutline(open)}} onTocNavigate={line=>followPreview(line,true)} onSaveShortcut={()=>{if(effectiveMode!=='edit')void handleSubmit({preventDefault(){}})}} onEscapeShortcut={()=>{if(!fullscreen||document.querySelector('dialog[open]'))return;if(immersiveFallback)setImmersiveFallback(false);else if(document.fullscreenElement===workbench.current)void document.exitFullscreen().catch(()=>{})}}/></div>
                       <footer className="aw-pane-footer aw-preview-footer">
                         {effectiveMode==='preview'&&<div className="aw-preview-width"><label htmlFor="aw-preview-width">预览宽度</label><input id="aw-preview-width" type="range" aria-label="预览宽度" min={minPreviewWidth} max={maxPreviewWidth} step={1} value={effectivePreviewWidth||maxPreviewWidth} onChange={e=>setPreviewWidth(Number(e.target.value))}/><output htmlFor="aw-preview-width" aria-live="off">{effectivePreviewWidth?effectivePreviewWidth+' px':'自动 · '+maxPreviewWidth+' px'}</output><button type="button" className="aw-icon-button aw-width-reset" title="恢复自动宽度" aria-label="恢复自动宽度" disabled={!previewWidth} onClick={()=>setPreviewWidth(0)}><RotateCcw size={13}/></button></div>}
                         <div className="aw-preview-footer-status"><span role="status"><span className="aw-preview-dot"/>{imageNotice||'本地实时预览'}</span><button type="button" className="aw-icon-button aw-image-policy" aria-pressed={approvedOrigins.length>0} title="本站图床默认显示；外站图像仅本次确认后加载，不发送草稿正文。" onClick={toggleExternalImages}>{approvedOrigins.length?'关闭外站图片':'加载外站图片'}</button></div>

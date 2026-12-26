@@ -83,7 +83,9 @@ export function localDemoDashboard(days:DashboardDays):DashboardState{
 }
 const requestCache=new WeakMap<Request,Map<string,Promise<DashboardState>>>();
 export function readPublicDashboard(days:DashboardDays,request?:Request,options?:{useLocalDemo?:boolean}):Promise<DashboardState>{
- const useLocalDemo=options?.useLocalDemo===true;
+ const host=request?new URL(request.url).hostname:"";
+ const local=(!process.env.BLOG_PUBLIC_ORIGIN)&&["localhost","127.0.0.1","[::1]"].includes(host);
+ const useLocalDemo=options?.useLocalDemo===true&&Boolean(activeAppearancePreview()||local);
  if(!request)return fetchDashboard(days,useLocalDemo);
  let cache=requestCache.get(request);if(!cache){cache=new Map();requestCache.set(request,cache)}
  const key=`${days}:${useLocalDemo?1:0}`;

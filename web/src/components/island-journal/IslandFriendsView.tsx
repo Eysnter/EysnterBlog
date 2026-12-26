@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Avatar, Button, Card, Divider, Input, Modal, NoData, Notification, Tag, Title, type CardProps, type TagColor } from "animal-island-ui";
+import { Avatar, Button, Card, Divider, Input, Modal, NoData, Notification, Tag, Title, type TagColor } from "animal-island-ui";
+import ChatPublicSharePicker from "../chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl,chatItemTarget,scrollToChatItem} from "../chat/chat-share";
 import { IslandIcon } from "./IslandIcon";
 import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
 import "./island-friend-widgets.css";
+import {friendBlocked,healthLabel,healthTitle,clickLabel,clickTitle} from "../friends/friend-presentation";
+import type {FriendHealthInfo} from "../../utils/sections";
+import "../friends/friend-card-details.css";
 
 export interface IslandFriendCardItem {
 	id: number;
@@ -15,6 +20,14 @@ export interface IslandFriendCardItem {
 	rss_url?: string | null;
 	rss_status?: string | null;
 	is_recommended?: boolean;
+    category?:string;
+    recommendation_tier?:"static"|"animated";
+    recommendation_reason?:string;
+    visibility_status?:"normal"|"temporarily_unavailable";
+    unavailable_since?:string|null;
+    health?:FriendHealthInfo|null;
+    visitor_clicks?:number;
+    owner_clicks?:number;
 	last_article_title?: string | null;
 	last_article_at?: string | null;
 }
@@ -33,30 +46,25 @@ interface IslandFriendsViewProps {
 	siteCard: IslandSiteCardPayload;
 	initialView?: string;
 	initialTag?: string;
-	centerItems?: readonly IslandCenterModuleItem[];
+	centerItems?: readonly IslandCenterModuleItem[]; shareEnabled?:boolean;
 }
 
-const PATTERNS: NonNullable<CardProps["pattern"]>[] = [
-	"default",
-	"app-teal",
-	"app-yellow",
-	"app-pink",
-	"app-green",
-	"app-blue",
-];
 const TAG_COLORS: TagColor[] = ["app-teal", "app-pink", "app-yellow", "app-green", "app-blue", "app-orange", "purple"];
 
 export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 	friends,
 	allTags,
 	siteCard,
-	initialView = "all", initialTag = "", centerItems,
+	initialView = "all", initialTag = "", centerItems, shareEnabled=false,
 }) => {
 	const [mounted, setMounted] = useState(false);
 	const [search, setSearch] = useState("");
 	const [activeTag, setActiveTag] = useState(allTags.includes(initialTag)?initialTag:"");
-	const [activeView,setActiveView]=useState(["recommended","rss","unsubscribed"].includes(initialView)?initialView:"all");
-	const [applyOpen, setApplyOpen] = useState(false);
+	const [activeView,setActiveView]=useState(["recommended","rss","unsubscribed","unavailable"].includes(initialView)?initialView:"all");
+    const [category,setCategory]=useState("");
+    const categories=Array.from(new Set(friends.map(f=>f.category||"friend")));
+	useEffect(()=>{if(!shareEnabled)return;const target=chatItemTarget("friend",location.hash);if(target)requestAnimationFrame(()=>scrollToChatItem(target))},[shareEnabled,friends]);
+ const [applyOpen, setApplyOpen] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
 	// Apply form state
@@ -81,6 +89,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 		const q = search.trim().toLowerCase();
 		return friends.filter((f) => {
 			if (activeTag && !f.tags.includes(activeTag)) return false;
+            if(category&&(f.category||"friend")!==category)return false;
+            if(activeView==="unavailable"&&!friendBlocked(f))return false;
 			const hasRss=f.rss_status==="ok"||Boolean(f.rss_url);
 			if(activeView==="recommended"&&!f.is_recommended)return false;
 			if(activeView==="rss"&&!hasRss)return false;
@@ -93,7 +103,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 				f.tags.some((t) => t.toLowerCase().includes(q))
 			);
 		});
-	}, [friends, activeTag, search, activeView]);
+	}, [friends, activeTag, search, activeView, category]);
 
 	const copySiteInfo = async (fmt: "text" | "yaml" | "json") => {
 		const content =
@@ -195,7 +205,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 							</p>
 						</div>
 						<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-							<a href="/circle/">
+							{shareEnabled&&<ChatPublicSharePicker page={{kind:"friend",title:"海岛友人账",url:"/friends/"}} items={friends.map(f=>({kind:"friend",title:f.name,url:chatItemUrl("friend",f.id)}))}/>}
+                            <a href="/circle/">
 								<Button type="default" size="small" icon={<IslandIcon name="circle" size={15} />}>
 									逛朋友圈
 								</Button>
@@ -227,7 +238,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 						</Button>
 					</div>
 				</div>
-				<div style={{ display: "grid", gap: 4, fontSize: 12.5, color: "var(--ij-ink-soft)" }}>
+				<div className="ij-friends-share-detail" style={{ display: "grid", gap: 4, fontSize: 12.5, color: "var(--ij-ink-soft)" }}>
 					<div><strong>名称：</strong>{siteCard.name} · <strong>地址：</strong>{siteCard.url}</div>
 					<div><strong>简介：</strong>{siteCard.desc}</div>
 					<div><strong>RSS：</strong>{siteCard.rss}</div>
@@ -246,8 +257,12 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 					/>
 				</div>
 				<div className="ij-source-filter-group">
-					{[["all","全部"],["recommended","推荐"],["rss","已订阅"],["unsubscribed","待订阅"]].map(([key,label])=><button className="ij-source-filter" key={key} type="button" aria-pressed={activeView===key} onClick={()=>setActiveView(key)}>{label}</button>)}
+					{[["all","全部"],["recommended","推荐"],["rss","已订阅"],["unsubscribed","待订阅"],["unavailable","暂时失联"]].map(([key,label])=><button className="ij-source-filter" key={key} type="button" aria-pressed={activeView===key} onClick={()=>setActiveView(key)}>{label}</button>)}
 				</div>
+                {categories.length>1&&<div className="ij-friend-category-list" aria-label="站点类别">
+                    <button type="button" aria-pressed={!category} onClick={()=>setCategory("")}>所有类别</button>
+                    {categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(category===c?"":c)}>{c==="friend"?"博客":c}</button>)}
+                </div>}
 				{allTags.length > 0 && (
 					<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
 						<Tag
@@ -283,60 +298,44 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 				</Card>
 			) : (
 				<div className="ij-post-grid">
-					{filtered.map((friend, idx) => (
-						<a
-							key={friend.id || friend.url}
-							href={friend.url}
-							target="_blank"
-							rel="noopener noreferrer"
-							style={{ display: "block" }}
-						>
-							<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card" data-center-card="friends-card" data-center-card-instance={friend.centerCardInstance}>
-								<div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-									<Avatar size={50} src={friend.avatar || undefined} alt={friend.name}>
-										{friend.name.slice(0, 1)}
-									</Avatar>
-									<div style={{ minWidth: 0, flex: 1 }}>
-										<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-											<strong style={{ fontSize: 15.5, color: "var(--ij-ink-strong)" }} className="ij-marker-link">
-												{friend.name}
-											</strong>
-											{friend.is_recommended && (
-												<Tag size="small" variant="solid" color="app-orange">
-													推荐
-												</Tag>
-											)}
-											{friend.rss_url && (
-												<Tag size="small" variant="soft" color="app-teal">
-													RSS
-												</Tag>
-											)}
-										</div>
-										<div style={{ fontSize: 11.5, color: "var(--ij-ink-soft)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-											{friend.url.replace(/^https?:\/\//, "")}
-										</div>
-									</div>
-								</div>
-
-								<p className="ij-post-excerpt" style={{ marginBottom: 10 }}>
-									{friend.description || "一位热爱记录与分享的独立博主。"}
-								</p>
-
-								<div className="ij-post-footer">
-									<div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-										{friend.tags.slice(0, 3).map((tag, ti) => (
-											<Tag key={tag} size="small" variant="outlined" color={TAG_COLORS[(idx + ti) % TAG_COLORS.length]}>
-												{tag}
-											</Tag>
-										))}
-									</div>
-									{friend.last_article_at && (
-										<span style={{ fontSize: 11.5 }}>最近更新 {friend.last_article_at.slice(0, 10)}</span>
-									)}
-								</div>
-							</Card>
-						</a>
-					))}
+					{filtered.map((friend)=>{
+                        const blocked=friendBlocked(friend);
+                        const isRecommended=Boolean(friend.is_recommended);
+                        const style=isRecommended&&friend.recommendation_tier==="animated"&&!blocked?" friend-card-animated":"";
+                        return <a id={chatItemAnchor("friend",friend.id)} key={friend.id||friend.url}
+                            href={blocked?undefined:friend.url}
+                            aria-disabled={blocked||undefined}
+                            aria-label={blocked?friend.name+"，暂时失联":undefined}
+                            data-friend-click={blocked?undefined:String(friend.id)}
+                            target="_blank" rel="noopener noreferrer" className="ij-friend-card-link">
+                            <Card pattern="default" hoverable={!blocked}
+                              className={"ij-post-card friend-detail-card ij-friend-entry"+(isRecommended?" friend-card-recommended":"")+style+(blocked?" friend-card-unavailable":"")}
+                              data-center-card="friends-card" data-center-card-instance={friend.centerCardInstance}>
+                                <div className="ij-friend-entry-inner">
+                                    <div className="ij-friend-entry-head">
+                                        <Avatar size={50} src={friend.avatar||undefined} alt={friend.name}>{friend.name.slice(0,1)}</Avatar>
+                                        <div className="ij-friend-entry-id">
+                                            <strong>{friend.name}</strong>
+                                            <small>{friend.url.replace(/^https?:\/\//,"")}</small>
+                                        </div>
+                                        <span className="friend-health-chip" data-health={friend.health?.status||"unknown"} title={healthTitle(friend.health)}>{healthLabel(friend.health)}</span>
+                                    </div>
+                                    <p className="ij-post-excerpt friend-card-excerpt">{friend.description||"一位热爱记录与分享的独立博主。"}</p>
+                                    <div className="ij-friend-entry-tags">{friend.tags.slice(0,3).map((tag)=><span key={tag}>{tag}</span>)}</div>
+                                    <div className="ij-friend-entry-footer">
+                                        <div>
+                                            {isRecommended&&<span className="friend-recommend-chip" title={friend.recommendation_reason||"推荐友链"}><IslandIcon name="star" size={13}/> 推荐友链</span>}
+                                            <span title={friend.last_article_at||undefined}>{friend.last_article_at?"更新 "+friend.last_article_at.slice(0,10):friend.rss_url?"已配置订阅":"RSS 暂无"}</span>
+                                        </div>
+                                        <span title={clickTitle(friend.visitor_clicks,friend.owner_clicks)} aria-label={clickTitle(friend.visitor_clicks,friend.owner_clicks)}>
+                                            <IslandIcon name="arrow-right" size={13}/> {clickLabel(friend.visitor_clicks,friend.owner_clicks)} 次
+                                        </span>
+                                    </div>
+                                </div>
+                                {blocked&&<div className="friend-card-offline-label"><strong>暂时失联</strong><small>{friend.unavailable_since?"始于 "+friend.unavailable_since.slice(0,10):"近期未连通"}</small></div>}
+                            </Card>
+                        </a>;
+                    })}
 				</div>
 			)}</>),
 		"center-friends-apply": (<><Divider type="dashed-brown" />

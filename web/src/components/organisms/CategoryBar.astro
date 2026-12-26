@@ -66,6 +66,7 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 			</Chip>
 
 			<!-- 分类区：横向滚动 -->
+			<button type="button" class="category-bar-arrow" data-category-scroll-prev hidden aria-label="上一组分类"><Icon icon="material-symbols:chevron-left-rounded" aria-hidden="true" /></button>
 			<div class="category-bar-list flex gap-2 overflow-x-auto hide-scrollbar flex-1 min-w-0">
 				{categories.map((cat) => (
 					<Chip
@@ -80,6 +81,7 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 					</Chip>
 				))}
 			</div>
+			<button type="button" class="category-bar-arrow" data-category-scroll-next hidden aria-label="下一组分类"><Icon icon="material-symbols:chevron-right-rounded" aria-hidden="true" /></button>
 		</div>
 	</Card>
 </nav>
@@ -87,6 +89,22 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 <style lang="stylus">
 	.category-bar-list
 		overscroll-behavior-x: contain
+
+	.category-bar-arrow
+		flex-shrink: 0
+		width: 28px
+		height: 32px
+		display: grid
+		place-items: center
+		color: var(--primary)
+		border-radius: 999px
+		background: var(--surface-container-low)
+		&[hidden]
+			display: none
+		&:disabled
+			opacity: .35
+		&:focus-visible
+			outline: 2px solid var(--primary)
 
 	.category-bar__count
 		font-size: 0.7rem
@@ -170,6 +188,19 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 		const list = bar?.querySelector<HTMLElement>(".category-bar-list");
 		if (!bar || !list || bar.dataset.wheelBound === "true") return;
 		bar.dataset.wheelBound = "true";
+		const prev=bar.querySelector<HTMLButtonElement>("[data-category-scroll-prev]");
+		const next=bar.querySelector<HTMLButtonElement>("[data-category-scroll-next]");
+		const updateArrows=()=>{
+			const hasOverflow=list.scrollWidth>list.clientWidth+2;
+			if(prev){prev.hidden=!hasOverflow;prev.disabled=list.scrollLeft<=2;}
+			if(next){next.hidden=!hasOverflow;next.disabled=list.scrollLeft+list.clientWidth>=list.scrollWidth-2;}
+		};
+		const move=(direction:number)=>list.scrollBy({left:direction*Math.max(100,list.clientWidth*.75),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+		prev?.addEventListener("click",()=>move(-1));
+		next?.addEventListener("click",()=>move(1));
+		list.addEventListener("scroll",updateArrows,{passive:true});
+		new ResizeObserver(updateArrows).observe(bar);
+		updateArrows();
 		bar.addEventListener(
 			"wheel",
 			(event: WheelEvent) => {
@@ -178,7 +209,7 @@ const softCategory = !isHome && !isArchive && postCategory ? postCategory : "";
 					Math.abs(event.deltaY) >= Math.abs(event.deltaX)
 						? event.deltaY
 						: event.deltaX;
-				if (delta === 0) return;
+				if (delta === 0 || (delta<0 && list.scrollLeft<=0) || (delta>0 && list.scrollLeft+list.clientWidth>=list.scrollWidth-1)) return;
 				event.preventDefault();
 				event.stopPropagation();
 				list.scrollLeft += delta;

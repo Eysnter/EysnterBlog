@@ -38,6 +38,10 @@ export function demoFriends(): RichFriendItem[] {
   category:i%2===0?"个人博客":"技术博客",rss_url:i<4?demoUrl(i)+"rss.xml":"",
   rss_status:i<4?"ok":"",is_recommended:i===0||i===1,is_mutual:i<3,
   last_article_at:i<4?"2026-01-20T09:00:00Z":null,created_at:"2026-01-01T08:00:00Z",
+  recommendation_tier:i===0?"animated":"static",recommendation_reason:i===0?"原创设计示例：把灵感写进日常。":i===1?"原创设计示例：精致的阅读体验。":"",
+  visibility_status:i===4?"temporarily_unavailable":"normal",unavailable_since:i===4?"2026-01-18T08:00:00Z":null,
+  health:i<3?{status:i===2?"slow":"online",latency_ms:[126,380,1260][i],checked_at:"2026-01-20T09:00:00Z"}:null,
+  visitor_clicks:12-i,owner_clicks:i===0?3:1,
  }));
 }
 export function demoCircle(): FriendCirclePayload {

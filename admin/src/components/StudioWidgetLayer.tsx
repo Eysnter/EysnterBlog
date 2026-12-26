@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { measuredWidgetDocument, type NativeWidgetContext, type WidgetStudioPublicData } from '../utils/widgetStudioPublicPreview';
+import { widgetType } from '../utils/islandCenterLayout';
 import { WIDGET_CATALOG_MAP, isCustomWidgetId, type PageWidgetId } from '../utils/pageWidgetsCatalog';
 import {mountWorkbenchFrame,usePreferTrustedWorkbenchFrame} from '../utils/opaqueFrameViewport';
 
@@ -15,7 +16,7 @@ const round=(n:number)=>Math.round(n*1000)/1000;
 const supported=()=>typeof HTMLIFrameElement!=='undefined'&&'credentialless' in HTMLIFrameElement.prototype;
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=MAX_DIMENSION;
 const px=(s:string)=>Number.parseFloat(s)||0;
-function catalogId(id:unknown):id is PageWidgetId { return typeof id==='string'&&(Object.hasOwn(WIDGET_CATALOG_MAP,id)||isCustomWidgetId(id)); }
+function catalogId(id:unknown):id is PageWidgetId { return typeof id==='string'&&(Object.hasOwn(WIDGET_CATALOG_MAP,widgetType(id))||isCustomWidgetId(id)); }
 function shells(grid:HTMLElement){
  const result=new Map<PageWidgetId,HTMLElement>();
  for(const node of grid.querySelectorAll<HTMLElement>(ROOT_SELECTOR)){
@@ -145,17 +146,40 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
   if(grid&&!paintedRef.current){clearMeasurements(grid);grid.dataset.studioLayerReady='false'}
   if(!active||!grid||!el||!bundle){layoutSender.current=null;return}
   const mount=mountWorkbenchFrame(el,{html:bundle.html,nonce:bundle.nonce,channel:bundle.channel,preferTrusted,fallback:'blob'});
-  let connected=false,seq=0,lastLayout='';
+  let connected=false,seq=0,lastLayout='',lastHover='';
   const allowed=new Set(visibleIds);
   function sendLayout(){
    if(!connected||!el!.contentWindow)return;
    const slots=latestGeometry.current.boxes.filter(box=>allowed.has(box.id)).map(({id,x,y,width})=>({id,x,y,width}));
    const key=JSON.stringify(slots);
    if(key===lastLayout)return;
+   clearTagHover();
    lastLayout=key;
    mount.post({channel:bundle!.channel,version:1,type:'layout',seq:++seq,slots});
   }
   layoutSender.current=sendLayout;
+  // The overlay remains pointer-events:none; only presentation coordinates pass
+  // through the existing authenticated transport. Parent shells still own all input.
+  function clearTagHover(){
+   if(!lastHover)return;lastHover='';
+   mount.post({channel:bundle!.channel,version:1,type:'tag-hover',x:null,y:null});
+  }
+  function mirrorTagHover(event:PointerEvent){
+   const target=event.target instanceof Element?event.target.closest<HTMLElement>('[data-studio-widget]'):null;
+   if(!connected||!catalogId(target?.dataset.studioWidget)||widgetType(target.dataset.studioWidget)!=='tags'||!allowed.has(target.dataset.studioWidget)||event.buttons!==0||event.pointerType==='touch'||!target||!grid!.contains(target)||grid!.closest('[data-pointer-dragging=true]')||paintedRef.current?.bundle.channel!==bundle!.channel){clearTagHover();return;}
+   const rect=el!.getBoundingClientRect();
+   if(rect.width<=0||rect.height<=0){clearTagHover();return;}
+   const x=round((event.clientX-rect.left)*px(el!.style.width)/rect.width),y=round((event.clientY-rect.top)*px(el!.style.height)/rect.height);
+   if(!finite(x)||!finite(y)||x>px(el!.style.width)||y>px(el!.style.height)){clearTagHover();return;}
+   const key=x+','+y;if(key===lastHover)return;lastHover=key;
+   mount.post({channel:bundle!.channel,version:1,type:'tag-hover',x,y});
+  }
+  grid.addEventListener('pointermove',mirrorTagHover);
+  grid.addEventListener('pointerleave',clearTagHover);
+  grid.addEventListener('pointerdown',clearTagHover,true);
+  const viewport=grid.closest('.ws-viewport');
+  viewport?.addEventListener('scroll',clearTagHover,{passive:true});
+  window.addEventListener('blur',clearTagHover);
   function receive(event:MessageEvent){
    if(!mount.matches(event))return;
    const msg=event.data;
@@ -192,7 +216,7 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
   // The child initiates the handshake only after the nonce shim executes.
   // A failed/unsupported load produces no measure and the fallback stays visible.
   scheduleRef.current?.();
-  return()=>{window.removeEventListener('message',receive);if(layoutSender.current===sendLayout)layoutSender.current=null;mount.dispose();};
+  return()=>{clearTagHover();grid.removeEventListener('pointermove',mirrorTagHover);grid.removeEventListener('pointerleave',clearTagHover);grid.removeEventListener('pointerdown',clearTagHover,true);viewport?.removeEventListener('scroll',clearTagHover);window.removeEventListener('blur',clearTagHover);window.removeEventListener('message',receive);if(layoutSender.current===sendLayout)layoutSender.current=null;mount.dispose();};
  },[active,bundle,gridRef,preferTrusted]); // visibleIds are already captured by the gateway bundle's content identity.
 
  useEffect(()=>{

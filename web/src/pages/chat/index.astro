@@ -1,0 +1,37 @@
+---
+import ChatApp from "@components/chat/ChatApp";
+import { chatAdminOrigin,chatSocketUrl } from "@utils/chat-socket-url";
+export const prerender=false;
+// Chat is a standalone application: no inherited blog shell, theme widgets,
+// analytics, music player, lookbook or blog-specific Swup containers.
+const wsUrl=chatSocketUrl(Astro.url,process.env.BLOG_CHAT_WS_URL,process.env.BLOG_PUBLIC_ORIGIN);
+const adminOrigin=chatAdminOrigin(Astro.url,Astro.request.headers.get("host"),process.env.BLOG_PUBLIC_ORIGIN,process.env.BLOG_CHAT_ADMIN_ORIGIN);
+Astro.response.headers.set("Cache-Control","private, no-store, max-age=0");
+Astro.response.headers.set("Referrer-Policy","no-referrer");
+Astro.response.headers.set("X-Content-Type-Options","nosniff");
+---
+<!DOCTYPE html>
+<html lang="zh-CN" data-chat-app="true">
+<head>
+ <meta charset="utf-8"/>
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+ <meta name="robots" content="noindex,nofollow"/>
+ <meta name="referrer" content="no-referrer"/>
+ <title>岛屿聊天室 · Eysnter Blog</title>
+ <meta name="description" content="Eysnter Blog 岛屿聊天室，与朋友轻松聊天。"/>
+ <link rel="manifest" href="/chat.webmanifest"/>
+ <link rel="apple-touch-icon" href="/favicon/favicon-light-180.png"/>
+ <meta name="theme-color" content="#6d997e"/>
+ <meta name="apple-mobile-web-app-capable" content="yes"/>
+ <style is:global>
+  html[data-chat-app="true"],html[data-chat-app="true"] body{margin:0;min-height:100%;min-width:0}
+  html[data-chat-app="true"] *,html[data-chat-app="true"] *::before,html[data-chat-app="true"] *::after{box-sizing:border-box}
+  html[data-chat-app="true"] body{overscroll-behavior-y:none}
+ </style>
+</head>
+<body>
+ <ChatApp client:load apiBase="/api/chat" wsUrl={wsUrl} adminOrigin={adminOrigin} siteName="Eysnter Blog" homeHref="/" />
+ <script>import {registerChatWorker} from "@components/chat/chat-device";void registerChatWorker().catch(()=>undefined);</script>
+ <noscript>聊天室需要启用 JavaScript。<a href="/">返回博客</a></noscript>
+</body>
+</html>

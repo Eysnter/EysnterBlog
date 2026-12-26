@@ -16,7 +16,7 @@ from app.models.diary import Diary, DiaryImage
 from app.models.game_showcase import GameShowcase
 from app.models.link import FriendApplication, Link
 from app.models.music import MusicLibrary
-from app.schemas.link import FriendApplicationCreate
+from app.schemas.link import FriendApplicationCreate, FriendClickInput
 from app.services.friend_circle import get_friend_circle_data
 from app.services.link import LinkService
 from app.services.public_dashboard import public_dashboard
@@ -30,7 +30,7 @@ from app.models.sponsor import Sponsor
 from app.models.timeline import Timeline
 from app.api.v1.bills import summarize_bills
 from app.api.v1.changelogs import serialize_changelog
-from app.services.friend_health import probe_friends_health
+from app.services.friend_health import snapshot_for, click_totals, record_click
 from app.services.comment_service import (
     check_like_once,
     check_rate_limit,
@@ -298,7 +298,18 @@ def check_friend_apply_status(
 
 @router.get("/friends/health")
 async def public_friends_health(refresh: bool = Query(default=False), db: Session = Depends(get_db)):
-    return await probe_friends_health(db, force_refresh=refresh)
+    # Legacy refresh parameter reads the latest server cache, never performs a network probe.
+    return snapshot_for(db)
+
+
+@router.post("/friends/click")
+def public_friend_click(payload: FriendClickInput, request: Request, db: Session = Depends(get_db)):
+    if request.headers.get("dnt") == "1" or request.headers.get("sec-gpc") == "1":
+        return {"counted": False}
+    if payload.link_id <= 0:
+        return {"counted": False}
+    peer = request.client.host if request.client else "unknown"
+    return {"counted": record_click(db, payload.link_id, str(payload.event_id), owner=False, bucket=peer)}
 
 
 @router.get("/comments/recent")
@@ -531,6 +542,8 @@ def section(page: str, db: Session = Depends(get_db)):
             ))
         return out_moments
     if page == "friends":
+        health = snapshot_for(db)["items"]
+        counts = click_totals(db)
         return [
             dict(
                 id=r.id,
@@ -543,6 +556,12 @@ def section(page: str, db: Session = Depends(get_db)):
                 rss_url=link(r.rss_url or r.rss_feed_url),
                 rss_status=r.rss_status or "",
                 is_recommended=bool(getattr(r, "is_recommended", False)),
+                recommendation_tier=r.recommendation_tier or "static",
+                recommendation_reason=r.recommendation_reason or "",
+                visibility_status=r.visibility_status or "normal",
+                unavailable_since=r.unavailable_since.isoformat() if r.unavailable_since else None,
+                health=health.get(str(r.id)),
+                **counts.get(r.id, {"visitor_clicks": 0, "owner_clicks": 0}),
                 is_mutual=bool(getattr(r, "is_mutual", False)),
                 last_article_at=r.last_article_at.isoformat() if getattr(r, "last_article_at", None) else None,
                 created_at=r.created_at.isoformat() if r.created_at else "",

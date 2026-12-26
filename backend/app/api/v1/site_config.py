@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import uuid
 from typing import Any, Dict, List
 
@@ -103,6 +104,53 @@ def read_appearance_settings(
     }
 
 
+_COPY_ID = re.compile(r"(?:tags|dash-rhythm)-copy-[0-9a-f]{16}")
+_ISLAND_SCOPES = frozenset(("default", "home", "post", "friends", "circle", "music", "skills", "dashboard"))
+_COPY_CENTER_SCOPES = frozenset(("home", "dashboard"))
+
+
+def _validate_widget_copies(appearance: Dict[str, Any] | None) -> None:
+    """Only the reserved copy namespace is new. Keep older layouts and custom IDs intact."""
+    for key in ("pageWidgets", "islandPageWidgets"):
+        layouts = (appearance or {}).get(key)
+        if not isinstance(layouts, dict):
+            continue
+        for scope, layout in layouts.items():
+            if not isinstance(layout, dict):
+                continue
+            seen: set[str] = set()
+            for column in ("left", "right", "center"):
+                items = layout.get(column)
+                if not isinstance(items, list):
+                    continue
+                allowed = (
+                    key == "islandPageWidgets"
+                    and scope in _ISLAND_SCOPES
+                    and (column != "center" or scope in _COPY_CENTER_SCOPES)
+                )
+                _validate_copy_column(items, allowed, seen)
+
+
+def _validate_copy_column(items: list, allowed: bool, seen: set[str]) -> None:
+    for item in items:
+        if isinstance(item, dict):
+            height = item.get("minHeight")
+            if height is not None and (type(height) is not int or not 80 <= height <= 1200):
+                raise HTTPException(status_code=422, detail="组件最小高度应为 80 至 1200 的整数")
+            for field, values in (("recentStyle", ("cards", "timeline")), ("recentMode", ("scroll", "pagination"))):
+                if item.get(field) is not None and (item.get("id") != "friend-rss-mini" or item[field] not in values):
+                    raise HTTPException(status_code=422, detail="无效的朋友圈最新动态显示选项")
+        widget_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(widget_id, str) or widget_id.startswith("custom:") or "-copy-" not in widget_id:
+            continue
+        if not allowed or not _COPY_ID.fullmatch(widget_id) or widget_id in seen:
+            raise HTTPException(status_code=422, detail="组件副本标识重复、无效或不适用于此位置")
+        limit = item.get("collapseAfter", 1)
+        if type(limit) is not int or not 1 <= limit <= 50:
+            raise HTTPException(status_code=422, detail="组件副本展示数量应为 1 至 50 的整数")
+        seen.add(widget_id)
+
+
 @router.put("/appearance", response_model=dict)
 def save_appearance_settings(
     payload: Dict[str, Any] = Body(...),
@@ -125,6 +173,7 @@ def save_appearance_settings(
         settings_data = payload["appearance_settings"]
     else:
         settings_data = {k: v for k, v in payload.items() if k not in {"reset_visitor_cache", "preserve_admin_ui"}}
+    _validate_widget_copies(settings_data)
     reset_visitor_cache = bool(payload.get("reset_visitor_cache", False))
     prev = config.appearance_settings if isinstance(config.appearance_settings, dict) else {}
     prev_ver = int(prev.get("version") or 1)
@@ -353,6 +402,7 @@ def create_site_config(
     current_user: User = Depends(get_current_active_superuser),
 ):
     """创建新的站点配置（需要认证）"""
+    _validate_widget_copies(config_in.appearance_settings)
     config = site_config_service.create_site_config(db, obj_in=config_in)
     return _rewrite_config_urls(config)
 
@@ -369,6 +419,7 @@ def update_site_config(
     if not config:
         raise HTTPException(status_code=404, detail="站点配置不存在")
 
+    _validate_widget_copies(config_in.appearance_settings)
     config = site_config_service.update_site_config(db, db_obj=config, obj_in=config_in)
     return _rewrite_config_urls(config)
 

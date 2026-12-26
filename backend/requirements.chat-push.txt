@@ -1,0 +1,2 @@
+# Optional browser WebPush encryption/transport. Install explicitly only if configuring offline notifications.
+pywebpush==2.5.0

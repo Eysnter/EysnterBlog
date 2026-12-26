@@ -224,7 +224,7 @@ const payload = friends.map((f) => ({
 		avatar: string;
 	}
 	interface HealthEntry {
-		status: "online" | "slow" | "offline";
+		status: "online" | "slow" | "offline" | "unknown" | "restricted" | "blocked";
 		latency_ms: number | null;
 	}
 
@@ -261,8 +261,14 @@ const payload = friends.map((f) => ({
 				} else if (info.status === "slow") {
 					pill.textContent = info.latency_ms ? `${(info.latency_ms / 1000).toFixed(1)}s` : "较慢";
 					pill.title = "响应较慢或有限流保护";
-				} else {
-					pill.textContent = "离线";
+				} else if(info.status==="restricted"){
+                    pill.textContent="访问受限";pill.title="站点限制服务器探测";
+                } else if(info.status==="blocked"){
+                    pill.textContent="无法验证";pill.title="无法通过安全校验确认公网目标";
+                } else if(info.status==="unknown"){
+                    pill.textContent="未检测";pill.title="等待后台探测";
+                } else {
+					pill.textContent = "暂未连通";
 					pill.title = "探针暂未连通该站点";
 				}
 			});
@@ -289,9 +295,9 @@ const payload = friends.map((f) => ({
 
 		const probeBtn = document.getElementById("fr-probe-health-btn");
 		probeBtn?.addEventListener("click", () => {
-			if (probeBtn) probeBtn.textContent = "测速中…";
+			if (probeBtn) probeBtn.textContent = "读取中…";
 			void loadHealth(true).finally(() => {
-				if (probeBtn) probeBtn.textContent = "测速探针";
+				if (probeBtn) probeBtn.textContent = "检测结果";
 			});
 		});
 
@@ -315,7 +321,7 @@ const payload = friends.map((f) => ({
 			}
 			if (titleEl) titleEl.textContent = f.title;
 			if (descEl) descEl.textContent = f.desc;
-			if (goEl) goEl.href = f.url;
+			if (goEl) {goEl.href = f.url;goEl.dataset.friendClick=f.id;}
 			if (statusEl) {
 				const h = healthMap[f.id];
 				statusEl.textContent = h?.status === "online" && h.latency_ms

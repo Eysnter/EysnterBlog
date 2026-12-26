@@ -3,7 +3,7 @@ import './FontPreviewCard.css';
 type Typography={baseFontSize:number;articleLineHeight:number;headingWeight:number;cardTitleSize:number;codeFontSize:number};
 export function FontPreviewCard({theme='shirone',fonts,sansFamily,headingFamily,monoFamily}:{theme?:'shirone'|'island-journal';fonts:Typography;sansFamily:string;headingFamily:string;monoFamily:string}){
  return <section className="font-preview-card" data-font-preview-theme={theme} aria-label="实时排版预览">
-  <header className="font-preview-header"><strong>实时排版预览</strong><span><i/> {theme==='island-journal'?'海岛手账':'Shirone'}</span></header>
+  <header className="font-preview-header"><strong>实时排版预览</strong><span><i/> {theme==='island-journal'?'海岛手账':'清新风'}</span></header>
   <div className="font-preview-paper" style={{fontFamily:sansFamily,fontSize:fonts.baseFontSize,lineHeight:fonts.articleLineHeight,fontSynthesis:'weight style'}}>
     <div className="font-preview-nav"><span>Eysnter Blog</span><span>首页 · 日记 · 关于</span></div>
     <article className="font-preview-article">

@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timedelta
 
 from anyio import EndOfStream
+from app.middleware.chat_privacy import is_chat_private_path
 from fastapi import Request, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -127,7 +128,7 @@ class RequestStatsMiddleware(BaseHTTPMiddleware):
         self._table_created = False
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect":
+        if request.url.path.rstrip("/") == "/api/v1/visit-analytics/collect" or is_chat_private_path(request.url.path):
             return await call_next(request)
         # 记录请求开始时间
         start_time = time.time()

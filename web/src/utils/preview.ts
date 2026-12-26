@@ -61,6 +61,7 @@ export async function readProfile(request?:Request):Promise<{
 export async function archivePosts(request:Request,feed=false) {
  const entries:Article[]=[...await requestArticles(request)];
  if(feed) entries.sort((a,b)=>b.updated.localeCompare(a.updated));
+ else entries.sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));
  return entries.map(p=>({slug:p.slug,url:"/posts/"+p.slug+"/",data:{...p,published:new Date(p.published)}}));
 }
 

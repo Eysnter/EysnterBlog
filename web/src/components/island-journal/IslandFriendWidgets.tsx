@@ -36,17 +36,17 @@ export function FriendOverview({friends,title,t=identity}:{friends?:Friends;titl
  </Card>;
 }
 
-type HealthItem={status?:"online"|"slow"|"offline";latency_ms?:number|null};
+type HealthItem={status?:"online"|"slow"|"offline"|"unknown"|"restricted"|"blocked";latency_ms?:number|null};
 type Probe={items:Record<string,HealthItem>;checked_at:string|null};
 export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Friends;title?:string;isPreview:boolean;t?:Translate}){
  const total=friends?.total||0;
  const [probe,setProbe]=useState<Probe|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState(false);
- const sample=isPreview?{online:10,slow:1,offline:1,unknown:Math.max(0,total-12)}:null;
+ const sample=isPreview?{online:Math.min(2,total),slow:total>=3?1:0,offline:total>=4?1:0,unknown:Math.max(0,total-4)}:null;
  const values=Object.values(probe?.items||{});
  const online=sample?.online??values.filter(i=>i?.status==="online").length;
- const slow=sample?.slow??values.filter(i=>i?.status==="slow").length;
+ const slow=sample?.slow??values.filter(i=>i?.status==="slow"||i?.status==="restricted").length;
  const offline=sample?.offline??values.filter(i=>i?.status==="offline").length;
  const unknown=sample?.unknown??Math.max(0,total-online-slow-offline);
  const checked=online+slow+offline;
@@ -59,7 +59,7 @@ export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Frie
    const res=await fetch("/api/friends-health?refresh=1",{cache:"no-store",signal:AbortSignal.timeout(15000)});
    if(!res.ok)throw Error("health");
    const body=await res.json() as Probe;
-   if(!body.items||typeof body.items!=="object"||!body.checked_at)throw Error("health-data");
+   if(!body.items||typeof body.items!=="object")throw Error("health-data");
    setProbe(body);
   }catch{setError(true)}finally{setBusy(false)}
  }
@@ -73,8 +73,8 @@ export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Frie
    </div>
    <div className="ij-signal-legend">{pieces.map(p=><span key={p.key}><i className={"ij-signal-"+p.key}/>{p.label}<b>{p.n}</b></span>)}</div>
   </div>
-  <button type="button" className="ij-friend-action" disabled={busy||isPreview||!total} onClick={check}><IslandIcon name="compass" size={16}/>{busy?t("检测中…"):t("检测连通性")}</button>
-  <p className="ij-friend-footnote" role="status">{error?t("检测暂不可用，请稍后重试。"):probe?.checked_at?t("检测于")+" "+new Date(probe.checked_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):isPreview?t("示例检测结果"):t("按需测速，不影响页面加载")}</p>
+  <button type="button" className="ij-friend-action" disabled={busy||isPreview||!total} onClick={check}><IslandIcon name="compass" size={16}/>{busy?t("读取中…"):t("查看检测结果")}</button>
+  <p className="ij-friend-footnote" role="status">{error?t("检测暂不可用，请稍后重试。"):probe?.checked_at?t("检测于")+" "+new Date(probe.checked_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):isPreview?t("示例检测结果"):t("定时后台检测 · 不影响页面加载")}</p>
  </Card>;
 }
 
@@ -84,20 +84,23 @@ function LetterAvatar({article}:{article:Item}){
 }
 export function FriendRecentLetters({friends,title,item,t=identity}:{friends?:Friends;title?:string;item:IslandWidgetPlacement;t?:Translate}){
  const letters=friends?.recentArticles||[];
- const pageSize=Math.max(1,Math.min(5,item.collapseAfter||3));
+ const mode=item.recentMode??"pagination";
+ const style=item.recentStyle??"cards";
+ const pageSize=Math.max(1,Math.min(8,item.collapseAfter||3));
  const pageCount=Math.max(1,Math.ceil(letters.length/pageSize));
  const [page,setPage]=useState(0);
  const current=Math.min(page,pageCount-1);
- return <Card pattern="app-green" className="ij-widget-card ij-friend-letters">
-  <div className="ij-widget-head"><span className="ij-widget-head-title"><IslandIcon name="rss" size={18}/><span>{title||t("友圈最新动态")}</span></span><a className="ij-friend-link" href="/circle/">{t("全部")} →</a></div>
-  {letters.length===0?<p className="ij-letter-empty">{t("暂无友圈更新")}</p>:<div className="ij-letter-stack" aria-live="polite">
-   {letters.slice(current*pageSize,(current+1)*pageSize).map((a,idx)=><a key={a.link+idx} href={safeHttpHref(a.link)} target="_blank" rel="noopener noreferrer" className="ij-letter-paper" title={a.title}>
-    <div className="ij-letter-sender"><LetterAvatar article={a}/><b>{a.author}</b><time>{a.published||"—"}</time></div>
+ const shown=mode==="pagination"?letters.slice(current*pageSize,(current+1)*pageSize):letters;
+ return <Card pattern={style==="timeline"?"none":"app-green"} className="ij-widget-card ij-friend-letters" data-recent-style={style} data-recent-mode={mode}>
+  <div className="ij-widget-head"><span className="ij-widget-head-title"><IslandIcon name="feed" size={18}/><span>{title||t("友圈最新动态")}</span></span><a className="ij-friend-link" href="/circle/">{t("全部")} →</a></div>
+  {letters.length===0?<p className="ij-letter-empty">{t("暂无友圈更新")}</p>:<div className={"ij-letter-stack"+(style==="timeline"?" is-timeline":"")+(mode==="scroll"?" is-scroll":"")} tabIndex={mode==="scroll"?0:undefined} aria-label={t("友圈最新动态")} aria-live={mode==="pagination"?"polite":undefined}>
+   {shown.map((a,idx)=><a key={a.link+idx} href={safeHttpHref(a.link)} target={a.link.startsWith("/")?undefined:"_blank"} rel={a.link.startsWith("/")?undefined:"noopener noreferrer"} className="ij-letter-paper" title={a.title}>
+    <div className="ij-letter-sender"><LetterAvatar article={a}/><b>{a.author}</b><time dateTime={a.published||undefined}>{a.published||"—"}</time></div>
     <span className="ij-letter-subject">{a.title}</span>
    </a>)}
   </div>}
   <div className="ij-letter-nav">
-   {pageCount>1?<><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label={t("上一页")}><IslandIcon name="arrow-left" size={17}/></button><span>{current+1} / {pageCount}</span><button type="button" disabled={current+1>=pageCount} onClick={()=>setPage(current+1)} aria-label={t("下一页")}><IslandIcon name="arrow-right" size={17}/></button></>:<span>{letters.length} {t("封来信")}</span>}
+   {mode==="pagination"&&pageCount>1?<><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label={t("上一页")}><IslandIcon name="arrow-left" size={17}/></button><span aria-live="polite">{current+1} / {pageCount}</span><button type="button" disabled={current+1>=pageCount} onClick={()=>setPage(current+1)} aria-label={t("下一页")}><IslandIcon name="arrow-right" size={17}/></button></>:<span>{letters.length} {t("封来信")}</span>}
    <a href="/circle/#ij-circle-results" className="ij-friend-link">{t("进入友圈")} ↗</a>
   </div>
  </Card>;

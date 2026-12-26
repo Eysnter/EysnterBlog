@@ -1,0 +1,57 @@
+/* Optional material-derived page palette; native Island styling stays intact. */
+html[data-site-theme="island-journal"][data-ij-color-style]:not([data-ij-color-style="native"]) {
+ --ijp-page:var(--ijp-page-light);
+ --ijp-paper:var(--ijp-paper-light);
+ --ijp-warm:var(--ijp-warm-light);
+ --ijp-deep:var(--ijp-deep-light);
+ --ijp-ink:var(--ijp-ink-light);
+ --ijp-soft:var(--ijp-soft-light);
+ --ijp-border:var(--ijp-border-light);
+ --ijp-outline:var(--ijp-outline-light);
+ --ijp-primary:var(--ijp-primary-light);
+ --ijp-primarySoft:var(--ijp-primarySoft-light);
+ --ijp-onPrimary:var(--ijp-onPrimary-light);
+ --ijp-onPrimarySoft:var(--ijp-onPrimarySoft-light);
+ --ijp-secondary:var(--ijp-secondary-light);
+ --ijp-secondarySoft:var(--ijp-secondarySoft-light);
+ --ijp-onSecondarySoft:var(--ijp-onSecondarySoft-light);
+ --ijp-tertiary:var(--ijp-tertiary-light);
+
+ --ij-page-bg:var(--ijp-page);--ij-paper:var(--ijp-paper);--ij-paper-warm:var(--ijp-warm);--ij-paper-deep:var(--ijp-deep);
+ --ij-ink:var(--ijp-ink);--ij-ink-strong:var(--ijp-ink);--ij-ink-soft:var(--ijp-soft);
+ --ij-border:var(--ijp-border);--ij-border-strong:var(--ijp-outline);--ij-mint:var(--ijp-primary);--ij-mint-soft:var(--ijp-primarySoft);
+ --ij-link:var(--ijp-primary);--ij-coral:var(--ijp-secondary);--ij-sky:var(--ijp-tertiary);
+ --ij-dot-a:color-mix(in srgb,var(--ijp-outline) 20%,transparent);--ij-dot-b:color-mix(in srgb,var(--ijp-outline) 10%,transparent);
+ --primary:var(--ijp-primary);--primary-container:var(--ijp-primarySoft);--on-primary:var(--ijp-onPrimary);--on-primary-container:var(--ijp-onPrimarySoft);
+ --secondary:var(--ijp-secondary);--secondary-container:var(--ijp-secondarySoft);--on-secondary-container:var(--ijp-onSecondarySoft);--tertiary:var(--ijp-tertiary);
+ --surface:var(--ij-paper);--surface-container-lowest:var(--ij-paper);--surface-container-low:var(--ij-paper-warm);--surface-container:var(--ij-paper-deep);--surface-container-high:var(--ij-paper-deep);--surface-container-highest:var(--ij-paper-deep);
+ --on-surface:var(--ij-ink);--on-surface-variant:var(--ij-ink-soft);--card-bg:var(--ij-paper);--outline:var(--ij-border-strong);--outline-variant:var(--ij-border);--line-divider:var(--ij-border);
+ --animal-primary-color:var(--ij-mint);--animal-primary-color-bg:var(--ij-mint-soft);--animal-primary-color-hover:color-mix(in srgb,var(--ij-mint) 85%,var(--ij-ink));
+ --animal-bg-color:var(--ij-paper);--animal-bg-color-secondary:var(--ij-paper-warm);--animal-text-color:var(--ij-ink);--animal-text-color-secondary:var(--ij-ink-soft);--animal-border-color:var(--ij-border);
+ --codeblock-bg:var(--ij-paper-warm);--codeblock-topbar-bg:var(--ij-paper-deep);--inline-code-bg:var(--ij-paper-warm);--inline-code-color:var(--ij-ink);--license-block-bg:var(--ij-paper-warm);
+ --btn-regular-bg:var(--ij-paper-warm);--btn-regular-bg-hover:var(--ij-paper-deep);
+}
+html[data-site-theme="island-journal"].dark[data-ij-color-style]:not([data-ij-color-style="native"]) {
+ --ijp-page:var(--ijp-page-dark);
+ --ijp-paper:var(--ijp-paper-dark);
+ --ijp-warm:var(--ijp-warm-dark);
+ --ijp-deep:var(--ijp-deep-dark);
+ --ijp-ink:var(--ijp-ink-dark);
+ --ijp-soft:var(--ijp-soft-dark);
+ --ijp-border:var(--ijp-border-dark);
+ --ijp-outline:var(--ijp-outline-dark);
+ --ijp-primary:var(--ijp-primary-dark);
+ --ijp-primarySoft:var(--ijp-primarySoft-dark);
+ --ijp-onPrimary:var(--ijp-onPrimary-dark);
+ --ijp-onPrimarySoft:var(--ijp-onPrimarySoft-dark);
+ --ijp-secondary:var(--ijp-secondary-dark);
+ --ijp-secondarySoft:var(--ijp-secondarySoft-dark);
+ --ijp-onSecondarySoft:var(--ijp-onSecondarySoft-dark);
+ --ijp-tertiary:var(--ijp-tertiary-dark);
+}
+/* Imported ambient paper modes replace (not stack on top of) the old dots. */
+html[data-site-theme="island-journal"]:is([data-ij-paper="starlight"],[data-ij-paper="cyber-dots"],[data-ij-paper="topography"],[data-ij-paper="geometric"],[data-ij-paper="sakura"]),
+html[data-site-theme="island-journal"]:is([data-ij-paper="starlight"],[data-ij-paper="cyber-dots"],[data-ij-paper="topography"],[data-ij-paper="geometric"],[data-ij-paper="sakura"]) body.ij-body {background-image:none}
+html[data-site-theme="island-journal"]:is([data-ij-paper="starlight"],[data-ij-paper="cyber-dots"],[data-ij-paper="topography"],[data-ij-paper="geometric"],[data-ij-paper="sakura"]) body.ij-body {isolation:isolate}
+html[data-site-theme="island-journal"] #m3e-texture-canvas {z-index:-1;}
+html[data-site-theme="island-journal"][data-ij-texture-motion="false"] #m3e-texture-canvas {animation:none!important}

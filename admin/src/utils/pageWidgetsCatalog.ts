@@ -1,4 +1,4 @@
-import {normalizeIslandCenterItems,type IslandCenterItem} from './islandCenterLayout';
+import {widgetType,normalizeIslandCenterItems,type IslandCenterItem} from './islandCenterLayout';
 export type PageWidgetScope =
   | 'default'
   | 'home'
@@ -9,7 +9,7 @@ export type PageWidgetScope =
   | 'skills'
   | 'dashboard';
 
-export type PageWidgetId =
+export type PageWidgetId = `tags-copy-${string}` | `dash-rhythm-copy-${string}`
   | 'profile'
   | 'announcement'
   | 'music'
@@ -27,6 +27,7 @@ export type PageWidgetId =
   | 'visit-stats'
   | 'calendar'
   | 'toc'
+  | 'chat-overview'
   | 'friend-site-card'
   | 'friend-rules'
   | 'friend-stats'
@@ -177,7 +178,8 @@ export function resolveWidgetCatalogEntry(
   id: PageWidgetId,
   customWidgets: readonly CustomWidgetDef[] = [],
 ): WidgetCatalogEntry {
-  const builtin = WIDGET_CATALOG_MAP[id];
+  const builtin = WIDGET_CATALOG_MAP[widgetType(id) as PageWidgetId];
+  if (builtin && builtin.id !== id) return {...builtin,id,name:builtin.name+" · 副本"};
   if (builtin) return builtin;
   const custom = customWidgets.find((w) => w.id === id);
   if (custom) return customWidgetToCatalogEntry(custom);
@@ -272,13 +274,7 @@ export const WIDGET_BG_COLOR_PRESETS: Array<{ label: string; color: string }> = 
   { label: '深海静蓝', color: '#1b2636' },
 ];
 
-export const WIDGET_BG_IMAGE_PRESETS: Array<{ id: string; label: string; url: string }> = [
-  { id: 'ae-pv', label: '绯樱少女 · 暖光', url: '/images/analytics/summary/summary-pageviews.webp' },
-  { id: 'ae-today-pv', label: '晴空少女 · 阅读', url: '/images/analytics/summary/summary-today-pageviews.webp' },
-  { id: 'ae-today-uv', label: '花瓣少女 · 轻盈', url: '/images/analytics/summary/summary-today-visitors.webp' },
-  { id: 'ae-uv', label: '星夜少女 · 柔和', url: '/images/analytics/summary/summary-visitors.webp' },
-  { id: 'ae-hero', label: '樱瓣星光 · 横幅', url: '/images/analytics/analytics-hero.png' },
-];
+
 
 const SAFE_BG_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/;
 const SAFE_BG_GRADIENT_KEY_RE = /^[a-z0-9-]{1,40}$/;
@@ -339,6 +335,20 @@ export interface PageWidgetItem {
   surfaceStyle?: WidgetSurfaceStyle;
   chartTooltipMode?: ChartTooltipMode;
   clockStyle?: IslandWidgetClockStyle;
+  /** Optional minimum card height in px. Absent = natural height. */
+  minHeight?: number;
+  recentStyle?: "cards" | "timeline";
+  recentMode?: "scroll" | "pagination";
+}
+
+export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"> {
+ const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode">={};
+ if(typeof raw.minHeight==="number"&&Number.isFinite(raw.minHeight)&&raw.minHeight>0)result.minHeight=Math.max(80,Math.min(1200,Math.round(raw.minHeight)));
+ if(id==="friend-rss-mini"){
+  if(raw.recentStyle==="cards"||raw.recentStyle==="timeline")result.recentStyle=raw.recentStyle;
+  if(raw.recentMode==="scroll"||raw.recentMode==="pagination")result.recentMode=raw.recentMode;
+ }
+ return result;
 }
 
 export interface PageWidgetLayout {
@@ -433,6 +443,7 @@ export const PAGE_SCOPE_LIST: PageScopeMeta[] = [
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   // ==================== 全站通用组件 ====================
+  {id:'chat-overview',name:'聊天室概览',desc:'显示开放的公开房间数量与入口，不读取私房间或聊天内容',category:'global',categoryLabel:'全站通用',iconKey:'chat'},
   {id:'island-clock',name:'岛屿时刻',desc:'实时时钟与日期，可选择四种样式',category:'global',categoryLabel:'海岛通用',iconKey:'clock',islandOnly:true},
   {
     id: 'profile',
@@ -1076,6 +1087,7 @@ export function normalizeAdminPageWidgets(
         ) {
           next.chartTooltipMode = rec.chartTooltipMode;
         }
+        Object.assign(next,widgetInstanceOptions(rec,id));
         out.push(next);
       }
       return out;
@@ -1264,6 +1276,15 @@ export function centerCardBaseId(raw:unknown): CenterCardId|undefined {
 export function isCenterCardSelection(raw:unknown):raw is CenterCardSelectionId {
   return typeof raw==='string'&&!raw.endsWith(':dark')&&!!centerCardBaseId(raw);
 }
+export type CenterCardMinHeights=Partial<Record<CenterCardSelectionId,number>>;
+export function sanitizeCenterCardMinHeights(raw:unknown):CenterCardMinHeights{
+ const result:CenterCardMinHeights={};
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return result;
+ for(const [key,value] of Object.entries(raw).slice(0,500)){
+  if(isCenterCardSelection(key)&&typeof value==="number"&&Number.isFinite(value)&&value>0)result[key as CenterCardSelectionId]=Math.max(80,Math.min(1200,Math.round(value)));
+ }
+ return result;
+}
 export interface CardBgPreset { name: string; background: WidgetCardBg }
 export function sanitizeCenterCardBackgrounds(raw: unknown): CenterCardBackgrounds {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -1428,7 +1449,7 @@ export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIsland
         if (!item || typeof item !== 'object') continue;
         const rec = item as Record<string, unknown>;
         const id = typeof rec.id === 'string' ? (rec.id as PageWidgetId) : null;
-        if (!id || (!allowed.has(id) && !isCustomWidgetId(id)) || seen.has(id)) continue;
+        if (!id || (!allowed.has(widgetType(id) as PageWidgetId) && !isCustomWidgetId(id)) || seen.has(id)) continue;
         seen.add(id);
         const next: PageWidgetItem = {
           id,
@@ -1447,6 +1468,7 @@ export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIsland
         const cardBg=sanitizeWidgetCardBg(rec.cardBg);if(cardBg)next.cardBg=cardBg;
         if(rec.surfaceStyle==='glass'||rec.surfaceStyle==='borderless'||rec.surfaceStyle==='flat')next.surfaceStyle=rec.surfaceStyle;
         if(rec.chartTooltipMode==='docked'||rec.chartTooltipMode==='floating'||rec.chartTooltipMode==='corner'||rec.chartTooltipMode==='smart')next.chartTooltipMode=rec.chartTooltipMode;
+        Object.assign(next,widgetInstanceOptions(rec,id));
         out.push(next);
       }
       return out;
@@ -1456,7 +1478,7 @@ export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIsland
       left: cleanList(sObj.left),
       right: cleanList(sObj.right),
       ...(sObj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
-      ...(Array.isArray(sObj.center)?{center:normalizeIslandCenterItems(sObj.center,scope,seen,(entry,id)=>({id,slot:entry.slot==='sticky'?'sticky':'top',...(typeof entry.customTitle==='string'?{customTitle:entry.customTitle.trim().slice(0,40)}:{}),...(sanitizeWidgetCardBg(entry.cardBg)?{cardBg:sanitizeWidgetCardBg(entry.cardBg)}:{}),...(sanitizeWidgetVisibility(entry.visibility)?{visibility:sanitizeWidgetVisibility(entry.visibility)}:{}),...(typeof entry.collapseAfter==='number'&&Number.isFinite(entry.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(entry.collapseAfter)))}:{}),...(entry.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(entry.surfaceStyle==='glass'||entry.surfaceStyle==='borderless'||entry.surfaceStyle==='flat'?{surfaceStyle:entry.surfaceStyle}:{}),...(entry.chartTooltipMode==='docked'||entry.chartTooltipMode==='floating'||entry.chartTooltipMode==='corner'||entry.chartTooltipMode==='smart'?{chartTooltipMode:entry.chartTooltipMode}:{})}))}:{}),
+      ...(Array.isArray(sObj.center)?{center:normalizeIslandCenterItems(sObj.center,scope,seen,(entry,id)=>({id,slot:entry.slot==='sticky'?'sticky':'top',...widgetInstanceOptions(entry,id),...(typeof entry.customTitle==='string'?{customTitle:entry.customTitle.trim().slice(0,40)}:{}),...(sanitizeWidgetCardBg(entry.cardBg)?{cardBg:sanitizeWidgetCardBg(entry.cardBg)}:{}),...(sanitizeWidgetVisibility(entry.visibility)?{visibility:sanitizeWidgetVisibility(entry.visibility)}:{}),...(typeof entry.collapseAfter==='number'&&Number.isFinite(entry.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(entry.collapseAfter)))}:{}),...(entry.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(entry.surfaceStyle==='glass'||entry.surfaceStyle==='borderless'||entry.surfaceStyle==='flat'?{surfaceStyle:entry.surfaceStyle}:{}),...(entry.chartTooltipMode==='docked'||entry.chartTooltipMode==='floating'||entry.chartTooltipMode==='corner'||entry.chartTooltipMode==='smart'?{chartTooltipMode:entry.chartTooltipMode}:{})}))}:{}),
     },legacy);
   }
   return result;

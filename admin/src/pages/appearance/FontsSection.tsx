@@ -146,7 +146,7 @@ export default function FontsSection({ settings, setSettings, uploadingKey, uplo
           '中文字体 (CJK)',
           '负责渲染中文/日文汉字，已内置来自 my-blog-main 与 WitchBlog 的全部主字体',
           [
-            { value: 'default', label: 'Shirone 默认 · Yozai 悠哉圆体' },
+            { value: 'default', label: '默认 · Yozai 悠哉圆体' },
             { value: '975maru-sc', label: '975Maru SC 975 圆体（my-blog-main 默认主字体）' },
             { value: 'zen-maru-gothic', label: 'Zen Maru Gothic 禅丸圆体（WitchBlog / my-blog 本地极速加载）' },
             { value: 'hanalei', label: 'Hanalei 花礼体（WitchBlog 本地极速加载）' },
@@ -167,7 +167,7 @@ export default function FontsSection({ settings, setSettings, uploadingKey, uplo
           '英文字体与数字 (Latin)',
           '优先渲染正文中的英文字母、标点与数字，与中文字体自动混排',
           [
-            { value: 'default', label: 'Shirone 默认 · Outfit' },
+            { value: 'default', label: '默认 · Outfit' },
             { value: 'inter', label: 'Inter（my-blog-main 推荐现代无衬线）' },
             { value: 'zen-maru-gothic', label: 'Zen Maru Gothic（本地极速圆体）' },
             { value: '975maru-sc', label: '975Maru SC（与 975 圆体统一）' },
@@ -183,7 +183,7 @@ export default function FontsSection({ settings, setSettings, uploadingKey, uplo
           '代码块等宽字体 (Monospace)',
           '用于 Markdown 行内代码、Expressive Code 代码块与终端输出',
           [
-            { value: 'default', label: 'Shirone 默认 · JetBrains Mono' },
+            { value: 'default', label: '默认 · JetBrains Mono' },
             { value: 'jetbrains-mono', label: 'JetBrains Mono（编程连字推荐）' },
             { value: 'fira-code', label: 'Fira Code（经典等宽）' },
             { value: 'system', label: '系统等宽字体 (Consolas / Menlo)' },
@@ -274,7 +274,7 @@ export default function FontsSection({ settings, setSettings, uploadingKey, uplo
             实时字体预览 · Eysnter Blog 2026
           </div>
           <p style={{ margin: 0 }}>
-            这是一段中英文混排示例：Shirone 与 WitchBlog 深度融合，支持 MySQL 实时保存与 SSR 立即生效，
+            这是一段中英文混排示例：Eysnter Blog 支持双主题个性化，支持 MySQL 实时保存与 SSR 立即生效，
             数字 0123456789 与 Material 3 Expressive 视觉层级保持清晰通透。
           </p>
           <pre
@@ -283,7 +283,7 @@ export default function FontsSection({ settings, setSettings, uploadingKey, uplo
               fontFamily: resolvePreviewMonoFamily(),
             }}
           >
-            <code>{`const blog = { theme: "Shirone M3E", hue: ${settings.theme.hue}, liveReload: true };\nconsole.log("Hello, Eysnter Blog!");`}</code>
+            <code>{`const blog = { theme: "Eysnter M3E", hue: ${settings.theme.hue}, liveReload: true };\nconsole.log("Hello, Eysnter Blog!");`}</code>
           </pre>
         </div>
       </div>

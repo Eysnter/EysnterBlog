@@ -136,7 +136,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 		{
 			key: "year",
 			label: (
-				<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+				<span className="ij-archive-tab-label" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
 					<IslandIcon name="archive" size={16} />
 					<span>按年份归档</span>
 				</span>
@@ -166,7 +166,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 		{
 			key: "category",
 			label: (
-				<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+				<span className="ij-archive-tab-label" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
 					<IslandIcon name="folder" size={16} />
 					<span>按分类 ({categories.length})</span>
 				</span>
@@ -205,7 +205,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 		{
 			key: "tag",
 			label: (
-				<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+				<span className="ij-archive-tab-label" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
 					<IslandIcon name="tags" size={16} />
 					<span>按标签 ({tags.length})</span>
 				</span>
@@ -244,7 +244,7 @@ export const IslandArchiveView: React.FC<IslandArchiveViewProps> = ({
 	];
 
 	return (
-		<div style={{ display: "grid", gap: 18 }}>
+		<div className="ij-archive-root" style={{ display: "grid", gap: 18 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>

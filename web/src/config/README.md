@@ -1,6 +1,6 @@
 # 配置目录约定
 
-本目录是 Shirone 全部用户可选配置的唯一入口。约定如下：
+本目录是 Eysnter Blog 全部用户可选配置的唯一入口。约定如下：
 
 ## 文件组织
 
@@ -28,7 +28,7 @@
 
 ## 配置（Behavior）与数据（Content）分层原则
 
-Shirone 遵循「配置管行为，数据管内容」的清晰分层架构：
+Eysnter Blog 遵循「配置管行为，数据管内容」的清晰分层架构：
 
 - **`src/config/*Config.ts`**：控制**展示行为与页面能力**（页面总开关 `enable`、分类显示顺序 `categories`、单项禁用列表 `disabledKeys`、排序方向 `order`、源切换与服务凭据）；
 - **`src/data/*.ts`**：承载**具体的站点内容实体**（项目条目 `projects.ts`、技能清单 `skills.ts`、时间线节点 `timeline.ts`、设备列表 `devices.ts`、友链 `friends.ts`、罗盘 `compass.ts`、番剧 `anime.ts` 与本地音乐 `music.ts`）；
@@ -58,7 +58,7 @@ Shirone 遵循「配置管行为，数据管内容」的清晰分层架构：
 
 ```typescript
 export const siteConfig: SiteConfig = withUserConfig("site", {
-	title: "Shirone",
+	title: "Eysnter Blog",
 	// ...默认值连同注释一起留在代码仓
 });
 ```

@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import List, Literal, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, validator
 
@@ -42,7 +43,19 @@ class LinkBase(BaseModel):
     sort_order: int = 0
     rss_url: Optional[str] = None
     is_recommended: bool = False
+    recommendation_tier: Optional[Literal["static", "animated"]] = None
+    recommendation_reason: Optional[str] = None
+    visibility_status: Optional[Literal["normal", "temporarily_unavailable"]] = None
     is_mutual: bool = False
+
+    @validator("recommendation_reason")
+    def validate_recommendation_reason(cls, v):
+        if not v:
+            return None
+        v = v.strip()
+        if len(v) > 300:
+            raise ValueError("推荐理由不能超过 300 个字符")
+        return v or None
 
     @validator("tags")
     def validate_tags(cls, v):
@@ -89,7 +102,19 @@ class LinkUpdate(BaseModel):
     sort_order: Optional[int] = None
     rss_url: Optional[str] = None
     is_recommended: Optional[bool] = None
+    recommendation_tier: Optional[Literal["static", "animated"]] = None
+    recommendation_reason: Optional[str] = None
+    visibility_status: Optional[Literal["normal", "temporarily_unavailable"]] = None
     is_mutual: Optional[bool] = None
+
+    @validator("recommendation_reason")
+    def validate_recommendation_reason(cls, v):
+        if not v:
+            return None
+        v = v.strip()
+        if len(v) > 300:
+            raise ValueError("推荐理由不能超过 300 个字符")
+        return v or None
 
     @validator("tags")
     def validate_tags(cls, v):
@@ -116,6 +141,7 @@ class Link(LinkBase):
     """链接响应模型"""
 
     id: int
+    unavailable_since: Optional[datetime] = None
     rss_status: Optional[str] = None
     rss_error: Optional[str] = None
     rss_feed_url: Optional[str] = None
@@ -154,6 +180,12 @@ class LinkImageUploadResponse(BaseModel):
 
 
 # ==================== 友链申请相关 ====================
+
+
+class FriendClickInput(BaseModel):
+    link_id: int
+    event_id: UUID
+    # Role is deliberately absent; only the authenticated admin route can set it.
 
 
 class FriendApplicationCreate(BaseModel):

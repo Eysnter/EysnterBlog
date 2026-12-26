@@ -11,7 +11,7 @@ EysnterBlog 的前台渲染服务，基于 **Astro 7 SSR（Node Standalone）+ S
 
 | 风格标识 | 名称 | 核心布局与技术栈 |
 | --- | --- | --- |
-| `shirone` | 样式一 · Shirone 原版风 | `src/layouts/Layout.astro` + `MainGridLayout.astro`（M3E 动态色相、Svelte 5、Swup、Banner 轮播） |
+| `shirone` | 样式一 · 清新风 | `src/layouts/Layout.astro` + `MainGridLayout.astro`（M3E 动态色相、Svelte 5、Swup、Banner 轮播） |
 | `island-journal` | 样式二 · 海岛手账风 | `src/layouts/IslandJournalLayout.astro` + `src/components/island-journal/*`（React 19、`animal-island-ui` v4、`naive-icons`、手账纸纹与和纸胶带） |
 
 主题解析由 [src/utils/site-theme.ts](./src/utils/site-theme.ts) 在 SSR 阶段统一完成，优先级为：`?siteTheme=` 预览参数 → 访客 Cookie（`eysnter_site_theme`）→ 后台 MySQL 全局默认设置。两套主题 CSS 严格按作用域隔离，互不污染。

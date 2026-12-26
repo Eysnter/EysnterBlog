@@ -33,7 +33,7 @@ await context.route('**/*',async route=>{
  if(url.origin===admin&&['GET','HEAD'].includes(method))return route.continue();
  return route.abort();
 });
-const board=()=>page.locator('.qpe-board'),themeChoice=theme=>page.locator('.qpe-theme-selector button').filter({hasText:theme==='shirone'?'Shirone 原版':'海岛手账'});
+const board=()=>page.locator('.qpe-board'),themeChoice=theme=>page.locator('.qpe-theme-selector button').filter({hasText:theme==='shirone'?'清新风':'海岛手账'});
 const header=()=>page.locator('.appearance-page .wc-page-header'),save=()=>header().getByRole('button',{name:'保存配置',exact:true});
 const dirty=()=>page.locator('.wc-floating-savebar-text');
 async function until(fn,message,ms=10000){const end=Date.now()+ms;while(Date.now()<end){try{if(await fn())return}catch{}await page.waitForTimeout(80)}throw Error(message)}

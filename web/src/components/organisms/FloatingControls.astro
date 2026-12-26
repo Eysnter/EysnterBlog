@@ -167,6 +167,12 @@ const isHomeItemVisible = homeItem
 		right: auto
 		left: var(--fab-inline-offset)
 
+@media (max-width: 767.98px)
+	.m3-floating-controls-container
+		flex-direction: row
+		align-items: flex-end
+		bottom: max(var(--m3e-space-3), env(safe-area-inset-bottom))
+
 @media (prefers-reduced-motion: reduce)
 	.m3-floating-controls-container
 		transition: none

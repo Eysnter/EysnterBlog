@@ -3,7 +3,7 @@
  * becomes a module/global default and is never sent to the content database.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import {sanitizeCenterCardBackgrounds} from "./page-widgets";
+import {sanitizeCenterCardBackgrounds,sanitizeCenterCardMinHeights} from "./page-widgets";
 
 type PublicAppearance = Record<string, unknown>;
 export type PreviewMode = "light" | "dark";
@@ -43,9 +43,9 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 
 const GROUPS = {
  theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion",
- island:"postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle",
- banner:"desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
- layout:"pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar dashboardDemoData",
+ island:"mobileMainFirst mobileCompactHero excludeFeatured innerWallpaperMode postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern colorStyle textureOpacity textureMotion wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle",
+ banner:"innerBannerMode desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
+ layout:"mobileMainFirst pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar dashboardDemoData",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
  fonts:"cjkPreset cjkCustomName cjkCustomUrl latinPreset latinCustomName latinCustomUrl monoPreset monoCustomName monoCustomUrl headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize",
  article:"entranceMotion codeLightTheme codeDarkTheme showLineNumbers lastUpdatedEnable lastUpdatedMinDays discoveryEnable relatedCount randomCount shareEnable licenseEnable licenseName licenseUrl tocStyle tocDepth tocBadgeStyle tocDefaultExpand tocIndicatorMode tocAutoExpand tocShowToolbar",
@@ -115,7 +115,7 @@ function pageWidgets(value:unknown):PublicAppearance{
     const customTitle=plainString(v.customTitle,40).trim();
     const surfaceStyle=v.surfaceStyle==="glass"||v.surfaceStyle==="borderless"||v.surfaceStyle==="flat"?v.surfaceStyle:undefined;
     const chartTooltipMode=v.chartTooltipMode==="docked"||v.chartTooltipMode==="floating"||v.chartTooltipMode==="corner"||v.chartTooltipMode==="smart"?v.chartTooltipMode:undefined;
-    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{}),...(id==='island-clock'&&['digital','analog','flip','lcd'].includes(String(v.clockStyle))?{clockStyle:v.clockStyle}:{})}];
+    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(typeof v.minHeight==="number"&&Number.isFinite(v.minHeight)&&v.minHeight>0?{minHeight:Math.max(80,Math.min(1200,Math.round(v.minHeight)))}:{}),...(id==="friend-rss-mini"&&(v.recentStyle==="cards"||v.recentStyle==="timeline")?{recentStyle:v.recentStyle}:{}),...(id==="friend-rss-mini"&&(v.recentMode==="scroll"||v.recentMode==="pagination")?{recentMode:v.recentMode}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{}),...(id==='island-clock'&&['digital','analog','flip','lcd'].includes(String(v.clockStyle))?{clockStyle:v.clockStyle}:{})}];
    });
   }
   if(Array.isArray(pair.left)&&Array.isArray(pair.right))result[key]=pair;
@@ -159,6 +159,7 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
  }
  for(const branch of ["layout","island"] as const){
    const group=object(source[branch]);
+   if(Object.hasOwn(group,"centerCardMinHeights"))result[branch]={...object(result[branch]),centerCardMinHeights:sanitizeCenterCardMinHeights(group.centerCardMinHeights)};
    if(Object.hasOwn(group,"centerCardBackgrounds")){
      result[branch]={...object(result[branch]),centerCardBackgrounds:Object.fromEntries(Object.entries(sanitizeCenterCardBackgrounds(group.centerCardBackgrounds)).flatMap(([id,bg])=>{const clean=bg?.mode==="default"&&(id.endsWith(":dark")||id.includes("--"))?{mode:"default",...(bg?.enabled===false?{enabled:false}:{})}:widgetCardBg(bg);return clean?[[id,clean]]:[]}))};
    }

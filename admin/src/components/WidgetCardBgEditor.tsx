@@ -1,12 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import axios from 'axios';
-import { Image as ImageIcon, Loader2, Palette, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { Loader2, Palette, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { getAuthToken } from '../config/api';
-import { previewOrigin } from '../utils/appearanceLiveDocument';
 import {
   WIDGET_BG_COLOR_PRESETS,
   WIDGET_BG_GRADIENT_PRESETS,
-  WIDGET_BG_IMAGE_PRESETS,
   type WidgetCardBg,
   type CardBgPreset,
   type WidgetCardBgMode,
@@ -33,15 +31,6 @@ export function cardBgSummary(bg?: WidgetCardBg): string {
     return preset ? preset.label : '渐变';
   }
   return bg.imageUrl ? '插画图片' : '图片（未选）';
-}
-
-function resolveThumbSrc(raw?: string): string {
-  const url = (raw || '').trim();
-  if (!url) return '';
-  if (/^https?:\/\//i.test(url)) return url;
-  if (url.startsWith('/api/v1/proxy/oss/')) return url;
-  if (url.startsWith('/')) return `${previewOrigin()}${url}`;
-  return url;
 }
 
 export default function WidgetCardBgEditor({ value, dark = false, onChange, central=false, presets=[],onPresets }: Props) {
@@ -77,7 +66,7 @@ export default function WidgetCardBgEditor({ value, dark = false, onChange, cent
     }
     onChange({
       mode: 'image',
-      imageUrl: value?.imageUrl || WIDGET_BG_IMAGE_PRESETS[0].url,
+      imageUrl: value?.imageUrl || '',
       imagePos: value?.imagePos || 'right',
       veilStrength: value?.veilStrength ?? 72,
       opacity: value?.opacity ?? 88,
@@ -248,27 +237,6 @@ export default function WidgetCardBgEditor({ value, dark = false, onChange, cent
 
       {mode === 'image' && (
         <div className="wbg-section">
-          <div className="wbg-label">
-            <ImageIcon size={12} /> 内置插画预设
-          </div>
-          <div className="wbg-preset-grid">
-            {WIDGET_BG_IMAGE_PRESETS.map((preset) => {
-              const active = value?.imageUrl === preset.url;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className={`wbg-preset-card${active ? ' is-active' : ''}`}
-                  title={preset.label}
-                  onClick={() => patchBg({ imageUrl: preset.url })}
-                >
-                  <img src={resolveThumbSrc(preset.url)} alt={preset.label} loading="lazy" />
-                  <span>{preset.label.split(' · ')[0]}</span>
-                </button>
-              );
-            })}
-          </div>
-
           <div className="wbg-upload-row">
             <input
               ref={fileRef}

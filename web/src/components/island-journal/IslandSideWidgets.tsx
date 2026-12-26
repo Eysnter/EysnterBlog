@@ -10,6 +10,7 @@ import {
 	type TagColor,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import "./island-tag-hover.css";
 import { IslandMusicPlayer } from "./IslandMusicWidgets";
 import { IslandSocialIcon, islandSocialIconKey } from "./IslandSocialIcon";
 import { IslandChartModeProvider } from "./IslandDataVisuals";
@@ -481,7 +482,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						</div>
 						<div className="ij-tag-cloud">
 							{data.tags.slice(0, w.collapseAfter || 6).map((tag, idx) => (
-								<a key={tag.name} href={tag.url}>
+								<a className="ij-sticker-tag" key={tag.name} href={tag.url}>
 									<Tag size="small" variant="soft" color={NOOK_TAG_COLORS[idx % NOOK_TAG_COLORS.length]}>
 										#{tag.name} ({tag.count})
 									</Tag>

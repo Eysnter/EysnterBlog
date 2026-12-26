@@ -11,7 +11,7 @@ type Theme='shirone'|'island-journal';
 type Tab='theme'|'layout';
 type Props={settings:AppearanceSettings;setSettings:Dispatch<SetStateAction<AppearanceSettings>>;theme:Theme;tab:Tab;onThemeChange:(theme:Theme)=>void;details:ReactNode;sharedDetails?:ReactNode};
 type Choice<V extends string>={value:V;label:string};
-const themes=[{id:'shirone',name:'Shirone 原版',caption:'动态取色 · 清新通透'},{id:'island-journal',name:'海岛手账',caption:'手账纸纹 · 暖色岛屿'}] as const;
+const themes=[{id:'shirone',name:'清新风',caption:'动态取色 · 清新通透'},{id:'island-journal',name:'海岛手账',caption:'手账纸纹 · 暖色岛屿'}] as const;
 const accents=[{value:'mint',label:'薄荷',color:'#69c6bc'},{value:'peach',label:'蜜桃',color:'#efa5b5'},{value:'amber',label:'琥珀',color:'#f3c66d'},{value:'matcha',label:'抹茶',color:'#a8bb79'},{value:'lavender',label:'薰衣草',color:'#af9bdc'}] as const;
 
 function MiniBlog({theme}: {theme:Theme}){
@@ -51,7 +51,9 @@ export default function QuickPersonalization({settings:s,setSettings,theme,tab,o
    </div></header>
    {tab==='theme'?(island?<div className="qpe-grid qpe-grid-island">
     <Tile title="海岛配色" icon={<Palette size={18}/>}><div className="qpe-accent-list" role="group" aria-label="海岛配色">{accents.map(a=><button key={a.value} type="button" aria-pressed={i.accent===a.value} onClick={()=>islandPatch('accent',a.value)}><span style={{background:a.color}}>{i.accent===a.value&&<Check size={20}/>}</span>{a.label}</button>)}</div>
-      <Choices label="手账纸纹" value={i.paperPattern} onChange={v=>islandPatch('paperPattern',v)} options={[{value:'dots',label:'点阵'},{value:'grid',label:'方格'},{value:'grain',label:'纸纹'},{value:'lined',label:'横线'},{value:'cross',label:'十字'},{value:'sprinkles',label:'彩屑'},{value:'plain',label:'纯色'}]}/>
+      <Choices label="页面变色样式" value={i.colorStyle} onChange={v=>islandPatch('colorStyle',v)} options={[{value:'native',label:'原生暖纸'},{value:'tonalSpot',label:'柔和协调'},{value:'vibrant',label:'鲜艳活力'},{value:'content',label:'内容忠实'},{value:'expressive',label:'表现撞色'},{value:'rainbow',label:'彩虹多彩'},{value:'fruitSalad',label:'果味双拼'},{value:'monochrome',label:'极简黑白'},{value:'neutral',label:'克制中性'},{value:'fidelity',label:'高保真主色'}]}/>
+      <Choices label="手账纸纹" value={i.paperPattern} onChange={v=>islandPatch('paperPattern',v)} options={[{value:'dots',label:'点阵'},{value:'grid',label:'方格'},{value:'grain',label:'纸纹'},{value:'lined',label:'横线'},{value:'cross',label:'十字'},{value:'sprinkles',label:'彩屑'},{value:'plain',label:'纯色'},{value:'starlight',label:'星芒'},{value:'cyber-dots',label:'极客点阵'},{value:'topography',label:'等高线'},{value:'geometric',label:'几何'},{value:'sakura',label:'樱花'}]}/>
+      {["starlight","cyber-dots","topography","geometric","sakura"].includes(i.paperPattern)&&<Slider label="纹理浓度" value={Math.round(i.textureOpacity*100)} min={0} max={35} unit="%" onChange={v=>islandPatch('textureOpacity',v/100)}/>}
     </Tile>
     <Tile title="壁纸风格" icon={<Image size={18}/>}>
       <Choices label="壁纸形式" value={i.wallpaperStyle} onChange={v=>islandPatch('wallpaperStyle',v)} options={[{value:'aemeath-hero',label:'听雨全屏'},{value:'journal-hero',label:'手账全屏'},{value:'banner-waves',label:'波浪横幅'},{value:'glass-overlay',label:'覆盖微透'},{value:'none',label:'关闭壁纸'}]}/>
@@ -72,6 +74,7 @@ export default function QuickPersonalization({settings:s,setSettings,theme,tab,o
     </Tile>
    </div>):<div className="qpe-grid qpe-grid-layout">
     <Tile title="页面与侧栏" icon={<LayoutGrid size={18}/>}>
+     <label className="qpe-toggle"><span>手机和平板正文优先</span><input type="checkbox" checked={island?i.mobileMainFirst:s.layout.mobileMainFirst} onChange={e=>island?islandPatch('mobileMainFirst',e.currentTarget.checked):layoutPatch('mobileMainFirst',e.currentTarget.checked)}/></label>
      <label className="qpe-toggle"><span>启用侧栏</span><input type="checkbox" checked={island?i.sidebarEnable:s.sidebar.enable} onChange={e=>island?islandPatch('sidebarEnable',e.currentTarget.checked):sidePatch('enable',e.currentTarget.checked)}/></label>
      {(island?i.sidebarEnable:s.sidebar.enable)&&<StyleChoices compact kind={island?'island-sidebar-layout':'sidebar-layout'} label="侧栏布局" options={[{value:'single',label:'单侧栏'},{value:'dual',label:'双侧栏'}]} value={island?i.sidebarArrangement:s.sidebar.arrangement} onChange={v=>island?islandPatch('sidebarArrangement',v):sidePatch('arrangement',v)}/>}
      {island?<Slider label="当前页面最大宽度" min={!i.sidebarEnable?640:isDual?1080:840} max={!i.sidebarEnable?1440:isDual?1920:1680} step={20} unit="px" value={!i.sidebarEnable?i.pageWidthSolo:isDual?i.pageWidthDual:i.pageWidthSingle} onChange={v=>islandPatch(!i.sidebarEnable?'pageWidthSolo':isDual?'pageWidthDual':'pageWidthSingle',v)}/>:<Slider label="当前页面最大宽度" min={isDual?72:60} max={isDual?136:120} step={1} unit="rem" value={isDual?s.layout.pageWidthDual:s.layout.pageWidthSingle} onChange={v=>layoutPatch(isDual?'pageWidthDual':'pageWidthSingle',v)}/>}
@@ -79,6 +82,13 @@ export default function QuickPersonalization({settings:s,setSettings,theme,tab,o
     <Tile title="文章卡片布局" icon={<BookOpen size={18}/>}>
      {island?<StyleChoices kind="island-post-list" label="海岛列表" options={[{value:'grid',label:'双栏'},{value:'list',label:'单栏'},{value:'list-right',label:'封面在右'}]} value={i.listMode} onChange={v=>islandPatch('listMode',v)}/>:<StyleChoices kind="post-list" label="原版列表" options={[{value:'list',label:'经典列表'},{value:'grid',label:'瀑布流'}]} value={s.layout.listMode} onChange={v=>layoutPatch('listMode',v)}/>}
      <Slider label="每页文章数" value={island?i.pageSize:s.layout.pageSize} min={island?1:3} max={30} unit="篇" onChange={v=>island?islandPatch('pageSize',v):layoutPatch('pageSize',v)}/>
+    </Tile>
+    <Tile title="首页与内页" icon={<Image size={18}/>}>
+     {island?<>
+      <label className="qpe-toggle"><span>手机精简首屏</span><input type="checkbox" checked={i.mobileCompactHero} onChange={e=>islandPatch('mobileCompactHero',e.currentTarget.checked)}/></label>
+      <label className="qpe-toggle"><span>精选文章不重复</span><input type="checkbox" checked={i.excludeFeatured} onChange={e=>islandPatch('excludeFeatured',e.currentTarget.checked)}/></label>
+      <Choices label="内页壁纸" value={i.innerWallpaperMode} onChange={v=>islandPatch('innerWallpaperMode',v)} options={[{value:'follow',label:'跟随主题'},{value:'none',label:'无壁纸'},{value:'overlay',label:'全屏微透'}]}/>
+     </>:<Choices label="内页壁纸" value={s.banner.innerBannerMode} onChange={v=>setSettings(p=>({...p,banner:{...p.banner,innerBannerMode:v}}))} options={[{value:'auto',label:'自动'},{value:'original',label:'原样'},{value:'compact',label:'精简'},{value:'hidden',label:'隐藏'}]}/>}
     </Tile>
    </div>}
    <nav className="qpe-component-link"><span><Settings2 size={19}/><span><strong>组件专属属性</strong><small>选中卡片即可调整样式、背景、位置与内容。</small></span></span><Link to={studioHref}>打开当前主题工作台 <ArrowRight size={16}/></Link></nav>

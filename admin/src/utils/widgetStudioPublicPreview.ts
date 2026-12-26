@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { widgetType } from './islandCenterLayout';
 import { getAvailableWidgetsForScope, CENTER_CARD_CATALOG, type PageWidgetId, type PageWidgetScope } from './pageWidgetsCatalog';
 import { previewOrigin, safePreviewDocument, liveAppearanceDraft } from './appearanceLiveDocument';
 import {trustedPreviewOrigin} from './previewOriginPolicy';
@@ -15,7 +16,7 @@ export interface NativeWidgetContext{htmlStart:string;bodyStart:string;styles:st
 export interface WidgetStudioPublicData {
  origin:string;
  siteTheme?:StudioSiteTheme;
- paperPattern?:'dots'|'grid'|'grain'|'lined'|'cross'|'sprinkles'|'plain';
+ paperPattern?:'dots'|'grid'|'grain'|'lined'|'cross'|'sprinkles'|'plain'|'starlight'|'cyber-dots'|'topography'|'geometric'|'sakura';
  headerDocument?:string;
  name:string;
  nav:{title:string;active:boolean;group:boolean}[];
@@ -86,7 +87,8 @@ function fixedLayout(scope:PageWidgetScope,selected:readonly string[],customIds:
  // Stable catalog order avoids rebuilding when cards are reordered or docked.
  // Profile metadata is needed for the tiny shared header, even if not on the canvas.
  const ids=new Set([...selected,'profile']);
- const items=[...getAvailableWidgetsForScope(scope,[],siteTheme).filter(meta=>ids.has(meta.id)).map(meta=>({id:meta.id,slot:'top' as const,...(meta.collapsible?{collapseAfter:50}:{})})),...customIds.filter(id=>ids.has(id)).sort().map(id=>({id,slot:'top' as const}))];
+ const copies=siteTheme==='island-journal'?[...ids].filter(id=>widgetType(id)!==id).sort() as PageWidgetId[]:[];
+ const items=[...getAvailableWidgetsForScope(scope,[],siteTheme).filter(meta=>ids.has(meta.id)).map(meta=>({id:meta.id,slot:'top' as const,...(meta.collapsible?{collapseAfter:50}:{})})),...[...customIds,...copies].filter(id=>ids.has(id)).sort().map(id=>({id,slot:'top' as const}))];
  return {left:items.filter((_,i)=>i%2===0),right:items.filter((_,i)=>i%2===1)};
 }
 /** The embedded CENTER viewport isn't the selected device viewport. Reapply
@@ -136,7 +138,7 @@ export function measuredCenterDocument(cleaned:string,nonce:string,channel:strin
   matched=true;return meta.replace("script-src 'none';","script-src 'nonce-"+nonce+"'; script-src-attr 'none';");
  });
  const end=withPolicy.lastIndexOf('</body>');if(!matched||end<0)throw Error('center measurement policy unavailable');
- const shim=`(()=>{"use strict";const channel=${JSON.stringify(channel)},origin=${JSON.stringify(parentOrigin)},root=document.getElementById('swup-container');if(!root)return;let last=0,raf=0;const cards=[...root.querySelectorAll('[data-center-card]')],modules=[...root.querySelectorAll('[data-island-center-module]')];const validId=id=>typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id);let selectedId=null;const mark=(id)=>{selectedId=id;for(const card of cards){const match=!!id&&(id.includes('--')?card.getAttribute('data-center-card-instance')===id:card.getAttribute('data-center-card')===id);card.toggleAttribute('data-studio-center-selected',match);card.setAttribute('aria-pressed',String(match))}for(const module of modules){const match=!!id&&module.getAttribute('data-island-center-module')===id;module.toggleAttribute('data-studio-module-selected',match)}reportSelected()};const choose=(node)=>{const card=node instanceof Element?node.closest('[data-center-card]'):null;const module=node instanceof Element?node.closest('[data-island-center-module]')?.getAttribute('data-island-center-module'):null;const id=card?.getAttribute('data-center-card-instance')||card?.getAttribute('data-center-card')||module;if(!validId(id))return;parent.postMessage({type:'studio:center-select',channel,id,module:validId(module)?module:undefined},origin);};cards.forEach(card=>{card.style.cursor='pointer';card.tabIndex=0;card.removeAttribute('inert');card.setAttribute('role','button');card.setAttribute('aria-pressed','false');card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();e.stopPropagation();choose(card);}})});modules.forEach(module=>{const id=module.getAttribute('data-island-center-module');if(!validId(id))return;const surface=module.firstElementChild||module;surface.setAttribute('draggable','true');surface.addEventListener('dragstart',e=>{e.dataTransfer?.setData('application/x-blog-center-module',id);if(e.dataTransfer)e.dataTransfer.effectAllowed='move';parent.postMessage({type:'studio:center-drag',channel,id},origin)});surface.addEventListener('dragend',()=>parent.postMessage({type:'studio:center-drag',channel,id:''},origin));module.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('application/x-blog-center-module')||e.dataTransfer?.types.includes('application/x-blog-widget'))e.preventDefault()});module.addEventListener('drop',e=>{const moving=e.dataTransfer?.getData('application/x-blog-center-module')||e.dataTransfer?.getData('application/x-blog-widget');if(!validId(moving))return;e.preventDefault();e.stopPropagation();const target=e.target instanceof Element?e.target:surface;const rect=target.getBoundingClientRect();parent.postMessage({type:'studio:center-drop',channel,id:moving,target:id,after:e.clientY>rect.top+rect.height/2},origin)});});root.addEventListener('click',e=>choose(e.target),true);const collectRects=(el,depth=0)=>{if(depth>12||getComputedStyle(el).display==='none'||getComputedStyle(el).visibility==='hidden')return [];const r=el.getBoundingClientRect();if(r.width>0&&r.height>0)return [r];return [...el.children].flatMap(child=>collectRects(child,depth+1))};const rectFor=(el,id)=>{const rects=collectRects(el);if(!validId(id)||!rects.length)return null;const left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right)),top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));return {id,x:Math.max(0,left+scrollX),y:Math.max(0,top+scrollY),width:Math.max(1,right-left),height:Math.max(1,bottom-top)}};let lastSelection='';const reportSelected=()=>{const id=selectedId;let matches=validId(id)?cards.filter(card=>id.includes('--')?card.getAttribute('data-center-card-instance')===id:card.getAttribute('data-center-card')===id):[];if(!matches.length&&validId(id))matches=modules.filter(module=>module.getAttribute('data-island-center-module')===id);const rows=matches.map(el=>rectFor(el,id)).filter(Boolean).slice(0,80),signature=JSON.stringify(rows);if(signature!==lastSelection){lastSelection=signature;parent.postMessage({type:'studio:center-selection-boxes',channel,rows},origin)}};let lastRows='';const measure=(force=false)=>{raf=0;const rect=root.getBoundingClientRect(),h=Math.ceil(Math.max(rect.height,root.scrollHeight));if(!Number.isFinite(h)||h<1)return;const rows=modules.flatMap(module=>{const id=module.getAttribute('data-island-center-module'),rects=collectRects(module);if(!validId(id)||!rects.length)return [];const left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right)),top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));return [{id,x:Math.max(0,left+scrollX),y:Math.max(0,top+scrollY),width:Math.max(1,right-left),height:Math.max(1,bottom-top)}]}).slice(0,45);reportSelected();const signature=JSON.stringify(rows);if(force||signature!==lastRows){lastRows=signature;parent.postMessage({type:'studio:center-module-boxes',channel,rows},origin)}if(!force&&h===last)return;last=h;parent.postMessage({type:'studio:center-height',channel,height:Math.min(100000,h)},origin)};const schedule=()=>{if(!raf)raf=setTimeout(()=>measure(),24)};window.addEventListener('message',event=>{const d=event.data;if(event.source!==parent||event.origin!==origin||d?.channel!==channel)return;if(d.type==='studio:center-height-request')measure(true);else if(d.type==='studio:center-selection-state'&&(d.id===null||(typeof d.id==='string'&&/^[a-z0-9-]{1,80}$/.test(d.id))))mark(d.id);else if(d.type==='studio:center-pointer'&&typeof d.x==='number'&&typeof d.y==='number'&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>=0&&d.x<1&&d.y>=0&&d.y<1)choose(document.elementFromPoint(d.x*innerWidth,d.y*innerHeight))});const ro=new ResizeObserver(schedule);ro.observe(root);window.addEventListener('resize',schedule);window.addEventListener('load',schedule);document.addEventListener('load',schedule,true);if(document.fonts){document.fonts.ready.then(schedule);document.fonts.addEventListener('loadingdone',schedule)}measure();setTimeout(schedule,150);setTimeout(schedule,700)})()`;
+ const shim=`(()=>{"use strict";const channel=${JSON.stringify(channel)},origin=${JSON.stringify(parentOrigin)},root=document.getElementById('swup-container');if(!root)return;let last=0,raf=0;const cards=[...root.querySelectorAll('[data-center-card]')],modules=[...root.querySelectorAll('[data-island-center-module]')];const validId=id=>typeof id==='string'&&/^[a-z0-9-]{1,80}$/.test(id);let selectedId=null;const mark=(id)=>{selectedId=id;for(const card of cards){const match=!!id&&!(id==='tags'&&card.closest('[data-island-center-module]')?.getAttribute('data-island-center-module')!==id)&&(id.includes('--')?card.getAttribute('data-center-card-instance')===id:card.getAttribute('data-center-card')===id);card.toggleAttribute('data-studio-center-selected',match);card.setAttribute('aria-pressed',String(match))}for(const module of modules){const match=!!id&&module.getAttribute('data-island-center-module')===id;module.toggleAttribute('data-studio-module-selected',match)}reportSelected()};const choose=(node)=>{const card=node instanceof Element?node.closest('[data-center-card]'):null;const module=node instanceof Element?node.closest('[data-island-center-module]')?.getAttribute('data-island-center-module'):null;const id=card?.getAttribute('data-center-card-instance')||card?.getAttribute('data-center-card')||module;if(!validId(id))return;parent.postMessage({type:'studio:center-select',channel,id,module:validId(module)?module:undefined},origin);};cards.forEach(card=>{card.style.cursor='pointer';card.tabIndex=0;card.removeAttribute('inert');card.setAttribute('role','button');card.setAttribute('aria-pressed','false');card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();e.stopPropagation();choose(card);}})});modules.forEach(module=>{const id=module.getAttribute('data-island-center-module');if(!validId(id))return;const surface=module.firstElementChild||module;surface.setAttribute('draggable','true');surface.addEventListener('dragstart',e=>{e.dataTransfer?.setData('application/x-blog-center-module',id);if(e.dataTransfer)e.dataTransfer.effectAllowed='move';parent.postMessage({type:'studio:center-drag',channel,id},origin)});surface.addEventListener('dragend',()=>parent.postMessage({type:'studio:center-drag',channel,id:''},origin));module.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('application/x-blog-center-module')||e.dataTransfer?.types.includes('application/x-blog-widget'))e.preventDefault()});module.addEventListener('drop',e=>{const moving=e.dataTransfer?.getData('application/x-blog-center-module')||e.dataTransfer?.getData('application/x-blog-widget');if(!validId(moving))return;e.preventDefault();e.stopPropagation();const target=e.target instanceof Element?e.target:surface;const rect=target.getBoundingClientRect();parent.postMessage({type:'studio:center-drop',channel,id:moving,target:id,after:e.clientY>rect.top+rect.height/2},origin)});});root.addEventListener('click',e=>choose(e.target),true);const collectRects=(el,depth=0)=>{if(depth>12||getComputedStyle(el).display==='none'||getComputedStyle(el).visibility==='hidden')return [];const r=el.getBoundingClientRect();if(r.width>0&&r.height>0)return [r];return [...el.children].flatMap(child=>collectRects(child,depth+1))};const rectFor=(el,id)=>{const rects=collectRects(el);if(!validId(id)||!rects.length)return null;const left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right)),top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));return {id,x:Math.max(0,left+scrollX),y:Math.max(0,top+scrollY),width:Math.max(1,right-left),height:Math.max(1,bottom-top)}};let lastSelection='';const reportSelected=()=>{const id=selectedId;let matches=validId(id)&&id!=='tags'?cards.filter(card=>id.includes('--')?card.getAttribute('data-center-card-instance')===id:card.getAttribute('data-center-card')===id):[];if(!matches.length&&validId(id))matches=modules.filter(module=>module.getAttribute('data-island-center-module')===id);const rows=matches.map(el=>rectFor(el,id)).filter(Boolean).slice(0,80),signature=JSON.stringify(rows);if(signature!==lastSelection){lastSelection=signature;parent.postMessage({type:'studio:center-selection-boxes',channel,rows},origin)}};let lastRows='';const measure=(force=false)=>{raf=0;const rect=root.getBoundingClientRect(),h=Math.ceil(Math.max(rect.height,root.scrollHeight));if(!Number.isFinite(h)||h<1)return;const rows=modules.flatMap(module=>{const id=module.getAttribute('data-island-center-module'),rects=collectRects(module);if(!validId(id)||!rects.length)return [];const left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right)),top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));return [{id,x:Math.max(0,left+scrollX),y:Math.max(0,top+scrollY),width:Math.max(1,right-left),height:Math.max(1,bottom-top)}]}).slice(0,45);reportSelected();const signature=JSON.stringify(rows);if(force||signature!==lastRows){lastRows=signature;parent.postMessage({type:'studio:center-module-boxes',channel,rows},origin)}if(!force&&h===last)return;last=h;parent.postMessage({type:'studio:center-height',channel,height:Math.min(100000,h)},origin)};const schedule=()=>{if(!raf)raf=setTimeout(()=>measure(),24)};window.addEventListener('message',event=>{const d=event.data;if(event.source!==parent||event.origin!==origin||d?.channel!==channel)return;if(d.type==='studio:center-height-request')measure(true);else if(d.type==='studio:center-selection-state'&&(d.id===null||(typeof d.id==='string'&&/^[a-z0-9-]{1,80}$/.test(d.id))))mark(d.id);else if(d.type==='studio:center-pointer'&&typeof d.x==='number'&&typeof d.y==='number'&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>=0&&d.x<1&&d.y>=0&&d.y<1)choose(document.elementFromPoint(d.x*innerWidth,d.y*innerHeight))});const ro=new ResizeObserver(schedule);ro.observe(root);window.addEventListener('resize',schedule);window.addEventListener('load',schedule);document.addEventListener('load',schedule,true);if(document.fonts){document.fonts.ready.then(schedule);document.fonts.addEventListener('loadingdone',schedule)}measure();setTimeout(schedule,150);setTimeout(schedule,700)})()`;
  const script='<style>[data-center-card][data-studio-center-selected]{outline:2px solid #8964bd!important;outline-offset:-2px!important}html.dark [data-center-card][data-studio-center-selected]{outline-color:#c6a6ff!important}[data-studio-module-selected]>:first-child{outline:2px solid #8964bd!important;outline-offset:-2px!important}</style><script nonce="'+nonce+'">'+shim+'</script>';
  return withPolicy.slice(0,end)+script+withPolicy.slice(end);
 }
@@ -170,10 +172,10 @@ export function nativeWidgetDocument(context:NativeWidgetContext,fragment:string
  const islandReset=context.siteTheme==='island-journal'?'<style>html[data-appearance-preview][data-site-theme="island-journal"],html[data-appearance-preview][data-site-theme="island-journal"] body{scrollbar-gutter:auto!important;scrollbar-width:none!important;overflow:hidden!important}html[data-appearance-preview][data-site-theme="island-journal"]::-webkit-scrollbar,html[data-appearance-preview][data-site-theme="island-journal"] body::-webkit-scrollbar{display:none!important}.ij-stage,.ij-col-left,.ij-col-right,.ij-col-flow,.ij-col-sticky,[data-design-widget]{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;gap:0!important;position:static!important;top:auto!important;display:block!important;overflow:visible!important;visibility:visible!important;grid-template-columns:1fr!important}.ij-widget-card{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin:0!important}.ij-tape-wrap{width:100%!important;box-sizing:border-box!important;overflow:visible!important}</style>':'';
  return safePreviewDocument(htmlStart+'<head>'+styles+reset+islandReset+'</head>'+bodyStart+'<main id="main-grid" data-current-page="'+scope+'">'+fragment+'</main></body></html>',path);
 }
-/** Fixed, nonce-authorized layout-only program. Public content never supplies
+/** Fixed, nonce-authorized layout and tag-highlight program. Public content never supplies
  * code, selectors or event handlers. The opaque frame has no same-origin
  * access to the authenticated admin document, and only numeric geometry
- * messages are accepted from the exact parent window+origin. */
+ * and tag hover coordinates are accepted from the exact parent window+origin. */
 function measuredWidgetShim(channel:string,parentOrigin:string){
  const literal=(value:string)=>JSON.stringify(value).replace(/</g,'\\u003c');
  return `(()=>{
@@ -194,6 +196,26 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  const cards=new Map([...slotMap].map(([id,slot])=>[id,cardFor(slot)]));
  let placements=new Map(),lastSeq=0,raf=0,lastReport="";
  const finite=(value)=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=MAX;
+ let tagHover=null;
+ function setTagHover(next){
+  if(tagHover===next)return;
+  if(tagHover)tagHover.removeAttribute("data-studio-tag-hover");
+  tagHover=next;
+  if(next)next.setAttribute("data-studio-tag-hover","");
+ }
+ function hitTag(x,y){
+  if(!finite(x)||!finite(y))return null;
+  for(const [id,slot] of slotMap){
+  if((id!=="tags"&&!/^tags-copy-[0-9a-f]{16}$/.test(id))||!placements.has(id))continue;
+  if(!slot||slot.style.visibility!=="visible")continue;
+  // Fixed, bounded tag-only hit-test; no public-supplied selectors or code.
+  for(const tag of Array.from(slot.querySelectorAll(".ij-tag-cloud > .ij-sticker-tag")).slice(0,50)){
+   const box=tag.getBoundingClientRect();
+   if(box.width>0&&box.height>0&&x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom)return tag;
+  }
+  }
+  return null;
+ }
  function emit(message){parent.postMessage({channel:TOKEN,version:1,...message},PARENT_ORIGIN)}
  // Opaque, staged/off-screen frames can suspend requestAnimationFrame. A short
  // timer ensures the geometry handshake can finish before they are painted.
@@ -232,7 +254,13 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
  window.addEventListener("message",event=>{
   if(event.source!==parent||event.origin!==PARENT_ORIGIN)return;
   const data=event.data;
-  if(!data||data.channel!==TOKEN||data.version!==1||data.type!=="layout"||!Number.isSafeInteger(data.seq)||data.seq<=lastSeq||!Array.isArray(data.slots)||data.slots.length>LIMIT)return;
+  if(!data||data.channel!==TOKEN||data.version!==1)return;
+  if(data.type==="tag-hover"){
+   if(data.x===null&&data.y===null){setTagHover(null);return;}
+   if(!finite(data.x)||!finite(data.y))return;
+   setTagHover(hitTag(data.x,data.y));return;
+  }
+  if(data.type!=="layout"||!Number.isSafeInteger(data.seq)||data.seq<=lastSeq||!Array.isArray(data.slots)||data.slots.length>LIMIT)return;
   const next=new Map();
   for(const box of data.slots){
    if(!box||!slotMap.has(box.id)||next.has(box.id)||!finite(box.x)||!finite(box.y)||!finite(box.width)||box.width<1||box.x+box.width>MAX)return;
@@ -246,7 +274,7 @@ function measuredWidgetShim(channel:string,parentOrigin:string){
    slot.style.display="block";
    slot.style.left=box.x+"px";slot.style.top=box.y+"px";slot.style.width=box.width+"px";
   }
-  placements=next;lastSeq=data.seq;schedule();
+  setTagHover(null);placements=next;lastSeq=data.seq;schedule();
  });
  emit({type:"hello"});
 })();`;
@@ -357,7 +385,8 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
   widgets[key]={...card,fragment};
  }
  for(const e of all(template.content,'script,noscript,style,link,iframe,object,embed,audio,video,template,svg'))e.remove();
- const tags=texts(widgetElements.tags,'.m3-blog-taglist a,.m3-blog-taglist .m3-chip',50);
+ const tagSource=widgetElements.tags??Object.entries(widgetElements).find(([id])=>widgetType(id)==='tags')?.[1];
+ const tags=texts(tagSource,'.m3-blog-taglist a,.m3-blog-taglist .m3-chip,.ij-tag-cloud .ij-sticker-tag',50);
  const categories=categoryRows(widgetElements.categories??null),series=categoryRows(widgetElements.series??null);
  const moments=all(widgetElements['latest-moments'],'.lm-item').flatMap(item=>{const value=txt(select(item,'.lm-text'),150);return value?[[value,txt(select(item,'.lm-time'),50)] as [string,string]]:[]}).slice(0,50);
  const stats=all(widgetElements.stats,'.m3-site-stats__row').map(row=>[txt(select(row,'.m3-site-stats__label'),60),txt(select(row,'.m3-site-stats__value'),40)] as [string,string]).filter(pair=>pair[0]&&pair[1]);
@@ -374,9 +403,13 @@ function parsePublicHTML(raw:string,path:string,scope:PageWidgetScope,mode:Mode,
  const coverSide=postList?.classList.contains('m3e-post-list--cover-left')?'left' as const:'right' as const;
  const palette=(mode==='dark'?raw.match(/:root\.dark\{[^}]*--mc-primary:[^}]*\}/):raw.match(/:root\{[^}]*--mc-primary:[^}]*\}/))?.[0]||'';
  const color=(key:string)=>palette.match(new RegExp('--mc-'+key+':(#[0-9a-fA-F]{6})[;}]'))?.[1];
- const theme=island?islandThemePalette(mode,String(appearance.island.accent||'mint')):{primary:color('primary'),ink:color('on-surface'),muted:color('on-surface-variant'),soft:color('primary-container'),surface:color('surface'),page:color('surface-container-lowest')||color('surface')};
+ const islandTheme=islandThemePalette(mode,String(appearance.island.accent||'mint'));
+ const rootStyle=raw.match(/<html\b[^>]*?\bstyle="([^"]*)"/i)?.[1]||"";
+ const islandColor=(role:string)=>rootStyle.match(new RegExp("--ijp-"+role+"-"+mode+":(#[0-9a-fA-F]{6})(?:;|$)"))?.[1];
+ const dynamicIsland={primary:islandColor('primary'),ink:islandColor('ink'),muted:islandColor('soft'),soft:islandColor('primarySoft'),surface:islandColor('paper'),page:islandColor('page')};
+ const theme=island?(dynamicIsland.primary?{...islandTheme,...dynamicIsland}:islandTheme):{primary:color('primary'),ink:color('on-surface'),muted:color('on-surface-variant'),soft:color('primary-container'),surface:color('surface'),page:color('surface-container-lowest')||color('surface')};
  const requestedPaper=appearance.island.paperPattern;
- const paperPattern:'dots'|'grid'|'grain'|'lined'|'cross'|'sprinkles'|'plain'|undefined=island?(requestedPaper==='grid'||requestedPaper==='grain'||requestedPaper==='lined'||requestedPaper==='cross'||requestedPaper==='sprinkles'||requestedPaper==='plain'?requestedPaper:'dots'):undefined;
+ const paperPattern:WidgetStudioPublicData['paperPattern']=island?(['dots','grid','grain','lined','cross','sprinkles','plain','starlight','cyber-dots','topography','geometric','sakura'].includes(String(requestedPaper))?requestedPaper as WidgetStudioPublicData['paperPattern']:'dots'):undefined;
  // Design renderer explicitly verifies the current local static asset before
  // marking it valid. Missing marker, failed paths, external/remote uploads are
  // absent rather than represented by an I/O placeholder or reserved height.
@@ -392,9 +425,9 @@ type Device='desktop'|'tablet'|'mobile';
 type Mode='light'|'dark';
 function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  const draft=liveAppearanceDraft(appearance);
- const siteTheme:StudioSiteTheme=!articleOnly&&draft.theme.siteTheme==='island-journal'?'island-journal':'shirone';
+ const siteTheme:StudioSiteTheme=draft.theme.siteTheme==='island-journal'?'island-journal':'shirone';
   const customIds=Array.isArray(draft.customWidgets)?draft.customWidgets.map(w=>String((w as Record<string,unknown>).id||'')).filter((id):id is PageWidgetId=>/^custom:[a-z0-9_-]{1,32}$/.test(id)):[];
-  const supplied=(siteTheme==='island-journal'&&draft.islandPageWidgets?.[scope]?draft.islandPageWidgets[scope]:draft.pageWidgets[scope]) as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string;clockStyle?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string;clockStyle?:string}[]}|undefined;
+  const supplied=(siteTheme==='island-journal'&&draft.islandPageWidgets?.[scope]?draft.islandPageWidgets[scope]:draft.pageWidgets[scope]) as {left?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string;clockStyle?:string;minHeight?:number;recentStyle?:string;recentMode?:string}[];right?:{id:string;collapseAfter?:number;cardBg?:Record<string,unknown>;visibility?:Record<string,unknown>;customTitle?:string;defaultCollapsed?:boolean;surfaceStyle?:string;chartTooltipMode?:string;clockStyle?:string;minHeight?:number;recentStyle?:string;recentMode?:string}[]}|undefined;
  const current=[...(supplied?.left||[]),...(supplied?.right||[])];
  const legacyClock=siteTheme==='island-journal'&&(draft.islandPageWidgets?.[scope] as Record<string,unknown>|undefined)?.clockPlacementVersion!==1&&draft.island.showHudClock!==false&&!current.some(item=>item.id==='island-clock');
  if(legacyClock)current.push({id:'island-clock',clockStyle:typeof draft.island.clockStyle==='string'?draft.island.clockStyle:'digital'});
@@ -403,7 +436,7 @@ function projection(appearance:unknown,scope:PageWidgetScope,articleOnly=false){
  const scopes=CENTER_CARD_CATALOG.filter(card=>card.scope===scope).map(card=>card.id);
  const scopeBackgrounds=(value:unknown)=>Object.fromEntries(Object.entries((value||{}) as Record<string,unknown>).filter(([id])=>scopes.some(base=>id===base||id===base+':dark'||id.startsWith(base+'--'))));
 const activeBackgrounds=scopeBackgrounds(draft.layout.centerCardBackgrounds);
-const activeIsland=Object.hasOwn(draft.island,"centerCardBackgrounds")?{...draft.island,centerCardBackgrounds:scopeBackgrounds(draft.island.centerCardBackgrounds)}:draft.island;
+const activeIsland:Record<string,unknown>={...draft.island,...(Object.hasOwn(draft.island,"centerCardBackgrounds")?{centerCardBackgrounds:scopeBackgrounds(draft.island.centerCardBackgrounds)}:{}),...(Object.hasOwn(draft.island,"centerCardMinHeights")?{centerCardMinHeights:scopeBackgrounds(draft.island.centerCardMinHeights)}:{})};
  for(const item of [...layout.left,...layout.right]){
   const found=current.find(candidate=>candidate.id===item.id);
   if(found&&typeof found.collapseAfter==='number')(item as Record<string,unknown>).collapseAfter=Math.max(1,Math.min(50,found.collapseAfter));
@@ -413,13 +446,16 @@ const activeIsland=Object.hasOwn(draft.island,"centerCardBackgrounds")?{...draft
   if(found&&found.defaultCollapsed)(item as Record<string,unknown>).defaultCollapsed=true;
   if(found&&found.surfaceStyle)(item as Record<string,unknown>).surfaceStyle=found.surfaceStyle;
   if(found&&found.chartTooltipMode)(item as Record<string,unknown>).chartTooltipMode=found.chartTooltipMode;
+  if(found&&found.minHeight)(item as Record<string,unknown>).minHeight=found.minHeight;
+  if(found&&found.recentStyle)(item as Record<string,unknown>).recentStyle=found.recentStyle;
+  if(found&&found.recentMode)(item as Record<string,unknown>).recentMode=found.recentMode;
   if(found&&found.id==='island-clock'&&found.clockStyle)(item as Record<string,unknown>).clockStyle=found.clockStyle;
  }
  // Sample only selected sidebar widgets using the actual SSR renderer, while
  // the canvas applies the draft positions itself. Use reference presentation for
  // the source profile so name/signature/avatar/stats can be reused in every skin.
  return {
-  theme:{...draft.theme,siteTheme} as typeof draft.theme & {siteTheme:StudioSiteTheme},island:siteTheme==='island-journal'?activeIsland:{},banner:draft.banner,layout:{...draft.layout,centerCardBackgrounds:activeBackgrounds} as Record<string,unknown>,fonts:draft.fonts,
+  theme:{...draft.theme,siteTheme} as typeof draft.theme & {siteTheme:StudioSiteTheme},island:siteTheme==='island-journal'?activeIsland:{},banner:draft.banner,layout:{...draft.layout,centerCardBackgrounds:activeBackgrounds,...(Object.hasOwn(draft.layout,"centerCardMinHeights")?{centerCardMinHeights:scopeBackgrounds(draft.layout.centerCardMinHeights)}:{})} as Record<string,unknown>,fonts:draft.fonts,
   sidebar:{...draft.sidebar,enable:!articleOnly,arrangement:'dual',side:'left',profileCardStyle:draft.sidebar.profileCardStyle||'reference',tagChipStyle:draft.sidebar.tagChipStyle||'shirone',tagSortMode:draft.sidebar.tagSortMode||'count',announcementClosable:draft.sidebar.announcementClosable??true},
   article:{...draft.article,tocStyle:draft.article.tocStyle||'tree',tocDepth:draft.article.tocDepth||6,tocDefaultExpand:draft.article.tocDefaultExpand||'all',tocShowToolbar:draft.article.tocShowToolbar??true},
   pageWidgets:{[scope]:layout},

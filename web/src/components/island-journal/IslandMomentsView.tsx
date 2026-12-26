@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect,useMemo, useState } from "react";
 import { Avatar, Card, Input, NoData, Pagination, Tag, Title, type CardProps } from "animal-island-ui";
+import ChatPublicSharePicker from "../chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl,chatItemTarget,scrollToChatItem} from "../chat/chat-share";
 import { IslandIcon } from "./IslandIcon";
 import { openIslandPhotoGallery } from "./island-photo-gallery";
 import type { MomentImage } from "@utils/content-utils";
 
 export interface IslandMomentItem {
-	id: string | number;
+	id: string | number; encrypted?:boolean;
 	date: string;
 	html: string;
 	markdown?: string;
@@ -20,7 +22,7 @@ interface IslandMomentsViewProps {
 	description: string;
 	authorName: string;
 	authorAvatar?: string;
-	moments: IslandMomentItem[];
+	moments: IslandMomentItem[]; shareEnabled?:boolean;
 }
 
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = [
@@ -39,11 +41,12 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 	description,
 	authorName,
 	authorAvatar,
-	moments,
+	moments, shareEnabled=false,
 }) => {
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
-	const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
+	useEffect(()=>{if(!shareEnabled)return;const target=chatItemTarget("moment",location.hash);const idx=moments.findIndex(m=>!m.encrypted&&chatItemAnchor("moment",m.id)===target);if(idx>=0){setQuery("");setPage(Math.floor(idx/PAGE_SIZE)+1);const timer=setTimeout(()=>scrollToChatItem(target),120);return()=>clearTimeout(timer)}},[shareEnabled,moments]);
+ const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
 
 	const filtered = useMemo(() => {
@@ -80,7 +83,8 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 								{description || `共记录 ${moments.length} 篇生活碎片与海岛随想。`}
 							</p>
 						</div>
-						<Tag size="medium" variant="soft" color="app-pink">
+						{shareEnabled&&<ChatPublicSharePicker page={{kind:"moment",title,url:"/moments/"}} items={moments.filter(m=>!m.encrypted).map(m=>({kind:"moment",title:m.date+" 的动态",url:chatItemUrl("moment",m.id)}))}/>}
+                        <Tag size="medium" variant="soft" color="app-pink">
 							共 {moments.length} 条日记
 						</Tag>
 					</div>
@@ -116,7 +120,7 @@ export const IslandMomentsView: React.FC<IslandMomentsViewProps> = ({
 			) : (
 				<div style={{ display: "grid", gap: 18 }}>
 					{paged.map((item, idx) => (
-						<div key={item.id} className="ij-tape-wrap">
+						<div id={chatItemAnchor("moment",item.id)} key={item.id} className="ij-tape-wrap">
 							{idx % 2 === 0 && <span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />}
 							<Card pattern={PATTERNS[idx % PATTERNS.length]} className="ij-widget-card" style={{ padding: "20px 22px" }}>
 								<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>

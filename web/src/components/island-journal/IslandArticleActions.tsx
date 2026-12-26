@@ -1,6 +1,8 @@
 import React from "react";
 import { Button, Card, Divider, Notification, Tag } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import ChatPublicShareLink from "../chat/ChatPublicShareLink";
+import type { ChatShareDraft } from "../chat/chat-share";
 
 interface NavTarget {
 	title: string;
@@ -10,7 +12,8 @@ interface NavTarget {
 export const IslandArticleHeaderActions: React.FC<{
 	showCommentsAnchor?: boolean;
 	showShare?: boolean;
-}> = ({ showCommentsAnchor = true, showShare = true }) => {
+ chatShare?: ChatShareDraft;
+}> = ({ showCommentsAnchor = true, showShare = true, chatShare }) => {
 	const copyLink = async () => {
 		try {
 			await navigator.clipboard.writeText(window.location.href);
@@ -32,7 +35,8 @@ export const IslandArticleHeaderActions: React.FC<{
 					</Button>
 				</a>
 			)}
-			{showShare && (
+			{chatShare&&<ChatPublicShareLink {...chatShare}/>}
+   {showShare && (
 				<Button type="default" size="small" onClick={copyLink} icon={<IslandIcon name="copy" size={15} />}>
 					复制链接
 				</Button>

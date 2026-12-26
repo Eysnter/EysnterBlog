@@ -1,5 +1,7 @@
 import type { NavBarLink } from "@/types/navBarConfig";
 
+/** Swup containers differ; the independent chat route must be a full page load. */
+export function isStandaloneChatHref(href?:string):boolean{return typeof href==="string"&&href.startsWith("/")&&/\/chat\/?(?:[?#]|$)/.test(href);}
 export type ResolvedNavBarLink = Omit<NavBarLink, "children"> & {
 	children?: ResolvedNavBarLink[];
 };
@@ -80,6 +82,7 @@ export function resolvePageKey(
 	if (url.searchParams.has("tag")) return "tags";
 	if (pathname === "/archive") return "archive";
 	if (pathname === "/friends") return "friends";
+	if (pathname === "/chat") return "chat";
 	if (pathname === "/moments") return "moments";
 	if (pathname === "/anime") return "anime";
 	if (pathname === "/compass") return "compass";

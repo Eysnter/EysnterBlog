@@ -24,6 +24,9 @@ export default function LinkEdit() {
     sort_order: 0,
     rss_url: '',
     is_recommended: false,
+    recommendation_tier: 'static' as 'static'|'animated',
+    recommendation_reason: '',
+    visibility_status: 'normal' as 'normal'|'temporarily_unavailable',
     is_mutual: false,
   });
   const [loading, setLoading] = useState(false);
@@ -48,6 +51,9 @@ export default function LinkEdit() {
         sort_order: link.sort_order || 0,
         rss_url: link.rss_url || '',
         is_recommended: link.is_recommended ?? false,
+        recommendation_tier:link.recommendation_tier||'static',
+        recommendation_reason:link.recommendation_reason||'',
+        visibility_status:link.visibility_status||'normal',
         is_mutual: link.is_mutual ?? false,
       });
     } catch (error) {
@@ -130,6 +136,9 @@ export default function LinkEdit() {
           sort_order: formData.sort_order,
           rss_url: formData.rss_url.trim() || null,
           is_recommended: formData.is_recommended,
+          recommendation_tier:formData.recommendation_tier,
+          recommendation_reason:formData.recommendation_reason.trim()||null,
+          visibility_status:formData.visibility_status,
           is_mutual: formData.is_mutual,
         };
         await Service.updateLinkApiV1LinksLinkIdPut(Number(id), updateData);
@@ -146,6 +155,9 @@ export default function LinkEdit() {
           sort_order: formData.sort_order,
           rss_url: formData.rss_url.trim() || null,
           is_recommended: formData.is_recommended,
+          recommendation_tier:formData.recommendation_tier,
+          recommendation_reason:formData.recommendation_reason.trim()||null,
+          visibility_status:formData.visibility_status,
           is_mutual: formData.is_mutual,
         };
         await Service.createLinkApiV1LinksPost(createData);
@@ -344,6 +356,26 @@ export default function LinkEdit() {
               </label>
             </div>
 
+            {formData.is_recommended&&<>
+              <div className="wc-field">
+                <label htmlFor="recommendation_tier" className="wc-label">推荐展示效果</label>
+                <select id="recommendation_tier" className="wc-select" value={formData.recommendation_tier} onChange={e=>setFormData({...formData,recommendation_tier:e.target.value as 'static'|'animated'})}>
+                  <option value="static">静态星章 · 柔和装饰</option>
+                  <option value="animated">动态星章 · 流光效果</option>
+                </select>
+              </div>
+              <div className="wc-field">
+                <label htmlFor="recommendation_reason" className="wc-label">推荐理由</label>
+                <input id="recommendation_reason" className="wc-input" maxLength={300} value={formData.recommendation_reason} onChange={e=>setFormData({...formData,recommendation_reason:e.target.value})} placeholder="它值得推荐在哪里？"/>
+              </div>
+            </>}
+            <div className="wc-field wc-field-span">
+              <label htmlFor="visibility_status" className="wc-label">公开友链状态（与自动探测独立）</label>
+              <select id="visibility_status" className="wc-select" value={formData.visibility_status} onChange={e=>setFormData({...formData,visibility_status:e.target.value as 'normal'|'temporarily_unavailable'})}>
+                <option value="normal">正常展示</option><option value="temporarily_unavailable">暂时失联 · 保留记录并暂停跳转</option>
+              </select>
+              <small>失联不删除友链，恢复后可改回正常。</small>
+            </div>
             <div className="wc-form-actions wc-field-span">
               <button type="submit" className="wc-btn wc-btn-primary" disabled={saving || uploadingImage || loading}>
                 {saving ? '保存中...' : '保存'}

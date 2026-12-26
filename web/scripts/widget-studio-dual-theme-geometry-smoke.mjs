@@ -59,7 +59,7 @@ try{
  await widget('music').dragTo(widget('announcement'),{targetPosition:{x:30,y:3}});await until(async()=>JSON.stringify((await allIds('left')).slice(0,2))===JSON.stringify(['music','announcement']),'island drag reorder');
  await widget('music').dragTo(widget('profile'),{targetPosition:{x:30,y:4}});await until(async()=>!(await allIds('left')).includes('music')&&(await allIds('right')).includes('music'),'cross-column dragged');
  console.log('ISLAND_DRAG',JSON.stringify({left:await allIds('left'),right:await allIds('right')}));
- await showTheme('Shirone','shirone');assert.ok((await allIds('right')).includes('music'));await showTheme('海岛手账','island-journal');
+ await showTheme('清新风','shirone');assert.ok((await allIds('right')).includes('music'));await showTheme('海岛手账','island-journal');
  const cards=center().locator('[data-center-card="home-post-card"][data-center-card-instance]');
  await until(async()=>await cards.count()>=2,'two distinct article markers');
  const first=await cards.first().getAttribute('data-center-card-instance'),second=await cards.nth(1).getAttribute('data-center-card-instance');assert.notEqual(first,second);
@@ -72,7 +72,7 @@ try{
  for(const scope of ['default','home','post','friends','circle','music','skills','dashboard']){await page.getByRole('combobox',{name:'页面组件作用域'}).selectOption(scope);await settle('island-journal',scope);await until(()=>requests.some(x=>x.theme==='island-journal'&&x.scope===scope&&x.status===200),'SSR '+scope);console.log('ISLAND_SCOPE',scope,'side',await page.locator('.ws-widget[data-studio-widget]').count(),'center',await center().locator('[data-center-card]').count());}
  await page.getByRole('combobox',{name:'页面组件作用域'}).selectOption('home');await settle('island-journal');
  await page.setViewportSize({width:1200,height:800});let g=await zm('ISLAND_RESIZED');await page.getByRole('button',{name:'组件属性',exact:true}).click();let h=await zm('ISLAND_INSPECTOR');assert.ok(h.viewport<g.viewport&&h.paper<g.paper);await closeInspector();
- await showTheme('Shirone','shirone');g=await zm('SHIRONE_RESIZED');await page.getByRole('button',{name:'组件属性',exact:true}).click();h=await zm('SHIRONE_INSPECTOR');assert.ok(h.viewport<g.viewport&&h.paper<g.paper);await closeInspector();
+ await showTheme('清新风','shirone');g=await zm('SHIRONE_RESIZED');await page.getByRole('button',{name:'组件属性',exact:true}).click();h=await zm('SHIRONE_INSPECTOR');assert.ok(h.viewport<g.viewport&&h.paper<g.paper);await closeInspector();
  await showTheme('海岛手账','island-journal');await page.setViewportSize({width:390,height:844});await zm('ISLAND_MOBILE_390');await page.setViewportSize({width:320,height:720});const m=await zm('ISLAND_MOBILE_320');assert.ok(m.h>100);
  assert.deepEqual(mutations,[]);assert.deepEqual(leaks,[]);assert.deepEqual(errs,[]);assert.ok(requests.every(r=>r.purpose==='design'));console.log('PASS shared Island workbench and geometry',JSON.stringify(requests));
 }catch(e){console.log('REGRESSION_FAIL',e.stack?.slice(0,1800),'REQUESTS',JSON.stringify(requests));process.exitCode=1;}finally{await context.unrouteAll({behavior:'ignoreErrors'}).catch(()=>{});await browser.close();}

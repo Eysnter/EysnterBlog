@@ -2,6 +2,8 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
+import ChatPublicSharePicker from "@components/chat/ChatPublicSharePicker";
+import {chatItemAnchor,chatItemUrl} from "@components/chat/chat-share";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandCircleView } from "@components/island-journal/IslandCircleView";
@@ -54,7 +56,13 @@ const sources = Array.isArray(circleRaw?.sources) ? circleRaw.sources : [];
 const unsubscribed = Array.isArray(circleRaw?.unsubscribed)
 	? circleRaw.unsubscribed
 	: [];
-const articles = Array.isArray(circleRaw?.articles) ? circleRaw.articles : [];
+const seenArticleLinks=new Set<string>();
+const articles = (Array.isArray(circleRaw?.articles) ? circleRaw.articles : []).filter(article=>{
+	const key=article.article_url?.trim();
+	if(!key)return true;
+	if(seenArticleLinks.has(key))return false;
+	seenArticleLinks.add(key);return true;
+});
 
 function formatShortDate(iso?: string | null): string {
 	if (!iso) return "暂无";
@@ -76,7 +84,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 		<IslandCircleView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "circle"), "circle")}
 			client:load
 			stats={stats}
-			initialSource={design?"all":Astro.url.searchParams.get("source")||"all"}
+			shareEnabled={!activeAppearancePreview()} initialSource={design?"all":Astro.url.searchParams.get("source")||"all"}
 			sources={sources.map((s) => ({
 				friend_id: s.id,
 				name: s.name,
@@ -257,6 +265,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 						</div>
 					</div>
 					<div class="fc-hero-actions">
+                        {!activeAppearancePreview()&&<ChatPublicSharePicker client:load page={{kind:"circle",title:"朋友圈",url:"/circle/"}} items={articles.map(a=>({kind:"circle",title:a.title,url:chatItemUrl("circle",a.id),description:a.friend_name}))}/>}
 						<a href="/friends/" class="fc-btn fc-btn-soft">
 							<WitchIcon name="mdi:account-group-outline" class="w-4 h-4" />
 							友人账
@@ -341,7 +350,7 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 					</div>
 				) : (
 					articles.slice(0, 12).map((art, idx) => (
-						<article data-center-card="circle-article" data-center-card-instance={design?undefined:cardInstanceId("circle-article",art.id)} class={`fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`}>
+						<article id={chatItemAnchor("circle",art.id)} data-center-card="circle-article" data-center-card-instance={design?undefined:cardInstanceId("circle-article",art.id)} class={`fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`}>
 							<span class="fc-floor" aria-hidden="true">#{String(idx + 1).padStart(2, "0")}</span>
 							{art.friend_avatar && (
 								<img
@@ -570,7 +579,8 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 
 				function createArticleCard(art, floorNum) {
 					const card = document.createElement("article");
-					card.className = `fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`;
+					card.id = `circle-${art.id}`;
+                    card.className = `fc-article-card ${art.is_own_site ? "is-own" : art.is_recommended ? "is-rec" : ""}`;
 
 					const floor = document.createElement("span");
 					floor.className = "fc-floor";
@@ -789,7 +799,9 @@ const pageDescription = "汇聚友链博客最新 RSS 文章动态，探索朋�
 				const rDate = root.querySelector("#fc-random-date");
 				const rTitle = root.querySelector("#fc-random-title");
 				const rSummary = root.querySelector("#fc-random-summary");
-				const rNext = root.querySelector("#fc-random-next");
+				const linked = /^#circle-[1-9][0-9]*$/.test(location.hash)?allArticles.findIndex(art=>`#circle-${art.id}`===location.hash):-1;
+                if(linked>=0){currentPage=Math.floor(linked/PAGE_SIZE)+1;renderGrid();requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView({block:"center"}));}
+                const rNext = root.querySelector("#fc-random-next");
 				const autoToggle = root.querySelector("#fc-auto-toggle");
 				const autoDot = root.querySelector("#fc-auto-dot");
 				const autoLabel = root.querySelector("#fc-auto-label");

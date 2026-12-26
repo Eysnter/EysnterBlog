@@ -8,7 +8,7 @@ test('all independent cards are reusable on all pages; article TOC requires curr
    const actual=c.getAvailableWidgetsForScope(key).map(m=>m.id);
    assert.deepEqual(new Set(actual),new Set(c.WIDGET_CATALOG.filter(m=>!m.islandOnly&&(m.id!=='toc'||key==='post')).map(m=>m.id)),key);
  }
- assert.equal(c.WIDGET_CATALOG.length,48); assert.ok(Object.values(c.DEFAULT_PAGE_WIDGETS).every(layout=>[...layout.left,...layout.right].every(item=>item.id!=="visit-stats")));
+ assert.equal(c.WIDGET_CATALOG.length,49); assert.ok([c.DEFAULT_PAGE_WIDGETS,c.DEFAULT_ISLAND_PAGE_WIDGETS].every(config=>Object.values(config).every(layout=>[...layout.left,...layout.right].every(item=>item.id!=="chat-overview")))); assert.ok(Object.values(c.DEFAULT_PAGE_WIDGETS).every(layout=>[...layout.left,...layout.right].every(item=>item.id!=="visit-stats")));
 });
 test('cross-page layout survives normalization, order, slot and default reset source untouched',()=>{
  const raw=structuredClone(c.DEFAULT_PAGE_WIDGETS);

@@ -140,6 +140,10 @@ class LinkService:
             sort_order=link.sort_order,
             rss_url=link.rss_url,
             is_recommended=link.is_recommended,
+            recommendation_tier=link.recommendation_tier,
+            recommendation_reason=link.recommendation_reason,
+            visibility_status=link.visibility_status,
+            unavailable_since=datetime.utcnow() if link.visibility_status == "temporarily_unavailable" else None,
             is_mutual=link.is_mutual,
         )
         self.db.add(db_link)
@@ -154,6 +158,13 @@ class LinkService:
             return None
 
         update_data = link.dict(exclude_unset=True)
+        if "visibility_status" in update_data:
+            target = update_data["visibility_status"]
+            if target == "temporarily_unavailable":
+                if db_link.visibility_status != target or db_link.unavailable_since is None:
+                    db_link.unavailable_since = datetime.utcnow()
+            else:
+                db_link.unavailable_since = None
         for field, value in update_data.items():
             setattr(db_link, field, value)
 
@@ -187,7 +198,8 @@ class LinkService:
         self, category: Optional[str] = None, limit: int = 5
     ) -> List[LinkModel]:
         """随机获取链接"""
-        query = self.db.query(LinkModel).filter(LinkModel.is_active.is_(True))
+        query = self.db.query(LinkModel).filter(LinkModel.is_active.is_(True),
+            or_(LinkModel.visibility_status.is_(None), LinkModel.visibility_status!="temporarily_unavailable"))
 
         if category:
             query = query.filter(LinkModel.category == category)

@@ -204,7 +204,7 @@ async def upload_moment_markdown(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ):
-    """上传 Shirone 规范动态文件（支持 .md / .mdx / .markdown）"""
+    """上传 站点格式动态文件（支持 .md / .mdx / .markdown）"""
     from app.models.diary import Diary
 
     filename = file.filename or "moment.md"
@@ -293,7 +293,7 @@ async def download_moment_markdown(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ):
-    """导出动态为 Shirone 规范 .md 文件"""
+    """导出动态为 站点格式 .md 文件"""
     db_diary = diary_service.get_diary_by_id(db, diary_id, current_user.id)
     if not db_diary:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="日记/动态不存在")

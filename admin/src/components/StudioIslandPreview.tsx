@@ -3,6 +3,7 @@ import { IslandHomeCardChoices } from './IslandHomeCardChoices';
 import {
   DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults,
   type IslandAccentId,
+  type IslandColorStyle,
   type IslandCardPatternMode,
   type IslandCursorStyle,
   type IslandPaperPattern,
@@ -63,6 +64,9 @@ export function StudioIslandInspector({
         </div>
       </div>
 
+      <label className="ws-field">页面变色样式
+        <select value={cur.colorStyle} onChange={e=>patch({colorStyle:e.target.value as IslandColorStyle})}>{([["native","原生暖纸"],["tonalSpot","柔和协调"],["vibrant","鲜艳活力"],["content","内容忠实"],["expressive","表现力撞色"],["rainbow","彩虹多彩"],["fruitSalad","果味双拼"],["monochrome","极简黑白"],["neutral","克制中性"],["fidelity","高保真主色"]] as const).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+      </label>
       <label className="ws-field">
         海岛壁纸样式
         <select value={cur.wallpaperStyle || 'aemeath-hero'} onChange={(e) => patch({ wallpaperStyle: e.target.value as IslandWallpaperStyle })}>
@@ -94,9 +98,11 @@ export function StudioIslandInspector({
           <option value="cross">手账十字格（手帐风）</option>
           <option value="sprinkles">彩色糖屑</option>
           <option value="plain">纯净暖白</option>
+          <option value="starlight">星芒光斑</option><option value="cyber-dots">极客点阵</option><option value="topography">流光等高线</option><option value="geometric">几何晶体</option><option value="sakura">落樱微瓣</option>
         </select>
       </label>
 
+      {["starlight","cyber-dots","topography","geometric","sakura"].includes(cur.paperPattern)&&<><label className="ws-field">纹理浓度 {Math.round(cur.textureOpacity*100)}%<input type="range" min={0} max={.35} step={.01} value={cur.textureOpacity} onChange={e=>patch({textureOpacity:Number(e.target.value)})}/></label><label className="ws-ctx-check"><input type="checkbox" checked={cur.textureMotion} onChange={e=>patch({textureMotion:e.target.checked})}/>纹理动画</label></>}
       <label className="ws-field">
         卡片底纹风格
         <select value={cur.cardPatternMode} onChange={(e) => patch({ cardPatternMode: e.target.value as IslandCardPatternMode })}>

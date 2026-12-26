@@ -23,6 +23,18 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 	const [mounted, setMounted] = useState(false);
 	useEffect(() => {
 		setMounted(true);
+		let anchor=window.scrollY;
+		const sync=()=>{
+			const y=window.scrollY;
+			const root=document.documentElement;
+			if(window.innerWidth>=768||y<320){root.classList.remove("ij-backtop-reading");anchor=y;return;}
+			if(Math.abs(y-anchor)<8)return;
+			root.classList.toggle("ij-backtop-reading",y>anchor);
+			anchor=y;
+		};
+		window.addEventListener("scroll",sync,{passive:true});
+		window.addEventListener("resize",sync,{passive:true});
+		return ()=>{window.removeEventListener("scroll",sync);window.removeEventListener("resize",sync);document.documentElement.classList.remove("ij-backtop-reading");};
 	}, []);
 	const switchToShirone = () => {
 		document.cookie = "eysnter_site_theme=shirone; path=/; max-age=31536000; SameSite=Lax";
@@ -61,7 +73,7 @@ export const IslandFooter: React.FC<IslandFooterProps> = ({
 								fontWeight: 800,
 							}}
 						>
-							{t("切回 Shirone 风格")}
+							{t("切回清新风")}
 						</button>
 					)}
 				</div>

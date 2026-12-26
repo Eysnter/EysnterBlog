@@ -45,6 +45,7 @@ import {
 } from "../utils/font-options";
 import { resolvePageWidth } from "../utils/responsive-utils";
 import "../styles/main.css";
+import "../styles/ui-links.css";
 import "../styles/font-faces.css";
 
 interface Props {
@@ -187,7 +188,7 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 ---
 
 <!DOCTYPE html>
-<html data-cursor-bootstrap={cursorFirstFrame ? appearance.extras.cursorPreset : undefined} lang={siteLang} class:list={["bg-[var(--page-bg)] transition text-[14px] md:text-[16px]", {dark:adminPreview?.mode==="dark", "motion-reduced":Boolean(adminPreview)}]} data-appearance-preview={adminPreview ? "true" : undefined} data-appearance-preview-purpose={adminPreview?.purpose} data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkTheme : lightTheme) : undefined} data-wallpaper-mode={defaultWallpaperMode} data-fullscreen-layout={fullscreenLayout} data-fullscreen-blur-ramp={String(appearance.theme.fullscreenBlurRampEnable)} data-texture-preset={adminPreview && textureEnabled ? defaultTexturePreset : undefined} style={wallpaperVariables+";"+previewHtmlStyle}>
+<html data-mobile-main-first={String(appearance.layout.mobileMainFirst)} data-inner-banner-mode={appearance.banner.innerBannerMode} data-cursor-bootstrap={cursorFirstFrame ? appearance.extras.cursorPreset : undefined} lang={siteLang} class:list={["bg-[var(--page-bg)] transition text-[14px] md:text-[16px]", {dark:adminPreview?.mode==="dark", "motion-reduced":Boolean(adminPreview)}]} data-appearance-preview={adminPreview ? "true" : undefined} data-appearance-preview-purpose={adminPreview?.purpose} data-theme={adminPreview ? (adminPreview.mode === "dark" ? darkTheme : lightTheme) : undefined} data-wallpaper-mode={defaultWallpaperMode} data-fullscreen-layout={fullscreenLayout} data-fullscreen-blur-ramp={String(appearance.theme.fullscreenBlurRampEnable)} data-texture-preset={adminPreview && textureEnabled ? defaultTexturePreset : undefined} style={wallpaperVariables+";"+previewHtmlStyle}>
 	<head>
 		{cursorFirstFrame && <link rel="preload" as="image" href={cursorFirstFrame} />}
 		{cursorFirstFrame && <style is:inline>
@@ -444,6 +445,14 @@ const previewHtmlStyle = adminPreview ? ["--hue: " + configHue, "--texture-opaci
 		html[data-wallpaper-mode="fullscreen"] body[data-current-page="home"] .wallpaper-scroll-down {bottom:8rem;}
 	}
 	html:is([data-wallpaper-mode="banner"],[data-wallpaper-mode="fullscreen"]) #banner-wrapper::after {content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgb(0 0 0/.28) 100%)}
+	/* The article heading belongs to the article, not to the wallpaper. */
+	body[data-current-page="post"] .banner-stage__copy--context {display:none!important}
+	.banner-stage__copy--home :is(h1,p) {text-shadow:0 1px 3px rgb(0 0 0/.85),0 3px 14px rgb(0 0 0/.55)}
+	html[data-inner-banner-mode="auto"]:is([data-wallpaper-mode="banner"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"]) body:is([data-current-page="music"],[data-current-page="skills"],[data-current-page="dashboard"],[data-current-page="friends"],[data-current-page="circle"],[data-current-page="albums"]) {--banner-stage-height:clamp(220px,30vh,310px);--banner-panel-overlap:3.5rem}
+	html[data-inner-banner-mode="compact"]:is([data-wallpaper-mode="banner"],[data-wallpaper-mode="fullscreen"][data-fullscreen-layout="classic"]) body:not([data-current-page="home"]){--banner-stage-height:clamp(220px,30vh,310px);--banner-panel-overlap:3.5rem}
+	html[data-inner-banner-mode="hidden"] body:not([data-current-page="home"]) #banner-wrapper {display:none!important}
+	html[data-inner-banner-mode="hidden"] body:not([data-current-page="home"]) #top-row {height:auto!important}
+	html[data-inner-banner-mode="hidden"] body:not([data-current-page="home"]) #main-layout {top:5.5rem!important}
 	@layer components {
 		:root {
 			--banner-stage-height: var(--banner-height-home);
