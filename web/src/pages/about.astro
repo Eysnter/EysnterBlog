@@ -18,6 +18,8 @@ import Card from "@components/atoms/display/Card.svelte";
 import Markdown from "@components/content/Markdown.astro";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandAboutIndex from "@components/island-journal/IslandAboutIndex.astro";
+import { profileConfig, siteConfig } from "@/config";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { getMarkdownStylesheetAssets } from "@utils/markdown-assets";
@@ -54,11 +56,13 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 			<span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true"></span>
 			<article class="ij-article-sheet ij-about-sheet">
 				{!hasOwnTitle && <h1>{singleFile?.title || pageTitle}</h1>}
-				{sections.length > 1 && (
-					<nav aria-label={pageTitle} class="ij-about-index">
-						{sections.map(({ slug, text }) => <a href={`#${encodeURIComponent(slug)}`}>{text.replace(/#$/, "").trimEnd()}</a>)}
-					</nav>
-				)}
+				<IslandAboutIndex
+					name={profile?.site_name || siteConfig.title}
+					bio={profile?.site_signature || profileConfig.bio}
+					avatar={profile?.profile_image || profileConfig.avatar}
+					label={pageTitle}
+					sections={sections}
+				/>
 				<Markdown class="ij-prose" indexable={false}>
 					{files.length ? files.map(file => (
 						<section>
@@ -83,23 +87,6 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 			margin: 0 0 14px;
 			font-size: 26px;
 			color: var(--ij-ink-strong);
-		}
-		.ij-about-index {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 8px 16px;
-			margin-bottom: 20px;
-			padding-bottom: 14px;
-			border-bottom: 1px dashed var(--ij-border);
-		}
-		.ij-about-index a {
-			color: var(--ij-ink);
-			font-size: 14px;
-			line-height: 1.8;
-			overflow-wrap: anywhere;
-			text-decoration: underline;
-			text-decoration-color: var(--ij-mint);
-			text-underline-offset: 4px;
 		}
 		.ij-about-sheet :global(.ij-prose h1:first-child) { margin-top: 0; }
 		.ij-about-sheet :global(h2[id]) { scroll-margin-top: 100px; }
