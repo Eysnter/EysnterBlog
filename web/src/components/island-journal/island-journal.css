@@ -766,6 +766,10 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 	.ij-featured-slide {
 		padding: 18px 46px 66px;
 	}
+
+	.ij-torn-card:has([class*="animal-rotation-control-"]) .ij-featured-slide {
+		padding-top: 56px;
+	}
 }
 
 @media (min-width: 720px) {
@@ -779,6 +783,28 @@ html[data-site-theme="island-journal"].dark [class*="animal-modalClipped-"] inpu
 [data-island-center-module="center-home-featured"] [class*="animal-dots-"] {
 	bottom: 7px;
 	padding-block: 2px;
+}
+
+.ij-home-categories {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+	margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+	.ij-home-categories {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-block: 4px;
+		scrollbar-width: thin;
+	}
+
+	.ij-home-categories > * {
+		flex: none;
+		white-space: nowrap;
+	}
 }
 
 .ij-featured-cover {

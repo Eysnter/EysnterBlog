@@ -1,6 +1,6 @@
 import { widgetType } from "@utils/island-center-layout";
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Card, Carousel, Divider, NoData, Pagination, Tag, Title, type TagColor } from "animal-island-ui";
+import { Button, Card, Carousel, Divider, NoData, Pagination, Tag, Title } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import type {IslandCenterItem} from "@utils/island-center-layout";
 import {IslandCenterAnalytics, IslandCenterTags, type CenterTag, type IslandCenterAnalyticsData} from "./IslandCenterAnalytics";
@@ -31,7 +31,7 @@ interface IslandHomeViewProps {
 	initialLanguage?:IslandLanguage;
 }
 
-const TAG_COLORS: TagColor[] = ["app-teal", "app-pink", "app-yellow", "app-green", "app-blue", "app-orange", "purple"];
+
 
 export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 	siteName,
@@ -106,7 +106,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 				</div>
 
 				{showCategoryBar && categories.length > 0 && (
-					<div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginTop: 14 }}>
+					<div className="ij-home-categories">
 						<Tag
 							size="small"
 							variant={activeCat === "" ? "solid" : "outlined"}
@@ -115,12 +115,12 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 						>
 							{t("全部本页")} ({posts.length})
 						</Tag>
-						{categories.slice(0, 7).map((cat, idx) => (
+						{categories.map((cat) => (
 							<Tag
 								key={cat.name}
 								size="small"
 								variant={activeCat === cat.name ? "solid" : "soft"}
-								color={TAG_COLORS[idx % TAG_COLORS.length]}
+								color="app-teal"
 								onClick={() => setActiveCat(activeCat === cat.name ? "" : cat.name)}
 							>
 								{cat.name}
