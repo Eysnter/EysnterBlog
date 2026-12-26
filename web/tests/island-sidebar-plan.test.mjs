@@ -9,6 +9,15 @@ test("keeps cross-page dedicated/custom items, order, slots, settings; never fil
  assert.deepEqual(plan.left,left);assert.deepEqual(plan.right,[]);assert.equal(plan.hasRight,false);
  assert.equal(isIslandNativeWidget("music-player"),true);assert.equal(isIslandNativeWidget("dash-popular"),true);assert.equal(isIslandNativeWidget("friend-site-card"),true);assert.equal(isIslandNativeWidget("custom:special"),true);
 });
+test("suppress only original widgets already represented by page content outside design mode",()=>{
+ const layout={left:[item("music-player"),item("tags"),item("tags-copy-0123456789abcdef")],right:[item("friend-site-card")]};
+ const represented=["music-player","tags","friend-site-card"];
+ const plan=resolveIslandSidebarPlan(layout,"music",{...options,represented});
+ assert.deepEqual(plan.left,[layout.left[2]]);
+ assert.equal(plan.hasRight,false);
+ assert.deepEqual(resolveIslandSidebarPlan(layout,"music",{...options,represented,design:true}).left,layout.left);
+ assert.deepEqual(resolveIslandSidebarPlan(layout,"music",options).right,layout.right);
+});
 test("TOC belongs only to a real article and isn't force-inserted",()=>{
  assert.deepEqual(resolveIslandSidebarPlan({left:[],right:[item("toc")]}, "home",options).right,[]);
  assert.deepEqual(resolveIslandSidebarPlan({left:[],right:[]}, "post",options).right,[]);

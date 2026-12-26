@@ -15,12 +15,14 @@ const nativeIds = new Set<string>([
 /** All 47 built-in widgets and custom widgets have native Island Journal implementations. */
 export const isIslandNativeWidget = (id:string) => nativeIds.has(id) || id.startsWith("custom:");
 export function resolveIslandSidebarPlan(layout: PageWidgetLayout, scope: PageWidgetScope, options: {
+ represented?: readonly string[];
  design:boolean; enabled:boolean; arrangement:string; side:Side; collapseEmpty:boolean; headings:boolean;
 }):{left:IslandWidgetPlacement[]; right:IslandWidgetPlacement[]; hasLeft:boolean; hasRight:boolean} {
 
  const allowed=(side:Side)=> options.design || (options.enabled && (options.arrangement==="dual" || options.side===side));
  const seen=new Set<string>();
  const normalize=(side:Side)=>allowed(side)?layout[side].filter(item=>{
+   if(!options.design && options.represented?.includes(item.id))return false;
    if(seen.has(item.id)||item.id==="toc"&&(scope!=="post"||!options.headings))return false;
    seen.add(item.id);return true;
  }):[];

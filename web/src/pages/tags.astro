@@ -25,7 +25,7 @@ const urlTag = Astro.url.searchParams.get("tag") || "";
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={i18n(I18nKey.tags)} description={tagSummary}>
+	<IslandJournalLayout representedWidgets={["tags"]} title={i18n(I18nKey.tags)} description={tagSummary}>
 		<IslandArchiveView
 			client:load
 			defaultTab="tag"

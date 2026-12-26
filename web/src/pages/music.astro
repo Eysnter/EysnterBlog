@@ -31,6 +31,7 @@ const [itemsRaw, liveProfile] = await Promise.all([
 const items = islandMusicLibrary(itemsRaw || [],design);
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const islandCenter = siteTheme === "island-journal" ? resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "music"), "music") : [];
 const islandItems = siteTheme === "island-journal" ? items : [];
 const musicWidgets = resolvePageWidgets(appearance, "music");
 const gridMod = wc3GridModifier(musicWidgets);
@@ -72,8 +73,9 @@ const recentFive = allTracks.slice(0, 5);
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={title} description="像海岛黑胶唱片机一样浏览歌单与收听音乐" pageScope="music" centerCardInstances={design ? [] : islandItems.map(row=>cardInstanceId("music-playlist-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
-		<IslandMusicView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "music"), "music")}
+	<IslandJournalLayout title={title} description="像海岛黑胶唱片机一样浏览歌单与收听音乐" pageScope="music"
+		representedWidgets={islandCenter.some(item => item.id === "center-music-header") ? ["music-player"] : []} centerCardInstances={design ? [] : islandItems.map(row=>cardInstanceId("music-playlist-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
+		<IslandMusicView centerItems={islandCenter}
 			client:load
 			title={title}
 			designPreview={design} shareEnabled={!activeAppearancePreview()}

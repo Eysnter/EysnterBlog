@@ -93,6 +93,7 @@ const pageTitle = "友人账";
 const pageDescription = "遇见志同道合的伙伴，欢迎交换友链，提交后由站长审核加入。";
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
+const islandCenter = siteTheme === "island-journal" ? resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "friends"), "friends") : [];
 const friendWidgets = resolvePageWidgets(appearance, "friends");
 const gridMod = wc3GridModifier(friendWidgets);
 
@@ -106,8 +107,9 @@ const siteCardPayload = {
 ---
 
 {siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends" centerCardInstances={design ? [] : friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
-		<IslandFriendsView centerItems={resolveIslandCenterItems(resolveIslandPageWidgets(appearance, "friends"), "friends")}
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="friends"
+		representedWidgets={islandCenter.some(item => item.id === "center-friends-site-card") ? ["friend-site-card"] : []} centerCardInstances={design ? [] : friends.map(row=>cardInstanceId("friends-card",row.id)).filter((id):id is NonNullable<typeof id>=>!!id)}>
+		<IslandFriendsView centerItems={islandCenter}
 			shareEnabled={!activeAppearancePreview()} initialView={design?"all":Astro.url.searchParams.get("show")||"all"}
 			initialTag={design?"":Astro.url.searchParams.get("tag")||""}
 			client:load
