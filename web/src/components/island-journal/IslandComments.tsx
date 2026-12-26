@@ -41,6 +41,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 	enabled = true,
 	requireModeration = false,
 }) => {
+	const guestbook = pageKey === "guestbook";
 	const [items, setItems] = useState<CommentNode[]>([]);
 	const [total, setTotal] = useState(0);
 	const [loading, setLoading] = useState(true);
@@ -235,15 +236,15 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 			<Card pattern="default" className="ij-article-sheet" style={{ display: "grid", gap: 18 }}>
 				<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
 					<Title variant="ribbon" size="middle" color="app-pink">
-						海岛漂流瓶评论区 ({total})
+						{guestbook ? "海岛来信" : "海岛漂流瓶评论区"} ({total})
 					</Title>
 					<span style={{ fontSize: 12.5, color: "var(--ij-ink-soft)", fontWeight: 700 }}>
-						{requireModeration ? "岛主已开启先审后发" : "原生 MySQL 评论 · 即时展示"}
+						{requireModeration ? "岛主已开启先审后发" : "投递后即时展示"}
 					</span>
 				</div>
 
 				{!enabled ? (
-					<NoData variant="simple" title="岛主暂时关闭了本文评论区" />
+					<NoData variant="simple" title={guestbook ? "岛主暂时关闭了留言板" : "岛主暂时关闭了本文评论区"} />
 				) : (
 					<>
 						<form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
@@ -313,11 +314,11 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 								id="ij-comment-textarea"
 								aria-label="留言内容"
 								aria-required="true"
-								className="ij-textarea"
+								className={guestbook ? "ij-textarea ij-letter-paper" : "ij-textarea"}
 								value={content}
 								onChange={(e) => setContent(e.target.value)}
 								maxLength={1500}
-								placeholder="在温暖的手账页留下一句想法、提问或问候吧..."
+								placeholder={guestbook ? "写封信给岛主，聊聊最近的发现吧……" : "在温暖的手账页留下一句想法、提问或问候吧..."}
 							/>
 
 							<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -328,7 +329,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 									loading={submitting}
 									icon={<IslandIcon name="send" size={16} />}
 								>
-									投递评论
+									{guestbook ? "投递信件" : "投递评论"}
 								</Button>
 							</div>
 						</form>
@@ -343,8 +344,8 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 							<NoData
 								variant="default"
 								size="small"
-								title="还没有第一条评论"
-								description="快来写下你的第一封海岛漂流瓶吧"
+								title={guestbook ? "还没有收到来信" : "还没有第一条评论"}
+								description={guestbook ? "来寄出第一封信吧" : "快来写下你的第一封海岛漂流瓶吧"}
 							/>
 						) : (
 							<div style={{ display: "grid", gap: 12 }}>{items.map((node) => renderNode(node))}</div>
