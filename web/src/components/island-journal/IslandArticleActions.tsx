@@ -14,6 +14,16 @@ export const IslandArticleHeaderActions: React.FC<{
 	showShare?: boolean;
  chatShare?: ChatShareDraft;
 }> = ({ showCommentsAnchor = true, showShare = true, chatShare }) => {
+	const [reading, setReading] = React.useState(false);
+	React.useEffect(() => {
+		if (!reading) return;
+		const exit = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && !event.defaultPrevented) setReading(false);
+		};
+		window.addEventListener("keydown", exit);
+		return () => window.removeEventListener("keydown", exit);
+	}, [reading]);
+
 	const copyLink = async () => {
 		try {
 			await navigator.clipboard.writeText(window.location.href);
@@ -28,6 +38,10 @@ export const IslandArticleHeaderActions: React.FC<{
 
 	return (
 		<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+			<button type="button" className="ij-reading-toggle" aria-pressed={reading} onClick={() => setReading(!reading)}>
+				<IslandIcon name="book" size={15} />
+				{reading ? "退出专注" : "专注阅读"}
+			</button>
 			{showCommentsAnchor && (
 				<a href="#island-comments">
 					<Button type="default" size="small" icon={<IslandIcon name="comment" size={15} />}>

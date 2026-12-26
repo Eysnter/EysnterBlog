@@ -1582,6 +1582,38 @@ html[data-site-theme="island-journal"].dark .ij-social-btn { color:color-mix(in 
 /* ============================================================
  * Article Detail Quiet Warm Paper Prose
  * ============================================================ */
+.ij-reading-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	border: 1px solid var(--ij-border);
+	background: var(--ij-paper);
+	color: var(--ij-ink-strong);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.ij-reading-toggle:is(:hover, [aria-pressed="true"]) {
+	background: var(--ij-mint-soft);
+}
+.ij-reading-toggle:focus-visible {
+	outline: 2px solid var(--ij-ink);
+	outline-offset: 3px;
+}
+#island-home-content.ij-stage:has(.ij-reading-toggle[aria-pressed="true"]) {
+	grid-template-columns: minmax(0, 1fr);
+	max-width: min(100%, 56rem, var(--ij-page-solo, 960px));
+}
+.ij-stage:has(.ij-reading-toggle[aria-pressed="true"]) > aside {
+	display: none;
+}
+.ij-stage:not(:has(> aside)) .ij-reading-toggle {
+	display: none;
+}
+
 .ij-article-sheet {
   width: min(100%, var(--ij-article-limit, 100%)); margin-inline:auto;
 	padding: 26px 24px 32px !important;
