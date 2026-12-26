@@ -32,6 +32,10 @@ const pageDescription = resolveI18nText(aboutConfig.description, I18nKey.about);
 const appearance = mergeAppearance(profile?.appearance_settings);
 const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 
+const singleFile = files.length === 1 ? files[0] : undefined;
+const hasOwnTitle = singleFile?.headings[0]?.depth === 1;
+const sections = singleFile?.headings.filter(heading => heading.depth === 2 && heading.slug && heading.text) ?? [];
+
 const aboutPost = await getEntry("spec", "about");
 
 if (!aboutPost) {
@@ -48,14 +52,19 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 		{markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
 		<div class="ij-tape-wrap">
 			<span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true"></span>
-			<article class="ij-article-sheet">
-				<h1 style="margin:0 0 14px;font-size:26px;font-weight:900;color:var(--ij-ink-strong);">{pageTitle}</h1>
+			<article class="ij-article-sheet ij-about-sheet">
+				{!hasOwnTitle && <h1>{singleFile?.title || pageTitle}</h1>}
+				{sections.length > 1 && (
+					<nav aria-label={pageTitle} class="ij-about-index">
+						{sections.map(({ slug, text }) => <a href={`#${encodeURIComponent(slug)}`}>{text.replace(/#$/, "").trimEnd()}</a>)}
+					</nav>
+				)}
 				<Markdown class="ij-prose" indexable={false}>
 					{files.length ? files.map(file => (
 						<section>
 							<style is:inline set:html={file.css} />
 							{file.scripts.map(js => <script type="module" is:inline set:html={js} />)}
-							<h2>{file.title}</h2>
+							{!singleFile && <h2>{file.title}</h2>}
 							<div set:html={file.html} />
 						</section>
 					)) : <Content />}
@@ -69,6 +78,32 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 			</article>
 		</div>
 	</IslandJournalLayout>
+	<style>
+		.ij-about-sheet > h1 {
+			margin: 0 0 14px;
+			font-size: 26px;
+			color: var(--ij-ink-strong);
+		}
+		.ij-about-index {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px 16px;
+			margin-bottom: 20px;
+			padding-bottom: 14px;
+			border-bottom: 1px dashed var(--ij-border);
+		}
+		.ij-about-index a {
+			color: var(--ij-ink);
+			font-size: 14px;
+			line-height: 1.8;
+			overflow-wrap: anywhere;
+			text-decoration: underline;
+			text-decoration-color: var(--ij-mint);
+			text-underline-offset: 4px;
+		}
+		.ij-about-sheet :global(.ij-prose h1:first-child) { margin-top: 0; }
+		.ij-about-sheet :global(h2[id]) { scroll-margin-top: 100px; }
+	</style>
 ) : (
 <MainGridLayout title={pageTitle} description={pageDescription} page="about">
     {markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
