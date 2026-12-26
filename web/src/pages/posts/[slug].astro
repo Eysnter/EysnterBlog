@@ -118,6 +118,9 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
   {islandPostModules.map(item => (
   <div data-island-center-module={item.id} style="display:contents">
   {item.id==="center-post-body" && <article class="ij-article-sheet" data-center-card="post-body-card" data-revision={article.revision}>
+   <h1 style="margin:0 0 12px;font-size:clamp(22px, 4vw, 28px);font-weight:900;line-height:1.32;color:var(--ij-ink-strong);overflow-wrap:anywhere;">
+    {article.title}
+   </h1>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--ij-ink-soft);">
      <span>发布 <time datetime={article.published}>{article.published}</time></span>
@@ -135,10 +138,6 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      chatShare={appearance.article.shareEnable&&!activeAppearancePreview()?{kind:"article",title:article.title,url:Astro.url.pathname}:undefined}
     />
    </div>
-
-   <h1 style="margin:0 0 12px;font-size:28px;font-weight:900;line-height:1.32;color:var(--ij-ink-strong);word-break:break-word;">
-    {article.title}
-   </h1>
 
    {(article.category || article.tags.length > 0) && (
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
